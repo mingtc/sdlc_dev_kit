@@ -231,7 +231,7 @@ else
     _rv_branch="$(kit_card_field "$CARD" branch)"
     if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_branch" "${TRUNK_REF%%/*}")"; then
       if git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null \
-         || [ "$COLUMN" = qa_complete ] || [ "$COLUMN" = done ] || kit_landed_squash "$ROOT" "$TIP" "$ID" "$CARD_PATH" "$_rv_branch" >/dev/null; then
+         || [ "${CARD_PATH%/*}" = progress/qa_complete ] || [ "${CARD_PATH%/*}" = progress/done ] || kit_landed_squash "$ROOT" "$TIP" "$ID" "$CARD_PATH" "$_rv_branch" >/dev/null; then
         :   # merged (or no commit of its own), or landed by a squash and the branch kept: nothing is waiting, the REFUSE is real
       elif ( KIT_PROGRESS_DIR="$SCRATCH/rec-landing" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$(git -C "$ROOT" rev-parse "${_rv_ref}^{commit}")" "$TIP" ) >/dev/null 2>&1; then
         echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. What its rows cite is on its branch, and read as the landing reads it the table is accepted, so this REFUSE is expected until the landing merges."

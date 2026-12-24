@@ -263,6 +263,7 @@ case_read_verdict_branch_reads_the_table_as_the_landing_does() {
 #   (d) AC1 cites code the branch does not hold: the same as (b);
 #   (e) the branch is in no local or fetched ref: the note says it was not read, never "expected";
 #   (f) (a)'s card once its squash is on the trunk, the branch kept, and (g) a card in qa_complete/ whose branch was kept: no note;
+#       (s) a slice in its parent's qa_complete/, which lands with the parent: expected, as (a);
 #   (h) a scripts/config.sh that does not parse: refused config-seam-unloadable, with a Next.
 # =============================================================================
 case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
@@ -270,8 +271,8 @@ case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
   local L="read-verdict.sh notes a REFUSE as expected only when the landing's own read of the table accepts it: a record nobody committed, and code the branch lacks, are said to be refused at the landing too, with a --branch command that shows why, and a branch that resolves nowhere is said to be unread"
   make_sandbox
   _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
-  local code="$SB_PREFIX-711" rec="$SB_PREFIX-712" gone="$SB_PREFIX-713" none="$SB_PREFIX-714" kept="$SB_PREFIX-710" id f out cmd ptr col rc
-  for id in "$code" "$rec" "$gone" "$none" "$kept"; do
+  local code="$SB_PREFIX-711" rec="$SB_PREFIX-712" gone="$SB_PREFIX-713" none="$SB_PREFIX-714" kept="$SB_PREFIX-710" slice="$SB_PREFIX-715-s1" id f out cmd ptr col rc
+  for id in "$code" "$rec" "$gone" "$none" "$kept" "$slice"; do
     col=dev_complete; [ "$id" != "$kept" ] || col=qa_complete
     seed_issue "$col" "$id" note chore "A deferred table" "feature/$id-work"
     f="$SB_WORK/progress/$col/$id-note.md"
@@ -283,8 +284,9 @@ case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
     PTR="$ptr" perl -i -pe 's/^(\| AC1 \| PASS \| test \| ).*$/$1$ENV{PTR} |/' "$f"
     grep -qF "$ptr" "$f" || _fixture_die "${FUNCNAME[0]}: the pointer was not planted in $f"
   done
+  mkdir -p "$SB_WORK/progress/subtasks/${slice%-s1}/qa_complete"; mv "$f" "$SB_WORK/progress/subtasks/${slice%-s1}/qa_complete/"
   publish_sandbox
-  for id in "$code" "$rec" "$gone" "$kept"; do
+  for id in "$code" "$rec" "$gone" "$kept" "$slice"; do
     git -C "$SB_WORK" checkout -q -b "feature/$id-work" "$SB_TRUNK" >/dev/null 2>&1
     mkdir -p "$SB_WORK/src"
     printf 'function f(value) {\n  // the change\n  return value + 1\n}\n' > "$SB_WORK/src/feature.js"
@@ -294,8 +296,10 @@ case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
   done
   _rvn() { out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$1" 2>&1 )" || cf "($1) exit $?, want 0"; }
   _rvn_one() { printf '%s' "$out" | tr '\n' '|' | cut -c1-600; }
-  _rvn "$code"
-  case "$out" in *"would REFUSE"*"note: "*"expected until the landing merges"*) : ;; *) cf "(a) code on the pushed branch: the REFUSE is not called expected: $(_rvn_one)" ;; esac
+  for id in "$code" "$slice"; do
+    _rvn "$id"
+    case "$out" in *"would REFUSE"*"note: "*"expected until the landing merges"*) : ;; *) cf "(a/s: $id) code on the pushed branch: the REFUSE is not called expected: $(_rvn_one)" ;; esac
+  done
   for id in "$rec" "$gone"; do
     _rvn "$id"
     case "$out" in *"would REFUSE"*) : ;; *) cf "($id) no would-REFUSE line: $(_rvn_one)" ;; esac

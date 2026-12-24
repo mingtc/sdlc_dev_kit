@@ -1126,7 +1126,8 @@ case_finish_pr_qa_verdict_quote_checks_refuse() {
 
 # =============================================================================
 # CASE — A TABLE OF ONLY UNQUOTED-KIND ROWS REFUSES (qa-verdict-no-observed); one quoted-kind row
-# beside them lands. Kinds: kit_qa_evidence_kinds in scripts/lib/qa-gate.sh.
+# beside them lands. Kinds: kit_qa_evidence_kinds in scripts/lib/qa-gate.sh. The line its Next names
+# lands when cited: the branch's code with CODE_GLOBS empty (a), the question file's with it declared (c).
 # =============================================================================
 case_finish_pr_qa_verdict_unquoted_kinds_only_refuses() {
   cf_reset
@@ -1149,7 +1150,11 @@ case_finish_pr_qa_verdict_unquoted_kinds_only_refuses() {
   origin_has_path "progress/qa_complete/$ida-gateonly.md" && cf "(a) the card advanced despite the refusal"
   grep -q 'refusal=qa-verdict-no-observed' "$SB_TMP/rec-a"/*.tsv 2>/dev/null \
     || cf "(a) no progress record carries refusal=qa-verdict-no-observed: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null)"
-  case "$out" in *"a table of ruling rows, the question file's line with the answer"*) : ;; *) cf "(a) the Next names no line that a card with no code can cite: $(printf '%s' "$out" | grep '^Next:' | cut -c1-500)" ;; esac
+  case "$out" in *"question file's line"*) cf "(a) CODE_GLOBS is empty and the Next names the question file's line, which the branch tip may not hold" ;; *"a table of ruling rows cites a line of the branch's code"*) : ;; *) cf "(a) the Next does not name the branch's code: $(printf '%s' "$out" | grep '^Next:' | cut -c1-500)" ;; esac
+  perl -i -pe 's/^(\| AC1 \| PASS \| gate-diff \| .*) \|$/$1; CHANGE690A.txt:1 "a real change" |/' "$fa"
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )"; rc=$?
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$ida-gateonly.md"; } || cf "(a) the row ended as the Next says does not land (exit $rc): $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
 
   # (b) CONTROL: the same gate-diff row beside one file:line row that quotes the cited line lands.
   local idb="$SB_PREFIX-691"
@@ -1168,6 +1173,24 @@ case_finish_pr_qa_verdict_unquoted_kinds_only_refuses() {
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$idb" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) a gate-diff row beside a quoted file:line row — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
   origin_has_path "progress/qa_complete/$idb-mixed.md" || cf "(b) the card did not advance to qa_complete/"
+
+  # (c) CODE_GLOBS declared, one ruling row, its question answered on the trunk after the branch was cut.
+  local idc="$SB_PREFIX-692" q=dev/questions/c-ask.md fc ln
+  git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "CHANGE*"'; _qvr_project dev/questions/
+  seed_issue dev_complete "$idc" ruled chore "Only a ruling row" "feature/$idc-work"; fc="$SB_WORK/progress/dev_complete/$idc-ruled.md"
+  publish_sandbox
+  seed_branch "$idc" work CHANGE692.txt
+  mkdir -p "$SB_WORK/dev/questions"; _qvr_q "$idc" text > "$SB_WORK/$q"; ln="$(grep -n 'Yes, drop it' "$SB_WORK/$q" | cut -d: -f1)"
+  KIT_ROW="| AC1 | PASS | ruling | $q $(git -C "$SB_WORK" hash-object "$SB_WORK/$q") |" perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/$ENV{KIT_ROW}/' "$fc"
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-c" "$SB_WORK/scripts/finish-pr.sh" "$idc" 2>&1 )"
+  grep -q 'refusal=qa-verdict-no-observed' "$SB_TMP/rec-c"/*.tsv 2>/dev/null || cf "(c) a table of one ruling row is not refused qa-verdict-no-observed: $(printf '%s' "$out" | head -4 | tr '\n' '|')"
+  case "$out" in *"a table of ruling rows, the question file's line with the answer"*) : ;; *) cf "(c) the Next does not name the question file's line: $(printf '%s' "$out" | grep '^Next:' | cut -c1-500)" ;; esac
+  KIT_END="; $q:$ln \"Yes, drop it.\" |" perl -i -pe 's/^(\| AC1 \| PASS \| ruling \| .*) \|$/$1$ENV{KIT_END}/' "$fc"
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$idc" 2>&1 )"; rc=$?
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$idc-ruled.md"; } || cf "(c) the row ended as the Next says does not land (exit $rc): $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
 
   finish "finish-pr.sh refuses a landing whose QA Verdict table has no test/file:line row (a, refusal=qa-verdict-no-observed) and lands one that has a quoted row beside its gate-diff row (b)"
   teardown

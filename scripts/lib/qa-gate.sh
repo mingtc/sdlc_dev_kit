@@ -1859,7 +1859,8 @@ kit_qa_verdict_check() {
   fi
 
   if [ -n "$_qav_table_ids" ] && [ "$_qav_quoted_rows" -eq 0 ] && [ -z "$_qav_fail_rows" ] && [ -z "$_qav_human_rows" ]; then   # a FAIL row is refused below as the reason this is no PASS landing
-    local _qav_k _qav_unquoted=""
+    local _qav_k _qav_unquoted="" _qav_cites="a spike with no code on the trunk cites a line of its findings; a table of ruling rows, the question file's line with the answer"
+    [ "$_qav_split" -eq 0 ] || [ "$_qav_hand" -eq 1 ] || [ -n "$_qav_code_globs" ] || _qav_cites="the trunk's CODE_GLOBS is empty, so the line is read at the branch tip: a table of ruling rows cites a line of the branch's code"
     for _qav_k in $_qav_kinds; do
       case "$_qav_k" in test|file:line) ;; *) _qav_unquoted="${_qav_unquoted}${_qav_unquoted:+|}${_qav_k}" ;; esac
     done
@@ -1867,10 +1868,9 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has no test/file:line row — every AC row is one of ${_qav_unquoted} — and no row quotes a path:line the gate could re-read." \
       "       Those kinds need no quote, so a table of them gives the gate no line to re-read unless a row ends with a path:line" \
       "       and its quote; a passing qa-cell check does not stand in for one." \
-      "       Give an AC row a test or file:line pointer with a verbatim quote, or end a row of another kind with the path:line of the code that shows the AC met and a verbatim quote of it, e.g. 'src/add.js:12 \"return a + b\"'." \
-      "       (.claude/roles/qa.md step 4.)" \
+      "       Give an AC row a test or file:line pointer with a verbatim quote, or end a row of another kind with the path:line of the code that shows the AC met and a verbatim quote of it, e.g. 'src/add.js:12 \"return a + b\"'. (.claude/roles/qa.md step 4.)" \
       ${_qav_unread:+"       Quoted pointers in rows of another kind that did not count: ${_qav_unread}."} \
-      "Next: read the line that shows the behaviour of one AC and cite it, with a quote of the length qa.md step 4 gives, found on that line (a spike with no code on the trunk cites a line of its findings; a table of ruling rows, the question file's line with the answer): as the pointer of a test or file:line row, or after the existing pointer of a row of another kind (the pointer cell may end '; <path>:<line> \"<quote>\"'); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: read the line that shows the behaviour of one AC and cite it, with a quote of the length qa.md step 4 gives, found on that line (${_qav_cites}): as the pointer of a test or file:line row, or after the existing pointer of a row of another kind (the pointer cell may end '; <path>:<line> \"<quote>\"'); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
