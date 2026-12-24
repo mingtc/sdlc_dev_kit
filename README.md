@@ -8,9 +8,9 @@
 **Files you add to a project, so that the AI agent building your software works step by step and has its work checked.**
 (SDLC: software development life cycle.)
 
-> **This page is about the kit, so your project replaces it.** Write your project's own README over it at step 5 of
-> the setup guide, [`process/SEED.md`](process/SEED.md); do not edit this one into shape. What you still need from it afterwards is in
-> [`process/README.md`](process/README.md).
+> **This page is about the kit.** When you set a project up with it, the project's own README replaces this page: write it
+> afresh at step 5 of [`process/SEED.md`](process/SEED.md), do not edit this one. What you still need from here afterwards
+> is in [`process/README.md`](process/README.md).
 
 ## What it is
 
@@ -48,7 +48,8 @@ In more technical terms:
 - **Specs:** features and stories have ids, and work items cite them. A small change needs no spec.
 - **Board:** a work item is a file, and its folder is its status. One script moves it; a report shows where the
   board and the work disagree.
-- **Roles:** product, development, review, coordination and others. Each is a document, and an agent works in one role at a time.
+- **Roles:** product, development, review, coordination and others. Each is a document, and an agent works in one
+  role at a time.
 - **Review:** tests come first, and every acceptance criterion needs recorded evidence. The checks guard against
   accidents, not against someone who commits to the main branch by hand to go round them.
 - **Optional modules**, off until you ask: [`process/MODULES.md`](process/MODULES.md) lists them and what each needs.
