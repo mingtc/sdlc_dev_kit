@@ -2479,7 +2479,8 @@ case_the_cited_record_verify_line_reads_the_projects_own_remote() {
 # Each state is the shipped profile with lines taken out, as .claude/settings.unattended.json:
 #   git mv item: (a) every rule: 0; (b) a listed rule missing beside its Edit deny: 1, naming it; (c) a path the copy denies no Edit of needs no rule: 0; (d) the item's own text lists every rule the line can ask for;
 #   push item: (e) every change made: 0; (f) every push allowed: 1; (g) no `**/scripts/` deny: 1; (h) no qa-gate.sh Edit deny: 1; (i) a guard file whose bare deny was removed: 0;
-#   both: (j) no copy at all: 0.
+#   both: (j) no copy at all: 0; (k) config.sh guarded under ask, not deny: 0;
+#   push item: (l) the Edit rule of qa-gate.sh under allow, not deny: 1, naming it.
 # =============================================================================
 case_the_unattended_profile_verify_lines_ask_for_what_their_items_ask() {
   cf_reset
@@ -3038,7 +3039,7 @@ case_the_undo_after_two_failed_upgrades_puts_the_converted_files_back_and_keeps_
       [ "$row$n" != "config edited1" ] || { sed 's/^PROJECT_NAME=.*/PROJECT_NAME="Renamed Since"/' "$KU_T/scripts/config.sh" > "$SB_TMP/cfg" && cat "$SB_TMP/cfg" > "$KU_T/scripts/config.sh"; }
     done
     case "$row" in
-      ladder) grep -F '| **' "$KU_T/process/MODELS.md" >/dev/null 2>&1 || cf "($row) (premise) the first run did not convert process/MODELS.md" ;;
+      ladder) grep -F '`m-dev`' "$KU_T/process/MODELS.md" >/dev/null 2>&1 || cf "($row) (premise) the first run did not convert process/MODELS.md" ;;
       config*) grep -F 'lib/config-lib.sh' "$KU_T/scripts/config.sh" >/dev/null || cf "($row) (premise) the first run did not convert scripts/config.sh"
                grep -qx -- '-Refactorer' "$KU_T/process/ROLES" 2>/dev/null || cf "($row) (premise) the first run did not write the role set to process/ROLES" ;;
     esac
@@ -3078,10 +3079,10 @@ case_the_commands_an_upgrade_prints_run_in_a_folder_whose_name_holds_a_space() {
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
   cmd="$(sed -n 's/^  1\. Review: //p' "$SB_TMP/up.out")"
-  [ -n "$cmd" ] && ( cd "$KU_ELSE" && set -e; eval "$cmd" ) > "$SB_TMP/review.out" 2>&1 || cf "(review) step 1 failed as printed: $cmd -> $(tr '\n' '|' < "$SB_TMP/review.out" | cut -c1-200)"
+  [ -n "$cmd" ] && ( cd "$KU_ELSE" && bash -ec "$cmd" ) > "$SB_TMP/review.out" 2>&1 || cf "(review) step 1 failed as printed: $cmd -> $(tr '\n' '|' < "$SB_TMP/review.out" | cut -c1-200)"
   [ ! -e "$KU_T/install-kit.sh" ] || cf "(installer) install-kit.sh was added to a project that has a kit"
   grep -F 'not added: install-kit.sh' "$SB_TMP/up.out" >/dev/null || cf "(installer) the summary does not say install-kit.sh was not added: $(_ku_out up)"
-  grep -F 'e.txt' "$SB_TMP/up.out" "$cl" >/dev/null; [ -f "$KU_T/e.txt" ] || cf "(installer) (control) another new file, e.txt, was not added"
+  [ -f "$KU_T/e.txt" ] || cf "(installer) (control) another new file, e.txt, was not added"
   sed -e '/^- \[ \] merge /s/^- \[ \] /- [k] /' -e 's/^- \[ \] /- [x] /' "$cl" > "$SB_TMP/cl" && cp "$SB_TMP/cl" "$cl"
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark" >/dev/null 2>&1
   # (gone) on a copy: the checklist removed and committed, --finish prints the discard among its routes

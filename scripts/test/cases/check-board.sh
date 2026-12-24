@@ -1460,9 +1460,10 @@ EOF
 
 # =============================================================================
 # CASE — ARM (q): THE ID A SUPERSESSION CITES IS THE ONE ASKED FOR A STAMP, WHATEVER THE SENTENCE AROUND IT.
-# The arm reads no direction and no sentence: a word of supersession with an id within 60 characters on its line, before it or after, names that id.
+# The arm reads no direction and no sentence: a word of supersession with an id within 60 characters on its line, before it or after, names that id;
+# with an id on both sides, the one before alone. An id in the first column of its line is not seen before the word.
 # A reader that tried to do more lost citations and named the wrong entry, so each row holds WHICH ids are named:
-#   <the ids reported, in order>|<the id shape>|<the prefix of the ids>|<the Ruling of entry 22>, with entries 20 and 21 before it, none stamped.
+#   <the ids reported, in order>~<the id shape>~<the prefix of the ids>~<the Ruling of entry 22>, with entries 20 and 21 before it, none stamped.
 # The rows marked KNOWN are what the arm gets wrong and must not be read as wanted: "superseded by" asks the successor, and an ordinary sentence
 # near an id is reported. A change that mends one of them changes its row and leaves every other.
 # =============================================================================
@@ -3911,12 +3912,19 @@ case_check_board_reports_what_only_this_checkout_holds() {
     || _fixture_die "case_check_board_reports_what_only_this_checkout_holds: third ask.sh refused: $o3"
   q3="$(printf '%s\n' "$o3" | sed -n 's/^ask.sh: question written to //p')"; r3="dev/questions/${q3#*/dev/questions/}"
   publish_sandbox
-  git -C "$SB_WORK" checkout -q -b feat-answer >/dev/null 2>&1
+  # ... and one on the local trunk alone, unpushed, under a name git would quote: with another branch checked out only that ref holds it.
+  local r4="dev/questions/2026-10-25-$GQ_E-ask.md"
+  git -C "$SB_WORK" branch -q feat-answer >/dev/null 2>&1
+  cp "$q3" "$SB_WORK/$r4"; answer_question "$SB_WORK/$r4" "E." 2026-10-25 '<owner>'
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] answer on the local trunk" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q feat-answer >/dev/null 2>&1
   answer_question "$q3" "F." 2026-10-25 '<owner>'
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] answer on a branch" --quiet >/dev/null 2>&1
   out="$(cb_run)"
   printf '%s\n' "$out" | grep -F "$r3" | grep -F "committed on a branch other than $SB_TRUNK" >/dev/null \
     || cf "4b: [t] does not name $r3 as committed on a branch other than $SB_TRUNK: $(printf '%s' "$out" | grep -F "$r3")"
+  printf '%s\n' "$out" | grep -F "$r4" | grep -F '(committed, unpushed)' >/dev/null \
+    || cf "4b: [t] does not name $r4 as committed, unpushed: $(printf '%s' "$out" | _cb_t_section)"
   printf '%s\n' "$out" | grep -F 'Land each question file listed above (uncommitted or on another branch)' >/dev/null \
     || cf "4b: the Land line does not cover a file committed on another branch: $(printf '%s' "$out" | grep -F 'Land each')"
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
@@ -6384,7 +6392,7 @@ case_check_board_declared_none_answers_one_member_one_glob_one_row() {
   fi
 
   # ── A glob marked DECLARED NONE that matches a file is a finding, not an answer. ────────────
-  mkdir -p "$SB_WORK/live"; printf 'x\n' > "$SB_WORK/live/a.test.sh"
+  mkdir -p "$SB_WORK/live"; printf 'x\n' > "$SB_WORK/live/$GQ_E.test.sh"   # a name git would quote
   _cb_g_fill_glob_array TEST_GLOBS '  "live/*"  # DECLARED NONE -- flaky, switched off.'
   publish_sandbox
   out="$(cb_run)"
@@ -7391,13 +7399,21 @@ _cb_one_entry_register() {  # <mark> <file>
 # CASE — THE REPORT'S TIME BUDGET: REPORT_BUDGET_FILES more tracked files add at most
 # REPORT_BUDGET_SECONDS seconds to the default report (both greppable in check-board.sh). Arm [l]
 # finds citations with one pass over the tree; a reader that starts processes per file blows it.
-# Timed as the difference between two runs on one machine, so a slow host moves both; a pair over the
+# Timed as the difference between two runs on one machine, so a slow host moves both, and in processor seconds,
+# so a load that rises between the two does not read as a slower script; a pair over the
 # budget is measured once more before it counts. [l] still names a dangling citation among the files.
 # =============================================================================
+_cb_timed_report() {   # sets CB_OUT to the default report and CB_CPU to the whole processor seconds, user and system, its processes took
+  local TIMEFORMAT='%0U %0S' u s
+  { time CB_OUT="$(cb_run_default)"; } 2> "$SB_TMP/cpu"
+  read -r u s < "$SB_TMP/cpu" || true
+  case "$u:$s" in *[!0-9:]*|:*|*:) _fixture_die "_cb_timed_report: the report's processor time was not read: $(cat "$SB_TMP/cpu")" ;; esac
+  CB_CPU=$((u + s))
+}
 case_check_board_more_tracked_files_stay_within_the_time_budget() {
   cf_reset
   make_sandbox
-  local registers reg_path reg_mark files secs i t t0 t1 try out
+  local registers reg_path reg_mark files secs i t0 t1 try out CB_OUT CB_CPU
   registers="$(cb_default REGISTERS)"
   [ -n "$registers" ] || _fixture_die "${FUNCNAME[0]}: could not derive REGISTERS from the defaults block."
   reg_path="${registers%%|*}"; reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
@@ -7408,7 +7424,7 @@ case_check_board_more_tracked_files_stay_within_the_time_budget() {
   esac
   _cb_one_entry_register "$reg_mark" "$SB_WORK/$reg_path"
   publish_sandbox
-  t="$(date +%s)"; out="$(cb_run_default)"; t0=$(( $(date +%s) - t ))
+  _cb_timed_report; out="$CB_OUT"; t0="$CB_CPU"
   printf '%s\n' "$out" | grep -F '── board-drift:' >/dev/null || _fixture_die "${FUNCNAME[0]}: the base report printed no verdict: $out"
   mkdir -p "$SB_WORK/bulk"
   i=1
@@ -7417,11 +7433,11 @@ case_check_board_more_tracked_files_stay_within_the_time_budget() {
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[Dev] many files" >/dev/null 2>&1
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
   for try in 1 2; do
-    t="$(date +%s)"; out="$(cb_run_default)"; t1=$(( $(date +%s) - t ))
+    _cb_timed_report; out="$CB_OUT"; t1="$CB_CPU"
     [ $((t1 - t0)) -gt "$secs" ] || break
   done
   [ $((t1 - t0)) -le "$secs" ] \
-    || cf "$files more tracked files added $((t1 - t0))s to the default report (${t0}s, then ${t1}s), over the ${secs}s budget"
+    || cf "$files more tracked files added $((t1 - t0))s of processor time to the default report (${t0}s, then ${t1}s), over the ${secs}s budget"
   printf '%s\n' "$out" | grep -F 'bulk/cites a dangling id.md cites D-99' >/dev/null \
     || cf "arm [l] no longer names the dangling citation among the many files: $(printf '%s\n' "$out" | grep -F '[l]' -A5 | cut -c1-300)"
   out="$(cb_run | _cb_l_section)"
@@ -8006,7 +8022,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idb-shapeb" >/dev/null && cf "(b) a branch that is gone was named for deletion: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-other" >/dev/null || cf "(f) the delete does not name the branch the squash subject names (feature/$idf-other): $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-field" >/dev/null && cf "(f) the delete names the card's branch: field, not the branch that was squashed: $sec"
-  printf '%s\n' "$sec" | grep -F "$idf" | grep -F "--landed-at $sha_f" >/dev/null || printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --landed-at $sha_f" >/dev/null || cf "(f) no landed-at route at $sha_f for $idf: $sec"
+  printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --landed-at $sha_f" >/dev/null || cf "(f) no landed-at route at $sha_f for $idf: $sec"
   printf '%s\n' "$sec" | grep -F 'still on origin as last fetched' >/dev/null || cf "(a) the branch line does not say the remote ref is read as last fetched: $sec"
   for id in "$idc" "$idd" "$ide"; do
     printf '%s\n' "$sec" | grep -F "$id" >/dev/null && cf "(d) control $id was named once two other cards landed: $sec"

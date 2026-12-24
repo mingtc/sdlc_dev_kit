@@ -1737,7 +1737,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 # Edit denies of the guard files were written relative to the session's directory; the documentation's Read and Edit patterns are gitignore-style and `**/` matches at any depth, so the denies are written
 # `Edit(**/scripts/...)` and reach a linked worktree's copy (`.worktrees/<branch>/scripts/hooks/...`) too.
 #   (a) the allow list's push rules are the branch pushes and nothing else: the two spellings the skills type (`git push -u origin <kind>/*` and `git push origin <kind>/*`) for each branch kind (e), and no other
-#       allow rule, however it is spelled, covers a push to the trunk;
+#       allow rule covers a push to the trunk, asked plain and behind a git option (`-C`, `-c`);
 #   (b) each guard file's Edit deny is written twice, bare (the spelling released Verify lines name) and in the `**/` form: githooks, hooks, config.sh, lib/hat-file.sh, lib/qa-gate.sh, run-it.sh and its probe list;
 #   (c) the guard file the landing holds, lib/qa-gate.sh, has its `git mv` deny beside its Edit deny;
 #   (d) the profile no longer says a worktree copy matches none of the rules, and says what it rests on;
@@ -1775,7 +1775,9 @@ case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_mat
       'Bash(git push'*)
         n=""; for k in ${kinds:-feature fix refactor}; do case "$rule" in "Bash(git push -u origin $k/*)"|"Bash(git push origin $k/*)") n=1 ;; esac; done
         [ -n "$n" ] || cf "(a) the allow list holds a push that is no branch push: $rule" ;;
-      *) _up_match "$rule" Bash "git push origin some-trunk" && cf "(a) an allow rule covers a push to the trunk: $rule" ;;
+      *) for n in "git push" "git -C . push" "git -c a=b push"; do
+           _up_match "$rule" Bash "$n origin some-trunk" && cf "(a) an allow rule covers a push to the trunk ($n origin some-trunk): $rule"
+         done ;;
     esac
   done <<UP_PUSH_EOF
 $(_up_list "$f" allow)
@@ -1789,7 +1791,7 @@ UP_PUSH_EOF
   grep -F 'register-commit.sh' "$REAL_REPO_ROOT/.claude/roles/pm.md" | grep -F 'Definition of Ready' >/dev/null || cf "(f) pm.md's Definition-of-Ready step does not land the card(s) with register-commit.sh"
   grep -qF "matches none of them" "$f" && cf "(d) the profile still says a linked worktree's copy matches none of the deny rules"
   grep -qF "at any depth" "$f" || cf "(d) the profile does not say what the worktree reach rests on (the documented any-depth match)"
-  finish "the unattended profile allows the branch push in two spellings and no other push, writes each guard file's Edit deny as **/scripts/..., holds a git mv deny for lib/qa-gate.sh, and no longer says a worktree copy matches none of the denies"
+  finish "the unattended profile allows the branch push in two spellings, and no other allow rule covers a push to the trunk, plain or behind -C or -c; it writes each guard file's Edit deny as **/scripts/..., holds a git mv deny for lib/qa-gate.sh, and no longer says a worktree copy matches none of the denies"
 }
 
 # =============================================================================

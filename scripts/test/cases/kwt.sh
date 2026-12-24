@@ -324,7 +324,7 @@ case_a_board_op_ended_before_its_commit_puts_the_board_worktree_back_and_never_s
   cp -R "$REAL_REPO_ROOT/.claude/templates/." "$SB_WORK/.claude/templates/"
   printf 'one\n' > "$SB_WORK/docs/a.md"
   local id="$SB_PREFIX-885" id2="$SB_PREFIX-886" pid="$SB_PREFIX-887" out rc bin="$SB_TMP/nk-before-commit" real kw="$SB_WORK/.kanban-wt" dirt
-  seed_issue todo "$id" halfmove chore "A card whose move is ended before its commit"
+  seed_issue todo "$id" "$GQ_E" chore "A card whose move is ended before its commit"
   seed_issue todo "$id2" afterdirt chore "A card moved over dirt made before the op"
   seed_issue todo "$pid" parent chore "A parent whose slice move is ended before its commit"
   publish_sandbox
@@ -335,10 +335,11 @@ case_a_board_op_ended_before_its_commit_puts_the_board_worktree_back_and_never_s
   NK_FLAG="$SB_TMP/nk-flag-a"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK PATH="$bin:$PATH" NK_REAL_GIT="$real" NK_FLAG="$NK_FLAG" ./scripts/move-issue.sh "$id" in_progress --role Dev --note "ended before its commit" 2>&1 )" || rc=$?
   _nk_put_back a "$out" "$rc"
-  origin_has_path "progress/todo/$id-halfmove.md" || cf "(a) the card left todo/ on the trunk although the move was ended before its commit"
+  printf '%s\n' "$out" | grep -F 'put back as its sync left it' | grep -F "progress/todo/$id-$GQ_E.md" >/dev/null || cf "(a) the note does not name the dropped change's card, whose name git would quote, as it is on disk: $(printf '%s' "$out" | grep -F 'put back' | cut -c1-300)"
+  origin_has_path "progress/todo/$id-$GQ_E.md" || cf "(a) the card left todo/ on the trunk although the move was ended before its commit"
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" in_progress --role Dev --note "the move again" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(a) the next move was refused (rc=$rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
-  origin_has_path "progress/in_progress/$id-halfmove.md" || cf "(a) the next move did not reach in_progress/ on the trunk"
+  origin_has_path "progress/in_progress/$id-$GQ_E.md" || cf "(a) the next move did not reach in_progress/ on the trunk"
 
   # (b) subtask.sh move. Each row starts from a clean board worktree, so a row that fails cannot abort the next one's set-up.
   git -C "$kw" reset -q --hard HEAD >/dev/null 2>&1

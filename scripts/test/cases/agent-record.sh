@@ -113,6 +113,7 @@ case_agent_record_hook_attributes_created_commits() {
 #   (g) one session's main thread commits the code through that `make` and the verdict plainly: the landing refuses qa-verdict-same-agent (with the identity
 #       alone, the session skipped its own code commit, and the git records, the `make`'s and the session's, differed, so it landed).
 # =============================================================================
+_ar_id_file() { printf '%s' "${1// /?}"; }   # <path> — as KIT_AGENT_MACHINE_ID_FILES can hold it: the library splits that list on spaces and expands each name, so a space is written ?
 _ba_setup() {   # BA_DIR: a fake ps over a table of two sessions and a `make`, a ps that answers nothing, and a planted machine id
   BA_DIR="$(mktemp -d)"; _scratch_register "$BA_DIR"
   mkdir -p "$BA_DIR/baps" "$BA_DIR/nops"; printf '#!/bin/sh\nexit 1\n' > "$BA_DIR/nops/ps"; chmod +x "$BA_DIR/nops/ps"
@@ -135,7 +136,7 @@ BAPS
 _ba_env() {   # <claude or make pid of the table | nops> <command…> — runs <command…> with the lineage of that session's processes, and no session variables
   local root="$1" ps="$BA_DIR/baps/ps"; shift
   [ "$root" = nops ] && ps="$BA_DIR/nops/ps"
-  env -u KIT_SESSION_ID -u KIT_AGENT_ID KIT_AGENT_PS="$ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$root" KIT_AGENT_MACHINE_ID_FILES="$BA_DIR/mid" "$@"
+  env -u KIT_SESSION_ID -u KIT_AGENT_ID KIT_AGENT_PS="$ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$root" KIT_AGENT_MACHINE_ID_FILES="$(_ar_id_file "$BA_DIR/mid")" "$@"
 }
 _ba_through_make() {   # <command…> — runs <command…> as a child of session A's long-lived `make` (the AR_DEV_WRAP of row (g))
   BA_ROOT=9900150; export BA_ROOT; "$@"
@@ -217,7 +218,7 @@ case_a_call_of_another_session_does_not_claim_a_commit_the_git_record_says_is_no
 
   # (g) the landing: one session's main thread, its code committed through its make and its verdict plainly
   old_ps="${KIT_AGENT_PS-}"
-  export KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$A" KIT_AGENT_MACHINE_ID_FILES="$BA_DIR/mid"
+  export KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$A" KIT_AGENT_MACHINE_ID_FILES="$(_ar_id_file "$BA_DIR/mid")"
   AR_DEV_WRAP=_ba_through_make _ar_landing "$SB_PREFIX-867" main@sess-A main@sess-A QA
   export KIT_AGENT_PS="$old_ps"; unset BA_TABLE BA_ROOT KIT_AGENT_MACHINE_ID_FILES
   [ "$AR_RC" -eq 1 ] || cf "(g) one session's code (through its make) and verdict: finish-pr exited $AR_RC, want the refusal's 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
@@ -269,7 +270,7 @@ _ar_landing() {
 
 _ar_ev() {   # <id> — in $SB_WORK: the probe log committed on the card's branch and pushed, then back to the trunk
   git checkout -q "feature/$1-agentcheck" && mkdir -p "dev/evidence/$1" && echo "probe output" > "dev/evidence/$1/AC1-probe.log" \
-    && git add "dev/evidence/$1/AC1-probe.log" && MSG_OK=1 git commit -q -m "[QA] $1: probe output" \
+    && echo "a name git would quote" > "dev/evidence/$1/AC1-$GQ_E.log" && git add "dev/evidence/$1" && MSG_OK=1 git commit -q -m "[QA] $1: probe output" \
     && git push -q origin "feature/$1-agentcheck"
   git checkout -q "$SB_TRUNK"
 }
@@ -684,7 +685,7 @@ GLPS
   chmod +x "$1/ps"; echo mid-for-the-self-test > "$1/mid"   # the machine's id, planted: a container may have none, and the key is then rightly unstable
 }
 _gl_key() {   # <start pid> — the lineage key for the chain beginning there, from $GL_TABLE through the fake ps
-  KIT_AGENT_PS="$SB_TMP/glps/ps" KIT_AGENT_MACHINE_ID_FILES="$SB_TMP/glps/mid" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key "$2"' _ "$REAL_SCRIPTS/lib/agent-record.sh" "$1" 2>/dev/null
+  KIT_AGENT_PS="$SB_TMP/glps/ps" KIT_AGENT_MACHINE_ID_FILES="$(_ar_id_file "$SB_TMP/glps/mid")" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key "$2"' _ "$REAL_SCRIPTS/lib/agent-record.sh" "$1" 2>/dev/null
 }
 case_the_lineage_key_names_the_nearest_session_ancestor_and_is_unstable_where_it_cannot_be_trusted() {
   cf_reset
@@ -1005,7 +1006,7 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
 _mk_commit() {   # <pid of _ba_setup's table | nops> <KIT_SESSION_ID | -> <command…> — runs the command in $SB_WORK as that session's, with the variable set or not
   local root="$1" var="$2"; shift 2
   ( cd "$SB_WORK" && unset KIT_SESSION_ID KIT_AGENT_ID
-    export KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$root" KIT_AGENT_MACHINE_ID_FILES="$BA_DIR/mid"
+    export KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$root" KIT_AGENT_MACHINE_ID_FILES="$(_ar_id_file "$BA_DIR/mid")"
     [ "$root" != nops ] || export KIT_AGENT_PS="$BA_DIR/nops/ps"
     [ "$var" = - ] || export KIT_SESSION_ID="$var"
     "$@" ) >/dev/null 2>&1
@@ -1559,9 +1560,9 @@ GLPS
 102|103|Sat Nov 28 15:58:06 2026|16-07:00:00|claude
 103|1|Sun Nov 22 13:53:45 2026|22-09:00:00|Code Helper (Plugin)
 GLT
-  k1="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$d/mid" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
-  k2="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$d/mid" GL_TABLE="$GL_TABLE" TZ=Asia/Tokyo bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
-  k3="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$d/mid" GL_TABLE="$GL_TABLE" LC_ALL=de_DE.UTF-8 bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k1="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$(_ar_id_file "$d/mid")" GL_TABLE="$GL_TABLE" bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k2="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$(_ar_id_file "$d/mid")" GL_TABLE="$GL_TABLE" TZ=Asia/Tokyo bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
+  k3="$(KIT_AGENT_PS="$d/ps" KIT_AGENT_MACHINE_ID_FILES="$(_ar_id_file "$d/mid")" GL_TABLE="$GL_TABLE" LC_ALL=de_DE.UTF-8 bash -c '. "$1"; kit_agent_lineage_key 100' _ "$lib" 2>/dev/null)"
   [ -n "$k1" ] && [ "$k1" != unstable ] || cf "(a) the baseline chain gave [$k1], want a key"
   [ "$k1" = "$k2" ] || cf "(a) the key moved with TZ: [$k1] [$k2]"
   [ "$k1" = "$k3" ] || cf "(a) the key moved with LC_ALL: [$k1] [$k3]"

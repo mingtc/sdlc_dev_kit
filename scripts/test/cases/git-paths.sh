@@ -41,7 +41,7 @@ case_the_pre_commit_hook_reads_a_code_file_with_a_non_ascii_name_as_code() {
 
 # =============================================================================
 # CASE — THE LANDING READS A CHANGED FILE WITH A NON-ASCII NAME.
-#   (a) the branch's one code file is src/é-2.sh: the mutants of src/é.sh run (it printed "no code change"), one of them in a patch file with such a name, and both are killed;
+#   (a) the branch's one code file is src/é-2.sh: the mutants of src/é.sh run (it printed "no code change"), one of them in a patch file with such a name, and both are killed; the static check a move makes reads both;
 #   (b) a mutant that changes tests/é.sh is refused as touching a test path;
 #   (c) a branch that changes tests/é.txt with no '## Ablation' section is refused ablation-missing;
 #   (d) a branch whose docs/é.md cites a register id that is no entry is refused board-citation-unresolved.
@@ -69,12 +69,15 @@ _gq_mutant_branch() {   # <id> — the branch, adding src/é-2.sh alone
 }
 case_the_landing_reads_a_changed_file_with_a_non_ascii_name() {
   cf_reset
-  local id="$SB_PREFIX-794"
+  local id="$SB_PREFIX-794" got
   make_sandbox
   _gq_mutant_world "$id"
   _gq_patch "$id" AC1-01.patch "src/$GQ_E.sh" 's/-le 10/-lt 10/'
   _gq_patch "$id" "AC1-$GQ_E.patch" "src/$GQ_E.sh" 's/-le 10/-le 9/'
-  _mz_commit_trunk "$id"; _gq_mutant_branch "$id"; _mz_land "$id" a
+  _mz_commit_trunk "$id"
+  got="$(_gq_lib kit_mutant_static "$(ls "$SB_WORK/progress/dev_complete/$id-"*.md)" "$id" "$SB_WORK" "$SB_TRUNK")"
+  case "$got" in *"MUTANT_CHECK (static): 2 mutant file(s) read"*) : ;; *) cf "(a) the move's static check does not read both mutant files: $(printf '%s' "$got" | tr '\n' '|' | cut -c1-300)" ;; esac
+  _gq_mutant_branch "$id"; _mz_land "$id" a
   [ "$MZ_RC" -eq 0 ] || cf "(a) finish-pr.sh exited $MZ_RC: $(printf '%s' "$MZ_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)"
   case "$MZ_OUT" in *"MUTANT_CHECK: PASS — 2 killed (AC1 2)"*) : ;; *) cf "(a) no 'MUTANT_CHECK: PASS — 2 killed (AC1 2)' line: $(printf '%s' "$MZ_OUT" | grep -F MUTANT_CHECK | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
@@ -108,12 +111,12 @@ case_the_landing_reads_a_changed_file_with_a_non_ascii_name() {
 # =============================================================================
 # CASE — A CARD OR A BOARD FILE WITH A NON-ASCII NAME IS FOUND WHERE GIT LISTS IT.
 # The kit's own tools mint ASCII names; a file named by hand need not be. Each row is one reader of the trunk's listing:
-#   (a) the mover finds the card on the trunk and moves it; (b) its refusal over an uncommitted card names the file as it is on disk;
-#   (c) the creators' id check sees an id only the trunk holds; (d) new-prd.sh counts such a PRD on the trunk; (e) an evidence-kinds file is read;
+#   (a) the mover finds the card on the trunk and moves it; (b) its refusals over an uncommitted card, the board worktree detached or attached to a branch, name it and an untracked file as they are on disk;
+#   (c) the creators' id check sees an id only the trunk holds; (d) new-prd.sh counts such a PRD on the trunk; (e) an evidence-kinds file is read, and a move-check folder is named;
 #   (f) the verdict section, the leave-todo commit, the register window's card list, the mutant lookups of a card and of a slice's card;
 #   (g) check-board does not call a TEST_GLOBS entry dead that only such a file matches; (h) a hand move into qa_complete/ is refused with a git mv that puts the card back.
 # =============================================================================
-_gq_lib() { ( cd "$SB_WORK" && . scripts/config.sh >/dev/null 2>&1; . scripts/lib/refuse.sh; for _l in config-lib card-field glob-array decision-register qa-gate mutants agent-record; do [ ! -f "scripts/lib/$_l.sh" ] || . "scripts/lib/$_l.sh"; done; "$@" ) 2>&1; }
+_gq_lib() { ( cd "$SB_WORK" && . scripts/config.sh >/dev/null 2>&1; . scripts/lib/refuse.sh; for _l in config-lib card-field glob-array decision-register qa-gate mutants agent-record addon-check; do [ ! -f "scripts/lib/$_l.sh" ] || . "scripts/lib/$_l.sh"; done; "$@" ) 2>&1; }
 case_a_board_file_with_a_non_ascii_name_is_found_in_gits_listing() {
   cf_reset
   local id="$SB_PREFIX-798" two="$SB_PREFIX-799" thr="$SB_PREFIX-801" par="$SB_PREFIX-800" sl out rc got lo tpl
@@ -121,8 +124,8 @@ case_a_board_file_with_a_non_ascii_name_is_found_in_gits_listing() {
   sl="$par-s1"
   _declare_test_globs "tests/*"
   _bpf_seed_requirements
-  mkdir -p "$SB_WORK/tests" "$SB_WORK/process/evidence-kinds.d" "$SB_WORK/progress/subtasks/$par/in_progress"
-  echo x > "$SB_WORK/tests/$GQ_E.txt"; printf 'bench\n' > "$SB_WORK/process/evidence-kinds.d/$GQ_E"
+  mkdir -p "$SB_WORK/tests" "$SB_WORK/process/evidence-kinds.d" "$SB_WORK/scripts/move-check.d/$GQ_E" "$SB_WORK/progress/subtasks/$par/in_progress"
+  echo x > "$SB_WORK/tests/$GQ_E.txt"; echo x > "$SB_WORK/scripts/move-check.d/$GQ_E/README.md"; printf 'bench\n' > "$SB_WORK/process/evidence-kinds.d/$GQ_E"
   printf '# prd\n' > "$SB_WORK/requirements/PRD-007-$GQ_E.md"
   seed_issue todo "$id" "$GQ_E" chore "An accented card" "feature/$id-x"
   seed_issue dev_complete "$two" "$GQ_E" chore "Another" "feature/$two-x"
@@ -133,11 +136,16 @@ case_a_board_file_with_a_non_ascii_name_is_found_in_gits_listing() {
   [ "$rc" -eq 0 ] || cf "(a) move-issue.sh exited $rc on a card with a non-ASCII name: $(printf '%s' "$out" | head -3 | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
   if [ -d "$SB_WORK/.kanban-wt" ]; then
-    echo edit >> "$SB_WORK/.kanban-wt/progress/dev_complete/$two-$GQ_E.md"
+    echo edit >> "$SB_WORK/.kanban-wt/progress/dev_complete/$two-$GQ_E.md"; echo x > "$SB_WORK/.kanban-wt/left-$GQ_E.txt"
     out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$id" blocked --role "$SB_ROLE" --note "stop" 2>&1 )"; rc=$?
     [ "$rc" -ne 0 ] || cf "(b) a board op ran over an uncommitted card"
     case "$out" in *"progress/dev_complete/$two-$GQ_E.md"*) : ;; *) cf "(b) the refusal does not name the uncommitted card as it is on disk: $(printf '%s' "$out" | grep -F "$two" | head -2 | tr '\n' '|' | cut -c1-300)" ;; esac
-    git -C "$SB_WORK/.kanban-wt" checkout -q -- progress
+    case "$out" in *"left-$GQ_E.txt"*) : ;; *) cf "(b) the refusal does not name the untracked file as it is on disk" ;; esac
+    git -C "$SB_WORK/.kanban-wt" switch -q -c side
+    out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$id" blocked --role "$SB_ROLE" --note "stop" 2>&1 )"
+    case "$out" in *"ATTACHED to 'side'"*"progress/dev_complete/$two-$GQ_E.md"*"left-$GQ_E.txt"*) : ;; *) cf "(b) the refusal over an attached board worktree does not name both files as they are on disk: $(printf '%s' "$out" | head -9 | tr '\n' '|' | cut -c1-500)" ;; esac
+    git -C "$SB_WORK/.kanban-wt" switch -q --detach; git -C "$SB_WORK/.kanban-wt" branch -q -D side
+    git -C "$SB_WORK/.kanban-wt" checkout -q -- progress; rm -f "$SB_WORK/.kanban-wt/left-$GQ_E.txt"
   else cf "(b) the move made no kanban worktree to dirty"; fi
 
   mv "$SB_WORK/progress/dev_complete/$two-$GQ_E.md" "$SB_TMP/away.md"
@@ -157,6 +165,8 @@ case_a_board_file_with_a_non_ascii_name_is_found_in_gits_listing() {
 
   got="$(_gq_lib kit_qa_evidence_kinds "$SB_WORK" "$SB_TRUNK")"
   case " $got " in *" bench "*) : ;; *) cf "(e) the kinds of process/evidence-kinds.d/$GQ_E were not read: [$got]" ;; esac
+  got="$(_gq_lib kit_addon_check_keys "$SB_WORK" "$SB_TRUNK" scripts/move-check.d | grep -xF "$GQ_E")"
+  [ "$got" = "$GQ_E" ] || cf "(e) the folder scripts/move-check.d/$GQ_E was not listed under its name"
   got="$(_gq_lib _kit_agent_verdict_section "$SB_WORK" "$SB_TRUNK" "$two" progress)"
   case "$got" in "## QA Verdict"*) : ;; *) cf "(f) the card's ## QA Verdict section was not found at the trunk: [$got]" ;; esac
   got="$(_gq_lib kit_card_leave_todo "$id" "$SB_WORK" "$SB_TRUNK")"; lo="${got%%$'\t'*}"
