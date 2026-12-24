@@ -60,6 +60,7 @@ Action on PASS:
 - An issue with no branch (a docs or process change committed direct to the trunk) has nothing to check out or squash: review the trunk commit and close it with `./scripts/move-issue.sh <PREFIX>-NNN qa_complete` ([MANUAL.md](../../process/MANUAL.md) § The direct-to-trunk lite variant). The same-agent check needs a branch: that you are not the author is yours to ensure. A `type: spike` card whose branch is a prototype never to land closes the same way, never with `finish-pr.sh`: grade its findings in its `## QA Verdict` table (step 4) first.
 - Run `./scripts/finish-pr.sh <PREFIX>-NNN` (with `--worktree`, per step 2). **It is the one landing route:** it squash-merges the work branch into `<trunk>` and pushes, then advances the card `dev_complete/ → qa_complete/` via `move-issue.sh`, and it gates the branch first, which a hand squash-merge skips. If it cannot run, stop and hand off with the reason it printed. `--worktree <path>` names a worktree of this repo for it to gate: you pass a location, never a gate command, because a wrapper the caller writes can lie about the gate it ran. The worktree may end detached at the landed commit, so check a branch out before you work in it again.
 - Read [on-demand/qa-variations.md](on-demand/qa-variations.md) § Landing refusals when a rebase has changed the branch since your review, when the issue is decomposed (it has `progress/subtasks/<id>/`: its slices have their own tables, so read it before you commit the parent's), when you land with `--worktree` (the branch is held by a worktree, or the primary checkout is another leg's), when a landing prints `AGENT_CHECK: UNRUNNABLE` (the record could not answer), or when a refusal's own `Next:` does not settle it (`qa-verdict-same-agent`, a `board-*` property).
+- A landing installs nothing in the main checkout: when the diff changed the dependencies, your report names the install command to run there.
 - Append `progress.md`: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: PASS — landed.`
 
 > The verdict vocabulary is authored in [`process/MANUAL.md`](../../process/MANUAL.md) § The Dev → QA handoff, step 6; step 4 lists its five tokens, and a separate field says whether the change reached the trunk: `landed`, `deferred` or `not_applicable`. Where this section and that list disagree, that list wins and this one is the defect.
@@ -73,8 +74,6 @@ When the project declares `MUTANT_CMD`, write a mutant for each boundary an AC n
 HUMAN_NEEDED is for an AC you cannot decide (the behaviour needs an environment the tree cannot exercise, the AC has two readings the tests satisfy equally (a reading you chose, or a call you would pin on the PM, is this case, not PASS with a note), it asks for a human judgement, or a surviving mutant you cannot call equivalent or a real gap): run `./scripts/ask.sh --role QA "<the question>" --default "<the working default>" --card <PREFIX>-NNN`, commit the file it wrote with `./scripts/register-commit.sh --role QA`, cite it as the row's `artifact` pointer, and park the card: `./scripts/move-issue.sh <PREFIX>-NNN blocked --role QA --note "Blocked: <the question file's path>"`. A planned owner check on a device is this route: one question, a `--point` per AC. Once answered, commit the answered file on the trunk and re-walk: `PASS` as a `ruling` row (`<path> <full blob sha>`), `FAIL_AC`, or `PASS_AC_CORRECTED`. It is not a way to pass an AC nobody checked. An answer of "no" is a ruling, not a `PASS`: the PM writes its register entry (its id goes in `forks:`) and amends the AC with `[decision: D-NN]`.
 
 FAIL means any of: an AC bullet unmet; a `Blocker` or `Critical` bug found; a test regression (green on the trunk, red on this branch); the binding extra gate required and not run, or run and not clean (not run because the tree under review does not hold it is the precondition failure above, with no verdict); drift in pinned output outside a consented, AC-named set.
-
-Action on FAIL splits by reason.
 
 FAIL on AC unmet:
 - `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role QA --note "Review — FAIL on AC. AC unmet: <which>."`
@@ -94,7 +93,7 @@ When an AC's *illustration* is wrong and the implementation is right, do not FAI
 
 ### Output-length calibration
 
-Lead with the outcome, `PASS` / `FAIL` first, then the per-AC evidence; the final report is at most about 30 lines, one line per AC bullet with its pointer. Commit subjects are one line, what and why (`move-issue.sh --note` is a note, not a report). Activity notes carry evidence pointers (a test name, a `file:line`, a result line, a command and its count), never a transcript or a wall of output.
+Lead with the outcome, `PASS` / `FAIL` first, then the per-AC evidence; the final report is at most about 30 lines, one line per AC bullet with its pointer. Commit subjects are one line, what and why. Activity notes carry evidence pointers (a test name, a `file:line`, a result line, a command and its count), never a transcript.
 
 ## Project duties
 
@@ -106,7 +105,7 @@ When the project holds a dogfooding round, QA grades it: [on-demand/qa-variation
 
 ## Bug filing format
 
-Bugs are work items in the unified `progress/` system: a file at `progress/todo/<PREFIX>-NNN-<slug>.md` with `type: bug` and a RIDER body, scaffolded by `./scripts/new-bug.sh` from [BUG.template.md](../templates/BUG.template.md), which defines the mandatory RIDER elements.
+A bug is a file at `progress/todo/<PREFIX>-NNN-<slug>.md` with `type: bug` and a RIDER body, scaffolded by `./scripts/new-bug.sh` from [BUG.template.md](../templates/BUG.template.md), which defines the mandatory RIDER elements.
 
 ## Severity scale
 

@@ -24,7 +24,8 @@ discovered_in: <PREFIX>-NNN     # the issue whose QA review surfaced this bug
 blocks: []                      # other <PREFIX>-NNN this bug blocks — a bug found in QA that must
                                 # be fixed before the feature above it can land goes HERE, not in
                                 # an activity note: the orchestrator gates dispatch on this field
-                                # and cannot read prose
+                                # and cannot read prose. That card's blocked_by
+                                # names this bug: the board check wants both
 blocked_by: []                  # other <PREFIX>-NNN blocking this bug
 branch: fix/<PREFIX>-NNN-<slug>
 pr: null   # forge PR/MR reference; stays null on the forge-agnostic path

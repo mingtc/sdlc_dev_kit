@@ -1316,7 +1316,7 @@ $KIT_GATE_PREP_TAIL"
     pass) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
     unavailable) kit_refuse 1 qa-complete-gate-tree-unavailable \
         "Error: ${id} cannot move to qa_complete/: could not make a fresh worktree at ${tip:0:9}, the trunk tip, to run the gate in." \
-        "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
+        "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), then re-run the move. NOTHING WAS CHANGED." ;;
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
         "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
         "       The command, as scripts/config.sh on the trunk declares it: ${KIT_GATE_PREP_CMD}" \
