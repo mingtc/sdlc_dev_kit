@@ -340,8 +340,8 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
 ## The Dev → QA handoff (the boundary)
 
 The one hard boundary in the process. Dev hands a `dev_complete/` issue to QA; QA lands it or
-bounces it, and never rewrites a branch it reviewed: the verdict is of those commits, and a rebase
-is the Dev's act.
+bounces it, and never rewrites a branch it reviewed: the verdict is of the code it read, and a rebase
+is the Dev's act. `finish-pr.sh` refuses code that changed after the verdict until QA has read it and says so on the card.
 
 1. **Dev reaches `dev_complete`.** Work branch pushed; the project's gates green; self-review
    done (`requesting-code-review` / `verification-before-completion`). Dev moves the issue
@@ -465,9 +465,9 @@ is the Dev's act.
      broken, and the red line it produced — `.claude/roles/dev.md`, `doctrine/instruments.md` §
      A.2); fill it before this step, not after the refusal. Its other refusals (a board-property
      finding the branch introduces, a `## QA Verdict` committed by the same agent and session as the
-     code) are listed in [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3, and
-     `.claude/roles/qa.md` § Definition of Pass vs Fail says what to do on each. Append to `progress.md`,
-     under this session's heading: `YYYY-MM-DD [QA] review of <ID>: PASS — landed.`
+     code, code changed after the verdict) are listed in
+     [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3, and `.claude/roles/qa.md` § Definition of
+     Pass vs Fail says what to do on each. Append to `progress.md`, under this session's heading: `YYYY-MM-DD [QA] review of <ID>: PASS — landed.`
    - **FAIL on AC** — one or more AC bullets unmet. Move the issue back to `in_progress` with a
      note listing the unmet AC; Dev resumes on the same branch.
    - **FAIL on regression** — a previously-green **test** broke, at any severity (a red suite), or

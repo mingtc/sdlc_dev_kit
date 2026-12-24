@@ -63,7 +63,7 @@ _gq_mutant_world() {   # <id> — the trunk's code is src/é.sh and its test tes
 _gq_mutant_branch() {   # <id> — the branch, adding src/é-2.sh alone
   git -C "$SB_WORK" checkout -q -b "feature/$1-work" "$SB_TRUNK"
   echo 'other() { echo other; }' > "$SB_WORK/src/$GQ_E-2.sh"; git -C "$SB_WORK" add src
-  sbcommit -m "[Dev] $1: change the code" --quiet >/dev/null 2>&1
+  before_the_verdict sbcommit -m "[Dev] $1: change the code" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push -u origin "feature/$1-work" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" checkout -q "$SB_TRUNK"
 }

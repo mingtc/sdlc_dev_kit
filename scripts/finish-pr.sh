@@ -83,9 +83,9 @@
 #   LANDED COMMIT, where the post-merge check reads the trunk; if it has uncommitted tracked
 #   changes it is not moved, and a fresh worktree is read instead (prepared by POST_MERGE_PREP when config.sh declares one).
 # --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
-# --unchecked "<reason>": land although the same-agent check could not run (AGENT_CHECK: UNRUNNABLE refuses otherwise, agent-check-unrunnable). It needs a reason (exit 2 without one), writes
-#   `AGENT_CHECK: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to UNRUNNABLE only and never waives a
-#   same-agent refusal (qa-verdict-same-agent), and is a flag, never an environment variable.
+# --unchecked "<reason>": land although the same-agent check (AGENT_CHECK), or the check that the verdict saw this code (VERDICT_CODE_CHECK), could not run: each prints UNRUNNABLE and refuses otherwise. It needs
+#   a reason (exit 2 without one), writes `<check>: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to
+#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
 #   the worktree is shared between lanes (single operator only).
@@ -321,7 +321,7 @@ esac
 if [ "$UNCHECKED_SET" = true ] && [ -z "$(printf '%s' "$UNCHECKED_REASON" | tr -d '[:space:]')" ]; then
   kit_refuse 2 unchecked-reason-missing \
     "Error: --unchecked needs a reason: it is written into the squash body and the card's Activity line, and an empty one records nothing. Nothing was changed." \
-    "Next: re-run with --unchecked \"<why the same-agent check could not run for this card>\"."
+    "Next: re-run with --unchecked \"<why the check could not run for this card>\"."
 fi
 # THE REASON IS ONE LINE, as a note is: it becomes part of one Activity entry, which the mover refuses to hold a newline, and the refusal there would come after the squash and the push.
 case "$UNCHECKED_REASON" in
@@ -659,7 +659,7 @@ _stk_refuse_if_squashed() {
           "       ${BRANCH} still carries that base's own, un-squashed commits up to ${cand:0:9};" \
           "       landing '${BRANCH}' as-is would re-apply them and conflict." \
           ${note:+"$note"} \
-          "Next: hand the branch to its Dev to rebase past the squash, then re-run:" \
+          "Next: hand the branch to its Dev to rebase past the squash; QA then reads the branch's new diff and commits its verdict again, before the landing is re-run:" \
           "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} ${cand} '${BRANCH}'" \
           "       NOTHING WAS CHANGED."
       fi
@@ -692,7 +692,7 @@ if [ -n "$_stk_ahead" ]; then
       "Error: '${BRANCH}' is stacked on '${_stk_old_base}', which has not landed on ${DEFAULT_BRANCH}." \
       "       ${BRANCH} carries ${_stk_old_base}'s commits; landing it now would try to land ${_stk_old_base}'s" \
       "       work too, unreviewed under this issue." \
-      "Next: land or drop '${_stk_old_base}', hand the branch to its Dev to rebase, then re-run:" \
+      "Next: land or drop '${_stk_old_base}', hand the branch to its Dev to rebase; QA then reads the branch's new diff and commits its verdict again, before the landing is re-run:" \
       "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} '${_stk_old_base}' '${BRANCH}'" \
       "       NOTHING WAS CHANGED."
   fi
@@ -761,6 +761,13 @@ _unchecked_subject=""; _unchecked_clause=""
 if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject=$'\n\n'"AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}"
   _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}."
+fi
+
+#    The code that lands is the code the verdict saw (contracts/landing-gate.md § 3). After the same-agent check, whose refusal asks for a new verdict too: one re-read answers both.
+kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$UNCHECKED_REASON"
+if [ "${KIT_VERDICT_CODE_UNCHECKED_USED:-}" = 1 ]; then
+  _unchecked_subject="${_unchecked_subject:-$'\n'}"$'\n'"VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
+  _unchecked_clause="${_unchecked_clause} VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
 fi
 
 #    An add-on's move checks (scripts/move-check.d/qa_complete/, lib/addon-check.sh) for the move this
