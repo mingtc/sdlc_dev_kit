@@ -119,7 +119,7 @@ blank in this table is filled, delete this paragraph.
 | The non-blocking ask — a question that returns | `./scripts/ask.sh` | [`process/contracts/ask.md`](process/contracts/ask.md) |
 | The model-provisioning seam — one pair per work class, everywhere it is written | `./scripts/set-models.sh` | [`process/contracts/model-provisioning-seam.md`](process/contracts/model-provisioning-seam.md) |
 | The unattended Stop hook (optional — launched only with the unattended profile) | `<e.g. the Stop hook in .claude/settings.unattended.json.example>` | [`process/contracts/stop-ask.md`](process/contracts/stop-ask.md) |
-| The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the hooks ./scripts/agent-setup.sh wires; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
+| The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the hooks agent-setup.sh wires; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
 | The module lifecycle — enable and disable an optional module without a hand edit | `./scripts/module.sh` | [`process/contracts/module-lifecycle.md`](process/contracts/module-lifecycle.md) |
 | Packs — shipped files that leave the default unpack, put on disk and taken off again without a hand edit | `./scripts/pack.sh` | [`process/contracts/pack.md`](process/contracts/pack.md) |
 
