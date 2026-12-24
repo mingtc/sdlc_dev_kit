@@ -2918,7 +2918,7 @@ kit_card_placeholder_check() {
 
 # ── kit_verdict_code_check <repo> <trunk-rev> <card-id> <card-path> <branch> <tip> <remote> <role> [<unchecked reason>] ──
 #     THE CODE THAT LANDS IS THE CODE THE VERDICT SAW (process/contracts/landing-gate.md § 3 states the rule and its limits). One comparison: the code change the branch makes at its
-#     tip against the one it made when the card's newest verdict was committed, by content. One refusal, qa-verdict-code-changed, with one Next. Where git does not know what the
+#     tip against the one it made when the card's newest verdict was committed, by content. One refusal, qa-verdict-code-changed. Where git does not know what the
 #     branch held then, it prints UNRUNNABLE and refuses the same way, unless <unchecked reason> is given: KIT_VERDICT_CODE_UNCHECKED_USED is then 1.
 #     Needs lib/agent-record.sh sourced beside this file (its reader of the card's verdict section finds the verdict commit here as it does there) and lib/push-retry.sh (the set-aside command).
 kit_verdict_code_check() {
@@ -2978,7 +2978,7 @@ kit_verdict_code_check() {
          On ${trunk#"$remote"/}, freshly pulled, bring the ## QA Verdict rows of $card up to date and add, below the table and a blank line:
          Re-read at ${tip:0:9}: <what changed, and what you checked again>
          ./scripts/register-commit.sh --role $role --message \"$id: verdict re-read at ${tip:0:9}\" $card"
-  # A local branch older than the last fetch: a verdict stated again would be held against the fetched one each time.
+  # The local branch is older than the last fetch: a verdict stated again would be held against the fetched one each time.
   if [ -n "$last" ] && [ "$last" != "$tip" ] && ! git -C "$repo" merge-base --is-ancestor "$last" "$tip" 2>/dev/null; then
     name="$branch-local-${tip:0:9}"; cmd="$(git__set_aside_cmd "$repo" "$remote" "$branch" "$name")"; kept=" (its own commits stay on '$name')"
     ! git -C "$repo" merge-base --is-ancestor "$tip" "$last" 2>/dev/null || { cmd="${cmd/git *$name $branch && /}"; kept=""; }
