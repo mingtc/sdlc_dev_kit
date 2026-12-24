@@ -13,7 +13,7 @@
 #          the configuration seam
 #        - seed .env from .env.example on first run (never overwrites; .env is gitignored)
 #
-#   2. THE RUNTIME HALF (a fill-in — see the fenced block marked FILL ME)
+#   2. THE RUNTIME HALF (yours to write; section 2 below says what goes in it)
 #        - install your language's toolchain / dependencies
 #        - run your test gate once as a sanity check
 #
@@ -185,12 +185,13 @@ if [ "$KIT_ONLY" = true ]; then
 fi
 
 # =============================================================================
-# 2. THE RUNTIME HALF — <fill: your language runtime bootstrap + your test gate>
+# 2. THE RUNTIME HALF — your language runtime's bootstrap and your test gate
 # =============================================================================
 #
 # ┌──────────────────────────────────────────────────────────────────────────┐
 # │ FILL ME. Everything between the two FILL markers is a placeholder. Until │
 # │ it is written, `./setup.sh` prepares the process but not the project.    │
+# │ Then delete this box and the example shapes.                             │
 # │                                                                          │
 # │ WHAT MUST GO HERE, and nothing else:                                     │
 # │   1. Install the toolchain's dependencies into a project-local, throwaway │
