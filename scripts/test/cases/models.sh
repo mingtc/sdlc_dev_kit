@@ -797,7 +797,9 @@ case_set_models_unknown_class_refuses() {
 #   (e) a Model cell holding `a \| b` and a second token after its first: only the first token of each cell is replaced.
 #   (f) other tables around the ladder with bold class rows, one before it and one after, with and without backticks, and a class of the project's
 #       own that begins with a kit label, standing first: --class and --all write the ladder's own row and leave every other line, and the
-#       drift report reads that same row; a class whose ladder row is gone is refused though another table has a row for it, and `Dev (remark)` is still Dev's.
+#       drift report reads that same row; a class whose ladder row is gone is refused though another table has a row for it, --all names it once and leaves
+#       its pin, and `Dev (remark)` is still Dev's;
+#   (g) a log below the ladder headed Model and Effort too, its XS row the bare label where the ladder's has a remark, with and without backticks: the ladder's row is written, the log is not.
 # RED FIRST: (a) exits nonzero at the missing pin after rewriting the ladder rows; (b) leaves the
 # ladder rows rewritten.
 # =============================================================================
@@ -895,8 +897,25 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   awk '/^\| \*\*Spike/ && !/2026/ { next } { sub(/^\| \*\*Dev\*\* \| `m-g`/, "| **Dev (default)** | `m-g`"); print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"; cp "$lad" "$SB_TMP/lad.f2"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class spike --model m-h --effort low 2>&1 )"; rc=$?
   [ "$rc" -eq 1 ] && grep -F 'is not a class this project' <<< "$out" >/dev/null && cmp -s "$lad" "$SB_TMP/lad.f2" || cf "(f) a class only another table names: exit $rc, or a file changed: $(printf '%s' "$out" | head -1 | cut -c1-200)"
+  cp "$ad/spike-worker.md" "$SB_TMP/spike.f"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-i --effort low 2>&1 >/dev/null )"; rc=$?
+  [ "$rc" -eq 0 ] && [ "$(grep -c 'passed over' <<< "$out")" -eq 1 ] && grep -F 'spike passed over: no ladder row opens **Spike / probe**' <<< "$out" >/dev/null && cmp -s "$SB_TMP/spike.f" "$ad/spike-worker.md" \
+    || cf "(f) --all with no Spike row exited $rc, does not name that class alone on stderr, or changed its pin: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   ( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model m-h --effort low ) >/dev/null 2>&1
   grep -qxF '| **Dev (default)** | `m-h` | `low` default |' "$lad" || cf "(f) a Dev row with a remark in its bold label is not written: $(grep -F '| **Dev' "$lad" | tr '\n' ';')"
+
+  # (g) a log below, under the ladder's own headings.
+  local log
+  grep -F '| **XS / mechanical (' "$SB_TMP/lad.f" >/dev/null || _fixture_die "the ladder's XS row carries no remark in its bold label"
+  for log in '| **Dev** | m-old | high | 2026-11-01 |@| **XS / mechanical** | m-old | low | 2026-11-02 |' '| **Dev** | `m-old` | `high` | 2026-11-01 |@| **XS / mechanical** | `m-old` | `low` | 2026-11-02 |'; do
+    log="$(tr '@' '\n' <<< "$log")"
+    for target in "--class xs-mechanical" --all; do
+      { cat "$SB_TMP/lad.f"; printf '\n## Log\n\n| Class | Model | Effort | When |\n| --- | --- | --- | --- |\n%s\n' "$log"; } > "$lad"
+      out="$( cd "$SB_WORK" && ./scripts/set-models.sh $target --model m-j --effort medium 2>&1 )"; rc=$?
+      [ "$rc" -eq 0 ] && grep -F '| **XS / mechanical (' "$lad" | grep -F '| `m-j` | `medium`' >/dev/null && [ "$(tail -n 2 "$lad")" = "$log" ] \
+        || cf "(g) $target over a log headed Model and Effort exited $rc, or wrote the log or not the ladder: $(printf '%s' "$out" | head -1 | cut -c1-200) $(grep -F '**XS' "$lad" | tr '\n' ';')"
+    done
+  done
 
   finish "set-models.sh --all with the Refactorer removed exits 0, says it skipped the Refactorer, removes its blank ladder row and leaves the ladder and every remaining pin agreeing; a pin it cannot rewrite, or a Model or Effort cell with no name in backticks, refuses before any file changes, and each value goes into its own cell of the class's row in the ladder's own table"
   teardown

@@ -55,10 +55,11 @@ kit_model_claude_dir() {
 # kit_model_ladder_line <ladder file> <ladder label> — the line number of the label's ladder row; nothing when there is none. The one rule
 # for which row is a class's: the reader below and every check and write of set-models.sh take their row from it.
 # The row opens with the label in bold (however its `| **` is spaced). A remark may follow inside the bold span ("XS / mechanical (any
-# role)"), and an `s` may close the label, but any other letter, digit or `_` straight after it makes another word: `DevOps` is not `Dev`. The label alone in bold wins
-# over one with a remark; otherwise the first row does.
+# role)"), and an `s` may close the label, but any other letter, digit or `_` straight after it makes another word: `DevOps` is not `Dev`. In the first table that
+# holds the class, the label alone in bold wins over one with a remark; otherwise the first row does.
 # The row stands in the ladder's table: one whose header names Model second and Effort third or, where no header does, the first
 # table with a bold row. Rows with no header above them count too. Any other table of the file is the project's own.
+# LIMIT: a table with those two headings that stands ABOVE the ladder wins over it, so the ladder is kept the first of them.
 kit_model_ladder_line() {
   LC_ALL=C awk -v want="| **$2" "$BP_AWK_CELLS"'
     !/^\|/ { r = 0; next }
@@ -77,8 +78,9 @@ kit_model_ladder_line() {
     END {
       for (i = 1; i <= n; i++) {
         if (kind[tab[i]] == "other" && (named || tab[i] != first)) continue
+        if (got && tab[i] != held) break
         if (alone[i]) { print row[i]; exit }
-        if (!got) got = row[i]
+        if (!got) { got = row[i]; held = tab[i] }
       }
       if (got) print got
     }' "$1"

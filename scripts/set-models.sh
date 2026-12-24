@@ -19,7 +19,7 @@
 # --all            every class the ladder declares, to the SAME (model, effort) pair: the whole-fleet
 #                  re-provisioning. A class whose optional pin file the project
 #                  removed (the Refactorer's) is skipped: its ladder row is removed while it
-#                  is still blank and left once filled, and a line says which. A definition the ladder carries no row for (a
+#                  is still blank and left once filled, and a line says which. A class with no ladder row keeps its pin, and a line on stderr says so. A definition the ladder carries no row for (a
 #                  parked role's, or one you added) is off this script's ladder entirely and is never
 #                  touched by --all or --class; re-provision it by editing its pin by hand.
 #                  A row that says DECLARED NONE is left as it is, with its pin, by --all and --class; a line says so.
@@ -381,5 +381,12 @@ else
     [ -z "$pin" ] || kit_set_pin "$pin"
   done
   kit_say_skipped
+  # A class with no row and a pin still there: parked on purpose, or a row relabelled so that it no longer reads as the class's.
+  for _c in $ALL_CLASSES; do
+    pin="$(kit_model_class_pin "$_c")"
+    case " $_in_ladder " in *" $_c "*) continue ;; esac
+    [ -n "$pin" ] && [ -e "$AGENTS_DIR/$pin" ] || continue
+    echo "set-models: ${_c} passed over: no ladder row opens **$(kit_model_class_label "$_c")**; its pin ${pin} is left as it is." >&2
+  done
   echo "set-models: ladder classes set (${PLANNED# }) -> model=${MODEL} effort=${EFFORT}"
 fi
