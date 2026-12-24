@@ -2200,6 +2200,18 @@ case_the_freeze_and_the_count_read_a_card_as_it_stands() {
   _ac_want l "$out" 0
   out="$(_ac_run "$one"$'\n'"$two" "$one"$'\n- [ ] AC2 —' - yes)"
   _ac_want m "$out" 1 "AC2 —" "cannot grade one for one"
+  # A fence is known by its marker's length and its own line: one opened on a list marker's line, or a longer one round another.
+  local tail=$'\n\n## Test plan\n\nx' row
+  for row in "1. ${f}sh"$'\n   make build\n   '"$f"$'\n2. Read it' "  - ${f}sh"$'\n    make build\n    '"$f" "$f"$'\n'"${f}js"$'\n'"$f" "$f"$'\n~~~\n'"$f" "${f}x${f} is a span"; do
+    out="$(_ac_run "$one"$'\n\n'"$row$tail" "$one"$'\n\n'"$row$tail" - yes)"
+    _ac_want "n: $(printf '%s' "$row" | tr '\n' '~')" "$out" 0
+  done
+  for row in "$f\`markdown"$'\n'"$f"$'\n## install\n'"$f"$'\n'"$f\`" $'~~~\n'"$f"$'\n## install\n~~~' "- $f"$'\n  a\n## install\n  '"$f"; do
+    out="$(_ac_run "$one" "$one"$'\n\n'"$row"$'\n'"$login" - yes)"
+    _ac_want "o: $(printf '%s' "$row" | tr '\n' '~')" "$out" 1 "with a '## ' heading inside it"
+  done
+  out="$(_ac_run "$one" "$one"$'\n- [ ] ~~AC2 — two.~~ <!-- why -->' - yes)"
+  _ac_want p "$out" 0
   finish "a criterion in a code fence or an HTML comment is counted and frozen like any other; one behind a comment on its own line, and a '## ' line inside a fence or a comment of the criteria section, are refused by name, and closed fences and comments stop nothing"
   teardown
 }

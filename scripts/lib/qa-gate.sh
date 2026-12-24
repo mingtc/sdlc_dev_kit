@@ -302,7 +302,7 @@ _qav_ac_stray_bullets() {
   local cand dup
   cand="$( { printf '%s\n' "$1" | _qav_ac_section_lines; printf '%s\n' "$1" | tr -d '\r' | grep -E -- "-->[[:space:]]*${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" || true; } | awk '!seen[$0]++' \
     | { grep -E '^(.*-->)?[[:space:]]*(>[[:space:]]*)*([-*+]|[0-9]+[.)])[[:space:]]+\[[ xX]\]' || true; } \
-    | { grep -vE '\[[ xX]\][[:space:]]+~~([^~]|~[^~])*~~[[:space:]]*(\[decision:[^]]*\][[:space:]]*)?$' || true; })"
+    | { grep -vE '\[[ xX]\][[:space:]]+~~([^~]|~[^~])*~~[[:space:]]*(\[decision:[^]]*\][[:space:]]*)?(<!--.*-->[[:space:]]*)?$' || true; })"
   dup="$(_qav_ac_idlines "$1" | sed -E "s/^${KIT_AC_LEAD}//; s/${KIT_AC_SEP}.*\$//" | sort | uniq -d)"
   {
     printf '%s\n' "$cand" | { grep -vE "^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" || true; }
@@ -1797,8 +1797,10 @@ _qav_refuse_hidden_heading() {
     { sub(/\r$/, "") }
     /^##[ \t]/ && (fence || com) { print (fence ? open : com), NR; exit }
     /^##[ \t]/ { sect = (tolower($0) ~ /^##[ \t]+(acceptance criteria|behaviors preserved)([ \t]*$| [(])/) }
-    sect && match($0, /^[ \t>]*(```+[^`]*$|~~~)/) { c = $0; sub(/^[ \t>]*/, "", c); c = substr(c, 1, 3)
-      if (!fence) { fence = c; open = NR } else if (c == fence) fence = "" }
+    sect { c = $0; if (fence) sub(/^[ \t>]*/, "", c); else sub(/^[ \t>]*(([-*+]|[0-9]+[.)])[ \t>]+)*/, "", c) }
+    sect && match(c, /^(```+|~~~+)/) { r = substr(c, RLENGTH + 1); c = substr(c, 1, 1)
+      if (!fence) { if (c == "~" || r !~ /`/) { fence = c; len = RLENGTH; open = NR } }
+      else if (c == fence && RLENGTH >= len && r ~ /^[ \t]*$/) fence = "" }
     sect { c = $0; if (sub(/.*<!--/, "", c)) com = NR; if (c ~ /-->/) com = 0 }' "$1")"
   [ -n "$at" ] || return 0
   kit_refuse 1 forks-ac-heading-hidden \
