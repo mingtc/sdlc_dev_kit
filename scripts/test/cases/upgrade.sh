@@ -597,7 +597,7 @@ case_kit_upgrade_blocks_the_stub_over_a_graduated_agents_md() {
 # CASE — THE TEMPLATE BEHIND A PROJECT'S OWN AGENTS.md OR README.md CHANGED: THE CHECKLIST PRINTS THE COMMAND THAT SHOWS IT.
 #
 # The upgrade replaces the template and keeps the project's file, so nothing else says what changed. Each printed command is RUN, on
-# the staged tree and again once the upgrade is committed, and must print the old line and the new one.
+# the staged tree and again once the upgrade is committed, at the root and from a subfolder, and must print the old line and the new one.
 #   (a) the stub changed too: the words stand on the "kept, not replaced: AGENTS.md" item, once;
 #   (b) README.md, whose stub the new kit does not carry: an item of its own;
 #   (c) a template this project edited is a merge item, so the command compares with the staged copy;
@@ -634,6 +634,13 @@ case_kit_upgrade_prints_the_command_that_shows_what_a_template_behind_a_projects
       [ "$when" = staged ] || { git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the upgrade" >/dev/null 2>&1; }
       out="$( cd "$KU_T" && bash -c "$cmd" 2>&1 )"
       case "$out" in *"-$3"*"+$4"*) ;; *) cf "$1 $when: \`$cmd\` does not show '$3' becoming '$4': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+      # From a subfolder: the git form shows the same; the form that reads the staged copy cannot, so its item says where to run it.
+      case "$cmd" in
+        *'| diff '*) grep "^- \[ \] .*$2" "$cl" | grep -F 'at the project root, until --finish removes the staged copy' >/dev/null \
+             || cf "$1 the item does not say where, and until when, \`$cmd\` works" ;;
+        *) out="$( cd "$KU_T/process" && bash -c "$cmd" 2>&1 )"
+           case "$out" in *"-$3"*"+$4"*) ;; *) cf "$1 $when, from a subfolder: \`$cmd\` does not show '$3' becoming '$4': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac ;;
+      esac
     done
   }
   _kt_pair old-home new-home one two

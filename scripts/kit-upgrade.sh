@@ -1631,11 +1631,12 @@ while IFS='|' read -r tpl own; do
   tpl_old="$(git -C "$TGT" show "$TPL_HEAD:$tpl" 2>/dev/null)" && [ -n "$tpl_old" ] || continue   # new in this version: nothing to compare
   [ "$tpl_old" != "$(cat "$SRC/$tpl")" ] || continue
   # The commit is the project's own before the upgrade, so the command prints the same before the upgrade is committed and after.
-  tpl_cmd="git diff $TPL_HEAD -- $tpl"
+  # `:/` names the path from the root: without it the command prints nothing, and succeeds, in a subfolder.
+  tpl_cmd="git diff $TPL_HEAD -- :/$tpl"; tpl_where=""
   for p in ${MERGE[@]+"${MERGE[@]}"}; do
-    [ "$p" != "$tpl" ] || tpl_cmd="git show $TPL_HEAD:$tpl | diff -u - $(staged_rel "$tpl")"
+    [ "$p" != "$tpl" ] || { tpl_cmd="git show $TPL_HEAD:$tpl | diff -u - $(staged_rel "$tpl")"; tpl_where=", run at the project root, until --finish removes the staged copy,"; }
   done
-  TPL_CHANGED+=("$own|the template for it, $tpl, changed in this version: \`$tpl_cmd\` prints how; carry over what applies")
+  TPL_CHANGED+=("$own|the template for it, $tpl, changed in this version: \`$tpl_cmd\`$tpl_where prints how; carry over what applies")
 done <<TPL_EOF
 $TPL_FILES
 TPL_EOF
