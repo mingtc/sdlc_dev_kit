@@ -2876,14 +2876,15 @@ case_kit_init_roles_help_names_the_layer_files_as_the_other_route() {
 # =============================================================================
 # CASE — the Next: lines and help texts name commands that run as printed, and what they check.
 #   (a) verify.sh's empty-table refusal prints a kit-init.sh line with --prefix and --trunk, which
-#       kit-init.sh requires; finish-pr.sh prints the same line where no gate runner exists;
+#       kit-init.sh requires; no script prints it without them; finish-pr.sh names process/contracts/verify-gate.md § 7
+#       where no gate runner exists, and that section carries the line;
 #   (b) finish-pr.sh's help explains --dry-run, including that it runs before the pre-merge gate;
 #   (c) the manual names the first card's --id route beside next-id.sh;
 #   (d) qa-gate's no-merge note does not point at a squash that subtask.sh does not make.
 # =============================================================================
 case_next_steps_and_help_name_what_runs() {
   cf_reset
-  local L="verify.sh's and finish-pr.sh's kit-init.sh lines carry --prefix and --trunk, finish-pr.sh's help explains --dry-run, the manual names the first card's --id route, and the board-property note names no squash"
+  local L="the kit-init.sh lines of verify.sh, qa-gate.sh and verify-gate.md § 7 carry --prefix and --trunk, finish-pr.sh names that section for a missing runner, its help explains --dry-run, the manual names the first card's --id route, and the board-property note names no squash"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
@@ -2900,12 +2901,15 @@ case_next_steps_and_help_name_what_runs() {
       case "$line" in *--prefix*--trunk*--gate-command*) : ;; *) cf "(a) verify.sh's kit-init.sh line is not runnable as printed (kit-init.sh requires --prefix and --trunk): $line" ;; esac ;;
     *) cf "(fixture) verify.sh with its gate records stripped did not refuse on an empty table: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;;
   esac
-  for f in verify.sh finish-pr.sh; do
+  for f in verify.sh finish-pr.sh lib/qa-gate.sh; do
     grep -F 'kit-init.sh --gate-command' "$SB_WORK/scripts/$f" >/dev/null && cf "(a) scripts/$f still prints 'kit-init.sh --gate-command' with no --prefix or --trunk"
   done
   [ ! -f "$REAL_REPO_ROOT/setup.sh" ] || ! grep -F 'kit-init.sh --gate-command' "$REAL_REPO_ROOT/setup.sh" >/dev/null \
     || cf "(a) setup.sh still prints 'kit-init.sh --gate-command' with no --prefix or --trunk"
-  grep -F 'kit-init.sh --prefix <P> --trunk <B> --gate-command' "$SB_WORK/scripts/finish-pr.sh" >/dev/null || cf "(a) finish-pr.sh's no-gate Next: does not carry the runnable kit-init.sh line"
+  grep -E '^ *"Next: .*process/contracts/verify-gate\.md § 7' "$SB_WORK/scripts/finish-pr.sh" >/dev/null || cf "(a) no Next: of finish-pr.sh names process/contracts/verify-gate.md § 7 for a missing runner"
+  # the section wraps, so it is read as one line
+  line="$(awk '/^## /{ s = ($0 ~ /^## 7\. /) } s' "$REAL_REPO_ROOT/process/contracts/verify-gate.md" | tr -s '\n ' ' ' | grep -o 'kit-init\.sh [^`]*' || true)"
+  case "$line" in *--prefix*--trunk*--gate-command*) : ;; *) cf "(a) verify-gate.md § 7's kit-init.sh line is not runnable as printed (kit-init.sh requires --prefix and --trunk): ${line:-none}" ;; esac
 
   # (b) finish-pr.sh --help explains --dry-run.
   out="$( cd "$SB_WORK" && ./scripts/finish-pr.sh --help 2>&1 )" || true

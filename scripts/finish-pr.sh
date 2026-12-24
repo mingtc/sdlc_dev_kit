@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
 # KIT-CLASS: KIT — forge-agnostic squash-merge landing; pure git. See process/EXTRACTION.md.
-# QA's PASS ritual in one command — FORGE-AGNOSTIC, pure git (no forge CLI, no forge API).
+# QA's PASS ritual in one command: squash-merges the card's branch into the TRUNK, pushes the trunk, deletes
+# the branch (local unless a worktree holds it, and remote) and moves the card dev_complete/ → qa_complete/.
+# Pure git, no forge CLI or API. The rules, the refusals and why: process/contracts/landing-gate.md.
 #
-# Squash-merges the issue's feature branch into the TRUNK locally, pushes the trunk, deletes the
-# branch (local unless a worktree holds it, and remote), and advances the issue file from progress/dev_complete/ →
-# progress/qa_complete/. QA's verdict and per-AC evidence live in the issue file's `## QA Verdict` table, not in a
-# PR/MR, so this works against any remote, including a bare repo with no forge
-# (see process/GIT-HOSTING.md).
-#
-# The default Activity note is composed AFTER the branch delete, from what it did, and the remote
-# delete is confirmed by re-reading the remote. A branch that survives is reported loudly and
-# NON-fatally: the merge has already landed.
+# Usage:
+#   ./scripts/finish-pr.sh <ID> [--branch <name>] [--worktree <path>] [--note "..."] [--role <R>] [--unchecked "<reason>"] [--dry-run] [--discard-dirty]
 #
 # ── EXIT CODES: "IS IT SAFE TO RUN ME AGAIN?", NOT "DID IT LAND?" ──────────────
-#   0  Everything the landing gate calls green: re-check passed, one squash commit,
-#      published, board advanced, and the branch retired or its survivor named as residue.
-#      See process/contracts/landing-gate.md § 4.
+#   0  Landed: gate passed, one squash commit published, card moved, branch deleted or its survivor named.
 #   1  Refused or failed WITH NOTHING LANDED (a missing <ID> or a surplus argument
 #      included; read-verdict.sh exits 2 for those). Safe to fix the cause and re-run.
 #   2  Usage error: an unknown option, a missing option value, or a required option left out.
@@ -23,92 +16,46 @@
 #      it refuses, a bad option exits 1 with its `lander-not-trunk-copy` refusal.)
 #   3  LANDED BUT NOT FINISHED. The squash IS on the trunk; a follow-up step did
 #      not complete. **Do NOT re-run this script** — run the recovery it printed.
+#   A red gate AFTER the merge does not change the exit. It is printed as
+#   `POST_MERGE_GATE: PASS|FAIL|UNRUNNABLE|STUB` (UNRUNNABLE: nothing could be measured).
 #
-#   FINISH_PR_ROLE   the seat this landing commits as (default: QA). The tag is
-#                    CHECKED against your declared role set before anything moves.
-#                    `--role <R>` says the same and wins over it, as it does on move-issue.sh.
+# --branch <name>: the branch to land; omitted, it is the card's `branch:` field.
+# --worktree <path>: the checkout that must hold a committed, unmodified scripts/verify.sh, a genuine git
+#   worktree of THIS repo, instead of the main checkout (when that belongs to a parallel leg). It names a
+#   LOCATION, never a command, and need not be on the branch: the gate ALWAYS runs the trunk's committed
+#   scripts/verify.sh --quick in a fresh worktree of the squash on the trunk tip, prepared by POST_MERGE_PREP
+#   when config.sh declares one.
+# --note "...": the Activity entry's body; omitted, it is composed from what the run did. Yours keeps its words
+#   and gets ` (verdict read at <sha>)` appended, unless it already says "verdict read at".
+# --role <R>: the seat the landing commits as (default QA, or FINISH_PR_ROLE; the flag wins), one of the roles
+#   move-issue.sh --help lists.
+# --unchecked "<reason>": land although the same-agent check (AGENT_CHECK), or the check that the verdict saw this
+#   code (VERDICT_CODE_CHECK), printed UNRUNNABLE. The reason goes into the squash body and the card's Activity.
+#   It passes both checks only where it names VERDICT_CODE_CHECK, and never waives a check that ran and refused.
+#   No environment variable does the same.
+# --discard-dirty: discard uncommitted tracked changes in the kanban worktree instead of aborting. Read
+#   move-issue.sh's warning first: that worktree is shared between lanes (single operator only).
+# --dry-run: print the plan and exit 0, changing nothing. It exits before the blocking pre-merge gate runs, so it
+#   does not predict that the gate, or the landing, will pass. It names a conflict with the trunk (git 2.38 or
+#   later); over commits an earlier op could not publish it lists them and stops there. Not with --discard-dirty (exit 2).
 #
-# A RED POST-MERGE GATE IS NOT A NON-ZERO EXIT: it is a fact about the trunk, not about this
-# landing. It is printed as `POST_MERGE_GATE: PASS|FAIL|UNRUNNABLE|STUB` for an automation to key on
-# (UNRUNNABLE: nothing could be measured). It reads the LANDED COMMIT, and its human line names
-# the sha it read.
+# BEWARE:
+#   - Your checkout may move, and the run says so. A clean main checkout ON THE BRANCH is switched to the trunk. After
+#     the landing the gate checkout (the main one, or --worktree's) is left DETACHED at the landed commit, unless it is
+#     on the trunk containing it or has uncommitted tracked changes (with POST_MERGE_PREP declared, only if it held the
+#     branch). A checkout sitting clean on the trunk is fast-forwarded. No commit is made in any of them.
+#   - A branch that changes this script, the mover, a library either sources, check-board.sh or a hook, or that was
+#     forked before the trunk's copy of one last changed, lands from the main checkout on <trunk>, with --worktree.
+#   - It never rebases. If the trunk moves under it (landing-push-raced) it drops the squash and pushes nothing: re-run it.
+#   - A squash it could not push is recorded; the next board op publishes it only if the trunk has not moved.
+#   - A decomposed card lands only when all its subtasks are in qa_complete/ or declined/.
 #
-# A LOST PUSH RACE REFUSES (landing-push-raced): the trunk moved after the squash the pre-merge gate read, so the squash is
-# dropped, nothing is pushed, and the re-run gates what lands on the trunk as it now is. Nothing rebases a landing. A commit whose
-# tree is not the one gated (a hook staged a file while it was made) is dropped the same way and refused (landing-commit-tree-changed).
-# A squash left unpublished (an unreachable remote, a run ended before its push) is recorded as a landing: the next board op publishes it
-# only as the fast-forward gated here, and if the trunk has moved it drops it and names the re-run (lib/kanban-worktree.sh, kwt__publish_recorded).
-#
-# No COMMIT is made in your checkout: trunk git ops run in the standing detached `.kanban-wt/`
-# worktree (scripts/lib/kanban-worktree.sh), and a checkout sitting clean on the trunk is
-# fast-forwarded. TWO STEPS DO MOVE A CHECKOUT, and each says so when it does:
-#   1. a main checkout sitting clean ON THE BRANCH BY NAME is switched to the trunk
-#      before the branch is deleted ("Switched the main checkout to <trunk>");
-#   2. after the landing, the post-merge reading DETACHES THE GATE CHECKOUT (the main
-#      one, or --worktree's) to the landed commit — before the branch delete, if it holds
-#      the branch — unless it is already on the trunk containing it (no move), or has
-#      uncommitted tracked changes (not moved; a fresh worktree is read instead, prepared by POST_MERGE_PREP when config.sh declares one).
-#
-# Equivalent to running by hand:
-#   git -C .kanban-wt merge --squash feature/<ID>-<slug>
-#   # the quick gate, in a fresh worktree of the tree just staged
-#   git -C .kanban-wt commit -m "[QA] <ID>: <title> (squash-merge …)"
-#   git -C .kanban-wt push <remote> HEAD:<trunk>
-#   git branch -D feature/<ID>-<slug>   &&   git push <remote> --delete feature/<ID>-<slug>
-#   ./scripts/move-issue.sh <ID> qa_complete --role QA --note "Review — PASS. Squash-merged."
-#
-#   The `--role` value above IS AN EXAMPLE VALUE: the roles move-issue.sh accepts are the ones its
-#   own `--help` lists (process/EXTRACTION.md § 2.4 locates the set). Substitute one of yours.
-#
-# FORGE-PR FLAVOR (an extension, not the default): a team that wants MR/PR ceremony can add a
-# branch here that opens and merges via a forge CLI instead of the local squash, and pass the
-# resulting number to move-issue.sh --set-pr. The [Role] prefix on the squash commit is the audit
-# trail either way.
-#
-# Usage:
-#   ./scripts/finish-pr.sh <ID> [--branch <name>] [--worktree <path>] [--note "..."] [--role <R>] [--unchecked "<reason>"] [--dry-run] [--discard-dirty]
-#
-# Without --branch, the branch is read from the issue file's `branch:`
-# frontmatter in progress/dev_complete/.
-# --note "...": the Activity entry's body; omitted, it is composed from what the run did. A note you
-#   pass keeps its words and gets ` (verdict read at <sha>)` appended, the revision the QA Verdict
-#   was read at, unless it already says "verdict read at".
-# --worktree <path>: the checkout that must hold a committed, unmodified scripts/verify.sh, a genuine
-#   git worktree of THIS repo, instead of the main checkout — needed when the main
-#   checkout belongs to a parallel leg. The gate ALWAYS runs the trunk's committed
-#   scripts/verify.sh --quick, in a fresh detached worktree of the squash of the branch onto the trunk tip, the tree that lands (prepared by
-#   POST_MERGE_PREP when config.sh declares one), so nothing uncommitted or untracked in the gate
-#   checkout can green it: the caller names a LOCATION, never a command.
-#   After the landing that worktree is left DETACHED AT THE
-#   LANDED COMMIT, where the post-merge check reads the trunk; if it has uncommitted tracked
-#   changes it is not moved, and a fresh worktree is read instead (prepared by POST_MERGE_PREP when config.sh declares one).
-# --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
-# --unchecked "<reason>": land although the same-agent check (AGENT_CHECK), or the check that the verdict saw this code (VERDICT_CODE_CHECK), could not run: each prints UNRUNNABLE and refuses otherwise. It needs
-#   a reason (exit 2 without one), writes `<check>: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to
-#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, passes both checks only where the reason names VERDICT_CODE_CHECK, and is a flag, never an environment variable.
-# --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
-#   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
-#   the worktree is shared between lanes (single operator only).
-# --dry-run and --discard-dirty cannot be combined (exit 2): a dry run changes nothing, and the discard resets the board worktree.
-# --dry-run: print the plan (what would be squashed, pushed, deleted and moved) and exit 0
-#   before the blocking pre-merge gate runs, so a clean dry run does not predict that the gate,
-#   or the landing, will pass. Over commits an earlier op recorded and could not publish, which a real run's sync
-#   publishes first, it lists them and stops there, exit 0, publishing nothing. The plan ends with a conflict check of the branch against the trunk (a three-way merge into a tree
-#   object, git 2.38 or later): a branch the squash would refuse as squash-conflict is named there, with its conflicting paths.
-#
-# The gate checkout (the main one, or --worktree's) must hold a committed, unmodified scripts/verify.sh, and need not be
-# on the branch: the gate reads a fresh tree of the squash being landed. A decomposed
-# issue's subtasks (progress/subtasks/<ID>/) must all be in qa_complete/ or declined/; and this
-# script, the mover it runs, every library either sources, check-board.sh, and every hook under scripts/githooks/
-# and scripts/hooks/ must be byte-identical to <trunk>'s committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
-# was forked before <trunk>'s copy last changed, lands from the main checkout on <trunk>, with
-# --worktree). Otherwise this refuses before anything moves.
+# FORGE-PR FLAVOR (an extension, not the default): to have MR/PR ceremony, add a branch here that opens and merges
+# via a forge CLI instead of the local squash, and pass the number to move-issue.sh --set-pr.
 #
 # Examples:
-#   ./scripts/finish-pr.sh <PREFIX>-001
-#   ./scripts/finish-pr.sh <PREFIX>-001 --branch feature/<PREFIX>-001-my-slug
-#   ./scripts/finish-pr.sh <PREFIX>-001 --worktree /tmp/wt-qa-001   # gate the QA's checkout
 #   ./scripts/finish-pr.sh <PREFIX>-001 --dry-run
+#   ./scripts/finish-pr.sh <PREFIX>-001 --worktree /tmp/wt-qa-001   # gate the QA's checkout
 
 set -euo pipefail
 

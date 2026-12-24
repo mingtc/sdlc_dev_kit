@@ -1,158 +1,80 @@
 #!/usr/bin/env bash
-# KIT-CLASS: KIT — the QA Verdict / forks: / Ablation landing checks, ONE parser shared by
+# KIT-CLASS: KIT — the QA Verdict / forks: / Ablation / board-property landing checks, ONE parser shared by
 # finish-pr.sh (a card in progress/dev_complete/), move-issue.sh (a move to qa_complete/, read at the
 # trunk tip) and subtask.sh (a slice's own card, moving to qa_complete/ within
 # progress/subtasks/<parent>/). See process/EXTRACTION.md.
 #
-# Extracted from finish-pr.sh so the same rules, the same rule ids and the same messages apply to
-# a subtask's own card. A caller sources this, then calls, each against ONE card file, before any
-# destructive step:
+# The rules these functions hold, and why: process/contracts/landing-gate.md § 3. This header is what a caller needs.
+#
+# TO USE IT: source lib/refuse.sh and lib/decision-register.sh, then this file; call each check against ONE card
+# file, before any destructive step. A check returns 0 when it passes. It refuses through kit_refuse, which exits 1
+# with the rule id listed here and a `Next:` line. A check that had nothing to read prints `<NAME>: did not run — <why>`
+# on stdout and returns 0: that is not a pass. <repo> is where git reads; <rev>, <old-rev> and <new-rev> are revisions
+# in it.
 #
 #   kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>]
-#     The QA Verdict table (.claude/roles/qa.md step 4): a '## QA Verdict' heading exists, every
-#     row has usable evidence, every row's verdict is one of KIT_QAV_VERDICTS, no row is itself
-#     FAIL_AC/FAIL_REGRESSION, the table's AC ids match the card's own '- [ ] <id> —'/'- [ ] <id> -'/'- [ ] <id>:' checklist bullets one for one, and
-#     the fixed 'shadow-check' row is present and filled. <rev> is the revision being landed (read
-#     in <repo> with `git cat-file`/`git show`) — a pointer into code is checked against IT, never
-#     the caller's working tree; a pointer into any other path (a path the TRUNK's CODE_GLOBS does
-#     not name: a record, a doc, QA's evidence) is checked at <trunk-rev>, where the code-vs-metadata
-#     rule puts it, and at <rev> only where it does not hold there and the card's own branch changed that path, and with CODE_GLOBS undeclared every pointer is read at <rev> (_qav_ptr_rev).
-#     An `artifact` row names a file committed on the trunk, so its
-#     pointer (`<path> <full blob sha>`) resolves at <trunk-rev> instead, which defaults to <rev>:
-#     a caller that lands a branch passes the trunk, because the branch's author controls the branch.
-#     The evidence kinds are read at <trunk-rev> for the same reason (kit_qa_evidence_kinds).
-#     A `file:line`/`test` row's pointer must resolve (the file exists
-#     at <rev> and the line, or range, is within its length) and carry a short quote the gate finds
-#     at that line, whitespace-normalised (`path:"test name"` stands for `path:line` when the name occurs
-#     once in the file: the line is found, not written); every other kind in kit_qa_evidence_kinds is exempt from the
-#     quote but not from a `path:line` token they do carry resolving. A row is read pointer by pointer: each
-#     quote is checked against the `path:line` it follows, and every pointer of a `test`/`file:line`
-#     row carries a quote of its own, of at least KIT_QAV_MIN_QUOTE characters. A table has one row
-#     per AC id. At least one AC row must be an observed row (process/contracts/landing-gate.md § 3: a `test`/`file:line`
-#     row, or a row of another kind with a resolving path:line and a quote found on it), so a table with none (nothing the
-#     gate can re-read) is refused, whether or not a cell check (scripts/qa-cell.d/<kind>/) passed one of its rows. Refuses through
-#     kit_refuse with:
-#     qa-verdict-missing, qa-verdict-heading-duplicate, qa-verdict-evidence-missing, qa-verdict-token-invalid, qa-verdict-fail,
-#     qa-verdict-ac-mismatch, qa-verdict-ac-duplicate, qa-verdict-shadow-missing,
+#     The card's '## QA Verdict' table. <rev> is the revision being landed; <trunk-rev> defaults to it, so a caller
+#     that lands a branch passes the trunk: records, `artifact` rows, the evidence kinds and the cell checks are read
+#     there, because the branch's author controls the branch. Which of the two a pointer is read at: _qav_ptr_rev.
+#     Refuses: qa-verdict-missing, qa-verdict-heading-duplicate, qa-verdict-evidence-missing, qa-verdict-token-invalid,
+#     qa-verdict-fail, qa-verdict-ac-mismatch, qa-verdict-ac-duplicate, qa-verdict-shadow-missing,
 #     qa-verdict-self-pointer, qa-verdict-pointer-unresolved, qa-verdict-quote-missing,
-#     qa-verdict-quote-too-short, qa-verdict-quote-not-found, qa-verdict-no-observed.
-#     A pointer to the card's own file (in any board column) is qa-verdict-self-pointer: the card records
-#     the review, it is not the content reviewed, and its path changes at every board move.
-#     A cell may contain a pipe written `\|` (kit_md_row_cell).
+#     qa-verdict-quote-too-short, qa-verdict-quote-not-found, qa-verdict-no-observed, qa-verdict-human-needed,
+#     qa-verdict-cell-refused, qa-verdict-cell-check-broken, qa-verdict-library-mixed, forks-ac-heading-hidden.
 #
 #   kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role>
 #     The trunk's committed `scripts/verify.sh --quick` on the trunk tip, in a fresh detached worktree: the gate
-#     for a move to qa_complete/ that no finish-pr.sh landing vouches for. Refuses through kit_refuse with
-#     qa-complete-gate-failed, qa-complete-gate-refused-to-run, qa-complete-gate-runner-absent, qa-complete-gate-could-not-run,
-#     qa-complete-gate-prep-failed and qa-complete-gate-tree-unavailable.
+#     for a move to qa_complete/ that no finish-pr.sh landing vouches for. Refuses: qa-complete-gate-failed,
+#     qa-complete-gate-refused-to-run, qa-complete-gate-runner-absent, qa-complete-gate-could-not-run,
+#     qa-complete-gate-prep-failed, qa-complete-gate-tree-unavailable.
 #
 #   kit_card_placeholder_check <card-file> <card-id> <repo> <rev>
-#     A card whose `title:` line, or an acceptance bullet, IS a line of the trunk's own card templates (.claude/templates/{ISSUE,BUG,REFACTOR,SUBTASK}.template.md at <rev>: the
-#     `title:` line and the `- [ ] ` bullets that carry a placeholder token, see _kit_template_literals) was never written; an exact-string compare, so no card that was written can match. Refuses through
-#     kit_refuse with card-template-placeholder, naming each line. A trunk with none of the four templates is not judged. The move to dev_complete/ and the landing call it.
+#     A card whose `title:` line, or an acceptance bullet, IS a line of the card templates at <rev> was never
+#     written (_kit_template_literals). An exact-string compare, so no card that was written can match. A trunk
+#     with no template is not judged. Refuses: card-template-placeholder, naming each line.
 #
 #   kit_qa_evidence_kinds <repo> <rev>
-#     The evidence kinds a QA Verdict row may carry: the built-in ones plus the files under
-#     process/evidence-kinds.d/ at <rev>. The one reader (declared below, where it is defined).
+#     Prints the evidence kinds a QA Verdict row may carry at <rev>.
 #
 #   kit_qa_verdict_begun <card-file>
-#     Whether QA has begun to fill the card's QA Verdict table: some row's verdict cell is not a
-#     placeholder. Returns 0 or 1 and prints nothing; a caller that has no landing to judge (the
-#     kit upgrade's re-check of open cards) judges the table only when it is begun.
+#     Whether QA has begun to fill the card's QA Verdict table. Returns 0 or 1 and prints nothing; a caller with
+#     no landing to judge (the kit upgrade's re-check of open cards) judges the table only when it is begun.
 #
 #   kit_forks_check <card-file> <card-id> <repo> <old-rev> <new-rev> <check-board-path>
-#     process/MANUAL.md § Execution discipline item 6: 'forks:' names every fork ruling the
-#     branch resolved, or 'none'. A '[decision: D-NN]' citation counts as a fork resolved when it
-#     is anywhere on the card except on an AC bullet unchanged since the card left 'todo/', or outside
-#     the acceptance criteria and of an entry the register already held
-#     then; one of those applies a ruling made elsewhere and does not. The live set a
-#     'forks:' id is checked against is the register on <new-rev> and on <old-rev> (a ruling can
-#     land on the trunk after the branch is cut). With no
-#     'todo/' departure the whole card is read. <old-rev>/<new-rev> bound the diff a resolved-but-uncited fork
-#     is derived from (finish-pr.sh: the trunk and the feature branch); <card-file> is read for
-#     the field itself and is <new-rev>'s own copy.
-#     ALSO: an AC bullet's own TEXT changed (separators/whitespace aside) after the card's own
-#     history shows it leaving a 'todo/' column (a rename whose OLD path ends in '/todo/' —
-#     'progress/todo/' or a subtask's own 'progress/subtasks/<parent>/todo/') needs a
-#     '[decision: D-NN]' citation ON THAT BULLET — a ruling written straight into an AC, with no
-#     register entry and no citation, is invisible to the derivation above. The bullet that is
-#     compared is the AC's whole list item (_qav_ac_bullet_block: the checklist line and the lines that
-#     belong under it); the citation is read from its checklist line alone, so a citation on a
-#     continuation line, or elsewhere on the card (another AC, the Activity), never covers it.
-#     The refusal names each changed, uncited bullet by AC id. An AC the card had then and has not
-#     now (removed or renamed) is drift too, covered by a '[decision: D-NN]' on an '## Activity' line
-#     that names it or on a struck bullet ('- [ ] ~~AC3 — …~~ [decision: D-NN]'). The population is read
-#     first, on every route, even when the history shows no todo/ departure: a checklist line of
-#     '## Acceptance Criteria' (a refactor card's '## Behaviors Preserved') that '_qav_ac_ids' would not read (another marker, an indent, an id with a
-#     dot, no id) is refused by name (forks-ac-ungraded), and a card with no AC is refused (forks-ac-none).
-#     A card whose
-#     history never shows it leaving a 'todo/' column (minted straight into another one) makes
-#     this half UNRUNNABLE, printed on stdout the same way kit_ablation_check reports an
-#     undeclared TEST_GLOBS. This history is read from <old-rev> (the TRUNK), never <new-rev>:
-#     move-issue.sh/subtask.sh commit every board move on the trunk inside their own kanban
-#     worktree, so a branch cut before a later move never carries the card's later path at all.
-#     <card-file> may be the CALLER's own worktree copy (finish-pr.sh's kanban worktree,
-#     subtask.sh's subtask tree) rather than a path under <repo> — its 'progress/...' suffix is
-#     what is read against <repo>'s history, never its full path.
-#     ALSO: a register entry is metadata, committed to the trunk and published BEFORE the branch is
-#     cut, so the branch diff never shows it. The entries ADDED on <old-rev> (heading absent at the
-#     commit before the card left 'todo/', present at the window's end) are attributed by work-item
-#     id: the entry's Provenance paragraph, read at the trunk tip, if it names a card on the trunk
-#     (progress/**/<id>-*.md, any column), else the subject of the commit that added it. An
-#     edit to an existing entry is not attributed here. A Provenance that names no card on the
-#     trunk and carries 'no work item' attributes the entry to nobody. An entry attributed to this
-#     card must be in 'forks:' (forks-contradicted); one no id attributes is forks-attribution-unclear, which names three
-#     exits: 'forks:', the owner's id in Provenance, or 'no work item' in Provenance. The window
-#     ends at the trunk tip, or — where the card already sits in 'dev_complete/' (the landing) —
-#     at the commit that put it there; stdout says which. A card with no 'todo/' departure makes
-#     this half UNRUNNABLE, printed on stdout.
-#     Refuses through kit_refuse with: forks-missing, forks-malformed, forks-register-undeclared,
-#     forks-register-unreadable, forks-unresolved, forks-contradicted, forks-attribution-unclear,
-#     forks-ac-changed-uncited, forks-ac-ungraded, forks-ac-none.
-#     The AC-drift half is kit_ac_drift_check <card-file> <card-id> <repo> <leave-commit>
-#     <leave-path>, callable alone (move-issue.sh calls it at qa_complete); kit_card_leave_todo
-#     <card-id> <repo> <old-rev> prints its last two operands, tab-separated, or nothing.
+#     'forks:' names every fork ruling the branch resolved, or 'none' (process/MANUAL.md § Execution discipline
+#     item 6). <old-rev> is the TRUNK and <new-rev> the feature branch: their diff shows the forks, and the card's
+#     history and the register are read on the trunk. <card-file> is <new-rev>'s own copy; it may stand in another
+#     worktree, since only its 'progress/...' suffix is matched against <repo>'s history. A card whose history
+#     shows no 'todo/' departure is read whole, and the halves that need one print that they did not run.
+#     Refuses: forks-missing, forks-malformed, forks-register-undeclared, forks-register-unreadable,
+#     forks-unresolved, forks-contradicted, forks-attribution-unclear, and what kit_ac_drift_check refuses.
+#
+#   kit_ac_drift_check <card-file> <card-id> <repo> <leave-commit> <leave-path>
+#     The half of kit_forks_check that holds the acceptance criteria to their text in 'todo/', callable alone
+#     (move-issue.sh calls it at qa_complete). kit_card_leave_todo <card-id> <repo> <old-rev> prints its last two
+#     operands, tab-separated, or nothing. Refuses: forks-ac-heading-hidden, forks-ac-changed-uncited,
+#     forks-ac-ungraded, forks-ac-none.
 #
 #   kit_ablation_check <card-file> <card-id> <repo> <old-rev> <new-rev>
-#     process/doctrine/instruments.md § A.2: a diff touching a declared TEST_GLOBS path needs a
-#     well-formed '## Ablation' section. TEST_GLOBS is read as the UNION of <old-rev>'s and
-#     <new-rev>'s scripts/config.sh, by glob-array.sh's reader. UNDECLARED makes the check UNRUNNABLE —
-#     printed on stdout as 'ABLATION_CHECK: did not run', never a silent pass; a `# DECLARED EMPTY`
-#     array does too, but its line says the project chose that — same as an <old-rev>==<new-rev> (no
-#     diff to read) or a <new-rev> that does not resolve, both printed as UNRUNNABLE by the same
-#     line rather than treated as "touches nothing". Refuses through kit_refuse with:
-#     ablation-config-unreadable, ablation-missing, ablation-malformed.
+#     A diff touching a declared TEST_GLOBS path needs a well-formed '## Ablation' section
+#     (process/doctrine/instruments.md § A.2). TEST_GLOBS is the UNION of <old-rev>'s and <new-rev>'s
+#     scripts/config.sh; undeclared or declared empty, the check did not run, and says which.
+#     Refuses: ablation-config-unreadable, ablation-missing, ablation-malformed.
 #
 #   kit_board_property_check <repo> <old-rev> <new-rev> [<card-rel> <card-dest-rel>]
-#     The board properties check-board.sh reports as arms [d] (frontmatter id integrity), [i]
-#     (blocks:/blocked_by: symmetry), [l] (register citations resolve), [p]/[r] (CORPUS forward
-#     and reverse coverage) and [q] (register entry shape), refused at the landing when THIS
-#     branch introduces a finding. The checks are lib/board-properties.sh's — the same functions
-#     check-board.sh runs — so the report and the refusal cannot disagree. THE RULES are read from
-#     <old-rev>'s scripts/check-board.sh and scripts/config.sh (the trunk), never the branch's.
-#     WHICH TREE: <old-rev> with <new-rev> squash-merged into it in a scratch worktree (the tree
-#     the landing produces), then <card-rel> moved to <card-dest-rel> when both are given (the
-#     landing's own board move). A merge that conflicts leaves the check UNRUNNABLE, printed on
-#     stdout as 'BOARD_PROPERTY_CHECK: did not run' — the squash itself refuses a conflict.
-#     WHICH ARMS RUN, from `git diff --no-renames --name-only <old-rev>...<new-rev>` plus the card
-#     paths: [d] and [i] when a path is a card directly in a STATUS_FOLDERS column or a declared
-#     register (for [d]); [l] when a path is a citing surface outside CITATION_EXCLUDE or a
-#     register (a register change reads the whole tree, otherwise only the touched files); [p]
-#     and [r] when a path is under requirements/, is CORPUS_FILE, matches PRD_SURFACE or is a
-#     register; [q] when a path is a register. An arm whose property is untouched does not run.
-#     WHAT IS REFUSED: a finding whose key the same arm does not already report on <old-rev>. A
-#     defect already on the trunk is check-board.sh's to report, so a branch is never refused for
-#     a defect it did not introduce. [p] does not read the SEED-step marker (it needs the
-#     graduation arm, which a landing does not run).
-#     Refuses through kit_refuse with: board-property-unreadable, board-id-integrity,
-#     board-blocks-asymmetric, board-citation-unresolved, board-corpus-coverage,
-#     board-register-shape.
+#     check-board.sh's arms [d] [i] [l] [p] [r] [q], by the same functions (lib/board-properties.sh), so the report
+#     and the refusal cannot disagree. It reads <old-rev> with <new-rev> squash-merged into it, <card-rel> then moved
+#     to <card-dest-rel>, by the rules of <old-rev>'s check-board.sh and config.sh. An arm runs only where the branch
+#     touches its property, and only a finding <old-rev> does not already have is refused. [p] does not read the
+#     SEED-step marker (it needs the graduation arm, which a landing does not run).
+#     Refuses: board-property-unreadable, board-id-integrity, board-blocks-asymmetric,
+#     board-citation-unresolved, board-corpus-coverage, board-register-shape.
 #
-# Every refusal's message carries a `Next:` line (lib/refuse.sh). A caller with no branch of its
-# own for the card (a subtask slice not yet its own branch) passes <old-rev>/<new-rev> such that
-# they resolve to the SAME revision (e.g. the trunk twice): the forks/ablation DIFF derivation
-# then legitimately finds nothing, which is not the same claim as "no fork exists" or "no test
-# path touched" — state that in the caller's own words, this file does not.
+#   kit_verdict_code_check and kit_gate_run: see the comment above each.
+#
+# A caller with no branch of its own for the card (a slice not yet its own branch) passes the SAME revision as
+# <old-rev> and <new-rev>. The forks and ablation diffs are then empty, which is not the claim "no fork exists" or
+# "no test path touched": say that in the caller's own words, this file does not.
 
 # shellcheck source=board-properties.sh
 . "$(dirname "${BASH_SOURCE[0]}")/board-properties.sh" || return 1   # return-class: internal
@@ -373,13 +295,11 @@ _qav_squeeze() {
 
 # _qav_ptr_rev <path> <rev> <trunk-rev> <code globs> — sets _QAV_PTR_REV to the revision a verdict pointer into <path> is read at:
 # <rev>, the branch being landed, when <path> matches one of <code globs> (one a line: the `E|` entries of the trunk's CODE_GLOBS),
-# or when <code globs> is empty (CODE_GLOBS undeclared or declared empty: nothing tells code from a record, so every pointer is
-# read at <rev>, as before); otherwise <trunk-rev>. A path with a `.` or `..` component is read at <trunk-rev> whatever it matches. The code-vs-metadata rule puts every path that is not code on the trunk, where QA commits its
-# evidence after Dev's push, so a branch cut before that commit does not hold it. A record is read at the trunk first, always: one that
-# does not hold there (its path, its line or a quote) is read at <rev> when the card's own branch changed that path (_qav_branch_shows),
-# since metadata the code makes true rides the code commit (process/MANUAL.md § The code-vs-metadata rule). Matched
-# with `case` against the path from the repository root, as the pre-commit hook matches it. Sets a variable, never prints: it runs
-# once per pointer.
+# or when <code globs> is empty (nothing tells code from a record); otherwise <trunk-rev>, where QA commits its evidence after Dev's
+# push, so a branch cut before that commit does not hold it. A path with a `.` or `..` component is read at <trunk-rev> whatever it matches.
+# A record that does not hold at the trunk is then read at <rev> when the branch changed that path (_qav_branch_shows), since metadata the
+# code makes true rides the code commit (process/MANUAL.md § The code-vs-metadata rule). Matched with `case` against the path from the
+# repository root, as the pre-commit hook matches it. Sets a variable, never prints: it runs once per pointer.
 _qav_ptr_rev() {
   local _g
   _QAV_PTR_REV="$2"
@@ -655,19 +575,12 @@ $(printf '%s\n' "$want" | tr ' ' '\n')
 WANT_EOF
 }
 
-# _qav_ruling_events <repo> <trunk-rev> <card-id> <cell> — a `ruling` row's pointer cell: `<question file> <full blob sha>` pairs, read as an artifact row's are (the file on the trunk, at that
-# blob: a file only the branch holds, or an answered file edited after the row named its blob, is not read), and then each file is read for what makes it a ruling. One event per line,
-# the artifact reader's `MALFORMED`, `SELF` and `BAD`, and `BAD` again for a file that:
-#   is not in the question channel PROJECT.md declares (the directory scripts/ask.sh writes to), or is read where the project declares none or declares one FILE (answers are added at the end of
-#   the file, so none can be tied to its question: the refusal names a directory channel as the route);
-#   holds no `# Question from` heading (not the shape scripts/ask.sh writes, so no block can be told from another);
-#   holds more than one `# Question from` block (ask.sh writes one to a file; an answer added at the end of a file is the last question's by position whichever it is for);
-#   holds no question that parks THIS card on its own `**Parks card:**` line (compared whole: a card id that is a prefix of another is not the other);
-#   holds, for this card, a question with no answer: the answer is the one below that question's own `**To answer:**` line (lib/pm-field.sh's kit_answer_present), closed
-#   (`**Answer (<date>, <who>):**`), with text in it that is not a placeholder (kit_pm_blank: `<the answer>`, TBD).
-# A file is split at its `# Question from` headings and the block read alone, so a `**Parks card:**` line inside an HTML comment is not read; a file of more than one block is refused before
-# any is read.
-# A v2 question (process/contracts/ask.md § 5a) is read by _qav_ruling_v2_events instead of the Parks and Answer reading here.
+# _qav_ruling_events <repo> <trunk-rev> <card-id> <cell> — a `ruling` row's pointer cell: `<question file> <full blob sha>` pairs, read as an artifact row's are
+# (the file on the trunk, at that blob), and then each file is read for what makes it a ruling (process/contracts/landing-gate.md § 3 states it). One event per line:
+# the artifact reader's `MALFORMED`, `SELF` and `BAD`, `BAD` again for a file that rules nothing for this card, and _qav_ruling_v2_events' `RBAD` for a v2 question
+# (process/contracts/ask.md § 5a), which that function reads instead of the Parks and Answer reading here.
+# The Parks line is compared whole: a card id that is a prefix of another is not the other. The answer is lib/pm-field.sh's kit_answer_present, a placeholder its kit_pm_blank.
+# A file is split at its `# Question from` headings and the block read alone, so a `**Parks card:**` line inside an HTML comment is not read.
 # The gate cannot see WHO typed an Answer block (seats land the principal's text); it reads that the question was asked for this card, answered, and committed on the trunk at the blob cited.
 _qav_ruling_events() {
   local repo="$1" trunk="$2" id="$3" cell="$4" ev tok i=0 n=0 path body tmp pm line ctok chan_dir="" chan_file="" chan_bad="" why wrc kind blk parks mine seen text nq v2out
@@ -1007,7 +920,7 @@ $KIT_GATE_PREP_TAIL"
     runner-absent) kit_refuse 1 qa-complete-gate-runner-absent \
         "Error: the trunk at ${tip:0:9} has no executable scripts/verify.sh, so the gate did not run and ${id} cannot move to qa_complete/." \
         "       Nothing about the trunk was measured: the runner is absent, or it is there without its executable bit (mode 100755)." \
-        "Next: write scripts/verify.sh (the kit ships it as a frame with an EMPTY gate table; declare your gates in it) and commit it executable (mode 100755) on the trunk, or, on a fresh repository, generate one with kit-init.sh --gate-command (the operator's act: file it through ./scripts/ask.sh and carry on). Under core.fileMode=false a plain  git add  records a new file as 100644, so record the bit with  git add --chmod=+x scripts/verify.sh  and commit it; then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
+        "Next: write scripts/verify.sh (the kit ships it as a frame with an EMPTY gate table; declare your gates in it) and commit it executable (mode 100755) on the trunk, or, on a fresh repository, generate one with  ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'  (the operator's act: file it through ./scripts/ask.sh and carry on). Under core.fileMode=false a plain  git add  records a new file as 100644, so record the bit with  git add --chmod=+x scripts/verify.sh  and commit it; then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
     refused|empty-table) kit_refuse 1 qa-complete-gate-refused-to-run \
          "Error: the trunk's quick gate REFUSED TO RUN (verify.sh status 2: an empty or malformed GATES table, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
          "       Nothing about the trunk was measured: this is the gate's own configuration. A move that no finish-pr.sh landing vouches for needs a gate that runs." \
@@ -1817,8 +1730,6 @@ _qav_refuse_hidden_heading() {
 #   touches the register and never adds a '[decision: D-NN]' citation, so the register derivation
 #   cannot see it; the only trace is the AC TEXT itself changing after the card was underway, and
 #   "underway" is the card's own file history, never a commit subject a hand edit could spoof.
-#   Refuses through kit_refuse with forks-ac-heading-hidden (first), forks-ac-changed-uncited, forks-ac-ungraded (a checklist line of
-#   '## Acceptance Criteria', or a refactor card's '## Behaviors Preserved', the QA gate cannot grade one for one) and forks-ac-none (no AC at all).
 kit_ac_drift_check() {
   local src="$1" issue_id="$2" repo="$3" leave_commit="$4" leave_path="$5"
   local new_body old_body ac_ids old_ids new_then_ids ac ac_old ac_new tpl_texts scratch old_card drift="" removed="" stray id_shape='D-[0-9]+' _forks_reads_own
