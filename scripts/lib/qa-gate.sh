@@ -2920,10 +2920,10 @@ kit_card_placeholder_check() {
 #     THE CODE THAT LANDS IS THE CODE THE VERDICT SAW (process/contracts/landing-gate.md § 3 states the rule and its limits). One comparison: the code change the branch makes at its
 #     tip against the one it made when the card's newest verdict was committed, by content. One refusal, qa-verdict-code-changed, with one Next. Where git does not know what the
 #     branch held then, it prints UNRUNNABLE and refuses the same way, unless <unchecked reason> is given: KIT_VERDICT_CODE_UNCHECKED_USED is then 1.
-#     Needs lib/agent-record.sh sourced beside this file: its reader of the card's verdict section finds the verdict commit here as it does there.
+#     Needs lib/agent-record.sh sourced beside this file (its reader of the card's verdict section finds the verdict commit here as it does there) and lib/push-retry.sh (the set-aside command).
 kit_verdict_code_check() {
   local repo="$1" trunk="$2" id="$3" card="$4" branch="$5" tip="$6" remote="$7" role="$8" unchecked="${9:-}"
-  local arr line c new old at="" now by ref r held="" why="" _vcc_globs=()
+  local arr line c new old at="" now by ref r held="" why="" last="" seen="" next name cmd kept _vcc_globs=()
   KIT_VERDICT_CODE_UNCHECKED_USED=""
   for arr in CODE_GLOBS TEST_GLOBS; do
     while IFS= read -r line; do
@@ -2941,20 +2941,27 @@ kit_verdict_code_check() {
   done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)progress/*/${id}-*.md" 2>/dev/null)"
 
   # What the branch held then: the newest entry in this clone's logs of it and of what was last fetched of it, else its newest commit no younger than the verdict. The commits' dates come last and
-  # never overrule a log: they cannot show a commit dropped since, and a rebase renews them all. A log they run ahead of may only be a late fetch, which is not known, so the answer is UNRUNNABLE.
+  # never overrule a log: they cannot show a commit dropped since, and a rebase renews them all. What no log had by then may only be a late fetch, which is not known, so the answer is UNRUNNABLE.
+  # Of two entries of one second the fetched one is read first, unless the local branch holds it.
+  set -- "refs/heads/$branch" "refs/remotes/$remote/$branch"
+  git -C "$repo" merge-base --is-ancestor "$2" "$tip" 2>/dev/null || set -- "$2" "$1"
   for by in logs dates; do
     [ -n "$at" ] || break
     if [ $by = logs ]; then
-      r="$(for ref in "refs/heads/$branch" "refs/remotes/$remote/$branch"; do git -C "$repo" log -g --date=unix --format='%gd %H' "$ref" -- 2>/dev/null || :; done | LC_ALL=C sed -n 's/^.*@{\([0-9]*\)} /\1 /p' | LC_ALL=C sort -s -k1,1nr)"
+      r="$(for ref in "$@"; do git -C "$repo" log -g --date=unix --format='%gd %H' "$ref" -- 2>/dev/null || :; done | LC_ALL=C sed -n 's/^.*@{\([0-9]*\)} /\1 /p' | LC_ALL=C sort -s -k1,1nr)"
+      last="${r%%$'\n'*}"; last="${last#* }"
     else
       r="$(git -C "$repo" log --first-parent --format='%ct %H' "$trunk..$tip" 2>/dev/null)" || r=""
     fi
-    r="$(printf '%s\n' "$r" | LC_ALL=C awk -v t="$at" 'NF == 2 && !d && $1 + 0 <= t + 0 { print $2; d = 1 }')"
+    r="$(printf '%s\n' "$r" | LC_ALL=C awk -v t="$at" 'NF == 2 && $1 + 0 <= t + 0 { print $2 }')"
     [ -n "$r" ] || continue
+    [ $by = dates ] || seen="$r"
+    r="${r%%$'\n'*}"
     { now="$(_vcc_change "$repo" "$trunk" "$tip" "$r")" && old="$(_vcc_change "$repo" "$trunk" "$r" "$tip")"; } || { held=""; why="git could not compare the branch's code with what it was at ${r:0:9}"; break; }
     if [ "$old" = "$now" ]; then
       if [ $by = logs ] || [ -z "$held" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes the code as it did at ${r:0:9}, when the QA verdict was committed."; return 0; fi
-      ! git -C "$repo" merge-base --is-ancestor "$held" "$r" 2>/dev/null || { why="this clone had the branch at ${held:0:9} when QA's verdict was committed, and ${r:0:9}, dated before the verdict, came here later: QA may have read it or not"; held=""; }
+      # shellcheck disable=SC2086 # one commit id a word
+      [ -z "$(git -C "$repo" rev-list -1 "$r" --not $seen 2>/dev/null)" ] || { why="this clone had the branch at ${held:0:9} when QA's verdict was committed, and ${r:0:9}, dated before the verdict, came here later: QA may have read it or not"; held=""; }
     fi
     [ -n "$held$why" ] || held="$r"
   done
@@ -2966,13 +2973,21 @@ kit_verdict_code_check() {
     echo "VERDICT_CODE_CHECK: UNRUNNABLE — $why."
     [ -z "$unchecked" ] || { KIT_VERDICT_CODE_UNCHECKED_USED=1; echo "VERDICT_CODE_CHECK: UNCHECKED — $unchecked"; return 0; }
   fi
-  kit_refuse 1 qa-verdict-code-changed \
-    "Error: the code on '$branch' (tip ${tip:0:9}) is not known to be the code QA's verdict on ${id} was given on: $why." \
-    "Next: the reviewing seat, never the one that wrote the code, reads the branch's change and states its verdict again:
+  next="the reviewing seat, never the one that wrote the code, reads the branch's change and states its verdict again:
          git diff ${trunk}...${tip:0:9}
          On ${trunk#"$remote"/}, freshly pulled, bring the ## QA Verdict rows of $card up to date and add, below the table and a blank line:
          Re-read at ${tip:0:9}: <what changed, and what you checked again>
-         ./scripts/register-commit.sh --role $role --message \"$id: verdict re-read at ${tip:0:9}\" $card
+         ./scripts/register-commit.sh --role $role --message \"$id: verdict re-read at ${tip:0:9}\" $card"
+  # A local branch older than the last fetch: a verdict stated again would be held against the fetched one each time.
+  if [ -n "$last" ] && [ "$last" != "$tip" ] && ! git -C "$repo" merge-base --is-ancestor "$last" "$tip" 2>/dev/null; then
+    name="$branch-local-${tip:0:9}"; cmd="$(git__set_aside_cmd "$repo" "$remote" "$branch" "$name")"; kept=" (its own commits stay on '$name')"
+    ! git -C "$repo" merge-base --is-ancestor "$tip" "$last" 2>/dev/null || { cmd="${cmd/git *$name $branch && /}"; kept=""; }
+    next="'$branch' here (${tip:0:9}) is not the one this clone last fetched (${last:0:9}): bring it there$kept and land again:
+         $cmd"
+  fi
+  kit_refuse 1 qa-verdict-code-changed \
+    "Error: the code on '$branch' (tip ${tip:0:9}) is not known to be the code QA's verdict on ${id} was given on: $why." \
+    "Next: $next
          ./scripts/finish-pr.sh $id" \
     "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason. NOTHING WAS CHANGED."
 }

@@ -773,6 +773,10 @@ _vca_refused() {   # <row> <rule id>
 }
 _vca_passes() { { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: PASS' >/dev/null; } || cf "($1) the verdict was not taken as standing (rc=$rc): $(_vca_tail)"; }
 _vca_landed() { { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-code.md"; } || cf "($1) the card did not land (rc=$rc): $(_vca_tail)"; }
+_vca_follow() {   # <row> — runs the command the refusal prints for a local branch that is not the one last fetched
+  local cmd; cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git switch .*\)$/\1/p')"
+  { [ -n "$cmd" ] && ( cd "$SB_WORK" && eval "$cmd" ) >/dev/null 2>&1; } || cf "($1) no printed command brings the local branch to the fetched one: ${cmd:-none printed}: $(_vca_tail)"
+}
 _vca_forget() { rm -f "$SB_WORK/.git/logs/refs/heads/$br" "$SB_WORK/.git/logs/refs/remotes/origin/$br"; [ -z "$(git -C "$SB_WORK" log -g --format=%H "refs/heads/$br" -- 2>/dev/null)" ] || _fixture_die "case_finish_pr_refuses_code_that_changed_after_the_verdict: git still has a log of $br"; }
 _vca_many() {   # prints a commit on the trunk that adds more bytes of path than ARG_MAX
   local ix="$SB_TMP/vca-index" blob t n
@@ -856,7 +860,8 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_git 13 checkout -q "$br"; _vca_git 13 merge -q --no-edit "$SB_TRUNK"; _vca_push 13; _vca_git 13 checkout -q "$SB_TRUNK"
   _vca_land --dry-run; _vca_refused o2 qa-verdict-code-changed
 
-  # (p) a clone that last fetched the branch before Dev's final push, itself before the verdict: it cannot tell; (p2) a commit after the verdict is still refused there
+  # (p) a clone that last fetched the branch before Dev's final push, itself before the verdict: it cannot tell; (p2) a commit after the verdict is still refused there;
+  # (p3) as (p), the final push an amended commit
   _vca_branch 819; _vca_code -12 src/p.txt first; _vca_push -12; held="$(git -C "$SB_WORK" rev-parse HEAD)"; _vca_code -10 src/p.txt "the fix"; _vca_push -9; _vca_verdict
   _vca_forget; _vca_git 0 update-ref -d "refs/remotes/origin/$br"; _vca_git -11 update-ref --create-reflog -m fetch "refs/remotes/origin/$br" "$held"; _vca_git 5 fetch -q origin
   _vca_land --dry-run; _vca_refused p qa-verdict-code-changed
@@ -864,10 +869,22 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_land --dry-run --unchecked "a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNCHECKED — a reason' >/dev/null; } || cf "(p, --unchecked) the plan did not pass with the reason (rc=$rc): $(_vca_tail)"
   _vca_git 10 checkout -q "$br"; _vca_code 10 src/p.txt unseen; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; rm -f "$SB_WORK/.git/logs/refs/heads/$br"
   _vca_land --dry-run --unchecked "a reason"; _vca_refused p2 qa-verdict-code-changed
+  _vca_branch 825; _vca_code -12 src/p3.txt first; held="$(git -C "$SB_WORK" rev-parse HEAD)"; _vca_put src/p3.txt "the fix"; _vca_git -10 commit -q --amend --no-edit; _vca_push -9; _vca_verdict
+  _vca_forget; _vca_git 0 update-ref -d "refs/remotes/origin/$br"; _vca_git -11 update-ref --create-reflog -m fetch "refs/remotes/origin/$br" "$held"; _vca_git 5 fetch -q origin
+  _vca_land --dry-run --unchecked "a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep "^VERDICT_CODE_CHECK: UNRUNNABLE — this clone had the branch at ${held:0:9}" >/dev/null; } || cf "(p3) a late clone of an amended branch was told that the code changed (rc=$rc): $(_vca_tail)"
 
   # (s) a local branch left at round one in the clone that fetched, and read, round two: what lands is the local one
   _vca_branch 822; _vca_code -12 src/s.txt "round one"; _vca_push -12; _vca_git -11 checkout -q --detach; _vca_code -10 src/s.txt "round two"; _vca_git -9 push -q origin "HEAD:$br"; _vca_verdict
   _vca_land --dry-run --unchecked "a reason"; _vca_refused s qa-verdict-code-changed
+  _vca_follow s; _vca_land --dry-run; _vca_passes "s, after its printed command"
+  # (s2) the same where round two replaced round one: the printed command keeps the local commit, and works from the branch's own checkout; (s3) the two logs' entries in one second
+  _vca_branch 823; _vca_code -12 src/s2.txt "round one"; held="$(git -C "$SB_WORK" rev-parse HEAD)"; _vca_push -12; _vca_git -11 checkout -q --detach; _vca_git -10 commit -q --amend -m "[Dev] $id: round two"
+  _vca_put src/s2.txt "the fix"; _vca_git -10 commit -q --amend --no-edit; _vca_git -9 push -q -f origin "HEAD:$br"; _vca_verdict
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused s2 qa-verdict-code-changed
+  _vca_git 1 checkout -q "$br"; _vca_land --dry-run; _vca_follow s2; [ -n "$(git -C "$SB_WORK" branch --contains "$held")" ] || cf "(s2) the printed command left the local commit on no branch"
+  _vca_git 2 checkout -q "$SB_TRUNK"; _vca_land --dry-run; _vca_passes "s2, after its printed command"
+  _vca_branch 824; _vca_code -12 src/s3.txt "round one"; _vca_push -12; _vca_git -12 checkout -q --detach; _vca_code -12 src/s3.txt "round two"; _vca_git -12 push -q origin "HEAD:$br"; _vca_verdict
+  _vca_land --dry-run; _vca_refused s3 qa-verdict-code-changed
 
   # (q) all the code removed, a note left; (q2) a branch of notes alone owes nothing, also where git does not know what it held
   _vca_branch 820; _vca_code -10 src/q.txt reviewed; _vca_push -9; _vca_verdict
