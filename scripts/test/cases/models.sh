@@ -795,6 +795,9 @@ case_set_models_unknown_class_refuses() {
 #   (d) a name typed without backticks in the Model cell, then in the Effort cell: --all and --class refuse as ladder-cell-bare naming the row and the cell, and
 #       nothing changes; `<fill in>` written there as the Next says, the same command writes each value into its own cell;
 #   (e) a Model cell holding `a \| b` and a second token after its first: only the first token of each cell is replaced.
+#   (f) other tables around the ladder with bold class rows, one before it and one after, with and without backticks, and a class of the project's
+#       own that begins with a kit label, standing first: --class and --all write the ladder's own row and leave every other line, and the
+#       drift report reads that same row; a class whose ladder row is gone is refused though another table has a row for it, and `Dev (remark)` is still Dev's.
 # RED FIRST: (a) exits nonzero at the missing pin after rewriting the ladder rows; (b) leaves the
 # ladder rows rewritten.
 # =============================================================================
@@ -856,8 +859,8 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
     rm -rf "$SB_TMP/claude.d"; cp -R "$SB_WORK/.claude" "$SB_TMP/claude.d"; cp "$lad" "$SB_TMP/lad.d"
     for target in "--class qa" --all; do
       out="$( cd "$SB_WORK" && ./scripts/set-models.sh $target --model m-d --effort low 2>&1 )"; rc=$?
-      [ "$rc" -eq 1 ] && grep -F "'QA' row" <<< "$out" | grep -F "$cell cell" >/dev/null && grep -F 'Next: ' <<< "$out" | grep -F '`<fill in>`' >/dev/null \
-        || cf "(d) $target over a bare $cell cell exited $rc, or names no row, cell and form: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+      [ "$rc" -eq 1 ] && grep -F "'QA' row" <<< "$out" | grep -F "cell ($cell)" | grep -F "line $(grep -nF '| **QA**' "$lad" | cut -d: -f1) of" >/dev/null && grep -F 'Next: ' <<< "$out" | grep -F '`<fill in>`' >/dev/null \
+        || cf "(d) $target over a bare $cell cell exited $rc, or names no line, row, cell and form: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
       cmp -s "$SB_TMP/lad.d" "$lad" && diff -r "$SB_TMP/claude.d" "$SB_WORK/.claude" >/dev/null || cf "(d) $target refused over a bare $cell cell and still changed a file: $(grep -F '| **QA**' "$lad")"
     done
     sed -e '/^| \*\*QA\*\*/s/opus-x/`<fill in>`/' -e '/^| \*\*QA\*\*/s/| high,/| `<fill in>`,/' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
@@ -871,7 +874,31 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class qa --model m-e --effort low 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] && grep -qxF '| **QA** | `m-e`, then `c` | `low` or `e` |' "$lad" || cf "(e) exit $rc; the row reads: $(grep -F '| **QA**' "$lad")"
 
-  finish "set-models.sh --all with the Refactorer removed exits 0, says it skipped the Refactorer, removes its blank ladder row and leaves the ladder and every remaining pin agreeing; a pin it cannot rewrite, or a Model or Effort cell with no name in backticks, refuses before any file changes, and each value goes into its own cell"
+  # (f) the ladder's own row, and no other.
+  local want devrow='| **Dev** | `m-e` | `low` default |'
+  { printf '| Class | What it does | Seat |\n| --- | --- | --- |\n| **Dev** | `writes` | `code` |\n| **QA** | reads | code |\n\n'
+    awk -v r="$devrow" 'index($0, "| **Dev**") == 1 { print "| **DevOps** | by hand | by hand |"; print "| **Dev_two** | `own-m` | `own-e` |"; print r; next } { print }' "$lad"
+    printf '\n## What changed\n\n| Class | When | Why |\n| --- | --- | --- |\n| **Dev** | 2026-11-01 | moved up after two reworks |\n| **QA** | `2026-11-02` | `m-old` was slow |\n| **Spike / probe** | `2026-11-03` | `dropped` |\n'
+  } > "$SB_TMP/lad.f"
+  grep -qF '| **DevOps**' "$SB_TMP/lad.f" || _fixture_die "the ladder has no Dev row to stand a second class beside"
+  cp "$SB_TMP/lad.f" "$lad"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model m-f --effort high 2>&1 )"; rc=$?
+  want="$(awk -v r="$devrow" '$0 == r { print "| **Dev** | `m-f` | `high` default |"; next } { print }' "$SB_TMP/lad.f")"
+  [ "$rc" -eq 0 ] && [ "$(cat "$lad")" = "$want" ] || cf "(f) --class dev exited $rc, or wrote another row than the ladder's own: $(printf '%s' "$out" | head -1 | cut -c1-200) $(diff "$SB_TMP/lad.f" "$lad" | grep '^[<>]' | tr '\n' ';' | cut -c1-500)"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --all --model m-g --effort medium 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] && grep -qxF '| **Dev** | `m-g` | `medium` default |' "$lad" && grep -qxF '| **QA** | `m-g`, then `c` | `medium` or `e` |' "$lad" || cf "(f) --all exited $rc, or the ladder's rows are not written: $(printf '%s' "$out" | head -1 | cut -c1-200)"
+  want='^\| \*\*((Dev|QA)\*\* \| (`writes`|reads|2026|`2026)|DevOps|Dev_two|Spike / probe\*\* \| `2026)'
+  [ "$(grep -cE "$want" "$SB_TMP/lad.f")" -eq 7 ] || _fixture_die "the rows around the ladder are not the seven this case set up"
+  [ "$(grep -E "$want" "$lad")" = "$(grep -E "$want" "$SB_TMP/lad.f")" ] || cf "(f) a row outside the ladder, or of the project's own class, was changed: $(diff "$SB_TMP/lad.f" "$lad" | grep '^>' | tr '\n' ';' | cut -c1-500)"
+  out="$( . "$SB_WORK/scripts/lib/model-pins.sh"; kit_model_drift "$SB_WORK" )"
+  grep -E '⚠ (dev|qa|spike)-worker' <<< "$out" >/dev/null && cf "(f) the drift report reads another row than the one written: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  awk '/^\| \*\*Spike/ && !/2026/ { next } { sub(/^\| \*\*Dev\*\* \| `m-g`/, "| **Dev (default)** | `m-g`"); print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"; cp "$lad" "$SB_TMP/lad.f2"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class spike --model m-h --effort low 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] && grep -F 'is not a class this project' <<< "$out" >/dev/null && cmp -s "$lad" "$SB_TMP/lad.f2" || cf "(f) a class only another table names: exit $rc, or a file changed: $(printf '%s' "$out" | head -1 | cut -c1-200)"
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model m-h --effort low ) >/dev/null 2>&1
+  grep -qxF '| **Dev (default)** | `m-h` | `low` default |' "$lad" || cf "(f) a Dev row with a remark in its bold label is not written: $(grep -F '| **Dev' "$lad" | tr '\n' ';')"
+
+  finish "set-models.sh --all with the Refactorer removed exits 0, says it skipped the Refactorer, removes its blank ladder row and leaves the ladder and every remaining pin agreeing; a pin it cannot rewrite, or a Model or Effort cell with no name in backticks, refuses before any file changes, and each value goes into its own cell of the class's row in the ladder's own table"
   teardown
 }
 

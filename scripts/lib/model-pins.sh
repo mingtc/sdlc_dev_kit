@@ -52,15 +52,47 @@ kit_model_claude_dir() {
   printf '%s' "$out"
 }
 
-# kit_model_ladder_cell <ladder file> <ladder label> <model|effort> — the first backticked
-# token of that cell in the label's row (however the row's opening `| **` is spaced); nothing when the row is absent or the cell still reads
-# `<fill in…>`. The label matches as a prefix inside the bold span ("XS / mechanical (any role)").
+# kit_model_ladder_line <ladder file> <ladder label> — the line number of the label's ladder row; nothing when there is none. The one rule
+# for which row is a class's: the reader below and every check and write of set-models.sh take their row from it.
+# The row opens with the label in bold (however its `| **` is spaced). A remark may follow inside the bold span ("XS / mechanical (any
+# role)"), and an `s` may close the label, but any other letter, digit or `_` straight after it makes another word: `DevOps` is not `Dev`. The label alone in bold wins
+# over one with a remark; otherwise the first row does.
+# The row stands in the ladder's table: one whose header names Model second and Effort third or, where no header does, the first
+# table with a bold row. Rows with no header above them count too. Any other table of the file is the project's own.
+kit_model_ladder_line() {
+  LC_ALL=C awk -v want="| **$2" "$BP_AWK_CELLS"'
+    !/^\|/ { r = 0; next }
+    { r++; if (r == 1) kind[++t] = "bare" }
+    r == 2 && /^\|[-:|[:space:]]*-[-:|[:space:]]*$/ {
+      split("", f); bp_cells(tolower(prev), f)
+      kind[t] = (f[3] ~ /model/ && f[4] ~ /effort/) ? "ladder" : "other"
+      if (kind[t] == "ladder") named = 1
+    }
+    { prev = $0; l = $0; sub(/^\|[[:space:]]*/, "| ", l) }
+    index(l, "| **") == 1 && !first && kind[t] != "bare" { first = t }
+    index(l, want) == 1 {
+      c = substr(l, length(want) + 1)
+      if (c ~ /^s?([^A-Za-z0-9_]|$)/) { row[++n] = NR; tab[n] = t; alone[n] = (index(c, "**") == 1) }
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (kind[tab[i]] == "other" && (named || tab[i] != first)) continue
+        if (alone[i]) { print row[i]; exit }
+        if (!got) got = row[i]
+      }
+      if (got) print got
+    }' "$1"
+}
+
+# kit_model_ladder_cell <ladder file> <ladder label> <model|effort> — the first backticked token of that cell in the label's row
+# (kit_model_ladder_line); nothing when the row is absent or the cell still reads `<fill in…>`.
 # A token that holds a pipe written `\|` is read whole, as `a | b`.
 kit_model_ladder_cell() {
-  local col=3
+  local col=3 n
   [ "$3" = effort ] && col=4
-  LC_ALL=C awk -v want="| **$2" -v col="$col" "$BP_AWK_CELLS"'
-    { l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 {
+  n="$(kit_model_ladder_line "$1" "$2")"
+  LC_ALL=C awk -v n="${n:-0}" -v col="$col" "$BP_AWK_CELLS"'
+    NR == n {
       bp_cells($0, f)
       c = f[col]
       if (match(c, /`[^`]*`/)) { v = substr(c, RSTART + 1, RLENGTH - 2); if (v !~ /^<fill in/) print v }

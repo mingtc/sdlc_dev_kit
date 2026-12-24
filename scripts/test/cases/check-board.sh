@@ -7979,9 +7979,12 @@ case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_wor
     out="$(cb_run_default)"; case "$out" in *"[f5]"*⚠*scripts/verify.sh*) : ;; *) cf "(1b, $s) the default report folds the line away" ;; esac
     rm -rf "$lk"
   done
-  # (1c) the same tree while the landing runs
+  # (1c) the same tree while the landing runs; a file whose time alone moved is what makes git status rewrite the index, under a lock the op's own commit would meet
   _lock "$$"
+  s="$(git -C "$kw" rev-parse --absolute-git-dir)/index"; touch -t 202001010101 "$kw/progress/todo/$SB_PREFIX-951-mover.md"; cp "$s" "$SB_TMP/index.1c"
   out="$(cb_run)"; f5="$(printf '%s\n' "$out" | grep -F '[f5]')"
+  cmp -s "$s" "$SB_TMP/index.1c" || cf "(1c) the report rewrote the board worktree's index while an op ran"
+  git -C "$kw" status >/dev/null 2>&1; cmp -s "$s" "$SB_TMP/index.1c" && _fixture_die "${FUNCNAME[0]}: a plain git status leaves this index alone, so (1c) cannot see a rewrite"
   case "$f5" in *⚠*) cf "(1c) [f5] has a ⚠ for what a running op has staged: $f5" ;; *scripts/verify.sh*"a board op is running"*) : ;; *) cf "(1c) [f5] does not say a board op is running: $f5" ;; esac
   [ "$(_verdict "$out")" = "$v0" ] || cf "(1c) a running landing moved the verdict: '$v0' before, '$(_verdict "$out")' after"
   rm -rf "$lk"; git -C "$kw" reset -q --hard >/dev/null 2>&1

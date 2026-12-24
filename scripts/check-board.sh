@@ -18,8 +18,8 @@
 #       unpublished work in both homes the process writes to — [f1] trunk ref and [f2] .kanban-wt;
 #       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
 #       changes) left by a card already in done/ or qa_complete/ (advisory); then, under a fourth, the
-#       board worktree's uncommitted tracked changes ([f5]; under a header of its own, and setting the verdict, when they are
-#       what a landing or a register-commit.sh cut short left) and the uncommitted work in the other linked
+#       board worktree's uncommitted tracked changes ([f5]; under a header of its own, and setting the verdict, when one stands
+#       outside progress/ and no running op holds the board lock) and the uncommitted work in the other linked
 #       worktrees ([f6]) (advisory); then, under a fifth,
 #       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
 #   (g) graduation — has day one finished, a `hooks: off` line while the agent's hook file (process/AGENT.md names it; Claude Code's with no form) wires none of the kit's, and whether
@@ -87,6 +87,9 @@ set -uo pipefail
 # project's own command and answers in the locale it was launched in.
 if [ "${LC_ALL+x}" = x ]; then CB_CALLER_LC_SET=1; CB_CALLER_LC="$LC_ALL"; else CB_CALLER_LC_SET=0; CB_CALLER_LC=""; fi
 export LC_ALL=C
+# `git status` writes the index it refreshed, and that lock can refuse a commit another session is making in the worktree this report reads.
+# The variable form of --no-optional-locks: a git older than the option ignores it, where the option itself would fail the read.
+export GIT_OPTIONAL_LOCKS=0
 
 # ── ARGUMENT SHAPE (process/contracts/issue-creation.md § 3): a usage request is answered first,
 #    in any position; an unknown option exits 2 before any inspection. The exit-0 convention
@@ -1521,7 +1524,7 @@ if [ "$kwt_state" = ok ]; then
 fi
 f5_hdr="[f] Uncommitted work in the board worktree and in the linked worktrees (reports only — never changes the verdict below):"
 echo
-if [ "$f5_cut" -eq 1 ]; then echo "[f] A landing or a register-commit.sh cut short in the board worktree:"; f5_ro=""; else echo "$f5_hdr"; f5_ro=" (reports only)"; fi
+if [ "$f5_cut" -eq 1 ]; then echo "[f] An uncommitted change outside progress/ in the board worktree, usually what a landing or a register-commit.sh cut short left:"; f5_ro=""; else echo "$f5_hdr"; f5_ro=" (reports only)"; fi
 if [ "$kwt_state" = ok ]; then
   if [ -z "$f5_rows" ]; then
     echo "      [f5] .kanban-wt working tree (reports only): no tracked path uncommitted  ✓ — read from: WORKING TREE at $kwt_dir"
