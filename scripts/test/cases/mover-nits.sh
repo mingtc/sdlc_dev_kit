@@ -261,7 +261,7 @@ case_the_mover_names_the_project_when_run_from_another_repository() {
 # =============================================================================
 # CASE — WHAT THE MOVER'S HEADER AND ITS NEIGHBOURS SAY, HELD TO WHAT THEY DO.
 # Five small statements the code had drifted from, held as one textual case because each is a sentence over a fact the scripts and contracts already carry:
-#   (a) `--landed-at` is "normally passed by finish-pr.sh", since the landing's own `branch-already-landed` Next: has the operator pass it by hand (the sha is verified either way);
+#   (a) `--landed-at` is "normally passed by finish-pr.sh", since the recovery finish-pr.sh prints after its own checks has the operator pass it by hand (the sha is verified either way);
 #   (b) no script types the count of landers ("all five landers"): it says "every lander" (finish-pr.sh and push-retry.sh already do);
 #   (c) move-issue.sh does not source progress-record.sh a second time (lib/refuse.sh loads it) and keeps only the no-op fallback;
 #   (d) lib/config-lib.sh says QA_COMPLETE_THRESHOLD and PRD_PREFIX are read from scripts/config.sh's text by check-board.sh, so an environment override does not reach them;
@@ -541,6 +541,9 @@ case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_
   # (f)
   _mn_move f "$idf" --landed-at "$sf"
   [ "$_MN_RC" -eq 0 ] || cf "(f) --landed-at naming the card's one squash exited $_MN_RC: $(_mn_short "$_MN_OUT")"
+  # What the mover says it knows: the checks were not run again, on the flag's word; not that finish-pr.sh checked this card.
+  case "$_MN_OUT" in *"finish-pr.sh checked $idf"*) cf "(f) the mover says finish-pr.sh checked the card, which it does not know: $(_mn_short "$_MN_OUT")" ;; esac
+  [ "$(printf '%s\n' "$_MN_OUT" | grep -cF 'not run again here')" = 2 ] || cf "(f) the two skips do not each say the check was not run again: $(_mn_short "$_MN_OUT")"
   _mn_rec f | grep -F "qa_check=skipped-landed-at:${sf:0:12}" >/dev/null || cf "(f) the record does not say the check was skipped: $(_mn_rec f | cut -c1-300)"
   _mn_rec f | grep -F "landed_at=given:${sf:0:12}" >/dev/null || cf "(f) the record carries no landed_at=given:${sf:0:12}: $(_mn_rec f | cut -c1-300)"
   # (g) a red trunk gate: the derived and the chosen landing both run it.

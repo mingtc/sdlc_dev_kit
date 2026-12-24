@@ -1603,8 +1603,9 @@ fi
 # <remote>/<trunk> AS LAST FETCHED (it never fetches), through the one squash search (lib/branch-rev.sh's kit_landed_squash): a squash
 # commit of the card LATER than the card's last move into dev_complete/ (an earlier one belongs to a landing of a card since re-cut).
 # IT SETS `drift`: the defect is a verdict that read clean on a landing that is not finished, so its header carries NO `reports only`
-# token and its hit line is a ⚠ line. It prints the move that finishes the landing (move-issue.sh checks the sha it is given) and, where
-# the card's branch is still on the remote, the delete the landing never reached (the operator's act). A stale remote ref is the arm's
+# token and its hit line is a ⚠ line. It prints the move that finishes the landing, with --squash: a squash on the trunk does not show that
+# finish-pr.sh made it, so the move runs every check. Where the card's branch is still on the remote it also prints the delete the
+# landing never reached (the operator's act). A stale remote ref is the arm's
 # one blind spot, so every line says when the remote ref was last read.
 echo
 echo "[f] A card that landed and is still in dev_complete/ (the trunk holds its squash commit; sets the verdict below):"
@@ -1659,8 +1660,8 @@ else
     f7_hits=$((f7_hits+1))
     f7_sha="${f7_hit%%$'\t'*}"; f7_subj="${f7_hit#*$'\t'}"
     f7_role="${f7_subj#\[}"; f7_role="${f7_role%%]*}"
-    echo "      [f7] landed, not moved: $f7_id  ⚠ its squash commit ${f7_sha:0:9} ($f7_subj) is on $f7_ref and the card is still in dev_complete/ — a finish-pr.sh cut short after the squash. Record the landing (the mover checks the sha; run it from the main checkout):"
-    echo "           ./scripts/move-issue.sh $f7_id qa_complete --role $f7_role --landed-at $f7_sha --note '<what the review found>'"
+    echo "      [f7] landed, not moved: $f7_id  ⚠ its squash commit ${f7_sha:0:9} ($f7_subj) is on $f7_ref and the card is still in dev_complete/ — a finish-pr.sh cut short after the squash, or a squash made by hand. Record the landing (the move runs every check; run it from the main checkout):"
+    echo "           ./scripts/move-issue.sh $f7_id qa_complete --role $f7_role --squash $f7_sha --note '<what the review found>'"
     # The branch is the one the squash subject names (finish-pr.sh --branch <other> lands a branch that is not the card's `branch:`).
     f7_br="${f7_subj##* (squash-merge }"; f7_br="${f7_br%)}"
     case "$f7_br" in ''|n/a|null) : ;; *)
