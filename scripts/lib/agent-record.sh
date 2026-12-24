@@ -84,6 +84,7 @@
 # shellcheck source=agent-form.sh
 [ -r "$(dirname "${BASH_SOURCE[0]}")/agent-form.sh" ] && . "$(dirname "${BASH_SOURCE[0]}")/agent-form.sh"
 _kit_agent_hooks_wired() { command -v kit_aform_wired >/dev/null 2>&1 && kit_aform_wired "$1" agent-record.sh; }   # <repo> — the record hook is in the project's hook file
+_kit_agent_hooks_of() { case "$(kit_aform_hook_file "$1" 2>/dev/null)" in ''|.claude/settings.json) echo Claude ;; *) echo "agent's" ;; esac; }   # <repo> — whose hooks a message names
 
 # THE AGENTS' OWN SESSION VARIABLES, one row an agent: its name here, the variable that holds its session's id, the one that holds its leg's (a dispatched agent's; `-` where its legs share the session's), and how
 # the row is known, with the date: `live` (seen in a commit's hook under that agent) or `source` (read, not tried). A variable that is absent falls through to the process lineage; one that names a session and
@@ -429,7 +430,7 @@ _kit_agent_route() {
   hat="${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout -- scripts/lib/hat-file.sh)}"
   if [ -n "$role" ]; then land="then land it from there, with the $role hat declared (\"$role $id\" in $hat)"; else land="then re-run the command that refused"; fi
   if [ -n "$agents" ] && [ -n "$shas" ]; then
-    who="a dispatched QA agent, or a fresh session, with the Claude hooks on,"
+    who="a dispatched QA agent, or a fresh session, with the $(_kit_agent_hooks_of "$repo") hooks on,"
     [ -z "$role" ] || land="$land; a dispatched agent's lands by re-running the command that refused"
   elif [ -n "$dark" ] || [ -z "$shas" ]; then
     who="a fresh session, or a terminal in this clone, that made none of these commits${cross:+ (not one the same editor or server process runs)}"
@@ -672,7 +673,7 @@ kit_agent_landing_check() {
     if [ "$ns_used" = git ]; then
       wired="$later"
       if _kit_agent_hooks_wired "$repo"; then
-        wired="the $([ "$(kit_aform_hook_file "$repo")" = .claude/settings.json ] && echo Claude || echo "agent's") hooks are wired here, and the git record was read because these commits carry no Claude record: $no_claude (made outside a recorded call: a terminal, a run_in_background call, git commit-tree)"
+        wired="the $(_kit_agent_hooks_of "$repo") hooks are wired here, and the git record was read because these commits carry no Claude record: $no_claude (made outside a recorded call: a terminal, a run_in_background call, git commit-tree)"
       fi
       kit_refuse 1 qa-verdict-same-agent \
         "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip), as git recorded it: $v_used$cross." \
