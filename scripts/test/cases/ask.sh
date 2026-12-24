@@ -1986,7 +1986,7 @@ _up_class() {
     # an invocation a human types, and a span that is a name, a flag or a shape and not a command to run
     /*|'qa:'*|'--decision <D-NN>'|'{ planPath, decisionsForYou: [] }'|'would REFUSE'|'children: none | all_returned'|'kit-feedback: manual'|'── GATE: <name>') echo prose ;;
     './scripts/module.sh list') echo route ;;
-    './setup.sh --kit-only'|'./scripts/agent-setup.sh <agent>'|'./scripts/agent-setup.sh --print claude'|'kit-init.sh --enable-hooks') echo human ;;
+    './setup.sh --kit-only'|'./scripts/agent-setup.sh <agent>'|'./scripts/agent-setup.sh --print claude'|'./scripts/agent-setup.sh --unattended <agent>'|'kit-init.sh --enable-hooks') echo human ;;
     *) echo new ;;
   esac
 }

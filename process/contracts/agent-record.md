@@ -103,8 +103,8 @@ commits a changed table on the trunk, and that session lands it under the role's
 when the hat the session declared is not the role the landing signs as (first word, without regard to
 case; the landing checkout's own hat file is read before the main checkout's): the seat that
 transcribed a review and landed it as the reviewer. A verdict a separate QA session wrote is landed
-by that session, as the landing gate says. A dispatched
-leg declares no hat and inherits the seat's ([`role-gate.md`](role-gate.md) § 2), so the hat alone
+by that session, as the landing gate says. A
+sub-agent declares no hat and inherits the seat's ([`role-gate.md`](role-gate.md) § 2), so the hat alone
 proves nothing; a verdict a leg committed is recorded to the leg and lands under the seat's hat, with
 the hat warning. No hat file, or no record, is not compared. `subtask.sh move` does not apply it: its
 lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` refuses lands on a slice.

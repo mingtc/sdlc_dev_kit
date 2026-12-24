@@ -36,13 +36,13 @@ your memory of it.
   and on a yes the human runs it. Record a decision to decline as a register entry. With the hooks off the commit guard
   still refuses Claude Code's co-author trailer, until the human puts the `attribution` key
   `./scripts/agent-setup.sh --print claude` shows in `.claude/settings.json` and restarts. An unattended
-  launch uses the line in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
+  launch uses the line `./scripts/agent-setup.sh --unattended <agent>` prints; Claude Code's is in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
 - **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
   needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only
   (`python3 --version`).
 - **Declare your hat before the first change or commit:** write `.kit/session-role`, one line
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
-  `process/contracts/role-gate.md`), with `Edit` (an empty `old_string` creates it) or `Write`; an
+  `process/contracts/role-gate.md`), in Claude Code with `Edit` (an empty `old_string` creates it) or `Write`; an
   unattended profile allows this one path. Run `mkdir -p .kit` first if it is absent. With the agent's hooks on
   the SessionStart hook clears it each session; with them off
   nothing does, so `Read` it for whose a standing one is and replace its line with yours using `Write` (`Edit` refuses an empty `old_string` on a file that exists, and `Write` an unread one). Where `core.hooksPath`
