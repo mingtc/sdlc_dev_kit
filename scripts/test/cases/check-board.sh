@@ -7829,7 +7829,7 @@ case_check_board_f2_says_it_reads_the_trunk_as_last_fetched_and_names_the_fetch(
 # for a path in a place an arm would read (the rule [f0] uses), names the rest without one, and leaves a landed card's worktree to [f4].
 #   (0) clean tree and no linked worktree: each line is there, no ⚠;  (1) a staged rename in .kanban-wt: [f5] ⚠ names the path and the refusal;
 #   reset, and it is clean again;  (2) an untracked requirements/ file in a linked worktree: [f6] ⚠ names the worktree, the path and the route;
-#   (3) only a modified tracked script: named, no ⚠;  (4) a landed card's dirty worktree is [f4]'s, not [f6]'s;  (5) the block stripped: both lines go.
+#   (3) only a modified tracked script: named, no ⚠;  (3b) a moved worktree: not read, and said;  (4) a landed card's dirty worktree is [f4]'s, not [f6]'s;  (5) the block stripped: both lines go.
 # =============================================================================
 case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_worktrees() {
   cf_reset
@@ -7880,6 +7880,12 @@ case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_wor
   git -C "$wt/live" checkout -q -- scripts/verify.sh >/dev/null 2>&1
   out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -F '[f6]')"
   case "$f6" in *"$wt/live"*) cf "(3 control) [f6] still names a worktree that holds nothing: $f6" ;; esac
+  # (3b) its folder moved, holding work: named as not read, and no tick
+  mv "$wt/live" "$wt/moved"; printf 'unsaved\n' > "$wt/moved/notes.txt"
+  out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -A1 -F '[f6]')"
+  case "$f6" in *✓*|*"1 read"*) cf "(3b) [f6] counts a moved worktree it could not read as read: $f6" ;; esac
+  case "$f6" in *"NOT READ"*"$wt/live"*"git worktree repair"*) : ;; *) cf "(3b) [f6] does not name the worktree it could not read and the repair: $f6" ;; esac
+  rm -f "$wt/moved/notes.txt"; mv "$wt/moved" "$wt/live"
   # (4) a card in done/ has its worktree named by [f4], not here
   git -C "$SB_WORK" worktree add -q -b "feature/$SB_PREFIX-953-gone" "$wt/gone" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not add the landed card's worktree"
   git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-953-gone.md" "progress/done/$SB_PREFIX-953-gone.md" >/dev/null 2>&1

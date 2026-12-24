@@ -513,6 +513,7 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
   [ "$rc" -eq 0 ] || cf "(r) an op after the project folder was renamed exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   printf '%s\n' "$out" | grep -F 'Note: the project folder was renamed or moved' >/dev/null || cf "(r) the op does not say it linked the board worktree again: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$ren" merge-base --is-ancestor "$lost" "origin/$SB_TRUNK" 2>/dev/null || cf "(r) the commit the board worktree had not published is not on the trunk after the op"
+  printf '%s\n' "$out" | grep -F 'git worktree repair <its path>' >/dev/null || cf "(r) the op does not say what the folder's other worktrees need"
   git -C "$ren" worktree list --porcelain | grep -F '/.worktrees/leg' >/dev/null || cf "(r) the op dropped the registration of another worktree inside the renamed folder"
   if [ ! -f "$ren/.kanban-wt/.git" ] || ! git -C "$ren/.kanban-wt" rev-parse HEAD >/dev/null 2>&1; then   # (r) failed: a fresh board worktree, so (s) and (t) are still read
     rm -rf "$ren/.kanban-wt"; git -C "$ren" worktree prune
@@ -588,6 +589,59 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
   else
     cf "(t) (control) no board worktree to delete"
   fi
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A LINKED WORKTREE DELETED BY HAND DOES NOT KEEP ITS BRANCH PAST THE NEXT BOARD OP.
+# git keeps it registered, and refuses to switch to, check out or delete the branch it held. Beside a sound board worktree an op prunes nothing, so that
+# `git worktree repair` still works after a rename; it drops the registration of a folder deleted inside the project, and no other:
+#   (a) a deleted folder whose name holds spaces: its branch is free after one op;  (b) deleted, with a commit no ref holds: still registered;
+#   (c) deleted outside the project folder: still registered;  (d) the project renamed, a link left at its old path: (a) holds there too;
+#   (e) a project folder moved up into its parent: a worktree that moved with it is still registered, one that was deleted is not;
+#   (f) the board worktree locked, then deleted: the refusal prints the unlock, and the op then lands.
+# =============================================================================
+case_a_board_op_frees_the_branch_of_a_worktree_deleted_by_hand() {
+  cf_reset
+  local L="a board op drops the registration of a worktree deleted by hand inside the project, so its branch is free, by a link at the project's old path too; it keeps one whose commit no ref holds, one outside the project and one that moved with the project; a locked board worktree that was deleted is refused with the unlock to run"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  make_sandbox
+  local id="$SB_PREFIX-879" out rc cmd loose w="$SB_WORK/.worktrees" ren="$SB_WORK-renamed" f="$SB_TMP/flat"
+  seed_issue todo "$id" legs chore "A card moved beside deleted worktrees"
+  publish_sandbox
+  _kwt_op() { rc=0; out="$( cd "$1" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "$2" 2>&1 )" || rc=$?; [ "$rc" -eq 0 ] || cf "$2: the op exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; }
+  _kwt_op "$SB_WORK" "(control) first op"
+  git -C "$SB_WORK" worktree add -q -b "feature/$id-legs" "$w/a  lane" >/dev/null 2>&1 \
+    && git -C "$SB_WORK" worktree add -q --detach "$w/loose" >/dev/null 2>&1 \
+    && MSG_OK=1 git -C "$w/loose" commit -q --no-verify --allow-empty -m "[Dev] $id: held here alone" >/dev/null 2>&1 \
+    && git -C "$SB_WORK" worktree add -q -b outside "$SB_TMP/outside" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: no worktrees to delete"
+  loose="$(git -C "$w/loose" rev-parse HEAD)"
+  rm -rf "$w" "$SB_TMP/outside"
+  git -C "$SB_WORK" branch -D "feature/$id-legs" >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: git no longer holds the branch of a deleted worktree, so (a) measures nothing"
+  _kwt_op "$SB_WORK" "(a) after the deletes"
+  out="$(git -C "$SB_WORK" branch -D "feature/$id-legs" 2>&1)" || cf "(a) the deleted worktree still holds its branch after a board op: $out"
+  git -C "$SB_WORK" worktree list --porcelain | grep -F "HEAD $loose" >/dev/null || cf "(b) the op dropped the registration that alone holds $loose"
+  git -C "$SB_WORK" worktree list --porcelain | grep -F "/outside" >/dev/null || cf "(c) the op dropped the registration of a worktree outside the project folder"
+  # (d) the deleted one is listed under the old path, which a link keeps
+  git -C "$SB_WORK" worktree add -q -b linked "$w/linked" >/dev/null 2>&1 && mv "$SB_WORK" "$ren" && ln -s "$ren" "$SB_WORK" && rm -rf "$ren/.worktrees" || _fixture_die "${FUNCNAME[0]}: (d) no link at the old path"
+  _kwt_op "$ren" "(d) beside a link"
+  out="$(git -C "$ren" branch -D linked 2>&1)" || cf "(d) a deleted worktree listed under a link at the project's old path still holds its branch: $out"
+  rm -f "$SB_WORK"; mv "$ren" "$SB_WORK" || _fixture_die "${FUNCNAME[0]}: (d) could not rename the project folder back"
+  # (e) by the function, in a repository of its own
+  { mkdir "$f" && git init -q "$f/p" && MSG_OK=1 git -C "$f/p" commit -q --no-verify --allow-empty -m x && git -C "$f/p" worktree add -q -b moved "$f/p/.worktrees/moved" \
+    && git -C "$f/p" worktree add -q -b gone "$f/p/.worktrees/gone" && rm -rf "$f/p/.worktrees/gone" && mv "$f/p" "$f.up" && rmdir "$f" && mv "$f.up" "$f"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) no moved repository"
+  ( . "$SB_WORK/scripts/lib/kanban-worktree.sh" && cd "$f" && MAIN_ROOT="$(pwd -P)" && kwt__drop_deleted ) >/dev/null 2>&1 || cf "(e) kwt__drop_deleted failed or is not there"
+  git -C "$f" worktree list --porcelain | grep -F 'branch refs/heads/moved' >/dev/null || cf "(e) the registration of a worktree that moved with its project was dropped, so git worktree repair has nothing to link"
+  git -C "$f" worktree list --porcelain | grep -F 'branch refs/heads/gone' >/dev/null && cf "(e) a deleted worktree of a project moved up into its parent is still registered"
+  # (f) the board worktree itself
+  _kwt_op "$SB_WORK" "(f control) back at its place"
+  git -C "$SB_WORK" worktree lock .kanban-wt >/dev/null 2>&1 && rm -rf "$SB_WORK/.kanban-wt" || _fixture_die "${FUNCNAME[0]}: (f) no locked board worktree"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "locked" 2>&1 )" || rc=$?
+  cmd="$(printf '%s\n' "$out" | sed -n "s/.*\(git worktree unlock '[^']*'\).*/\1/p" | head -1)"
+  { [ "$rc" -eq 1 ] && [ -n "$cmd" ]; } || cf "(f) an op over a locked, deleted board worktree exited $rc and prints no unlock: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  ( cd "$SB_WORK" && bash -c "${cmd:-false}" ) >/dev/null 2>&1 || cf "(f) the printed unlock failed: $cmd"
+  _kwt_op "$SB_WORK" "(f) after the printed unlock"
   finish "$L"
   teardown
 }

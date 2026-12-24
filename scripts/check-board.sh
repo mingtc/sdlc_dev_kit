@@ -1518,7 +1518,7 @@ if [ -z "$f6_porc" ]; then
   echo "      [f6] linked worktrees: no worktree list from $REPO_ROOT  (skipped) — inspected: git worktree list"
 else
   f6_chan="$(cb_channel)"
-  f6_n=0; f6_dirty=0; f6_hot=0; f6_list=""; f6_blk=0; f6_path=""; f6_br=""
+  f6_n=0; f6_gone=""; f6_dirty=0; f6_hot=0; f6_list=""; f6_blk=0; f6_path=""; f6_br=""
   while IFS= read -r f6_l || [ -n "$f6_l" ]; do
     case "$f6_l" in
       "worktree "*) f6_path="${f6_l#worktree }"; f6_br=""; continue ;;
@@ -1534,7 +1534,8 @@ else
     f6_seg="${f6_br:+${f6_br##*/}}"; [ -n "$f6_seg" ] || f6_seg="${f6_path##*/}"
     f6_id="$(printf '%s\n' "$f6_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
     if [ -n "$f6_id" ]; then case "${f3_ids:-}" in *" $f6_id "*) f6_path=""; continue ;; esac; fi   # a landed card's worktree: [f4]
-    if [ -d "$f6_path" ]; then
+    if [ ! -d "$f6_path" ]; then f6_n=$((f6_n-1)); f6_gone="${f6_gone}${f6_gone:+, }$f6_path"
+    else
       f6_rows="$(cb_status_rows "$f6_path" all)"
       if [ -n "$f6_rows" ]; then
         f6_dirty=$((f6_dirty+1))
@@ -1553,12 +1554,14 @@ F6_ROWS
     f6_path=""
   done <<< "$f6_porc"$'\n'
   if [ "$f6_dirty" -eq 0 ]; then
-    echo "      [f6] linked worktrees (reports only): $f6_n read, none holds uncommitted work  ✓ — inspected: git worktree list (a landed card's worktree is [f4]'s)"
+    f6_ok="none holds uncommitted work  ✓"; [ -z "$f6_gone" ] || f6_ok="none of those holds uncommitted work"
+    echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_ok — inspected: git worktree list (a landed card's worktree is [f4]'s)"
   elif [ "$f6_hot" -gt 0 ]; then
     echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work  ⚠ $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — nothing in a worktree reaches the trunk until it is committed there; a metadata file (a question, a register): ./scripts/register-commit.sh --role <role> --message \"<what changed>\" <path>, run from that worktree"
   else
     echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work, none where an arm would read it: $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — a live lane's own work in progress reads the same"
   fi
+  [ -z "$f6_gone" ] || echo "           NOT READ, no folder there: $f6_gone — moved with the project, it may hold uncommitted work:  git worktree repair <its path now>  (never in a copy whose original is still there: it takes the original's worktrees); deleted:  git worktree remove <that path>"
 fi
 # END [f5]
 

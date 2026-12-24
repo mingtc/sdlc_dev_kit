@@ -969,9 +969,11 @@ if [ "$ALLOW_STUB" != "true" ]; then
         ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'
       (kit-init REFUSES a repository that has already lived; if yours has, write it.)"
     else
+      _gate_back=", or restore the
+      committed copy with  git checkout HEAD -- scripts/verify.sh  run there"
+      case "$_gate_err" in "NOT TRACKED"*) _gate_back="" ;; esac   # its HEAD holds none
       _gate_next="Next: land ${ISSUE_ID} one of two conforming ways:
-    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it, or restore the
-      committed copy with  git checkout HEAD -- scripts/verify.sh  run there), then re-run
+    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it${_gate_back}), then re-run
     • or gate against a worktree that holds it that way:
         ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>
   Either way, the post-merge check then reads ${DEFAULT_BRANCH} at the landed commit: the gate

@@ -2145,6 +2145,8 @@ case_finish_pr_gate_revision() {
     || cf "(iv) finish-pr LANDED with an UNTRACKED gate — it ran a file that ships in no commit: $out"
   printf '%s\n' "$out" | grep -i 'NOT TRACKED' >/dev/null \
     || cf "(iv) the refusal does not name tracked-ness as the cause: $out"
+  printf '%s\n' "$out" | grep -F 'git checkout HEAD -- scripts/verify.sh' >/dev/null \
+    && cf "(iv) the refusal offers to restore a committed copy where HEAD has none: $out"
   # …AND NOT ITS NEIGHBOURS. The exit code and the prefix cannot tell these apart.
   printf '%s\n' "$out" | grep -i 'LOCALLY MODIFIED' >/dev/null \
     && cf "(iv) the refusal blames the MODIFICATION arm — the fixture reached a neighbour"

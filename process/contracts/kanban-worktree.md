@@ -110,6 +110,8 @@ whole payload.
   checkouts), and go on; where that cannot be done and its HEAD is a commit no ref holds, refuse, naming the commit, the
   branch that keeps it and the prune that drops it, and prune nothing: which of the two is the operator's act.
   *Why:* the registration is that commit's only reference.
+- Another worktree of the repository was deleted by hand inside the project folder ⇒ drop its registration alone, so its
+  branch is free, unless no ref holds its HEAD. No other registration goes: a renamed project's can still be repaired.
 - The auxiliary checkout holds commits not on the published trunk ⇒ refuse, naming each with its
   author and subject. There is no opt-out: discarding a commit is a deliberate hand command. The
   `Next:` says that publishing puts every one of them on the trunk unchecked, that it is the operator's
