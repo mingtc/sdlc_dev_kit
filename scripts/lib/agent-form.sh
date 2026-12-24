@@ -320,6 +320,7 @@ kit_aform_unattended() {   # <root> <agent>; 1, with the profile's path, where t
   case "$2" in
     # The key holds the command, three blanks, and what to know about it, which no shell can read.
     claude) [ -n "$line" ] || { echo .claude/settings.unattended.json.example; return 1; }   # return-class: predicate
+      line="${line/settings.unattended.json.example/${p##*/}}"
       printf '%s\n\nPut your own numbers for <turns> and <dollars> before you run it. %s\n' "${line%%   *}" "${line#*   }"; return 0 ;;
     codex) echo "KIT_UNATTENDED=1 codex exec \"$ask\"" ;;
     antigravity) echo "KIT_UNATTENDED=1 agy -p \"$ask\"" ;;

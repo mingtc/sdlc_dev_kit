@@ -965,6 +965,7 @@ if [ "$FINISH" = true ]; then
     kit_refuse 1 upgrade-verify-failed \
       "Error: $VF_NFAIL Action required item(s) marked done fail their Verify: command; process/KIT-VERSION is stamped only when none does." \
       "${VF_FAILED[@]}" \
+      "  To run one yourself, start \`bash +H\`, paste it there, and leave with \`exit\`." \
       "Next: do the action each names (the command ran in $TGT), then run --finish again."
   fi
   # What the stamp writes is saved first, before anything is written: a copy that fails refuses here, with nothing changed.
@@ -1700,13 +1701,25 @@ removed_addon_dir() {
   [ -z "$d" ] || [ -d "$TGT/$d" ] || [ -L "$TGT/$d" ] || printf '%s' "$d"
   return 0
 }
+# only_roles_edited — status 0 when the ROLE_PREFIXES line is all that sets the project's commit-msg apart from a copy the kit shipped: with
+# the new copy's line in its place it is the old kit's file, by the project's manifest, or the new one. Anything else is a file to merge.
+only_roles_edited() {
+  local p=scripts/githooks/commit-msg new line made was
+  new="$(new_src "$p")"; line="$(sed -n '/^ROLE_PREFIXES=/{p;q;}' "$new" 2>/dev/null)"
+  [ -n "$SHA" ] && [ -n "$line" ] && [ -f "$TGT/$p" ] || return 1   # return-class: predicate
+  made="$(L="$line" awk '/^ROLE_PREFIXES=/ { print ENVIRON["L"]; next } { print }' "$TGT/$p" | sha_of -)"
+  was="$( [ ! -f "$OLD_MAN" ] || awk -F'  ' -v p="$p" '$2 == p { print $1; exit }' "$OLD_MAN")"
+  [ -n "$made" ] && { [ "$made" = "$was" ] || [ "$made" = "$(sha_of "$new")" ]; }   # return-class: predicate
+}
 # merge_keep <path> — what a merge item for a file holding the project's own stamped values must keep.
 merge_keep() {
   case "$1" in
     scripts/config.sh) printf '%s' "; this file holds the project's own stamped values, so merge the new copy into it and keep ISSUE_PREFIX, PRD_PREFIX, PROJECT_NAME, POST_MERGE_PREP and QA_COMPLETE_THRESHOLD, and CODE_GLOBS and TEST_GLOBS (with their # DECLARED EMPTY comments), and kit-init's stamp receipt line" ;;
     "$PK_DIR"/*."$PK_EXT") printf '%s' "; never edit a pack: take the new copy as it is, and put a change to a file in the pack in the file itself once it is unpacked (./scripts/pack.sh unpack <name>); the kit reads only an unchanged pack" ;;
     scripts/verify.sh) printf '%s' "; this file holds the project's own gates, so merge the new copy into it and keep the project's GATES table" ;;
-    scripts/githooks/commit-msg) printf '%s' "; an older kit-init wrote this project's role set into its ROLE_PREFIXES line, and the kit now reads the project's set from process/ROLES, so take the new copy as it is and put the set there (a -Role line removes a role the kit has, a plain line adds one)" ;;
+    scripts/githooks/commit-msg)
+      if only_roles_edited; then printf '%s' "; an older kit-init wrote this project's role set into its ROLE_PREFIXES line, and the kit now reads the project's set from process/ROLES, so take the new copy as it is and put the set there (a -Role line removes a role the kit has, a plain line adds one)"
+      else printf '%s' "; merge the new copy into it and keep this project's own lines, all but the ROLE_PREFIXES line: take that line from the new copy, and put a role set of the project's own in process/ROLES (a -Role line removes a role the kit has, a plain line adds one)"; fi ;;
   esac
 }
 # staged_mod_rel <module> <path> <slot|-> — where a module's merge item's new copy goes: beside the core's, in a
@@ -1944,6 +1957,8 @@ MODNAMES_EOF
   echo "A merge item whose file you mean to keep exactly as it is: mark it \`- [k]\` instead; --finish"
   echo "refuses any other mark on a file that was not changed."
   echo "An item ending \`Verify: <command>\` is checked by --finish: the command runs in this tree and must exit 0."
+  # +H: without it an interactive bash reads a `!` inside double quotes as history, as zsh does, and runs nothing.
+  echo "To run one yourself, start \`bash +H\`, paste it there, and leave with \`exit\`."
   echo "Until every item is marked, keep this file committed: it is the upgrade's record for whoever"
   echo "comes next. Then \`./scripts/kit-upgrade.sh --finish --into .\` stamps process/KIT-VERSION,"
   echo "moves this file to process/upgrades/ and removes \`$STAGE_DIR/\`."
