@@ -600,11 +600,12 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
 #   (a) a deleted folder whose name holds spaces: its branch is free after one op;  (b) deleted, with a commit no ref holds: still registered;
 #   (c) deleted outside the project folder: still registered;  (d) the project renamed, a link left at its old path: (a) holds there too;
 #   (e) a project folder moved up into its parent: a worktree that moved with it is still registered, one that was deleted is not;
-#   (f) the board worktree locked, then deleted: the refusal prints the unlock, and the op then lands.
+#   (f) the board worktree locked, then deleted: the refusal prints the unlock, and the op then lands;
+#   (g) another worktree moved into the board worktree's place: its registration, listed at the folder it left, stays.
 # =============================================================================
 case_a_board_op_frees_the_branch_of_a_worktree_deleted_by_hand() {
   cf_reset
-  local L="a board op drops the registration of a worktree deleted by hand inside the project, so its branch is free, by a link at the project's old path too; it keeps one whose commit no ref holds, one outside the project and one that moved with the project; a locked board worktree that was deleted is refused with the unlock to run"
+  local L="a board op drops the registration of a worktree deleted by hand inside the project, so its branch is free, by a link at the project's old path too; it keeps one whose commit no ref holds, one outside the project and one that moved with the project; a locked board worktree that was deleted is refused with the unlock to run; a worktree moved into the board worktree's place keeps its registration"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox
   local id="$SB_PREFIX-879" out rc cmd loose w="$SB_WORK/.worktrees" ren="$SB_WORK-renamed" f="$SB_TMP/flat"
@@ -630,8 +631,9 @@ case_a_board_op_frees_the_branch_of_a_worktree_deleted_by_hand() {
   rm -f "$SB_WORK"; mv "$ren" "$SB_WORK" || _fixture_die "${FUNCNAME[0]}: (d) could not rename the project folder back"
   # (e) by the function, in a repository of its own
   { mkdir "$f" && git init -q "$f/p" && MSG_OK=1 git -C "$f/p" commit -q --no-verify --allow-empty -m x && git -C "$f/p" worktree add -q -b moved "$f/p/.worktrees/moved" \
-    && git -C "$f/p" worktree add -q -b gone "$f/p/.worktrees/gone" && rm -rf "$f/p/.worktrees/gone" && mv "$f/p" "$f.up" && rmdir "$f" && mv "$f.up" "$f"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) no moved repository"
-  ( . "$SB_WORK/scripts/lib/kanban-worktree.sh" && cd "$f" && MAIN_ROOT="$(pwd -P)" && kwt__drop_deleted ) >/dev/null 2>&1 || cf "(e) kwt__drop_deleted failed or is not there"
+    && git -C "$f/p" worktree add -q -b gone "$f/p/.worktrees/gone" && rm -rf "$f/p/.worktrees/gone" && mv "$f/p" "$f.up" && rmdir "$f" && mv "$f.up" "$f" \
+    && git -C "$f" worktree add -q --detach "$f/.kanban-wt"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) no moved repository"
+  ( . "$SB_WORK/scripts/lib/kanban-worktree.sh" && cd "$f" && MAIN_ROOT="$(pwd -P)" && KWT="$MAIN_ROOT/.kanban-wt" && kwt__drop_deleted ) >/dev/null 2>&1 || cf "(e) kwt__drop_deleted failed or is not there"
   git -C "$f" worktree list --porcelain | grep -F 'branch refs/heads/moved' >/dev/null || cf "(e) the registration of a worktree that moved with its project was dropped, so git worktree repair has nothing to link"
   git -C "$f" worktree list --porcelain | grep -F 'branch refs/heads/gone' >/dev/null && cf "(e) a deleted worktree of a project moved up into its parent is still registered"
   # (f) the board worktree itself
@@ -642,6 +644,10 @@ case_a_board_op_frees_the_branch_of_a_worktree_deleted_by_hand() {
   { [ "$rc" -eq 1 ] && [ -n "$cmd" ]; } || cf "(f) an op over a locked, deleted board worktree exited $rc and prints no unlock: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   ( cd "$SB_WORK" && bash -c "${cmd:-false}" ) >/dev/null 2>&1 || cf "(f) the printed unlock failed: $cmd"
   _kwt_op "$SB_WORK" "(f) after the printed unlock"
+  # (g) a worktree moved into its place
+  { git -C "$SB_WORK" worktree remove --force .kanban-wt && git -C "$SB_WORK" worktree add -q -b taken "$w/taken" && mv "$w/taken" "$SB_WORK/.kanban-wt"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (g) no worktree in the board worktree's place"
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "taken" 2>&1 )" || rc=$?
+  { [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F "ATTACHED to 'taken'" >/dev/null && git -C "$SB_WORK/.kanban-wt" rev-parse HEAD >/dev/null 2>&1; } || cf "(g) an op dropped the registration of the worktree standing in the board worktree's place (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   finish "$L"
   teardown
 }

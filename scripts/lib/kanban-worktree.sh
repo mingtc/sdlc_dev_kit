@@ -706,6 +706,7 @@ kwt__lost_commit() {
 # refuses to switch to, check out or delete. Left alone: a folder that is there; a path outside $MAIN_ROOT, which is where a renamed project's own
 # worktrees are listed, or one whose place under $MAIN_ROOT holds a worktree (it moved with the project), for `git worktree repair`; a HEAD no ref
 # holds, which the registration alone keeps; a locked one, which git refuses to remove. By -ef, not by name: a link or another case names the same folder.
+# None goes while $KWT's own registration names a gone folder (a worktree moved into its place): it may be the one $KWT stands on.
 kwt__drop_deleted() {
   local l w="" h up
   while IFS= read -r l; do
@@ -717,6 +718,7 @@ kwt__drop_deleted() {
       [ ! -e "$MAIN_ROOT${w#"$up"}/.git" ] || up=""
     done
     [ -n "$up" ] && [ -n "$(git -C "$MAIN_ROOT" for-each-ref --count=1 --contains "$h" 2>/dev/null)" ] || continue
+    ( cd "$(git -C "$KWT" rev-parse --absolute-git-dir)" && [ -e "$(cat gitdir)" ] ) 2>/dev/null || return 0
     git -C "$MAIN_ROOT" worktree remove "$w" >/dev/null 2>&1 || true
   done <<< "$(git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null)"
 }
