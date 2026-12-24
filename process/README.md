@@ -16,14 +16,13 @@ things up, and how a newer version arrives. What the project itself does is in i
 | `LICENSE`, `LICENSE-CONTENT`, `LICENSE-THIRD-PARTY` | They cover the kit's files, not your project. |
 
 A kit file says so near its top: `KIT-CLASS: KIT` is the kit's, `MIXED` is a kit file with a part for you to fill,
-`PROJECT` is yours. [`EXTRACTION.md`](EXTRACTION.md) lists every file and what must be done with it on day one.
+`PROJECT` is yours. [`EXTRACTION.md`](EXTRACTION.md) says what each file is for, and what must be done with it on day one.
 
 ## Where to look
 
 | To | Read |
 |---|---|
 | Set a project up from nothing | [`SEED.md`](SEED.md) |
-| Move the kit into a project that already works | [`EXTRACTION.md`](EXTRACTION.md) |
 | Look up how something works: the board, the roles, review, a session's start and end | [`MANUAL.md`](MANUAL.md), the section you need |
 | See what each check guarantees, or do the same without these scripts | [`contracts/`](contracts/README.md) |
 | Learn why a rule exists | [`doctrine/`](doctrine/) |
