@@ -847,14 +847,23 @@ fi
 # ── Preflight 6 (gate e): every declared release document covers this version. ─
 # The section's lines under its heading, HTML comments left out: what gate (e) counts and the release page copies.
 # A comment is one that OPENS its line, as Markdown reads it, so a `<!--` quoted inside a sentence hides nothing.
+# The section ends at the next `## [` heading, or at one that opens with X.Y.Z or vX.Y.Z, the older versions of a
+# file that does not bracket them. Inside a code block nothing is a comment or a heading.
 _doc_section() {  # <document>
   # FOUR BACKSLASHES, as in gate (f): with two, awk receives `^## [1.1.0]`, a CHARACTER
   # CLASS, the heading never matches, and this gate refuses every release.
   # LC_ALL=C: a byte that is no UTF-8 stops some awks.
   LC_ALL=C awk -v num_re="^## \\\\[$NUM_RE\\\\]" '
     { sub(/\r$/, "") }
+    inside && fence != "" {
+      print; t = $0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", t)
+      if (index(t, fence) == 1 && (t ~ /^`+$/ || t ~ /^~+$/)) fence = ""
+      next
+    }
     !hidden && /^## \[/ { if (inside) exit; if ($0 ~ num_re) { inside = 1; next } }
     !inside { next }
+    !hidden && /^##[[:space:]]+[Vv]?[0-9]+\.[0-9]+\.[0-9]+/ { exit }
+    !hidden && /^[[:space:]]*(```+[^`]*|~~~+.*)$/ { match($0, /```+|~~~+/); fence = substr($0, RSTART, RLENGTH) }
     !hidden && /^[[:space:]]*<!--/ { hidden = 1 }
     hidden {
       if (!(i = index($0, "-->"))) next
@@ -877,13 +886,14 @@ for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
       "Next: rewrite the record in the config block as \"<path>|<what to write>\"."
   fi
   echo "[e] $doc has a ## [$NUM] section..."
-  if ! grep -qE "^## \[$NUM_RE\]" "$REPO_ROOT/$doc" 2>/dev/null; then
-    _doc_why="has no '## [$NUM]' section"; _doc_else=""
+  if ! LC_ALL=C grep -qE "^## \[$NUM_RE\]" "$REPO_ROOT/$doc" 2>/dev/null; then
+    _doc_why="has no '## [$NUM]' section"; _doc_do="add"; _doc_else=""
     [ -f "$REPO_ROOT/$doc" ] || { _doc_why="does not exist, so it has no '## [$NUM]' section"
-                                  _doc_else=" If you keep these notes in another file, name that one in RELEASE_DOCS, in this script's config block, instead."; }
+                                  _doc_do="create the file and add"
+                                  _doc_else=" If you keep these notes in another file, name that file in RELEASE_DOCS, in this script's config block; if this project wants no such notes, delete that row there."; }
     kit_refuse 1 release-doc-section-missing \
       "release.sh: $doc $_doc_why — refusing to tag an undocumented version." \
-      "Next: write it under the heading '## [$NUM] — $(date +%Y-%m-%d)' (the day you cut), above any older version's: ${what}. Commit and push it, then re-run.$_doc_else"
+      "Next: $_doc_do the heading '## [$NUM] — $(date +%Y-%m-%d)' (the day you cut) above any older version's. Under it, ${what}. Commit and push it, then re-run.$_doc_else"
   fi
   # AND THE SECTION HAS CONTENT: a heading over a placeholder, a TODO, other headings or nothing is refused.
   # Placeholders are recognised by shape (<angle brackets>, EXTRACTION.md's blanks convention).
@@ -906,7 +916,7 @@ for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
   if [ "${doc_body:-0}" -eq 0 ]; then
     kit_refuse 1 release-doc-section-empty \
       "release.sh: ${doc}'s '## [$NUM]' section is EMPTY — nothing stands under it but headings or placeholders. The heading being there is not the notes being there." \
-      "Next: write under it: ${what}. For a tiny release one sentence, with no other heading, is enough. Commit and push it, then re-run."
+      "Next: under that heading, ${what}. For a tiny release one sentence, with no other heading, is enough. Commit and push it, then re-run."
   fi
 done
 
@@ -964,11 +974,18 @@ for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
   case "${doc##*/}" in [Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg]*) : ;; *) PAGE_DOC="$doc"; break ;; esac
 done
 if [ -n "$PAGE_DOC" ]; then
-  _pg_date="$(grep -m1 -E "^## \[$NUM_RE\]" "$REPO_ROOT/$PAGE_DOC" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | awk -F- '
+  _pg_date="$(LC_ALL=C grep -m1 -E "^## \[$NUM_RE\]" "$REPO_ROOT/$PAGE_DOC" | LC_ALL=C grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | awk -F- '
     { split("January February March April May June July August September October November December", m, " ")
       if (NR == 1) { if (($2 + 0) in m) print $3 + 0, m[$2 + 0], $1; else print $0 } }')"
   PAGE_TITLE="$TAG ($_pg_date)"
   PAGE_TEXT="$(_doc_section "$PAGE_DOC" | LC_ALL=C awk 'NF { on = 1 } on')"   # $( ) drops the blank lines after it
+  # A line that is one <blank of several words>, outside a code block: a link or an HTML tag has no such shape.
+  _pg_blank="$(printf '%s\n' "$PAGE_TEXT" | LC_ALL=C awk '
+    /^[[:space:]]*(```|~~~)/ { code = !code }
+    code || found { next }
+    { gsub(/^[[:space:]]+|[[:space:]]+$/, "") }
+    /^([-*+] +)?<[A-Za-z][^<>=\/]* [^<>=]*[^<>=\/]>$/ && !/<details / { print; found = 1 }')"
+  [ -z "$_pg_blank" ] || echo "⚠ $PAGE_DOC still has a blank to fill in: $_pg_blank. This does not stop the release."
 fi
 print_release_page() {
   [ -n "$PAGE_DOC" ] || return 0

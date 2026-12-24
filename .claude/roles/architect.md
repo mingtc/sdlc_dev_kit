@@ -169,8 +169,8 @@ seat acts on them:
   refuses. Two rules worth copying:
   1. **A consumer-facing notes document is not a paste of the changelog.** It carries its own
      relevance filter (public symbols and flags, observable behavior changes, new refusals,
-     credential/privilege requirements, every dependency add or pin move, known limitations —
-     and *excludes* internal refactors, test/CI/board/process work, issue and PRD ids, role
+     credential/privilege requirements; a library's notes also list every dependency add or pin
+     move and the known limitations — and *excludes* internal refactors, test/CI/board/process work, issue and PRD ids, role
      names, batch labels). Authoring it is the seat's own duty, not delegable: write the version's
      section of `RELEASE_NOTES.md` when you propose the cut, from what landed since the last tag, in
      words an ordinary user understands

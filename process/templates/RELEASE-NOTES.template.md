@@ -4,7 +4,7 @@
      HOW TO WRITE A VERSION'S SECTION
      - One section per version, the newest first. The date is the day you release. This file is the master: the project's releases page, where it has one, gets a copy, which scripts/release.sh prints.
      - Write for the people who use the product, in words they use themselves. For each change say what they can do now, or what no longer goes wrong. Read it aloud to someone who has never seen the code.
-     - For a library, the user is a programmer: name the public functions and flags that changed.
+     - For a library, the user is a programmer: name the public functions and flags that changed, every dependency added or moved to another version, and the known limitations.
      - Leave out what no user can see: refactoring, tests, how the work was run, the ids of cards and requirements. An optional CHANGELOG.md is the place for those.
      - Leave out a heading with nothing under it. A tiny release needs one sentence and no heading.
 

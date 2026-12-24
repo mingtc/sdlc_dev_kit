@@ -704,6 +704,10 @@ case_release_doc_arms() {
 #   (e) README.md's "What's new" naming another version alone is warned of and the run goes on; naming this one, or no such
 #       section, says nothing.
 #   (f) notes and a README.md holding a byte that is no UTF-8, read under a UTF-8 locale, stop nothing.
+#   (g) an older version headed without brackets, `## 1.0.0` or `## v1.0.0`, ends the section: it is not in the page, and it does not
+#       fill an empty section above it. A heading such as `## 2.5 times faster` ends nothing.
+#   (h) inside a code block a comment and a `## [x]` line are text.
+#   (i) a blank of the template left in the section is a warning, given once; a link, an HTML tag and a tag in backticks are no blanks.
 # =============================================================================
 case_release_prints_the_page_from_the_notes_for_users() {
   cf_reset
@@ -814,9 +818,34 @@ unversioned~quiet~# App\n\n## What's new\n\nSee the release notes.\n
 ROWS
   # --- (f) a byte that is no UTF-8 ---------------------------------------------
   printf '# App \351\n\n## What\222s new\n\n1.1.0 \351\n' > "$SB_WORK/README.md"
-  printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\nCaf\351 opens.\n' > "$SB_WORK/NOTES.md"; _rp_commit "odd bytes"
+  printf '# Notes\n\n## [1.1.0] \227 2026-07-24\n\nCaf\351 opens.\n' > "$SB_WORK/NOTES.md"; _rp_commit "odd bytes"
   rc=0; out="$(export LC_ALL=en_US.UTF-8; run_release 1.1.0 --dry-run)" || rc=$?
-  { [ "$rc" -eq 0 ] && [ -n "$(_rp_page "$out")" ]; } || cf "(f) a byte that is no UTF-8 stopped the run (rc=$rc): $(printf '%s\n' "$out" | tail -2 | tr '\n' '|')"
+  if [ "$rc" -ne 0 ]; then cf "(f) a byte that is no UTF-8 stopped the run (rc=$rc): $(printf '%s\n' "$out" | tail -2 | tr '\n' '|')"
+  else case "$(_rp_page "$out")" in *"Title: v1.1.0 (24 July 2026)"*) : ;; *) cf "(f) the run passed and printed no page with its title: $(_rp_flat "$(_rp_page "$out")")" ;; esac; fi
+
+  # --- (g) unbracketed older headings, (h) a code block, (i) a blank ------------
+  _rp_text() { _rp_page "$1" | sed '1,3d;$d'; }   # the page without its frame and title
+  rm -f "$SB_WORK/README.md"
+  local old
+  for old in '## 1.0.0 (2026-07-23)' '## v1.0.0'; do
+    printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\nFaster.\n\n## 2.5 times faster\n\nMeasured.\n\n%s\n\nold text\n' "$old" > "$SB_WORK/NOTES.md"; _rp_commit "older: $old"
+    rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+    { [ "$rc" -eq 0 ] && [ "$(_rp_text "$out")" = "$(printf 'Faster.\n\n## 2.5 times faster\n\nMeasured.')" ]; } || cf "(g) above '$old' the page is not this version's section alone (rc=$rc): $(_rp_flat "$(_rp_page "$out")")"
+    printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\n%s\n\nold text\n' "$old" > "$SB_WORK/NOTES.md"; _rp_commit "empty above: $old"
+    rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+    case "$rc $out" in 1\ *"NOTES.md's '## [1.1.0]' section is EMPTY"*) : ;; *) cf "(g) an empty section above '$old' is not refused as EMPTY (rc=$rc)" ;; esac
+  done
+  body="$(printf 'Notes take code.\n\n```md\n<!-- kept -->\n<!-- open\n## [0.0.1]\n<your own words here>\n```\n\n<!-- left out -->\n- <br />\n- [a link](x)\n<details open>\n`<a b c>`\nEnd.')"
+  printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\n%s\n\n## [1.0.0] — 2026-07-23\nold text\n' "$body" > "$SB_WORK/NOTES.md"; _rp_commit "a code block"
+  rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+  { [ "$rc" -eq 0 ] && [ "$(_rp_text "$out")" = "$(printf '%s\n' "$body" | grep -v 'left out')" ]; } || cf "(h) a code block is not copied as it stands (rc=$rc): $(_rp_flat "$(_rp_page "$out")")"
+  case "$out" in *"a blank to fill in"*) cf "(i) a warning of a blank where there is none: $(printf '%s\n' "$out" | grep 'a blank to fill in' | tr '\n' '|')" ;; esac
+  printf '# Notes\n\n## [1.1.0] — 2026-07-24\n\nFaster.\n\n### New\n\n%s\n%s\n' "$(grep -m1 '^- <' "$tpl")" '<one more thing here>' > "$SB_WORK/NOTES.md"; _rp_commit "blanks left"
+  rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(i) a blank left in the section stopped the run (rc=$rc)"
+  [ "$(printf '%s\n' "$out" | grep -cF "⚠ NOTES.md still has a blank to fill in: $(grep -m1 '^- <' "$tpl"). This does not stop the release.")" = 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'a blank to fill in')" = 1 ] \
+    || cf "(i) the template's blank left in the section is not warned of once, by its line"
+  unset -f _rp_text
   teardown
   unset -f _rp_commit _rp_page _rp_flat
   finish "$L"
