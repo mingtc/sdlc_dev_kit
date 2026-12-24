@@ -246,10 +246,9 @@ subject.
 ### A.5c — A second failure in the CURE'S OWN BLIND SPOT ends the item; it does not buy another round
 
 **The fix-round budget is a count, and the count is the whole rule: one bounded fix round on a QA
-FAIL, then the issue parks.** This is its one statement; the shipped runners
-(`.claude/workflows/tranche-runner.js`, `wave-runner.js`) enforce it with one fix leg and no second
-(the tranche runner gives a FAILed review of a park a fix leg of its own),
-and who may authorize another round is the adapter's ([`orchestration.md`](orchestration.md) § B,
+FAIL, then the issue parks.** This is its one statement. A FAILed review of a park gets one of its own.
+**Nothing enforces the count**: the Orchestrator keeps it, and the run report's verdict paths show it;
+who may authorize another round is the adapter's ([`orchestration.md`](orchestration.md) § B,
 item 5). Once it is spent, the item is done failing. That is right for the ordinary case and it has no way to express the
 one that matters most:
 

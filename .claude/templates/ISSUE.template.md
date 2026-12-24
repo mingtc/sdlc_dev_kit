@@ -7,7 +7,7 @@
      Ablation's and QA Verdict's blanks are refused where those sections require them; any other blank only warns.
      RULE-COPIES:BEGIN — deliberate copies of the Acceptance Criteria's test-or-justify rule; the self-test holds them.
      key: has a passing test, or a documented justification in progress.md for why it cannot be automated
-     copies: .claude/roles/dev.md .claude/workflows/wave-runner.js .claude/workflows/tranche-runner.js
+     copies: .claude/roles/dev.md
      RULE-COPIES:END -->
 
 <!-- LINKS IN THIS FILE ARE RELATIVE TO WHERE IT LANDS — progress/todo/ — NOT to the directory it

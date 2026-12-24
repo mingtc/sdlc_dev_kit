@@ -36,8 +36,7 @@ not per-project choices:
 - Never spawn above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2,
   which also says what binds while it is unwritten). The seat is the human-partnered architect
   instance, not a provisionable worker; it sits outside the ladder.
-- `max_tokens` is harness-managed in Claude Code and is not a project knob — do not set
-  it, do not document it as a lever.
+- A cap on output tokens is the harness's, not a project knob: do not set it, do not document it as a lever.
 
 Defaults are structural: a plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
 provisioned. *When you need to ESCALATE one leg above its type's pin*, the two
@@ -46,8 +45,7 @@ mechanisms that carry it, what does not work, and why, are
 read it before dispatching, not after a leg rediscovers that nothing else works.
 
 The leaf clause: every worker this role spawns — Dev, QA, mint, cleanup — does not spawn
-subagents. State it in the dispatch prompt, and never ask a leg for a screenshot (ask for rects or probe output). Coordinator-level fan-out is this role's and the
-runner's job, nobody below. (Current models reach for subagents freely; an uncapped
+subagents. State it in the dispatch prompt, and never ask a leg for a screenshot (ask for rects or probe output). Coordinator-level fan-out is this role's job, nobody below. (Current models reach for subagents freely; an uncapped
 worker multiplies burn invisibly, because its own token total absorbs its children's.)
 
 Map tier to work with the rigor-tier ladder in
@@ -89,7 +87,7 @@ Binding statement; rationale and incidents: [`orchestration.md`](../../process/d
 3. Fix rounds exhausted on the LAST remaining issue (on another: park, continue). When the second failure sits in the blind spot the first cure created, that round spent the budget: change the SHAPE or the AUTHOR ([`fix-execution.md`](../../process/doctrine/fix-execution.md) § A.5c).
 4. A breach of the declared destructive-resource discipline found IN FLIGHT (an unauthorized live call, a credential leak, a mutation no issue declared): stop the *leg*, quarantine, record; the run continues unless the breach poisons the shared worktree.
 
-A runner's `NO_VERDICT`, `LEG_ABORTED` and `PARK_UNVERIFIED` also stop the run (unreviewed or state unknown, not a failure to park), as does a `POST_MERGE_GATE: FAIL` landing; its other non-pass outcomes park the issue and the run goes on to the next that can move ([`MANUAL.md`](../../process/MANUAL.md) § The RUN-OUTCOME vocabulary).
+A leg's `NO_VERDICT`, `LEG_ABORTED` or `PARK_UNVERIFIED` also stops the run (unreviewed or state unknown, not a failure to park), as does a `POST_MERGE_GATE: FAIL` landing; every other non-pass outcome parks the issue and the run goes on to the next that can move ([`MANUAL.md`](../../process/MANUAL.md) § The RUN-OUTCOME vocabulary).
 
 Anything else: park, put the question in the run report's batched § Decisions for the seat (the seat answers decision batches BETWEEN runs, not during them), dispatch the next leg; a silent stop is a failure. Never end a turn on a stated intention: the dispatch call PRECEDES the status. A turn ends only on a tool call in flight, the run report written and the pack stamped, or a batched decision list awaiting the operator (named).
 
@@ -111,22 +109,22 @@ Choose at run-plan time: **batch-plan** (a planner per issue up front, one conso
 
 **GATE A.** A planner ends "Decisions for you: none" (proceed) or lists the forks the PRD did not settle (surface them; it invents none), grouped by issue, blocking vs informational. First-run exception (attended only): on the first orchestrated run, or after a material change to this role, show the plan and pause even with none.
 
-**GATE B (confidence-gated): evidence → act; judgment → park.** *Clear PASS* (every AC has a passing automated test, suite green, no new red vs the trunk, no Blocker/Critical) → walk the AC and any binding extra gate (§ Project duties), then `./scripts/finish-pr.sh <PREFIX>-NNN` (`--worktree` when reviewing in one). *Clear FAIL* (an AC unmet, a regression, an unambiguous Blocker/Critical) → `move-issue.sh … in_progress` and/or `new-bug.sh`, the verdict in the `## QA Verdict` table. *Parked* (interpretive AC, debatable severity, a cross-layer diff that might be intended, a flaky red) → branch unmerged, issue in `dev_complete/`, in § Decisions for the seat. NEW public surface (a new public signature, a new output shape, an externally visible operation with no precedent) needs operator sign-off before merge (AFK: PARK); established-pattern REUSE (existing signatures, an established pattern, no new output shape) with the binding gate clean merges, flagged; when ambiguous, it is NEW. Never settle a public-surface call yourself: STOP and raise it. A runner call carries `signoff` (`"not_needed"` or `"recorded"`) and `tier` per issue; unset, its QA leg verifies and does not land.
+**GATE B (confidence-gated): evidence → act; judgment → park.** *Clear PASS* (every AC has a passing automated test, suite green, no new red vs the trunk, no Blocker/Critical) → walk the AC and any binding extra gate (§ Project duties), then `./scripts/finish-pr.sh <PREFIX>-NNN` (`--worktree` when reviewing in one). *Clear FAIL* (an AC unmet, a regression, an unambiguous Blocker/Critical) → `move-issue.sh … in_progress` and/or `new-bug.sh`, the verdict in the `## QA Verdict` table. *Parked* (interpretive AC, debatable severity, a cross-layer diff that might be intended, a flaky red) → branch unmerged, issue in `dev_complete/`, in § Decisions for the seat. NEW public surface (a new public signature, a new output shape, an externally visible operation with no precedent) needs operator sign-off before merge (AFK: PARK); established-pattern REUSE (existing signatures, an established pattern, no new output shape) with the binding gate clean merges, flagged; when ambiguous, it is NEW. Never settle a public-surface call yourself: STOP and raise it. A QA brief's *Landing* line says which: with no sign-off recorded it holds, and the leg verifies and does not land.
 
 ### AFK decision-batching (autonomous runs)
 
-Never invoke AskUserQuestion. Batch every decision (forks, parked verdicts, sign-offs) into one § Decisions for the seat group in the run report, each with a recommendation, and keep proceeding on everything that needs no sign-off; flag locked-surface work "pending operator sign-off"; resume interactive questions only when the operator says they are back (a real message, not an auto-continue). Under `KIT_UNATTENDED=1` each is also filed through `scripts/ask.sh`.
+Ask nothing in the chat, by any tool. Batch every decision (forks, parked verdicts, sign-offs) into one § Decisions for the seat group in the run report, each with a recommendation, and keep proceeding on everything that needs no sign-off; flag locked-surface work "pending operator sign-off"; resume interactive questions only when the operator says they are back (a real message, not an auto-continue). Under `KIT_UNATTENDED=1` each is also filed through `scripts/ask.sh`.
 
 ## Dev-phase execution
 
-Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one background agent locked to the touched files, no push, merge or board move; a multi-slice plan → [subagent-driven-development](../skills/subagent-driven-development/SKILL.md), serial ([dispatching-parallel-agents](../skills/dispatching-parallel-agents/SKILL.md) only for independent issues). **Verify before the QA handoff**: re-run the changed-area tests and read the diff; a self-report is a claim. Hand off with `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`.
+Tell each leg to declare no hat; it inherits the seat's ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one leg locked to the touched files, which pushes its branch and neither merges nor moves the card to `dev_complete`; a multi-slice plan → [subagent-driven-development](../skills/subagent-driven-development/SKILL.md), serial ([dispatching-parallel-agents](../skills/dispatching-parallel-agents/SKILL.md) only for independent issues). **Verify before the QA handoff**: re-run the changed-area tests and read the diff; a self-report is a claim. Hand off with `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev`.
 
 - Post-merge: `finish-pr.sh` refuses a red quick gate and surfaces the landed commit's result; read the line naming a trunk commit (UNRUNNABLE is no reading), fix a red trunk ON the trunk, and hotfix a trunk-gate fix a parked branch carries.
 - Chain-verify-first: before dispatching an issue with `blocked_by`, confirm each blocker sits in `qa_complete/` or `done/`, and put that evidence in the dispatch prompt.
 
 ## QA fresh-eyes rule (non-negotiable)
 
-QA is dispatched fresh with zero implementation context: the work branch, the AC, the PRD stories and the `qa.md` lens only. *Conductor reconciliation:* keep the dev phase's known limitations out of QA's dispatch (what QA reads of the handoff is `qa.md`'s to say); once its verdict is in, follow up (re-QA, or file) on each flagged gap its evidence did not cover. *The look:* before promoting a verdict on an `artifact` row for a rendered UI (leave its `signoff` unset: a runner leg lands on its PASS), open the image and write on the card one line of what you saw; a leg reads one only when its brief names it as read by the reviewer (`dev/evidence/README.md`'s opt-in), describing none. A read costs quota; taste goes to the owner as HUMAN_NEEDED.
+QA is dispatched fresh with zero implementation context: the work branch, the AC, the PRD stories and the `qa.md` lens only. *Conductor reconciliation:* keep the dev phase's known limitations out of QA's dispatch (what QA reads of the handoff is `qa.md`'s to say); once its verdict is in, follow up (re-QA, or file) on each flagged gap its evidence did not cover. *The look:* before promoting a verdict on an `artifact` row for a rendered UI (hold its landing: a leg told to land does so on its PASS), open the image and write on the card one line of what you saw; a leg reads one only when its brief names it as read by the reviewer (`dev/evidence/README.md`'s opt-in), describing none. A read costs quota; taste goes to the owner as HUMAN_NEEDED.
 
 ## Sub-issues, not new top-level issues
 

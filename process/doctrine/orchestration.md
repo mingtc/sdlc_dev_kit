@@ -114,7 +114,7 @@ re-checked between issues.
 **The binding statement is the orchestrator role doc's § The pause law.** The rationale, which is
 what this sheet is for: a run that stops is a run that costs a human a context switch, and the
 overwhelming majority of mid-run surprises do not need one. So **the stop list is closed and short**:
-the events below, and the runner outcomes the role doc names beside them. Everything else is *parked and
+the events below, and the outcomes the role doc names beside them. Everything else is *parked and
 passed*:
 
 1. An **unresolved fork about what to build**, on an issue that **cannot be parked** (one that can
@@ -173,7 +173,7 @@ it cannot see). So the resume pointer names each leg in flight from its dispatch
 every leg has returned, and a leg the session stops itself is named in the run report. *Why both:* waiting alone leaves no
 record when a turn or budget cap ends the session first, and a record alone keeps every harm above. A wait spends no turns
 until a leg's result arrives, and the launch's caps still bound it. *Not established:* what ends a leg that is still
-running: in the measured run that showed it, the session ended ten minutes after its last allowed Stop with its Workflow
+running: in the measured run that showed it, the session ended ten minutes after its last allowed Stop with its legs
 killed, and the records do not say whether a cap or the harness ended it.
 
 ### A.6 — Decisions are batched between runs, never negotiated during them

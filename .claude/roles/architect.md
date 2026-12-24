@@ -93,7 +93,7 @@ conversation with the PM. One person per side; the architect is a succession of 
 - **Pattern B — architect-level workflow** (the default for code tranches):
   1. Spawn a PM-hat agent and converse until the PRD/stories are right (the human PM
      approves scope before issues are minted).
-  2. The seat runs a Workflow: per story, one Dev-hat agent and a separate, fresh-eyes
+  2. The seat dispatches, per story, one Dev-hat agent and a separate, fresh-eyes
      QA-hat agent (true context isolation, serial or bounded parallel; park on uncertainty).
   3. Route the run report back to the same PM-hat agent for independent inspection (it wrote
      the AC) when the tranche warrants it.
