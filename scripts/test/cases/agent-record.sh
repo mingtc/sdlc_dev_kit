@@ -1913,10 +1913,10 @@ case_a_newline_in_unchecked_is_refused_before_anything_moves() {
 case_the_hooks_verify_line_binds_only_what_every_project_has() {
   cf_reset
   local L="the release notes' Verify line for the hooks passes with no .claude/settings.json when core.hooksPath is scripts/githooks and post-commit is executable, and fails when either is missing"
-  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" line d rc
-  [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
-  line="$(awk '/^  Verify: .*githooks.post-commit/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
-  [ -n "$line" ] || { cf "the notes carry no Verify line that reads scripts/githooks/post-commit"; finish "$L"; return; }
+  local line d rc
+  [ -n "$(notes_files)" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  line="$(notes_verify_line '- **On Claude Code, turn the hooks on')" || line=""
+  case "$line" in *scripts/githooks/post-commit*) : ;; *) cf "neither the notes nor the history carries a Verify line that reads scripts/githooks/post-commit"; finish "$L"; return ;; esac
   d="$(mktemp -d)"; _scratch_register "$d"
   git init -q "$d" >/dev/null 2>&1; mkdir -p "$d/scripts/githooks"; printf '#!/bin/sh\n' > "$d/scripts/githooks/post-commit"; chmod +x "$d/scripts/githooks/post-commit"
   git -C "$d" config core.hooksPath scripts/githooks

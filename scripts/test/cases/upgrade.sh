@@ -2446,7 +2446,7 @@ case_the_cited_record_verify_line_reads_the_projects_own_remote() {
   local line item="- **Commit where the landing reads it every record an in-flight card" ok="$SB_PREFIX-771" bad="$SB_PREFIX-772" own="$SB_PREFIX-773" id c r route slice
   line="$(notes_verify_line "$item")" || line=""
   if [ -z "$line" ]; then
-    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "neither the notes nor the history carries the item"; return; fi
+    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "neither process/KIT-RELEASE-NOTES.md nor process/KIT-RELEASE-HISTORY.md carries the item"; return; fi
     cf "(prereq) neither the notes nor the history carries a Verify: line under the item on cited records"; finish "$L"; return
   fi
   make_sandbox
@@ -2521,7 +2521,7 @@ case_the_unattended_profile_verify_lines_ask_for_what_their_items_ask() {
   mv="$(notes_verify_line '- **If you keep a copy of the unattended profile, add a `git mv` deny')" || mv=""
   push="$(notes_verify_line '- **If you keep a copy of the unattended profile, narrow its push rule')" || push=""
   if [ -z "$mv" ] || [ -z "$push" ]; then
-    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "neither the notes nor the history carries both items"; return; fi
+    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "process/KIT-RELEASE-NOTES.md and process/KIT-RELEASE-HISTORY.md do not carry both items"; return; fi
     cf "(prereq) a profile item carries no Verify: line"; finish "$L"; return
   fi
   make_sandbox; mkdir -p "$SB_WORK/.claude"; f="$SB_WORK/.claude/settings.unattended.json"
@@ -2568,7 +2568,7 @@ case_the_channel_and_gates_verify_lines_pass_a_project_with_nothing_to_do() {
   chan="$(notes_verify_line "- **If \`PROJECT.md\`'s question channel names one file")" || chan=""
   gates="$(notes_verify_line "- **Move any gate command in \`scripts/verify.sh\`'s \`GATES\` table")" || gates=""
   if [ -z "$chan" ] || [ -z "$gates" ]; then
-    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "neither the notes nor the history carries both items"; return; fi
+    if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "process/KIT-RELEASE-NOTES.md and process/KIT-RELEASE-HISTORY.md do not carry both items"; return; fi
     cf "(prereq) the channel item or the GATES item carries no Verify: line"; finish "$L"; return
   fi
   make_sandbox; mkdir -p "$SB_WORK/dev/here" "$SB_WORK/dev/two"; printf '# Question from Dev\n' > "$SB_WORK/dev/here/q.md"; cp "$SB_WORK/dev/here/q.md" "$SB_WORK/dev/old.md"

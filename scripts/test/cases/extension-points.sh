@@ -2258,7 +2258,7 @@ case_the_cell_check_rule_verify_line_fails_on_a_begun_table_with_no_observed_row
   v="$(notes_verify_line "$item")" || v=""
   if [ -z "$v" ]; then
     # a tree that has lived may no longer carry the item in either document; a shipped tree must
-    if [ -n "$(_tree_has_lived)" ] && [ -z "$(notes_item_head "$item")" ]; then skp_lived "$L" "neither the notes nor the history carries the cell-check item on a tree that has lived"; teardown; return; fi
+    if [ -n "$(_tree_has_lived)" ] && [ -z "$(notes_item_head "$item")" ]; then skp_lived "$L" "neither process/KIT-RELEASE-NOTES.md nor process/KIT-RELEASE-HISTORY.md carries the cell-check item on a tree that has lived"; teardown; return; fi
     cf "(prereq) neither the notes nor the history carries a Verify line under the cell-check item"; finish "$L"; teardown; return
   fi
   # the item is core text: it names a module's kind, not a module's AC tag or its evidence kind
