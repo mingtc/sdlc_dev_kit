@@ -497,9 +497,10 @@ case_release_guards() {
 
   # (d) dirty working tree
   make_sandbox; seed_release_files 1.1.0; publish_sandbox; write_board_stub "$SB_TMP/board-clean.sh" clean
-  echo "dirty" > "$SB_WORK/DIRTY.txt"
+  echo "dirty" > "$SB_WORK/$GQ_E.txt"   # a name git would quote
   out="$(run_release 1.1.0)"; rc=$?
   [ "$rc" -ne 0 ] || cf "(dirty) expected nonzero on a dirty tree, got 0"
+  case "$out" in *"?? $GQ_E.txt"*) ;; *) cf "(dirty) the refusal does not list the file by its name: $out" ;; esac
   assert_release_unmutated 1.1.0   # (dirty) — all four arms, not just VERSION
   teardown
 
