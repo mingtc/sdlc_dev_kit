@@ -336,6 +336,7 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
   reader who opens the PRD sees that a change is filed without knowing to look; commit the PRD with the card. The ticket's
   landing is the commit that edits the PRD, removes the id from `pending_changes:` and adds one line under `## Changes`:
   `- YYYY-MM-DD <ticket-id> <sections>: <what changed>`. The commit is derived from the file's history, never typed.
+  The card itself then closes as § The direct-to-trunk lite variant says.
 - **Changing the PRD and building the change are separate tickets**, because not every change is built at once. A change that
   has landed with no landed ticket checked against it yet is *not yet built*: `check-board.sh` reports that, derived, so
   nothing keeps the list by hand. While a change is filed a `completed` PRD is `approved` again; `superseded_in_part` stays for a

@@ -918,7 +918,7 @@ if [ -f "$pmd" ]; then
       echo "[c] progress.md § Log SLICE: THIS CHECK DID NOT RUN — no byte count was taken, the reason follows  (not measured) — $(cb_src)"
       cb_rd_say "      "
     elif [ "$logbytes" -gt "$PROGRESS_LOG_BYTE_THRESHOLD" ]; then
-      echo "[c] progress.md § Log SLICE: $logbytes / $PROGRESS_LOG_BYTE_THRESHOLD bytes  ⚠ over — run ./scripts/archive-progress.sh — $(cb_src)"
+      echo "[c] progress.md § Log SLICE: $logbytes / $PROGRESS_LOG_BYTE_THRESHOLD bytes  ⚠ over — run ./scripts/archive-progress.sh --milestone <name> --keep-last <N> --apply — $(cb_src)"
       drift=1
     else
       echo "[c] progress.md § Log SLICE: $logbytes / $PROGRESS_LOG_BYTE_THRESHOLD bytes  ✓ — $(cb_src)"
@@ -930,7 +930,7 @@ if [ -f "$pmd" ]; then
   if [ "$wholebytes" -gt "$PROGRESS_WHOLE_FILE_BYTE_THRESHOLD" ]; then
     # `reports only` is a machine contract (contracts/drift-report.md § 4): kit-init's
     # self-check drops advisory sections by that literal. Without it this ⚠ fails an install.
-    echo "[c] progress.md WHOLE FILE: $wholebytes / $PROGRESS_WHOLE_FILE_BYTE_THRESHOLD bytes  ⚠ over (reports only — it never changes the verdict below) — a rotation is due, see ./scripts/archive-progress.sh — $(cb_src)"
+    echo "[c] progress.md WHOLE FILE: $wholebytes / $PROGRESS_WHOLE_FILE_BYTE_THRESHOLD bytes  ⚠ over (reports only — it never changes the verdict below) — a rotation is due: ./scripts/archive-progress.sh --milestone <name> --keep-last <N> --apply — $(cb_src)"
   else
     echo "[c] progress.md WHOLE FILE: $wholebytes / $PROGRESS_WHOLE_FILE_BYTE_THRESHOLD bytes  ✓ — $(cb_src)"
   fi
