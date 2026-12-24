@@ -1014,9 +1014,9 @@ case "$KIT_GATE_CLASS" in
     exit 1 ;;   # exit-class: internal
   runner-absent)
     kit_refuse 1 premerge-gate-runner-absent \
-      "Error: pre-merge gate COULD NOT RUN: the fresh tree of ${_land_what} holds no executable scripts/verify.sh (absent, empty, or without its bit) — refusing to merge '${BRANCH}', which would leave ${DEFAULT_BRANCH} without a gate." \
+      "Error: pre-merge gate COULD NOT RUN: the fresh tree of ${_land_what} holds no executable scripts/verify.sh (git ls-tree -l prints '$(git -C "$MAIN_ROOT" ls-tree -l "$_pre_tip" -- scripts/verify.sh 2>/dev/null | tr '\t' ' ')' for it: nothing is absent, size 0 is empty, 100644 is without its bit) — refusing to merge '${BRANCH}', which would leave ${DEFAULT_BRANCH} without a gate." \
       "       No squash commit, no push, no branch deletion, no issue advance." \
-      "Next: bring the runner back on '${BRANCH}' by the row of process/contracts/verify-gate.md § 7 that fits (it holds the commands), then re-run ./scripts/finish-pr.sh ${ISSUE_ID}." ;;
+      "Next: bring the runner back, on the branch or on ${DEFAULT_BRANCH}, by the row of process/contracts/verify-gate.md § 7 that fits (it holds the commands), then re-run ./scripts/finish-pr.sh ${ISSUE_ID}." ;;
   empty-table)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: the GATES table is empty) — refusing to merge '${BRANCH}'." \

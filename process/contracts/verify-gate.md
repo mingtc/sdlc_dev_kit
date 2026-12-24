@@ -192,16 +192,18 @@ runner over one that is there: its gates go with it. The gate checkout is the on
 What its commit holds decides the row; run there (for `premerge-gate-runner-absent`, in a checkout of the card's branch):
 
 ```sh
-git ls-tree HEAD -- scripts/verify.sh
+git ls-tree -l HEAD -- scripts/verify.sh   # mode, type, id, size
 ```
 
 | It prints | Do this |
 |---|---|
-| `100755`: the file is missing, edited, or lost its bit in this checkout only | **(a)** in that checkout; an edit of the file is dropped, so land one you want on a branch first. **(c)** if the branch emptied it |
+| `100755`, refused `landing-gate-unusable`: the file is missing, edited, or lost its bit in this checkout only | **(a)** in that checkout; an edit of the file is dropped, so land one you want on a branch first |
+| `100755`, refused `premerge-gate-runner-absent`: `<trunk>`'s runner changed after the branch was cut (`git fetch origin`, then the same command with `origin/<trunk>` for `HEAD`) | **(f)** if it prints `100644` there; **(g)**, then **(f)**, if it prints nothing or size `0` there |
+| size `0`: an empty file | **(c)** if the branch emptied it; if it is empty on `<trunk>` too, **(g)**, then **(f)** |
 | `100644`: committed without its executable bit | **(b)** on the card's branch; **(f)** where the branch's commit holds the bit and `<trunk>`'s does not |
 | `120000`: a link | (a) if the link itself is missing or edited; otherwise the row that fits the file it names, with that file's path in the commands |
 | nothing, and `<trunk>` holds the runner | **(c)** if the card's branch deleted or moved it; otherwise **(d)** |
-| nothing, and `<trunk>` holds none | **(e)** |
+| nothing, and `<trunk>` holds none | **(g)**, then **(f)**, if `git log -1 origin/<trunk> -- scripts/verify.sh` prints a commit: it held one; otherwise **(e)** |
 
 A change of the branch is its Dev's: QA hands the card back first
 (`./scripts/move-issue.sh <id> in_progress --role QA --note "<what the runner lacks>"`). Dev commits, pushes and hands off, QA reads the new
@@ -217,9 +219,11 @@ git fetch origin
 git checkout origin/<trunk> -- scripts/verify.sh
 # (d) gate from a checkout whose commit holds the runner: `git worktree list` names them
 ./scripts/finish-pr.sh <id> --worktree <path>
-# (f) the bit on the trunk, from a checkout at its tip
+# (g) the runner as <trunk> held it before the last commit that touched it, from a checkout at its tip; (f) lands it
+git checkout "$(git log -1 --format=%H origin/<trunk> -- scripts/verify.sh)^" -- scripts/verify.sh
+# (f) the runner and its bit on the trunk, from a checkout at its tip
 git add --chmod=+x scripts/verify.sh
-./scripts/register-commit.sh --role Dev --message "record the gate runner's executable bit" scripts/verify.sh
+./scripts/register-commit.sh --role Dev --message "restore the gate runner" scripts/verify.sh
 git pull --ff-only
 git checkout HEAD -- scripts/verify.sh
 ```

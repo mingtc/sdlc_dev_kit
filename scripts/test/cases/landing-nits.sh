@@ -376,7 +376,8 @@ case_a_landing_that_leaves_the_trunk_without_its_gate_runner_is_refused_from_eve
 #   (a) the file missing, edited and staged, or without its bit in a checkout whose HEAD records 100755; the last also under core.fileMode=false, with the chmod the section gives;
 #   (b) committed on the branch as 100644, with the hooks on and CODE_GLOBS not naming the runner: alone the hook refuses it, with code or under MSG_OK=1 it passes; (e) untracked;
 #   (c) deleted on the branch, from the branch's checkout; (d) a main checkout with no runner, the branch holding one;
-#   (f) the trunk lost the bit after the branch was cut, so the branch has nothing to record.
+#   (f) the trunk lost the bit after the branch was cut, whether or not the branch changes the runner, so the branch has nothing to record; (g) the trunk
+#       deleted or emptied it after the cut. Each is refused from the branch's checkout, where the commit still holds a good runner.
 # =============================================================================
 _rbk_cmd() {   # <letter> — that letter's commands in § 7, its blanks filled from $id and $wt
   sed -n '/^## 7\. /,$p' "$REAL_REPO_ROOT/process/contracts/verify-gate.md" | awk -v l="# ($1)" 'index($0,"# (")==1 { p = (index($0,l)==1); next } /^```/ { p = 0 } p' \
@@ -456,6 +457,20 @@ case_a_gate_checkout_without_its_runner_is_sent_to_the_contract_whose_commands_b
   _gdr_land --worktree "$wt"
   grep -q 'refusal=premerge-gate-runner-absent' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null || cf "(f) a squash that leaves the runner without its bit is not refused (rc=$rc): $(_gdr_tail)"
   git -C "$SB_WORK" worktree remove --force "$wt" >/dev/null 2>&1; _rbk_run f f; _gdr_land; _rbk_landed f
+  teardown
+
+  for row in "lost|f|'100644 blob|git update-index --chmod=-x $v; chmod -x $v" "deleted|g f|prints '' for|git rm -q $v" "emptied|g f| 0 scripts/verify.sh|: > $v; git add $v"; do   # the branch leaves the runner alone
+    make_sandbox
+    _gdr_make 791 back 'echo more > MORE.txt; git add MORE.txt'
+    ( cd "$SB_WORK" && eval "${row##*|}" ) >/dev/null 2>&1; sbcommit -q -m "[PM] the runner goes" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not publish the trunk of $row"
+    git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1; x="${row#*|}"; x="${x#*|}"
+    _rbk_refused "${row%%|*}" premerge-gate-runner-absent "${x%%|*}"
+    case "$out" in *"back on '$br'"*) cf "(${row%%|*}) the refusal sends the reader to the branch, whose runner is good" ;; esac
+    git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1; x="${row#*|}"
+    for x in ${x%%|*}; do _rbk_run "${row%%|*}" "$x"; done
+    git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1; _gdr_land; _rbk_landed "${row%%|*}"
+    teardown
+  done
   finish "finish-pr.sh refuses a gate checkout whose runner is missing, edited, untracked or without its bit with that fact and one Next that names verify-gate.md § 7, and the commands printed there bring the runner back, through to a landing"
   teardown
 }
