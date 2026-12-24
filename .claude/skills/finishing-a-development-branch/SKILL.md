@@ -32,12 +32,7 @@ flavor, its adapter says so and names the command; absent that, do not create a 
 
 ### Step 1: Verify Tests
 
-**Before presenting options, verify tests pass:**
-
-```bash
-# Run the project's declared test/gate command — the adapter names it
-<the project's test command>
-```
+**Before presenting options, verify tests pass:** run the project's declared test/gate command (the adapter names it).
 
 **If tests fail:**
 ```
@@ -72,12 +67,11 @@ This determines which menu to show and how cleanup works:
 ### Step 3: Confirm the Trunk
 
 The branch is landed onto the project's trunk, which the adapter names. Confirm it rather than
-guessing between `main` and `master`:
+guessing between `main` and `master`. This is the board's chain, abbreviated: `<remote>/HEAD`, then `init.defaultBranch`;
+`remote` is your publication remote. Test the value, not the exit status: a pipeline ending in sed exits 0.
 
 ```bash
-# The board's chain, abbreviated: <remote>/HEAD, then init.defaultBranch.
-# Test the value, not the exit status: a pipeline ending in sed exits 0.
-remote=origin   # your publication remote
+remote=origin
 trunk="$(git symbolic-ref --short "refs/remotes/$remote/HEAD" 2>/dev/null | sed "s|^$remote/||")"
 [ -n "$trunk" ] || trunk="$(git config --get init.defaultBranch 2>/dev/null || true)"
 [ -n "$trunk" ] || echo "Trunk unresolved — ask, or run: git remote set-head "$remote" <trunk>" >&2

@@ -149,17 +149,19 @@ reading together.*
   the pack is unpacked (`./scripts/pack.sh unpack selftest`; [`../MODULES.md`](../MODULES.md) § Packs). **What is still
   unguarded: nothing checks that a sheet's cited path still exists.** That one goes wrong silently;
   writing it in your own test runner is [`../EXTRACTION.md`](../EXTRACTION.md) § 4's standing debt.
-  Derive them rather than trusting this list:
+  Derive them rather than trusting this list. Every path a § 6 bullet names, with the class its sheet claims
+  (bullets WRAP, so join continuation lines first or the wrapped rows are missed;
+  THE JOINED BULLET IS PRINTED — each one as the NEXT bullet starts, and the last one at END):
 
   ```sh
-  # every path a § 6 bullet names, with the class the sheet claims for it —
-  # bullets WRAP, so join continuation lines first or the wrapped rows are missed
-  # THE JOINED BULLET IS PRINTED — each one as the NEXT bullet starts, and the last one at END.
   awk '/^- /{if(b)print b; b=$0; next} /^[[:space:]]+[^[:space:]]/{b=b " " $0} END{if(b)print b}' \
       process/contracts/*.md
+  ```
 
-  # every travelling file — BOTH COMMENT SYNTAXES: a shell-only `^# KIT-CLASS:` misses every
-  # markdown file, which declares itself in an HTML comment.
+  Every travelling file — BOTH COMMENT SYNTAXES: a shell-only `^# KIT-CLASS:` misses every
+  markdown file, which declares itself in an HTML comment:
+
+  ```sh
   grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' .
   ```
 

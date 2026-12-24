@@ -142,14 +142,13 @@ cases a run would run, and the count of any held in a pack, and runs none.
   measurement behind it.** The obvious mechanisation — refuse a run in which any case lacks a
   companion ablation — was considered and rejected. **Derive the split on your own tree, after
   `./scripts/pack.sh unpack selftest` (most case files are in that pack until then), before reasoning about it**, because it moves
-  with every case added, and no number for it is written here (`doctrine/staleness.md` § C):
+  with every case added, and no number for it is written here (`doctrine/staleness.md` § C). First, the cases defined, in the whole harness, not its entry;
+  then, of those, the ones carrying an ablation IN THEIR OWN BODY — the closing-brace reset is
+  load-bearing: without it the last case name carries past the function and mentions in the
+  comments between cases are attributed to whichever case happened to precede them.
 
   ```sh
-  # cases defined — over the whole harness, not its entry point
   cat scripts/test/run.sh scripts/test/lib/*.sh scripts/test/cases/*.sh | grep -cE '^case_[a-z_0-9]*\(\)'
-  # of those, the ones carrying an ablation IN THEIR OWN BODY — the closing-brace reset is
-  # load-bearing: without it the last case name carries past the function and mentions in the
-  # comments between cases are attributed to whichever case happened to precede them.
   awk '/^case_[a-z_0-9]*\(\)/{n=$1; inb=1} /^}/{inb=0; n=""} /[Aa]blat/{if(inb && n!="")print n}' \
     scripts/test/run.sh scripts/test/lib/*.sh scripts/test/cases/*.sh | sort -u | wc -l
   ```

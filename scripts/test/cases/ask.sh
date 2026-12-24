@@ -2220,7 +2220,8 @@ EOF3
 # that says `in scripts/config.sh` (an edit the profile denies) needs the same words. Out of scope: a `git checkout -- scripts/config.sh` restore (a command, read above), the board
 # report's FILL lines (no step). Stated limits, each a miss: a route printed by `printf %s`, by `$name` or through `$SCRIPT_DIR`, a path without `./`, a `./scripts/run-it.sh <positional>` read as the bare name (which the profile allows), one label covering two routes or a `;`-joined echo after it on a line, an uppercase `NOTE:`, a backticked config path, and an edit stated over a continuation line or with no marker on its line (kit_prep_hint's "set it there", labelled by hand).
 # (5) A ` # ` in a string, behind a command, is a remark an interactive zsh does not read as one: it hands the words to the command, or opens a quote at an apostrophe. It fails in every
-# shipped shell file, setup.sh, install-kit.sh and a module's own included. Not read: a remark a variable carries, one in a heredoc body, a script's header that --help prints, and one on a line of its own.
+# shipped shell file, setup.sh, install-kit.sh and a module's own included. Not read: a remark a variable carries, one in a heredoc body, a script's header that --help prints, one on a line of its own,
+# a `#` with no space after it (` #tight`), a string written $'…', and a remark behind a command scan() does not know (`npm install   # …`).
 # SCOPE of the others: the scripts the profile's allow list names, `lib/`, `githooks/` and `hooks/`. A script the allow list does not name is one an unattended session cannot run, so what it prints
 # reaches an operator.
 # The model is proven first on planted scripts: an undeclared denied route, a declared one with and without its reason, an allowed one, a stale declaration, a deny rule over an allow, a
@@ -2406,6 +2407,12 @@ _pr_files() {
   for f in "$d"/lib/*.sh "$d"/githooks/* "$d"/hooks/*.sh; do [ -f "$f" ] && printf '%s\n' "$f"; done
   return 0
 }
+# _pr_shipped <root> — the shell files a release ships there: the manifest's and the unpacked packs' (never a script the project added).
+_pr_shipped() {
+  local f
+  _shipped_paths "$1" | grep -E '^(setup|install-kit)\.sh$|^scripts/([^/]*|lib/.*|hooks/.*)\.sh$|^scripts/githooks/|^modules/.*\.sh$' | grep -v '^modules/.*/test/' | sort -u \
+    | while IFS= read -r f; do [ ! -f "$1/$f" ] || printf '%s\n' "$f"; done
+}
 # _pr_verdict <profile> <route> — allowed, operator (a script _NOT_ALLOWED_UNATTENDED names) or denied.
 _pr_verdict() {
   local s
@@ -2448,7 +2455,7 @@ _pr_problems() {
 _pr_has() { printf '%s\n' "$out" | grep -F "$(printf '%s\t' "$1")" | grep -F "$2" >/dev/null; }
 case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_profile_or_is_the_operators_act_or_carries_its_reason() {
   cf_reset
-  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl awkf out k w t n sc="$REAL_REPO_ROOT/scripts" files rest
+  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl awkf out k w t n sc="$REAL_REPO_ROOT/scripts" files rest shipped
   [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -d "$sc" ] || { skp "every printed command is allowed, the operator's act or carries its reason" "scripts/ is absent from this tree"; return; }
   ctl="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp -d failed"
@@ -2633,13 +2640,21 @@ PR_PLANT_EOF
   n="$(printf '%s\n' "$out" | grep -c .)"
   # (the planted file holds one line of each: the exact problems are the ones asserted above; a fresh one would change this count)
   [ "$n" -ge 6 ] || cf "(model) the planted file produced $n problem line(s), fewer than the six it plants"
+  # A project's own script is not ours to judge: of a kit's and a project's, each printing a remark, the reading takes the kit's.
+  mkdir -p "$ctl/own/scripts/lib" "$ctl/own/process"
+  printf '%s\n' 'echo "         git log plant-own   # a remark"' | tee "$ctl/own/scripts/kit.sh" "$ctl/own/scripts/lib/kit.sh" "$ctl/own/scripts/lib/mine.sh" > /dev/null
+  printf '%s\n' 'ssh host "cd /srv/app && git pull  # refresh"' > "$ctl/own/scripts/deploy.sh"
+  printf 'aa  scripts/kit.sh  KIT  -\nbb  scripts/lib/kit.sh  KIT  -\n' > "$ctl/own/process/KIT-MANIFEST"
+  w="$(_pr_shipped "$ctl/own" | tr '\n' ' ')"
+  [ "$w" = "scripts/kit.sh scripts/lib/kit.sh " ] || cf "(own) the files read are [$w], want the two the manifest lists and neither of the project's own"
   # THE SUBJECT: every shipped script in scope.
-  files="$(_pr_files "$sc" "$prof" | sed "s#^$REAL_REPO_ROOT/##")"
+  shipped="$(_pr_shipped "$REAL_REPO_ROOT")"
+  files="$(_pr_files "$sc" "$prof" | sed "s#^$REAL_REPO_ROOT/##" | grep -xF -e "$shipped" || true)"
   [ -n "$files" ] || cf "(a) no script is in scope: the profile's allow list names none the tree ships"
   # shellcheck disable=SC2086
   out="$(cd "$REAL_REPO_ROOT" && _pr_problems "$prof" "$awkf" "$REAL_REPO_ROOT" $files)"
   # (i) reads every shipped shell file, the profile's or not: a command an operator's script prints is the one a person pastes.
-  rest="$(cd "$REAL_REPO_ROOT" && { ls setup.sh install-kit.sh scripts/*.sh; find modules -name '*.sh' ! -path '*/test/*'; } 2>/dev/null | grep -vxF -e "$files" || true)"
+  rest="$(printf '%s\n' "$shipped" | grep -vxF -e "$files" || true)"
   # shellcheck disable=SC2086
   [ -z "$rest" ] || out="$out
 $(cd "$REAL_REPO_ROOT" && LC_ALL=C awk -f "$awkf" $rest | awk -F'\t' '$1 == "R" { print "remark\t" $2 "\t" $3 } $1 == "U" { print "unclosed\t" $2 "\t" $3 }')"

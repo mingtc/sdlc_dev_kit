@@ -32,13 +32,18 @@ The server watches a directory for HTML files and serves the newest one to the b
 
 ## Starting a Session
 
-```bash
-# Start server with persistence (mockups saved to project)
-.claude/skills/brainstorming/scripts/start-server.sh --project-dir /path/to/project
+Start the server with persistence (mockups saved to the project):
 
-# Returns: {"type":"server-started","port":52341,"url":"http://localhost:52341/?token=<hex>",
-#           "screen_dir":"/path/to/project/.brainstorm/12345-1706000000/content",
-#           "state_dir":"/path/to/project/.brainstorm/12345-1706000000/state"}
+```bash
+.claude/skills/brainstorming/scripts/start-server.sh --project-dir /path/to/project
+```
+
+It returns:
+
+```json
+{"type":"server-started","port":52341,"url":"http://localhost:52341/?token=<hex>",
+ "screen_dir":"/path/to/project/.brainstorm/12345-1706000000/content",
+ "state_dir":"/path/to/project/.brainstorm/12345-1706000000/state"}
 ```
 
 Save `screen_dir` and `state_dir` from the response. Tell user to open the URL exactly as returned: its token is what lets the page's socket connect.
@@ -49,32 +54,24 @@ Save `screen_dir` and `state_dir` from the response. Tell user to open the URL e
 
 **Launching the server by platform:**
 
-**Claude Code (macOS / Linux):**
+**Claude Code (macOS / Linux):** default mode works — the script backgrounds the server itself.
 ```bash
-# Default mode works — the script backgrounds the server itself
 .claude/skills/brainstorming/scripts/start-server.sh --project-dir /path/to/project
 ```
 
-**Claude Code (Windows):**
+**Claude Code (Windows):** Windows auto-detects and uses foreground mode, which blocks the tool call.
 ```bash
-# Windows auto-detects and uses foreground mode, which blocks the tool call.
-# Use run_in_background: true on the Bash tool call so the server survives
-# across conversation turns.
 .claude/skills/brainstorming/scripts/start-server.sh --project-dir /path/to/project
 ```
-When calling this via the Bash tool, set `run_in_background: true`. Then read `$STATE_DIR/server-info` on the next turn to get the URL and port.
+When calling this via the Bash tool, set `run_in_background: true`, so the server survives across conversation turns. Then read `$STATE_DIR/server-info` on the next turn to get the URL and port.
 
-**Codex:**
+**Codex:** it reaps background processes. The script auto-detects `CODEX_CI` and switches to foreground mode. Run it normally — no extra flags needed.
 ```bash
-# Codex reaps background processes. The script auto-detects CODEX_CI and
-# switches to foreground mode. Run it normally — no extra flags needed.
 .claude/skills/brainstorming/scripts/start-server.sh --project-dir /path/to/project
 ```
 
-**Gemini CLI:**
+**Gemini CLI:** use `--foreground` and set `is_background: true` on your shell tool call, so the process survives across turns.
 ```bash
-# Use --foreground and set is_background: true on your shell tool call
-# so the process survives across turns
 .claude/skills/brainstorming/scripts/start-server.sh --project-dir /path/to/project --foreground
 ```
 
