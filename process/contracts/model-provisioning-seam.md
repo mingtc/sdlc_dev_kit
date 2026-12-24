@@ -18,7 +18,7 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   `process/MODELS.md`; the orchestrator's § Model & effort contract states the contract and the riders.
   *Why:* rows filled inside a kit-owned role doc made every upgrade of that doc a hand merge for a file
   the project never meant to own, and the mechanism read the project's choice out of a file the kit replaces.
-- **The ladder is the authority; the pins and the runner default follow it, never the reverse.**
+- **The ladder is the authority; the pins follow it, never the reverse.**
   Setting a class writes the ladder's row and the pin(s) together, in the same act.
   *Why:* a pin edited without its row, or a row filled without its pin, is exactly the
   disagreement this contract exists to prevent.
@@ -32,11 +32,6 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   ladder to learn which classes exist; it does not invent one.
   *Why:* a work class is a project decision (`model-provisioning.md` § B.2, your project's ladder); a tool that accepts
   any string silently grows the ladder by typo.
-- **The runner default is its own target, not a row.** `defaultModel`/`defaultEffort` provisions
-  any UNTYPED leg regardless of which class it turns out to be, so it is set on its own, or
-  together with every class in one pass — never inferred from a single class's value.
-  *Why:* the runners hold one pair each, not one per class; reading it off whichever class was
-  last touched would make the fallback depend on call order.
 
 ## 3. REFUSAL CONDITIONS
 
@@ -44,7 +39,7 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   does declare.
 - The ladder's home is missing or holds no row, or the orchestrator's role doc still holds ladder rows
   (a tree a kit before the move left) ⇒ refuse before any write, naming the file and the move; two
-  tables never both stand. Setting only the runner default reads no ladder.
+  tables never both stand.
 - The model or effort value is empty, or the effort is the one the ladder's rider forbids ⇒ refuse; a blank pin is
   worse than the placeholder it replaces. The rider is the orchestrator ladder's; the script reads it, and no list of
   efforts ships.
@@ -58,9 +53,8 @@ ladder and tooling still expect. This contract is what "changed" must mean.
 
 1. For a set class: its agent pin file(s) and its ladder row carry the same (model, effort) pair.
 2. A definition with no ladder row is unchanged.
-3. For a runner-default set: both workflow runners carry the same pair.
-4. Running the same set again is a no-op: nothing changes on the second call.
-5. A pin edited by hand shows as a disagreement: `check-board.sh` arm `[s]` compares each pin with its
+3. Running the same set again is a no-op: nothing changes on the second call.
+4. A pin edited by hand shows as a disagreement: `check-board.sh` arm `[s]` compares each pin with its
    ladder cell, and with `set-models.sh`'s record (`.claude/model-pins.record`, written only by that script)
    where the cell is unfilled. It reports and never refuses, and it cannot see a model set by a launch flag
    or a session toggle, nor a hand edit on a tree whose ladder is unfilled and where `set-models.sh` never ran.
@@ -72,9 +66,9 @@ ladder and tooling still expect. This contract is what "changed" must mean.
 
 ## 5. MINIMAL INTERFACE
 
-**In:** a work class name (or "every class", or "the runner default"), a model tier, an effort
+**In:** a work class name (or "every class"), a model tier, an effort
 tier.
-**Out:** the pin file(s), ladder row and/or runner defaults for that target, rewritten to agree;
+**Out:** the pin file(s), ladder row for that target, rewritten to agree;
 or a refusal naming the class the ladder does not have.
 **Not in:** ratifying the ladder — a human still owns that decision
 (`model-provisioning.md` § B.2); this seam only keeps what is written from disagreeing with
@@ -85,12 +79,11 @@ itself.
 > One implementation, not the definition.
 
 - `scripts/set-models.sh` — KIT-CLASS: KIT. Reads the ladder row labels from
-  `process/MODELS.md` (and the effort rider from `.claude/roles/orchestrator.md`), writes the matching agent pin(s) under `.claude/agents/`, the
-  ladder row, and — for `--all` or `--runners` — `defaultModel`/`defaultEffort` in
-  `.claude/workflows/wave-runner.js` and `.claude/workflows/tranche-runner.js`.
+  `process/MODELS.md` (and the effort rider from `.claude/roles/orchestrator.md`), writes the matching agent pin(s) under `.claude/agents/` and the
+  ladder row. `--runners` is refused by name: the kit ships no runner.
 - `scripts/lib/model-pins.sh` — KIT-CLASS: KIT. The class table, the ladder-cell and pin readers and the
   record, shared by `set-models.sh` and `check-board.sh` arm `[s]`.
 - The self-test's `case_agent_model_pins_match_their_declaration`
-  (`scripts/test/cases/runners.sh`, in the `selftest` pack) is the consistency check this contract's § 2 invariants are
+  (`scripts/test/cases/models.sh`, in the `selftest` pack) is the consistency check this contract's § 2 invariants are
   measured by, distinguishing the shipped tree (asserts that no pin names a vendor's model) from an
   adopted one (asserts agreement with the project's own ladder, or N/A while it is unfilled).

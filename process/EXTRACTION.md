@@ -365,7 +365,6 @@ names the guard whose job is to keep it honest.
 | `.claude/roles/` | The role docs. Read each one's marker rather than assuming a split: `grep -l 'KIT-CLASS: MIXED' .claude/roles/*.md` returns nothing in this seed, and § 4.2 says why the pull toward `MIXED` was real anyway. |
 | `.claude/skills/` | The named practices, one directory each, plus an index. |
 | `.claude/agents/` | Leaf-worker agent definitions — **this is where the model/effort ladder's defaults physically live** ([`doctrine/model-provisioning.md`](doctrine/model-provisioning.md) § B.1). |
-| `.claude/workflows/` | The serial and paired multi-issue runners. |
 | `.claude/templates/` | **COPY — and every file in it is marked `KIT-CLASS: KIT`, which is the authority.** The item templates travel whole; `kit-init.sh` leaves them byte-identical (they say `<PREFIX>-NNN` and `<trunk>`), and `kit-upgrade.sh` puts back a copy an older initializer stamped. |
 | **The kanban script set** — § 1.1 | The executable half of the kit. |
 | `setup.sh` | **MIXED**: the frame is the kit's, the language runtime is yours. See § 1.1. |
@@ -378,8 +377,7 @@ names the guard whose job is to keep it honest.
 session's own model, so a plain spawn works with no action. A model's name is a vendor's product fact, which § 4.10 keeps
 out of the kit: it goes stale when the vendor renames or retires a tier, and nothing in the kit can detect that. So the
 kit states the tier each work class needs (`doctrine/model-provisioning.md` § B.2), and the names are yours, in
-`process/MODELS.md` and in the pins `scripts/set-models.sh` writes. The workflow runners' fallback for an untyped leg is
-the exception left: it still names one, and `set-models.sh --runners` changes it.
+`process/MODELS.md` and in the pins `scripts/set-models.sh` writes.
 
 **No hook file ships**: `scripts/agent-setup.sh` writes your agent's. What it asks is whether to activate the hooks at all, which execute shell. § 2.8.
 
@@ -411,7 +409,7 @@ manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.s
 and builder, which the release build calls too. See [`MODULES.md`](MODULES.md) § Packs and [`contracts/pack.md`](contracts/pack.md).
 
 **Provisioning (KIT):** `set-models.sh` — writes a work class's `(model, effort)` pair to its
-leaf-worker pin(s), the ladder row and, for the runner default, the workflow runners together, so
+leaf-worker pin(s) and the ladder row together, so
 none of the places `doctrine/model-provisioning.md` § B.1 lists can disagree with another. It
 keeps `.claude/model-pins.record` — what it last wrote to each pin — which `check-board.sh` arm `[s]` reads.
 
@@ -684,10 +682,10 @@ row above; none is safe to ignore; and what a lifecycle change costs each one di
   command it prints; `scripts/lib/progress-record.sh` and `scripts/register-commit.sh` name a column in a header example; `scripts/lib/agent-record.sh` names `qa_complete` in a command it prints and `scripts/lib/branch-rev.sh` in a comment; `scripts/read-verdict.sh` names in its header comment the columns it compares (its row above). **Nothing breaks if these are missed — the text simply goes stale**, which is the cheapest
   class here and the easiest to leave for years.
 - **THE AGENT-FACING TREE UNDER `.claude/` NAMES COLUMNS TOO, AND IT IS THE LARGEST CARRIER OF THEM.**
-  The workflow runners emit `move-issue.sh <id> <column>` invocations and describe the board in the
-  briefs they hand agents; the item templates state where a card sits at each stage; the role docs and
+  The leg brief gives `move-issue.sh <id> <column>` invocations and describes the board to
+  agents; the item templates state where a card sits at each stage; the role docs and
   worker definitions name the columns their hat moves between; the skills that walk the flow are the ones `grep -rlE 'in_progress|qa_complete' .claude/skills/` returns. **Most of them carry
-  the set MINUS `done`** — a runner brief and an issue template describe the working lifecycle, and
+  the set MINUS `done`** — a leg's brief and an issue template describe the working lifecycle, and
   nothing there closes an issue — **and none spells the mover's legal target list: `.claude/roles/pm.md`
   points at `./scripts/move-issue.sh --help`, which prints the complete set, `done` included.** Derive the carriers
   (`grep -rl in_progress .claude/`) rather than trusting the quantifier. **What a missed column costs here is a WRONG INSTRUCTION rather than a
@@ -1000,7 +998,7 @@ declaration; it does not duplicate it. Fill it on day one alongside the rest of 
 
 | Path | Why it stays exactly there |
 |---|---|
-| `.claude/**` (roles, skills, agents, workflows, templates, the settings example) | **Harness-mandated.** The agent harness reads this path: hooks are wired from its settings file, skills and agents are discovered by directory. Moving any of it under `process/` **breaks the harness**, so the kit classifies it in place rather than by location — **with an in-file marker for the role docs, agents, workflows and templates, and by the `Class` column of `.claude/skills/README.md`'s provenance table for the skill directories** (see § The one file classification convention for why the skills differ). |
+| `.claude/**` (roles, skills, agents, templates, the settings example) | **Harness-mandated.** The agent harness reads this path: hooks are wired from its settings file, skills and agents are discovered by directory. Moving any of it under `process/` **breaks the harness**, so the kit classifies it in place rather than by location — **with an in-file marker for the role docs, agents and templates, and by the `Class` column of `.claude/skills/README.md`'s provenance table for the skill directories** (see § The one file classification convention for why the skills differ). |
 | `scripts/**` | **Reference stability.** The role docs, the skills, the manual and the scripts' own output cite `./scripts/…`, pointers whose only job is to be typeable and searchable, and the hooks path is configured relative to it in every worktree. Relocating the tree buys a tidier listing and invalidates every citation. **Do not "tidy" this.** |
 | `progress/`, `progress.md`, `ARCHIVE.md` at the repository root | The board is meant to be seen on a plain listing and rendered by a forge at the root; the scripts resolve it from the root. Root placement is the feature. |
 | `requirements/` at the repository root | The **directory** is path-pinned project content, for the same root-placement reason — but the two documents it holds define **formats that travel** (§ 1.2). Path-pinned and partly-COPY are not in tension once said in one place. |
