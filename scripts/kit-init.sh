@@ -950,13 +950,16 @@ if [ ${#PF[@]} -gt 0 ]; then
   The remote + trunk recipe (skip a step already done; step 1 is the OFFLINE case — a local
   bare repo is a perfectly good '$REMOTE', and needs no forge account):
 
-    1.  git init --bare /path/to/${_bare}
-        git -C /path/to/${_bare} symbolic-ref HEAD refs/heads/${TRUNK:-<your-trunk>}   # the bare side's HEAD names the trunk
+    1.  A bare repository whose HEAD names the trunk, as the remote:
+        git init --bare /path/to/${_bare}
+        git -C /path/to/${_bare} symbolic-ref HEAD refs/heads/${TRUNK:-<your-trunk>}
         git remote add $REMOTE /path/to/${_bare}
-    2.  git switch -c ${TRUNK:-<your-trunk>}          # if the trunk does not exist yet
-        git add -A && ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] init'   # if there are no commits yet: commit the kit AS UNZIPPED
+    2.  The trunk, if it does not exist yet; and if there are no commits yet, the kit AS UNZIPPED:
+        git switch -c ${TRUNK:-<your-trunk>}
+        git add -A && ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] init'
     3.  git push -u $REMOTE ${TRUNK:-<your-trunk>}
-    4.  git remote set-head $REMOTE ${TRUNK:-<your-trunk>}   # ← the step whose absence is SILENT
+    4.  The step whose absence is SILENT:
+        git remote set-head $REMOTE ${TRUNK:-<your-trunk>}
 
   Step 4 names the branch EXPLICITLY on purpose: 'set-head $REMOTE -a' asks the
   remote what its own HEAD is, and a freshly created bare repo has none — it fails
@@ -1647,10 +1650,10 @@ if [ "$SC_FAIL" -eq 0 ]; then
   # (process/contracts/id-minting.md: where numbering starts is a decision). next-id.sh takes
   # over from the second mint.
   _prd="${PRD_PREFIX_NEW:-PRD}"
+  say "    the FIRST id, a literal because this board is empty and next-id.sh correctly refuses:"
   say "      ./scripts/new-issue.sh <slug> --id ${PREFIX}-001 --prd ${_prd}-001 --stories ${_prd}-001-F1-S1,…"
-  say "          # the FIRST id: this board is empty, so next-id.sh correctly refuses"
+  say "    every mint AFTER the first:"
   say "      ./scripts/new-issue.sh <slug> --id \"\$(./scripts/next-id.sh)\" --prd ${_prd}-001 --stories …"
-  say "          # every mint AFTER the first"
   say ""
   say "  Declare your hat before you commit anything: mkdir -p $(dirname "$KIT_HAT_FILE_REL"), then write"
   say "  $KIT_HAT_FILE_REL, one line  <Role> <scope>"

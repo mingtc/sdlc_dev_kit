@@ -63,8 +63,8 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       This sweep REFUSES to guess: under a guessed prefix it would find no" \
     "       issue files at all and report 'nothing to sweep' on a full column." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree that HAD it." \
-    "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived; the operator's act: file it through ./scripts/ask.sh and carry on):" \
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>"
 fi
 if [ -z "${ISSUE_PREFIX:-}" ]; then
   kit_refuse 1 prefix-empty \

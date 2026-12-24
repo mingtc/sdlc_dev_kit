@@ -2233,19 +2233,27 @@ function strip(out) {
 }
 # lex(s) — carry the quote state over one line: a stack (stk, sd) of D "…", S '…', A $'…', C $( … ) with its depth of ( ), B ${…}; the
 # file's top is sd == 0. A backslash escapes outside '…', a # at a word's start ends the line, and a `<<WORD` queues a heredoc body,
-# which is not lexed. Known misses: a backtick substitution and a `case` pattern's `)` inside $( … ).
+# which is not lexed. Known misses: a backtick substitution and a `case` pattern's `)` inside $( … ). at[] is where each open string
+# begins on this line.
+# remark(s, i) — (5), the ` # ` at i stands in a string, behind a command: rem is the string's text up to it, and what follows.
+function remark(s, i,    t) {
+  t = substr(s, at[sd] + 1, i - at[sd] - 1)
+  if (rem == "" && t ~ / $/ && t ~ /(^|[^A-Za-z0-9_.\/$-])(git|rm|mv|cp|mkdir|rmdir|chmod|touch|ln|cd|bash|sh|python3) [^ ]|\.\/[A-Za-z0-9_\/-]+\.sh/) { rem = t substr(s, i, 60); gsub(/\t/, " ", rem) }
+}
 function lex(s,    i, n, c, c2, t, j, w) {
-  n = length(s)
+  n = length(s); rem = ""
+  for (i = 1; i <= sd; i++) at[i] = 0
   for (i = 1; i <= n; i++) {
     c = substr(s, i, 1); c2 = substr(s, i, 2); t = (sd > 0) ? stk[sd] : ""
+    if (c2 == "# " && (t == "S" || t == "D")) remark(s, i)
     if (t == "S") { if (c == "\047") sd--; continue }
     if (c == "\\") { i++; continue }
     if (t == "A") { if (c == "\047") sd--; continue }
     if (t == "D" || t == "B") {
       if (t == "D" && c == "\"") sd--
       else if (t == "B" && c == "}") sd--
-      else if (t == "B" && c == "\"") stk[++sd] = "D"
-      else if (t == "B" && c == "\047" && stk[sd - 1] != "D") stk[++sd] = "S"
+      else if (t == "B" && c == "\"") { stk[++sd] = "D"; at[sd] = i }
+      else if (t == "B" && c == "\047" && stk[sd - 1] != "D") { stk[++sd] = "S"; at[sd] = i }
       else if (c2 == "$(") { stk[++sd] = "C"; dep[sd] = 0; i++ }
       else if (c2 == "${") { stk[++sd] = "B"; i++ }
       continue
@@ -2253,8 +2261,8 @@ function lex(s,    i, n, c, c2, t, j, w) {
     if (c2 == "$(") { stk[++sd] = "C"; dep[sd] = 0; i++ }
     else if (c2 == "${") { stk[++sd] = "B"; i++ }
     else if (c2 == "$\047") { stk[++sd] = "A"; i++ }
-    else if (c == "\"") stk[++sd] = "D"
-    else if (c == "\047") stk[++sd] = "S"
+    else if (c == "\"") { stk[++sd] = "D"; at[sd] = i }
+    else if (c == "\047") { stk[++sd] = "S"; at[sd] = i }
     else if (c == "(" && t == "C") dep[sd]++
     else if (c == ")" && t == "C") { if (dep[sd] > 0) dep[sd]--; else sd-- }
     else if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t;(|&]/)) break
@@ -2336,7 +2344,7 @@ END { unclosed() }
   line = $0; pf = FILENAME
   if (buf == "") start = FNR
   if (hc > 0) { w = line; if (hdash[hc]) sub(/^\t+/, "", w); if (w == hterm[hc] && ++hc > hn) { hn = 0; hc = 0 } }
-  else { lex(line); if (hn > 0) hc = 1 }
+  else { lex(line); if (hn > 0) hc = 1; if (rem != "") print "R\t" FILENAME ":" FNR "\t" rem "\t" }
   if (line ~ /\\$/) { sub(/\\$/, " ", line); buf = buf line; next }
   if (hc == 0 && sd > 0 && stk[sd] == "D") { buf = buf line " "; next }
   L = buf line; buf = ""
@@ -2413,6 +2421,7 @@ _pr_problems() {
     case "$k" in
       S) printf 'stale\t%s\t%s\n' "$w" "$t" ;;
       U) printf 'unclosed\t%s\t%s\n' "$w" "$t" ;;
+      R) printf 'remark\t%s\t%s\n' "$w" "$t" ;;
       F) [ "$op" = 1 ] || printf 'flag\t%s\t%s\n' "$w" "$t" ;;
       D) v="$(_pr_verdict "$prof" "$t")"
          if [ -z "$r" ]; then
