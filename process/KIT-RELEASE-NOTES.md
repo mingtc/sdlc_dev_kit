@@ -437,6 +437,7 @@ columns and never the cards.*
 
 ### Fixed
 
+- **A handoff written as `dev.md` says is no longer refused `register-checkout-stale` for a blank you filled.** Where the card reached its column after your branch was cut (the handoff after the move to `dev_complete/`), filling `Broken: <placeholder>` in the copy that `git show <remote>/<trunk>:<card> > <card>` makes read as deleting the trunk's work. A copy that lacks a sentence the trunk gained since the cut is refused as before. Nothing to do.
 - **A report cut short by its reader prints no `Broken pipe` error.** `read-verdict.sh`, `check-board.sh` and `pack.sh list`, piped into `head` from an agent's shell, printed one for each line the reader did not take. The lines and the exit status are as before.
 - **A module can be enabled in a project that deleted the refactor route.** `module.sh enable` no longer refuses over an absent `scripts/new-refactor.sh`, which day one offers to delete, and says what to do if the script comes back.
 - **`set-models.sh` leaves a ladder row that says `DECLARED NONE`, and its pin, as they are.** It wrote the model into the Effort cell of a row whose Model cell held those words. It now names the class as skipped, for `--all` and `--class`.

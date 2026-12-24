@@ -73,7 +73,8 @@
 #     trunk): a path whose trunk copy gained a line that your file lacks, counted from the copy your
 #     file derives from (the one this checkout last landed, the merge-base's or its HEAD copy, whichever
 #     your file differs from least; where two differ equally, only a line the last landing added may be
-#     the one missing). Run it from a checkout at the trunk tip, or bring the trunk's copy in and
+#     the one missing). A template blank you filled in a card that changed column since is not such a
+#     line. Run it from a checkout at the trunk tip, or bring the trunk's copy in and
 #     re-apply your edit. It does not catch a line the trunk REMOVED that your copy keeps, or a path you
 #     delete whole with --delete; where your checkout shares no history with the trunk and has landed
 #     nothing, it says on stderr that the guard did not run.
@@ -381,8 +382,20 @@ BASE=""
 LANDED_LOG="$(git -C "$CALLER_ROOT" rev-parse --git-path register-commit-landed 2>/dev/null || true)"
 case "$LANDED_LOG" in /*|"") ;; *) LANDED_LOG="$CALLER_ROOT/$LANDED_LOG" ;; esac
 STALE_LINE=""; GUARD_SKIPPED=""
+_card_at_cut() {   # $1 = a progress/ path; prints the merge-base's copy of the same card id, 1 where its tree holds none or several
+  local id p at=""
+  case "$1" in progress/*.md) ;; *) return 1 ;; esac
+  id="$(kit_card_id_of_path "$1")"; [ -n "$id" ] && [ -n "$BASE" ] || return 1
+  while IFS= read -r p; do
+    case "$p" in */"$id".md|*/"$id"-*.md) ;; *) continue ;; esac
+    [ "$(kit_card_id_of_path "$p")" = "$id" ] || continue
+    [ -z "$at" ] || return 1
+    at="$p"
+  done < <(git -C "$KWT" ls-tree -r -z --name-only "$BASE" -- progress 2>/dev/null | tr '\0' '\n')
+  [ -n "$at" ] && git -C "$KWT" show "$BASE:$at" 2>/dev/null
+}
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
-  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p b2_real=""
+  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p b2_real="" blank
   [ -f "$CALLER_ROOT/$rel" ] && [ -f "$d" ] || return 1
   tmp="$(mktemp -d "$RC_TMP/p.XXXXXX")"
   if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
@@ -418,6 +431,21 @@ _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the
   : >"$tmp/own"
   # The index lines the file replaced (diff's change hunks), never a line it dropped or never had.
   if [ -f "$tmp/ix" ]; then { diff "$tmp/ix" "$CALLER_ROOT/$rel" || true; } | awk '/^[0-9]/ { op = ($0 ~ /c/); next } op && sub(/^< /, "")' >>"$tmp/own"; fi
+  # A card that changed column after the cut stood at its old path in the merge-base's tree. Excused: a line that stood there, holds a template blank, stands in the trunk's copy
+  # no more often than there, and is replaced in a hunk that adds at least as many lines as it takes out blanks (so a blank dropped beside a longer fill passes).
+  # The index cannot say this: `git show <ref>:<path> > <path>` leaves no copy in it.
+  if [ ! -f "$tmp/c.1" ] && [ -z "$b2_real" ] && [ ! -s "$tmp/c.3" ] && _card_at_cut "$rel" >"$tmp/cut"; then
+    { diff "$d" "$CALLER_ROOT/$rel" || true; } >"$tmp/hunks"
+    blank='<[^<>[:space:][:digit:]=!-][^<>]*>'   # lib/qa-gate.sh's KIT_TEMPLATE_TOKEN, byte for byte
+    LC_ALL=C awk -v tok="$blank" '
+      function flush(  i) { if (op && ins >= n) for (i = 1; i <= n; i++) if (tr[del[i]] <= cut[del[i]]) print del[i]; n = 0; ins = 0 }
+      FILENAME == ARGV[1] { if ($0 ~ tok) cut[$0]++; next }
+      FILENAME == ARGV[2] { tr[$0]++; next }
+      /^[0-9]/ { flush(); op = ($0 ~ /c/); next }
+      /^< / && (substr($0, 3) in cut) { del[++n] = substr($0, 3) }
+      /^> ./ && substr($0, 3) !~ /^[[:space:]]*$/ { ins++ }
+      END { flush() }' "$tmp/cut" "$d" "$tmp/hunks" >>"$tmp/own"
+  fi
   case "$ties" in
     *" "*)
       # Two bases fit equally: what the last landing of the path added (its landed blob less the trunk's copy before it), no other row, because a
