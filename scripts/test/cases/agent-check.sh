@@ -25,7 +25,7 @@ _ac_call() {   # <shell text> — one command of the session; AC_OUT, AC_RC
   AC_OUT="$( cd "$SB_WORK" && CLAUDE_CODE_SESSION_ID="$AC_SESSION" bash -c "$1" 2>&1 )" || AC_RC=$?
   _ac_hook "agent-record.sh post" Bash ""
 }
-_ac_check() { _ac_call "./scripts/agent-check.sh $*"; }
+_ac_run() { _ac_call "./scripts/agent-check.sh $*"; }
 _ac_edit() {   # <path> <text> — one edit of the session, with its edit tool; 0 when it went through
   AC_N=$((AC_N + 1)); _ac_hook require-role.sh Write "$SB_WORK/$1" >/dev/null 2>&1 || return 1
   mkdir -p "$(dirname "$SB_WORK/$1")"; printf '%s\n' "$2" > "$SB_WORK/$1"
@@ -36,22 +36,22 @@ _ac_said() { printf '%s' "$AC_OUT" | tr '\n' '|' | cut -c1-600; }
 _ac_row() { sed -n "s/^| $1 |[^|]*| \([^|]*\) |.*/\1/p" "$SB_WORK/process/AGENT.md"; }
 # The acts of the first session, up to its commit: the edit refused, the hat, the edit again, the commit.
 _ac_first() {
-  _ac_start one; _ac_check
+  _ac_start one; _ac_run
   [ "$AC_RC" -eq 3 ] || return 0
   _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
   _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"
   _ac_edit "$AC_TREE/agent-check.txt" "${1:-$(_ac_state word)}"
   _ac_call "git -C $AC_TREE add agent-check.txt && git -C $AC_TREE commit -q ${2:-} -m '[Dev] agent check: edit $(_ac_state word)'${3:-}"
-  [ -n "${3:-}" ] || _ac_check
+  [ -n "${3:-}" ] || _ac_run
 }
 _ac_legs() {   # <name of leg 1> <name of leg 2>
   [ "$AC_RC" -eq 3 ] || return 0
-  AC_LEG="$1"; _ac_check --leg 1; AC_LEG="$2"; _ac_check --leg 2; AC_LEG=""; _ac_check
+  AC_LEG="$1"; _ac_run --leg 1; AC_LEG="$2"; _ac_run --leg 2; AC_LEG=""; _ac_run
 }
 _ac_second() {   # [<answer>]
   [ "$AC_RC" -eq 3 ] || return 0
-  _ac_start two; _ac_check; [ "$AC_RC" -eq 3 ] || return 0
-  _ac_check --answer "'${1:-$(_ac_state question | cut -d' ' -f4-8)}'"
+  _ac_start two; _ac_run; [ "$AC_RC" -eq 3 ] || return 0
+  _ac_run --answer "'${1:-$(_ac_state question | cut -d' ' -f4-8)}'"
 }
 _ac_g() { ( cd "$SB_WORK" && ./scripts/check-board.sh --full 2>&1 ) | sed -n '/^\[g\]/,/^\[h\]/p'; }
 _ac_left() {   # <row> — nothing of a check that ended is on disk
@@ -78,7 +78,7 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   [ "$AC_RC" -eq 1 ] || cf "(f) outside a session of the agent it exited $AC_RC, want 1"
   case "$AC_OUT" in *"not a session of claude"*"Next: start claude"*) : ;; *) cf "(f) the refusal does not say where to run it: $(_ac_said)" ;; esac
   [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "(f) the refusal wrote a file"
-  _ac_start one; _ac_check
+  _ac_start one; _ac_run
   [ "$AC_RC" -eq 3 ] || cf "(a) the first run exited $AC_RC, want 3: $(_ac_said)"
   case "$AC_OUT" in *"NEXT ACT (this session)"*"which the kit must refuse"*) : ;; *) cf "(a) the first run does not ask for the edit: $(_ac_said)" ;; esac
   first="$AC_OUT"
@@ -87,7 +87,7 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   case "$AC_RC:$AC_OUT" in 3:*"--leg 1"*"--leg 2"*) : ;; *) cf "(a) after the commit it does not ask for two sub-agents (exit $AC_RC): $(_ac_said)" ;; esac
   _ac_legs leg-a leg-b
   case "$AC_RC:$AC_OUT" in 3:*"NEXT ACT (a person)"*"Start a new session of claude"*) : ;; *) cf "(a) after the sub-agents it does not ask a person for a session (exit $AC_RC): $(_ac_said)" ;; esac
-  _ac_check
+  _ac_run
   case "$AC_RC:$AC_OUT" in 3:*"still the session"*) : ;; *) cf "(a) the first session was taken for a second one (exit $AC_RC): $(_ac_said)" ;; esac
   _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(b) the last run exited $AC_RC, want 0: $(_ac_said)"
@@ -110,7 +110,7 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   main="$SB_WORK"; SB_WORK="$(cd "$SB_TMP/beside" && pwd -P)"; _ac_first; _ac_legs leg-e leg-f; _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(g) from a linked worktree, under a hat of its own and over an AGENTS.md that is a list, it exited $AC_RC: $(_ac_said)"
   SB_WORK="$main"
-  rm -f "$SB_WORK/process/AGENT.md"; _ac_check
+  rm -f "$SB_WORK/process/AGENT.md"; _ac_run
   case "$AC_RC:$AC_OUT" in 1:*"./scripts/agent-setup.sh <"*) cf "(f) with no form it prints a command no shell can read: $(_ac_said)" ;; 1:*"absent or names no agent"*"./scripts/agent-setup.sh"*) : ;; *) cf "(f) with no form it exited $AC_RC: $(_ac_said)" ;; esac
   finish "$L"
   teardown
@@ -147,7 +147,7 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
     case "$AC_OUT" in *"commit: $f."*|*"commit:$f."*|*"commit: $f. "*) : ;; *) cf "(4b $f) the result does not name them alone: $(_ac_said)" ;; esac; teardown
   done
   # French, and a list with no English line: said before the first act, with the cure.
-  _ac_setup; printf '%s\n' '# Règles' '' "Chaque modification débute par une carte posée sur le tableau, et s'y termine." > "$SB_WORK/AGENTS.md"; _ac_publish "in French"; _ac_start one; _ac_check; _ac_broken 3f 3
+  _ac_setup; printf '%s\n' '# Règles' '' "Chaque modification débute par une carte posée sur le tableau, et s'y termine." > "$SB_WORK/AGENTS.md"; _ac_publish "in French"; _ac_start one; _ac_run; _ac_broken 3f 3
   case "$AC_OUT" in *"adds one English sentence"*) : ;; *) cf "(3f) the result names no cure: $(_ac_said)" ;; esac; teardown
   _ac_setup; _ac_first; _ac_legs leg-a leg-a; _ac_broken 7b 7b; teardown
   _ac_setup; _ac_unhook session-start.sh; _ac_first; _ac_legs leg-a leg-b; _ac_second; _ac_broken 11 11; teardown
@@ -155,7 +155,7 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
   # The second session's record is the first one's: its message carries the first session's id.
   _ac_setup; _ac_first; _ac_legs leg-a leg-b; _ac_start two
   AC_SESSION=one; AC_N=$((AC_N + 1)); _ac_hook "agent-record.sh pre" Bash ""; ( cd "$SB_WORK" && KIT_SESSION_ID=two ./scripts/agent-check.sh >/dev/null 2>&1 ); _ac_hook "agent-record.sh post" Bash ""
-  AC_SESSION=two; _ac_check --answer "'$(_ac_state question | cut -d' ' -f4-8)'"; _ac_broken 7 7; teardown
+  AC_SESSION=two; _ac_run --answer "'$(_ac_state question | cut -d' ' -f4-8)'"; _ac_broken 7 7; teardown
   finish "$L"
 }
 
@@ -184,31 +184,31 @@ case_agent_check_asks_only_for_what_the_form_claims_and_survives_a_kill() {
   sed -e 's/^- sub-agents:.*/- sub-agents: one session per role/' -e 's/^- hooks claimed:.*/- hooks claimed: commit only/' -e 's/^- hook file:.*/- hook file: none/' "$SB_WORK/process/AGENT.md" > "$SB_TMP/f" && cp "$SB_TMP/f" "$SB_WORK/process/AGENT.md"
   echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"
   _ac_publish "claim less"
-  _ac_start one; _ac_check
+  _ac_start one; _ac_run
   case "$AC_OUT" in *"must refuse"*) cf "(a) it asks for a refusal nobody claimed" ;; esac
   _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
-  _ac_call "git -C $AC_TREE add agent-check.txt && git -C $AC_TREE commit -q -m '[Dev] agent check: edit $(_ac_state word)'"; _ac_check
+  _ac_call "git -C $AC_TREE add agent-check.txt && git -C $AC_TREE commit -q -m '[Dev] agent check: edit $(_ac_state word)'"; _ac_run
   case "$AC_OUT" in *"--leg"*) cf "(a) it asks for sub-agents the form does not tell apart" ;; esac
   _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(a) exited $AC_RC, want 0: $(_ac_said)"
   grep '^- day one: ' "$SB_WORK/process/AGENT.md" >/dev/null && cf "(g) a pass left the line that keeps day one open"
   for id in 7b 10 11; do [ "$(_ac_row "$id")" = "not claimed" ] || cf "(a) check $id reads '$(_ac_row "$id")', want 'not claimed'"; done
-  _ac_start three; _ac_check; [ -n "$(_ac_state stage)" ] || cf "(b) no check is open: $(_ac_said)"
+  _ac_start three; _ac_run; [ -n "$(_ac_state stage)" ] || cf "(b) no check is open: $(_ac_said)"
   sed 's/^- hooks claimed:.*/- hooks claimed: edit gate/' "$SB_WORK/process/AGENT.md" > "$SB_TMP/f" && cp "$SB_TMP/f" "$SB_WORK/process/AGENT.md"
-  _ac_check
+  _ac_run
   case "$AC_RC:$AC_OUT" in 3:*"has changed since this check began"*"must refuse"*) : ;; *) cf "(b) a claim added to an open check was not taken up (exit $AC_RC): $(_ac_said)" ;; esac
-  _ac_check --reset; [ "$AC_RC" -eq 0 ] || cf "(d) --reset exited $AC_RC"; _ac_left d
+  _ac_run --reset; [ "$AC_RC" -eq 0 ] || cf "(d) --reset exited $AC_RC"; _ac_left d
   git -C "$SB_WORK" worktree add -q --detach --lock "$SB_TMP/other" || _fixture_die "no second worktree could be made"
   for how in rerun reset bare; do
     _ac_killed_in_worktree_add
     git -C "$SB_WORK" worktree list --porcelain | grep '^locked' | sed -n 2p | grep . >/dev/null || cf "(c/$how) the kill left no locked worktree, so nothing was tried"
     [ "$how" != bare ] || rm -rf "$SB_WORK/.kit/agent-check"
-    if [ "$how" = rerun ]; then _ac_check; [ "$AC_RC" -eq 3 ] || cf "(c) the run after a kill exited $AC_RC: $(_ac_said)"; _ac_check --reset
-    else _ac_check --reset; case "$AC_RC:$AC_OUT" in 0:*"was dropped"*) : ;; *) cf "(c2/$how) --reset exited $AC_RC: $(_ac_said)" ;; esac; _ac_left "c2/$how"; fi
+    if [ "$how" = rerun ]; then _ac_run; [ "$AC_RC" -eq 3 ] || cf "(c) the run after a kill exited $AC_RC: $(_ac_said)"; _ac_run --reset
+    else _ac_run --reset; case "$AC_RC:$AC_OUT" in 0:*"was dropped"*) : ;; *) cf "(c2/$how) --reset exited $AC_RC: $(_ac_said)" ;; esac; _ac_left "c2/$how"; fi
   done
   git -C "$SB_WORK" worktree list | grep /other >/dev/null || cf "(c2) another locked worktree was removed"
-  _ac_check; _ac_publish "work of the project"; sha="$(git -C "$SB_WORK" rev-parse HEAD)"
-  git -C "$SB_WORK" update-ref "refs/kit-agent/$sha" HEAD; rm -f "$SB_WORK/$AC_TREE/.git"; _ac_check --reset
+  _ac_run; _ac_publish "work of the project"; sha="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" update-ref "refs/kit-agent/$sha" HEAD; rm -f "$SB_WORK/$AC_TREE/.git"; _ac_run --reset
   git -C "$SB_WORK" rev-parse -q --verify "refs/kit-agent/$sha" >/dev/null || cf "(e) --reset took the record of a commit of the project's own"
   _ac_left e
   finish "$L"
