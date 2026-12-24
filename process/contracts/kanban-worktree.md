@@ -21,11 +21,11 @@ operation spans two trees.
 **IT IS FOR BOARD FILES, and it is not a spare checkout.** It is the only checkout sitting on the
 trunk while the main one is on a work branch, which makes it look like a convenient clean tree.
 **An operator may not use it as a workspace.** Do not build in it, do not materialise files in it, do not `git checkout <ref> -- .`
-into it, and do not run a blanket `git add -A` there. Its HEAD **is** the trunk and its push target
-**is** the trunk, so anything present in that directory is one ordinary commit away from `main`, with
-no branch and no landing gate in between. `git checkout <ref> -- .` is the route to know: it writes
-the **index** as well as the working tree, so a plain `git commit -m` carries the payload, and no
-guard can see a commit the operator makes by hand.
+into it, and do not run a blanket `git add -A` there. It is detached at the trunk: a commit made in
+it by hand is on no branch, and **every later board operation refuses until the operator has dealt
+with it**, as it does over an uncommitted tracked change. `git checkout <ref> -- .` is the route to
+know: it writes the **index** as well as the working tree, so a plain `git commit -m` carries the
+whole payload.
 
 ## 2. HARD INVARIANTS
 

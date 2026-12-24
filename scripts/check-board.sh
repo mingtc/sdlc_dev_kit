@@ -707,8 +707,9 @@ PRD_SURFACE="$(kit_prd_surface "$CB_TREE/scripts/config.sh" 2>/dev/null || true)
 drift=0
 echo "── check-board.sh — board-drift report @ $(date +%Y-%m-%dT%H:%M:%S)"
 echo "   repo: $REPO_ROOT"
+CB_NO_REPO=0
 git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-  || echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read this folder's files only: nothing about a trunk, a branch or a commit was read. Make one with git init (process/SEED.md step 1)."
+  || { CB_NO_REPO=1; echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read this folder's files only: nothing about a trunk, a branch or a commit was read. Make one with git init (process/SEED.md step 1)."; }
 echo "   $(cb_src)"
 if [ "$CB_SRC_KIND" = "ref" ]; then
   echo "   (not fetched — this is the last known state of $CB_REF; refresh with: git fetch $CB_REMOTE $CB_TRUNK)"
@@ -3292,8 +3293,8 @@ else
   v_listed="$(cb_awk -F'  ' -v pfx=scripts/ '!/^#/ && NF >= 2 && index($2, pfx) == 1 { print $2 "\t" (NF >= 4 ? $4 : "-") }' "$v_man" 2>/dev/null || true)"
   v_disk=""; v_on="in the working tree"; [ "$CB_SRC_KIND" != ref ] || v_on="on the trunk"
   if [ -d "$CB_TREE/scripts" ]; then
-    if [ "$CB_SRC_KIND" = ref ]; then
-      # a checkout of the trunk: every file and symlink in it is the project's
+    if [ "$CB_SRC_KIND" = ref ] || [ "$CB_NO_REPO" -eq 1 ]; then
+      # a checkout of the trunk, where every file and symlink is the project's, or a folder in no repository, where git has no list
       v_disk="$(cd "$CB_TREE" && find scripts \( -type f -o -type l \) 2>/dev/null)" || cb_rd_note "find exited non-zero reading scripts/"
     else
       # the working tree: git's own list (tracked, and untracked but not ignored), so a build leftover is not "the project's own"
