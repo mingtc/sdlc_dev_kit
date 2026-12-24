@@ -686,7 +686,7 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   nxt="$(printf '%s\n' "$out" | awk '/^Next:/{b=""} {b=b $0 "\n"} END{printf "%s", b}')"   # from the refusal's own Next: line (an earlier notice carries one too)
   case "$nxt" in *"Dev"*) : ;; *) cf "(a) the Next does not hand the branch to its Dev: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$nxt" in *"git rebase origin/$SB_TRUNK"*) : ;; *) cf "(a) the Next does not name the rebase on origin/$SB_TRUNK: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
-  case "$nxt" in *"finish-pr.sh ${id}"*) : ;; *) cf "(a) the Next does not name the re-run of finish-pr.sh ${id}" ;; esac
+  case "$nxt" in *"where the code changed, commits its verdict again:  ./scripts/finish-pr.sh ${id}"*) : ;; *) cf "(a) the Next does not name the new verdict and the re-run of finish-pr.sh ${id}" ;; esac
   case "$nxt" in *".kanban-wt"*|*"merge --squash"*|*"HEAD:${SB_TRUNK}"*|*"git -C '"*) cf "(a) the Next still names the kanban-worktree merge or push: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
   # THE ORDER the Dev step prints: the force push is the operator's act (the profile denies it), so an unattended Dev files the ask, PARKS the card in blocked/ with a note naming the question (dev.md
   # § Getting blocked, step 1: a card left in in_progress with no note is one nobody is woken for) and carries on; the card goes on to dev_complete only once the push has landed, or QA would re-run against the old remote tip.
