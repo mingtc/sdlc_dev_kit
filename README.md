@@ -163,6 +163,18 @@ which needs perl. After `./scripts/pack.sh unpack --all` the same command runs e
 `--core` runs a part of them in minutes. Run it as an ordinary user, not root; in a container, start with an init
 (`docker run --init`).
 
+## Release history
+
+| Version | Date | What it brought |
+|---|---|---|
+| [0.16.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.16.0) | 24 Dec 2026 | Refuses code when it cannot tell who checked it, adds an installer, and lets you answer an agent's question point by point. |
+| [0.15.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.15.0) | 14 Dec 2026 | Changes to requirements become work items of their own, and checks that need a secret key can run from a list you approve. |
+| [0.14.6](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.6) | 11 Dec 2026 | An agent working unsupervised can start your program to test it, through one script that you write and it may not edit. |
+| [0.14.5](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.5) | 10 Dec 2026 | An unsupervised agent that is refused one command is now told to carry on, where the refusal used to end its whole session. |
+| [0.14.4](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.4) | 9 Dec 2026 | Unsupervised batches are no longer held up by instructions of the kit's that used commands its own settings refused. |
+
+The newest five versions. [All releases](https://github.com/mingtc/sdlc_dev_kit/releases).
+
 ## License
 
 The kit's scripts, rules and skills are [MIT](LICENSE). The templates and starter files you fill in are
