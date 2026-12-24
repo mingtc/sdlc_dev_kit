@@ -106,6 +106,8 @@ kit_config_loads "$ROOT/scripts/config.sh"
 . "$ROOT/scripts/lib/qa-gate.sh"
 # shellcheck source=lib/branch-rev.sh
 . "$ROOT/scripts/lib/branch-rev.sh"
+# shellcheck source=lib/hold-output.sh
+. "$ROOT/scripts/lib/hold-output.sh" && kwt_hold_output   # a reader that stops early (`| head -3`) gets its lines and no write error
 
 rc=0; TRUNK_REF="$(kit_trunk_ref "$ROOT")" || rc=$?
 if [ "$rc" -ne 0 ]; then

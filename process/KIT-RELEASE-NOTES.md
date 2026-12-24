@@ -430,6 +430,7 @@ columns and never the cards.*
 
 ### Fixed
 
+- **A report cut short by its reader prints no `Broken pipe` error.** `read-verdict.sh`, `check-board.sh` and `pack.sh list`, piped into `head` from an agent's shell, printed one for each line the reader did not take. The lines and the exit status are as before.
 - **A module can be enabled in a project that deleted the refactor route.** `module.sh enable` no longer refuses over an absent `scripts/new-refactor.sh`, which day one offers to delete, and says what to do if the script comes back.
 - **`set-models.sh` leaves a ladder row that says `DECLARED NONE`, and its pin, as they are.** It wrote the model into the Effort cell of a row whose Model cell held those words. It now names the class as skipped, for `--all` and `--class`.
 - **`check-board.sh` run in a folder with no repository compares `scripts/` with the manifest** (arm `[v]`), where it said that a reader had failed.
