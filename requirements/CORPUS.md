@@ -144,4 +144,4 @@ rules, in the order they cost the most:
 6. **A guard that pins source *formatting* rather than *value* will redden on a correct
    regeneration.** Know which of yours do; that is a property of the guard, not of the product.
    *(The tier that answers this question per test:
-   [`process/doctrine/conformance-tier.md`](../process/doctrine/conformance-tier.md).)*
+   [`process/contracts/acceptance-tier.md`](../process/contracts/acceptance-tier.md) § 2.)*

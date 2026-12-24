@@ -1355,7 +1355,7 @@ EOF
 
 # =============================================================================
 # CASE — ARM (q): DECLARED-REGISTER ENTRY SHAPE. Red-first, per the card: a fifteen-fragment
-# entry is reported, a clean three-field entry stays clean, and a reopened-without-stamp pair is
+# entry is reported, a clean three-field entry stays clean, and an entry a Supersedes line names, unstamped, is
 # reported. Report-only: none of this may set `drift` (asserted directly, not just by omission —
 # see the dedicated assertion below), the same footing as [k]/[m]/[n]/[o].
 # =============================================================================
@@ -1400,6 +1400,7 @@ ${reg_mark}D-05 — a later entry reopening D-04 without a stamp on it
 **Ruling.** [decision: D-04] is reopened for that one output: a CSV variant with a header row.
 **Why.** Her bookkeeper asked for a header row.
 **Provenance.** PM session, later.
+**Supersedes.** D-04
 EOF
   publish_sandbox
 
@@ -1421,13 +1422,13 @@ EOF
 
   # --- must fire: D-04 is reopened by D-05 and carries no stamp ---------------
   # Anchored on the line's OWN reported id ("⚠ D-04 —"), never a substring match: the finding's
-  # own sentence legitimately names the OTHER id too ("reopened or superseded by D-05"), so a
-  # loose 'D-NN.*reopen' would match either id's line. This checks which id the finding is ABOUT.
-  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-04 —.*carries no stamp' >/dev/null \
+  # own sentence legitimately names the OTHER id too, so a loose
+  # 'D-NN.*supersed' would match either id's line. This checks which id the finding is ABOUT.
+  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-04 — D-05 says it supersedes this' >/dev/null \
     || cf "D-04, reopened by D-05 with no stamp of its own, was NOT reported: $out"
 
   # --- must NOT fire on D-05 itself (it is the reopener, not the reopened) ----
-  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-05 —.*carries no stamp' >/dev/null \
+  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-05 — .* says it supersedes this' >/dev/null \
     && cf "D-05 (the reopener) was reported as unstamped instead of D-04 (the reopened): $out"
 
   # --- REPORT-ONLY: this arm must never set drift --------------------------
@@ -1451,7 +1452,7 @@ EOF
   # Scoped to arm (q)'s OWN finding wording, never a bare 'D-03|reopen' — another arm (r,
   # declared reverse coverage) also names D-03 on this same fixture (a live id no PRD cites),
   # legitimately and independently, so a whole-report grep would cross-match its line instead.
-  printf '%s\n' "$out" | grep -E 'extra dated/bold fragment|carries no stamp of its own' >/dev/null \
+  printf '%s\n' "$out" | grep -E 'extra dated/bold fragment|says it supersedes this' >/dev/null \
     && cf "(control) a finding survived arm (q)'s ablation, so it is not attributable to this arm: $out"
 
   finish "arm (q): a stacked-amendment entry and an unstamped reopened entry are reported, a clean entry and a legal WORKING DEFAULT stay silent, the header carries 'reports only', and ablation-proven"
@@ -1459,52 +1460,76 @@ EOF
 }
 
 # =============================================================================
-# CASE — ARM (q): THE ID A SUPERSESSION CITES IS THE ONE ASKED FOR A STAMP, WHATEVER THE SENTENCE AROUND IT.
-# The arm reads no direction and no sentence: a word of supersession with an id within 60 characters on its line, before it or after, names that id;
-# with an id on both sides, the one before alone. An id in the first column of its line is not seen before the word.
-# A reader that tried to do more lost citations and named the wrong entry, so each row holds WHICH ids are named:
-#   <the ids reported, in order>~<the id shape>~<the prefix of the ids>~<the Ruling of entry 22>, with entries 20 and 21 before it, none stamped.
-# The rows marked KNOWN are what the arm gets wrong and must not be read as wanted: "superseded by" asks the successor, and an ordinary sentence
-# near an id is reported. A change that mends one of them changes its row and leaves every other.
+# CASE — ARM (q): AN ENTRY THAT SUPERSEDES ANOTHER SAYS SO ON A LINE OF ITS OWN, AND NO SENTENCE IS READ FOR IT.
+# `**Supersedes.** <id>, <id>`: each id must be a stamped entry or a retired id of a declared register. Without the line nothing is asked.
+# Each row: <the ids asked for, or none>~<entry>~<entry>...; an entry is `<id>=<Ruling>` or `<id>=<Ruling>#<its Supersedes line>`, and
+# `-<id>` is a row under ## Retired ids. An id asked for is a finding a landing refuses, and no row may give any other.
 # =============================================================================
-case_check_board_register_shape_names_the_id_a_supersession_cites() {
+case_check_board_register_shape_asks_the_entry_a_supersedes_line_names() {
   cf_reset
-  local want shape pre s note got n=0 lib="$REAL_SCRIPTS/lib" t i
-  t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the id a supersession cites is the one named"; return; }
-  mkdir -p "$t/requirements"
-  while IFS='~' read -r want shape pre s; do
-    [ -n "$s" ] || continue
-    n=$((n+1))
-    { for i in 20 21; do printf '### %s%s — hours\n\n**Ruling.** Open at nine.\n**Why.** Early.\n**Provenance.** The owner.\n\n' "$pre" "$i"; done
-      printf '### %s22 — new hours\n\n**Ruling.** %s\n**Why.** Late.\n**Provenance.** The owner.\n' "$pre" "$s"; } > "$t/requirements/DECISIONS.md"
-    got="$(REGISTERS="requirements/DECISIONS.md|### |$shape" bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9; KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; kit_bp_register_shape "$2"' _ "$lib" "$t" 2>&1 \
-            | sed -n -e 's/^ *⚠ \([^ ]*\) — reopened or superseded by .*/\1/p' -e 's/^ *✓ none.*/none/p' | tr '\n' ' ')"
-    [ "$got" = "$want " ] || cf "'$s' ($shape) names '${got:-nothing}', not '$want'"
+  local want spec e got n=0 t reg old row
+  t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the entry a Supersedes line names is the one asked"; return; }
+  mkdir -p "$t/requirements"; reg="$t/requirements/DECISIONS.md"
+  while IFS= read -r spec; do
+    [ -n "$spec" ] || continue
+    n=$((n+1)); want="${spec%%~*}"; old="$IFS"; IFS='~'; set -f
+    # shellcheck disable=SC2086  # split on ~, one entry a word
+    set -- ${spec#*~}
+    set +f; IFS="$old"
+    { for e in "$@"; do
+        case "$e" in -*) continue ;; esac
+        got="${e#*=}"
+        printf '### %s — hours\n\n**Ruling.** %s\n\n**Why.** Early.\n\n**Provenance.** The owner.\n\n' "${e%%=*}" "${got%%#*}"
+        case "$got" in *'#'*) printf '%s\n\n' "${got#*#}" ;; esac
+      done
+      printf '## Retired ids\n\n'
+      for e in "$@"; do case "$e" in -*) printf '`%s` — retired 2026-12-24.\n' "${e#-}" ;; esac; done; } > "$reg"
+    # The second declared register is another file with its own shape of id: an old entry may stand there.
+    printf '## DEC-4 — old hours\n\n**Ruling.** Nine.\n**Why.** Early.\n**Provenance.** The owner.\n' > "$t/old.md"
+    : > "$t/hits"
+    got="$(REGISTERS=$'requirements/DECISIONS.md|### |D[-/][0-9]+\nold.md|## |DEC-[0-9]+' bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9
+      KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; KIT_BP_HITS_FILE="$2/hits"; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$t" 2>&1 | tee "$t/out" \
+        | sed -n -e 's/^ *⚠ \(.*\) — [^ ]* says it supersedes this .*/\1/p' -e 's/^ *✓ none.*/none/p' -e '/says it supersedes this/!s/^ *⚠ /OTHER: /p' | tr '\n' ';')"
+    [ "$got" = "$want;" ] || cf "[$spec] asks '$got', not '$want;'"
+    [ "$want" = none ] || [ -s "$t/hits" ] || cf "[$spec] is reported and not recorded, so a landing would not refuse it"
   done <<'ROWS'
-D-21~D-[0-9]+~D-~Supersedes D-21.
-D-21~D-[0-9]+~D-~D-21 is superseded.
-D-20 D-21~D-[0-9]+~D-~The hours are posted. The new hours supersede the old ones. (D-20, D-21)
-D-21~D-[0-9]+~D-~The new hours supersede the old ones. (cf. D-21)
-D-21~D-[0-9]+~D-~The new form supersedes the U.S. Format chosen in D-21.
-D-21~D-[0-9]+~D-~The new text supersedes "Imports read CSV. Exports read XLSX" of D-21.
-D-21~D-[0-9]+~D-~The new hours supersede the old ones. Earlier ruling: D-21.
-D-21~D-[0-9]+~D-~Earlier ruling: D-21. The new hours supersede the old ones.
-D-21~D-[0-9]+~D-~D-21 set the hours; this supersedes it.
-D-21~D-[0-9]+~D-~D-21 is the ruling this entry supersedes.
-D-21~D-[0-9]+~D-~As D-21 no longer fits, the owner reopens it.
-D-21~D-[0-9]+~D-~D-21 set the hours. This supersedes the earlier ruling, as the owner signed under D-20.
-D-21~D-[0-9]+~D-~D-21 set the hours. This entry overturns the ruling (vote: D-20).
-DEC-21~[A-Z]+-[0-9]+~DEC-~Supersedes DEC-21.
-ADR-21~(ADR|DR)-[0-9]+~ADR-~Supersedes ADR-21.
-none~D-[0-9]+~D-~Supersedes the format PRD-21 was written against.
-none~D-[0-9]+~D-~The welcome letter replaces the phone call. Its table follows D-21.
-none~D-[0-9]+~D-~The hours follow D-21.
-D-21~D-[0-9]+~D-~KNOWN, the successor: Superseded by D-21.
-D-21~D-[0-9]+~D-~KNOWN, an ordinary sentence: The shop reopens on Monday. Its hours follow D-21.
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes.** D-21
+D-21~D-22=Ten.#**Supersedes.** D-21~D-21=Nine.
+none~D-21=Nine. **Amended 2026-12-24.** D-22 rules the Sunday hours.~D-22=Sundays at ten.#**Supersedes.** D-21
+D-21~D-21=Nine. *Superseded in part by D-22 (2026-12-19).*~D-22=Sundays at ten.#**Supersedes.** D-21
+none~D-21=WITHDRAWN 2026-12-24 — until the new hours are tried.~D-22=Ten.#**Supersedes.** D-21
+none~-D-21~D-22=Ten.#**Supersedes.** D-21
+D-21~D-22=Ten.#**Supersedes.** D-21
+D-20;D-21~D-20=Nine.~D-21=Nine.~D-22=Ten.#**Supersedes.** D-20, D-21
+D-20~D-20=Nine.~D-21=Nine. **SUPERSEDED 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes:** D-20,D-21
+D-2~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-2
+D-21 in part~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-21 in part
+(nothing)~D-21=Nine.~D-22=Ten.#**Supersedes.**
+DEC-4~D-22=Ten.#**Supersedes**: DEC-4
+none~D-11=Nine. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-12=Eight. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-29=Ten.#**Supersedes.** D-11, D-12
+none~D-11=Nine. Superseded by D-29.~D-12=Eight. Superseded by D-29.~D-29=Ten.
+none~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of D-14.
+D-14~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of D-14.#**Supersedes.** D-14
+none~D-21=Nine.~D-22=The shop reopens on Monday. Its hours follow D-21.
+none~D-21=Nine.~D-22=Supersedes D-21.
+none~-D-21~D-22=Supersedes D-21.
+none~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-21.
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes.** D-21,
+none~D-20=Eight. **Amended 2026-12-24.** See D-22.~-D-21~D-22=Ten.#**Supersedes.** `D-20`, `D-21`.
+D-21~D-21=Nine.~D/22=Ten.#**Supersedes.** D-21
+D-22~D-22=Ten. **Amended 2026-12-24.** At noon.#**Supersedes.** D-22
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes** D-21
+D-21~D-21=Nine.~D-22=Ten.#  **Supersedes.** D-21
 ROWS
-  [ "$n" -eq 20 ] || cf "(control) $n rows were read, not 20"
+  [ "$n" -eq 27 ] || cf "(control) $n rows were read, not 27"
+  # The row the last finding prints for ## Retired ids, pasted as it stands in place of the entry, answers it.
+  row="$(tr '\n' ' ' < "$t/out" | sed -n 's/.* under ## Retired ids: \(`D-21` .*[^ ]\) *$/\1/p')"
+  [ -n "$row" ] || cf "the finding prints no row to put under ## Retired ids: $(cat "$t/out")"
+  printf '### D-22 — hours\n\n**Ruling.** Ten.\n\n**Why.** Early.\n\n**Provenance.** The owner.\n\n**Supersedes.** D-21\n\n## Retired ids\n\n%s\n' "$row" > "$reg"
+  got="$(REGISTERS='requirements/DECISIONS.md|### |D-[0-9]+' bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$t" 2>&1)"
+  case "$got" in *'✓ none (1 '*) : ;; *) cf "the printed row [$row], pasted, is refused again: $got" ;; esac
   rm -rf "$t"
-  finish "arm (q): the id that stands within reach of a word of supersession is the one asked for a stamp: across an abbreviation, a quotation, a label and a full stop, before the word and after it, with another ruling cited beside it, and with an id shape that opens with any letters"
+  finish "arm (q): each id on an entry's Supersedes line is asked for a bold stamp or a row under Retired ids, wherever either entry stands and in another declared register too, an item that is no such id or is the entry's own is named, the row it prints answers it, and no sentence asks for anything"
 }
 
 # =============================================================================
@@ -5830,10 +5855,7 @@ case_prd_coverage_names_a_card_with_neither() {
 
 # =============================================================================
 # CASE — arm [g] flags a TEST_GLOBS entry that matches no file.
-#
-# The consumers (the ablation rule) match each entry with `case` against repository paths; an
-# entry nothing matches enforces nothing. One live entry and one dead one: the dead one is
-# named, the live one is not; with only the live one the line reads clean.
+# One live entry and one dead one: the dead one is named, the live one is not; with only the live one the line reads clean.
 # =============================================================================
 case_check_board_fill_arm_flags_a_test_glob_that_matches_no_file() {
   cf_reset
@@ -5863,7 +5885,7 @@ case_check_board_fill_arm_flags_a_test_glob_that_matches_no_file() {
   printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" \
     >> "$SB_WORK/scripts/config.sh"
   _cb_g_fill_glob_array CODE_GLOBS '  # DECLARED EMPTY -- fixture (CODE_GLOBS).'
-  mkdir -p "$SB_WORK/tests"; printf '# a test\n' > "$SB_WORK/tests/a.test.sh"
+  mkdir -p "$SB_WORK/tests"; printf '# a test\n' > "$SB_WORK/tests/$GQ_E.test.sh"   # a name git would quote
   _cb_g_fill_glob_array TEST_GLOBS '  "tests/*"'
   publish_sandbox
   out="$(cb_run)"
@@ -6074,7 +6096,7 @@ case_check_board_reports_a_worktree_left_by_a_landed_card() {
   [ -d "$wt/feature-$SB_PREFIX-941-gone" ] || cf "(a) the report removed a worktree"
   printf '%s\n' "$sec" | grep -F 'reports only' >/dev/null \
     || cf "(a) the section's header does not declare itself advisory (reports only): $(printf '%s\n' "$sec" | head -1)"
-  printf '%s\n' "$sec" | head -1 | grep -F 'worktrees' >/dev/null \
+  grep -F 'worktrees' <<< "${sec%%$'\n'*}" >/dev/null \
     || cf "(a) the section's header does not name the worktrees it now lists: $(printf '%s\n' "$sec" | head -1)"
 
   # (a2) its folder gone: the line names the command that clears that registration alone, never a prune, which clears every one.
@@ -6562,7 +6584,7 @@ case_check_board_report_prints_findings_first_and_folds_clean_arms() {
     '[d]'*) : ;;
     *) cf "(1) the default report opens its arms on '${first_head:-no heading}', not on arm [d], the one with the planted duplicate" ;;
   esac
-  printf '%s\n' "$def" | grep -m1 '^\[k\]' >/dev/null \
+  printf '%s\n' "$def" | grep '^\[k\]' >/dev/null \
     && cf "(1) arm [k], an advisory arm of the kit's own with no finding, still has its own heading in the default report"
 
   # (2) The clean arms are one line, which names each of them and says where the rest is.

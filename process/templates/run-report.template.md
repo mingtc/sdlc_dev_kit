@@ -167,7 +167,7 @@ an unexplained change in what a gate skips is a finding, not noise.>
 > - **the generated/golden artifact diff** — empty, or the consented set enumerated.
 >
 > A gate claimed by a leg and not re-run by the orchestrator is labelled **relayed** and treated
-> as unverified. Prefer to re-run: it is cheap, and the belt's whole premise is that self-reports
+> as unverified. Prefer to re-run: it is cheap, and the whole premise of the checks between legs is that self-reports
 > miss what instruments catch.
 
 | Gate | Where | Verbatim summary | Exit |
@@ -228,7 +228,7 @@ an unexplained change in what a gate skips is a finding, not noise.>
 
 ---
 
-## 6. The belt readings
+## 6. The readings between legs
 
 > **GUIDANCE.** The between-leg checks and what they read. A table, or one line per boundary —
 > whichever is shorter. The point is that the readings **exist and are dated**, so a later
@@ -355,7 +355,7 @@ matched at open: <list>.
 - [ ] Every removal of a test identifier or generated artifact is enumerated and justified.
 - [ ] Residue named, not counted. Zeros stated as claims.
 - [ ] The decision batch has a recommendation and an owner per item.
-- [ ] **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** § 9 carries the `kit-feedback:` line, and every leg's `kit-finding:` line (read from its `progress.md` entry, not only its report) is an entry in `process/KIT-FEEDBACK.md` — `process/MANUAL.md` § Kit feedback.
+- [ ] **Kit feedback:** § 9 carries its line, and every leg's `kit-finding:` line is an entry in `process/KIT-FEEDBACK.md` — `process/MANUAL.md` § Kit feedback, M4.
 - [ ] The orchestrator's own misses section is non-empty or explicitly says why.
 - [ ] If a launch pack commissioned the run, it is stamped **SPENT against this file by name, in this
       commit**; any mid-run consult document is stamped **SUPERSEDED by this file**.

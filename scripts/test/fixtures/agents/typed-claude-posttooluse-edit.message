@@ -1,0 +1,7 @@
+# KIT-CLASS: KIT — one hook message, as the agent sends it. See scripts/test/cases/agent-messages.sh.
+# agent: claude
+# version: none, typed from its published hooks page
+# date: 2026-12-24
+# event: PostToolUse
+# facts: session=claude-s1 leg=main call=toolu_05 tool=Write edit=notes/one.txt
+{"session_id":"claude-s1","transcript_path":"/Users/someone/.claude/projects/project/claude-s1.jsonl","cwd":"/private/tmp/tool-library/project","permission_mode":"default","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"/private/tmp/tool-library/project/notes/one.txt","content":"one"},"tool_use_id":"toolu_05","tool_response":{"filePath":"/private/tmp/tool-library/project/notes/one.txt","type":"create"}}

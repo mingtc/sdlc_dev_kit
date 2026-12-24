@@ -444,7 +444,7 @@ _qav_ac_ids_then() {
 # '--!>' (a browser's close too, in the raw HTML CommonMark passes it); whether a '<!--' opens one is still decided by
 # '-->', so a '--!>' in text CommonMark shows hides nothing. '<!--!>' and '<!---!>' hold a '--!>': a browser in a
 # comment closes it there and one outside opens one, so the cut reads both as empty ones too. The gate never hides a
-# line a reader sees (the owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's
+# line a reader sees, as CommonMark reads it. A fenced block (_QAV_FENCE_FN's
 # rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens
 # nothing. So does indented code, which a reader shows literally, comment and all: a line four columns past its
 # container while no paragraph is open and no HTML block runs. A paragraph ends at a blank line, a heading, a break, a
@@ -717,7 +717,7 @@ _qav_ptr_rev() {
 }
 
 # _qav_branch_shows <repo> <path> <rev> <trunk-rev> <range, or N for a name> <pointer's quotes, one a line> — true if a record pointer that does
-# not hold at <trunk-rev> holds at <rev>, and <rev>'s own commits (merge base to <rev>) changed <path>. A pointer holds when the path is a file,
+# not hold at <trunk-rev> holds at <rev>, and <rev>'s own commits (merge base to <rev>) changed <path>'s content. A pointer holds when the path is a file,
 # the range is in it (or the name, the first quote, occurs once) and every quote given is found there and is long enough or the whole range:
 # _qav_cell_events gives a `test` or `file:line` row's quotes together, and in a row of another kind asks for each alone, then for none.
 # <rev> given as `HEAD` is the pre-commit hook's check of a hand move, which lands no branch: never true.
@@ -741,12 +741,12 @@ _qav_ptr_holds() {   # <repo> <rev> <path> <range|N> <quotes>
   done <<< "$5"
 }
 _qav_branch_shows() {
-  local _base _rc=0
+  local _base
   [ "$3" != HEAD ] && [ "${_qav_hand:-0}" -eq 0 ] || return 1   # return-class: predicate
   ! _qav_ptr_holds "$1" "$4" "$2" "$5" "$6" || return 1   # return-class: predicate
   _base="$(git -C "$1" merge-base "$4" "$3" 2>/dev/null)" || return 1   # return-class: predicate
-  GIT_LITERAL_PATHSPECS=1 git -C "$1" diff --quiet "$_base" "$3" -- "$2" >/dev/null 2>&1 || _rc=$?
-  [ "$_rc" -eq 1 ] && _qav_ptr_holds "$1" "$3" "$2" "$5" "$6"
+  [ "$(git -C "$1" rev-parse --verify --quiet "${_base}:${2}")" != "$(git -C "$1" rev-parse --verify --quiet "${3}:${2}")" ] \
+    && _qav_ptr_holds "$1" "$3" "$2" "$5" "$6"   # blobs, not a diff: a mode change alone changes no line
 }
 
 # _qav_cell_events <repo> <rev> <cell> [<kind> [<trunk-rev> <code globs>]] — <cell> read left to right, one event per line, in the order
@@ -1802,7 +1802,7 @@ kit_qa_verdict_check() {
       case "$_qav_globs_read" in D|D$'\n'*|*$'\n'D|*$'\n'D$'\n'*) _qav_globs_how="is declared empty on purpose in the trunk's scripts/config.sh (nothing there is code)" ;; esac
       _qav_where_next="CODE_GLOBS ${_qav_globs_how}, so every pointer was read at the branch tip, which does not hold a record (evidence, a doc, a note) committed to the trunk after the branch was cut: declare CODE_GLOBS on the trunk (a path it does not name is then read at the trunk), or cite such a file as an artifact row's '<path> <full blob sha>'. If the file is code missing from the branch, that is a defect on the branch: send the card back to Dev. "
     elif [ "$_qav_split" -eq 1 ]; then
-      local _qav_where_tip=", and at the branch tip only where this branch's own commits changed the file and the trunk does not show the line (in a test or file:line row, with its quotes): read so, it resolves at neither"
+      local _qav_where_tip=", and at the branch tip only where this branch's own commits changed the file and the trunk does not show the line (in a test or file:line row, with its quotes, each of ${KIT_QAV_MIN_QUOTE} characters or more, or the whole line): read so, it resolves at neither"
       [ "$_qav_hand" -eq 0 ] || _qav_where_tip=""
       _qav_where_next=""
       [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it${_qav_where_tip}. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
@@ -1859,7 +1859,8 @@ kit_qa_verdict_check() {
   fi
 
   if [ -n "$_qav_table_ids" ] && [ "$_qav_quoted_rows" -eq 0 ] && [ -z "$_qav_fail_rows" ] && [ -z "$_qav_human_rows" ]; then   # a FAIL row is refused below as the reason this is no PASS landing
-    local _qav_k _qav_unquoted=""
+    local _qav_k _qav_unquoted="" _qav_cites="a spike with no code on the trunk cites a line of its findings; a table of ruling rows, the question file's line with the answer"
+    [ "$_qav_split" -eq 0 ] || [ "$_qav_hand" -eq 1 ] || [ -n "$_qav_code_globs" ] || _qav_cites="the trunk's CODE_GLOBS is empty, so the line is read at the branch tip: a table of ruling rows cites a line of the branch's code"
     for _qav_k in $_qav_kinds; do
       case "$_qav_k" in test|file:line) ;; *) _qav_unquoted="${_qav_unquoted}${_qav_unquoted:+|}${_qav_k}" ;; esac
     done
@@ -1867,10 +1868,9 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has no test/file:line row — every AC row is one of ${_qav_unquoted} — and no row quotes a path:line the gate could re-read." \
       "       Those kinds need no quote, so a table of them gives the gate no line to re-read unless a row ends with a path:line" \
       "       and its quote; a passing qa-cell check does not stand in for one." \
-      "       Give an AC row a test or file:line pointer with a verbatim quote, or end a row of another kind with the path:line of the code that shows the AC met and a verbatim quote of it, e.g. 'src/add.js:12 \"return a + b\"'." \
-      "       (.claude/roles/qa.md step 4.)" \
+      "       Give an AC row a test or file:line pointer with a verbatim quote, or end a row of another kind with the path:line of the code that shows the AC met and a verbatim quote of it, e.g. 'src/add.js:12 \"return a + b\"'. (.claude/roles/qa.md step 4.)" \
       ${_qav_unread:+"       Quoted pointers in rows of another kind that did not count: ${_qav_unread}."} \
-      "Next: read the line that shows the behaviour of one AC and cite it, with a quote of the length qa.md step 4 gives, found on that line: as the pointer of a test or file:line row, or after the existing pointer of a row of another kind (the pointer cell may end '; <path>:<line> \"<quote>\"'); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: read the line that shows the behaviour of one AC and cite it, with a quote of the length qa.md step 4 gives, found on that line (${_qav_cites}): as the pointer of a test or file:line row, or after the existing pointer of a row of another kind (the pointer cell may end '; <path>:<line> \"<quote>\"'); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -2590,7 +2590,7 @@ kit_ablation_check() {
   if [ ${#_abl_test_globs[@]} -eq 0 ] && [ -n "$_abl_declared_empty" ]; then
     echo "ABLATION_CHECK: did not run — TEST_GLOBS is declared empty in scripts/config.sh (a project's own \"none, on purpose\"): the ablation rule stays unenforced."
   elif [ ${#_abl_test_globs[@]} -eq 0 ]; then
-    echo "ABLATION_CHECK: did not run — TEST_GLOBS is undeclared in scripts/config.sh (adopter action required)."
+    echo "ABLATION_CHECK: did not run — TEST_GLOBS has no entry this check can read in scripts/config.sh (adopter action required)."
   else
     # --no-renames: a path RENAMED out of a declared glob must still surface under its OLD
     # name, or a weakened test moved out of TEST_GLOBS (e.g. test/*.test.js -> src/*.test.js)

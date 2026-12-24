@@ -1,0 +1,7 @@
+# KIT-CLASS: KIT — one hook message, as the agent sends it. See scripts/test/cases/agent-messages.sh.
+# agent: codex
+# version: none, typed from its published schema
+# date: 2026-12-24
+# event: SessionStart
+# facts: session=codex-s1 leg=main source=startup
+{"session_id":"codex-s1","transcript_path":null,"cwd":"/private/tmp/tool-library/project","hook_event_name":"SessionStart","source":"startup","model":"some-model","permission_mode":"default"}

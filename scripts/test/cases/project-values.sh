@@ -263,9 +263,9 @@ ROWS
 # =============================================================================
 case_a_config_that_does_not_load_is_not_called_missing() {
   cf_reset
-  local L="a scripts/config.sh with a syntax error, or whose library is gone, is refused by every script that sources it as a file that does not load, with the shell's own words and no command that discards the edit, while an absent one is still called missing"
+  local L="a scripts/config.sh with a syntax error, or whose library is gone, is refused by every script that sources it as a file that does not load, with the shell's own words and no command that discards the edit, while an absent one is still called missing; --help answers over such a file with the usage alone"
   make_sandbox
-  local cfg="$SB_WORK/scripts/config.sh" lib="$SB_WORK/scripts/lib/config-lib.sh" s out rc sum consumers n=0 args
+  local cfg="$SB_WORK/scripts/config.sh" lib="$SB_WORK/scripts/lib/config-lib.sh" s out rc sum consumers n=0 args good bad
   consumers="$(cd "$SB_WORK/scripts" && grep -lF 'if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then' ./*.sh 2>/dev/null | sed 's@^\./@@' | sort)"
   [ -n "$consumers" ] || _fixture_die "${FUNCNAME[0]}: no script carries the guarded source, so this case would assert nothing"
   cp "$cfg" "$SB_TMP/config.good"; cp "$lib" "$SB_TMP/config-lib.good"
@@ -287,6 +287,18 @@ case_a_config_that_does_not_load_is_not_called_missing() {
     [ "$(cksum < "$cfg")" = "$sum" ] || cf "(syntax error) $s changed scripts/config.sh"
     { cat "$SB_TMP/config.good"; printf 'false\n'; } > "$cfg"
     _cl_run; _cl_judge "a last command that fails in silence" 'ended with status 1 and printed no error'
+    # A command that fails in mid-file ends the caller's read on one bash (3.2, under `set -e`) and not on another. Either is sound; a stop
+    # with no word is not.
+    cp "$SB_TMP/config.good" "$cfg"; _cl_run; good="$out"
+    { cat "$SB_TMP/config.good"; printf 'false\nKIT_CASE_LATER=1\n'; } > "$cfg"
+    _cl_run; [ "$out" = "$good" ] || _cl_judge "a command that fails in mid-file" 'ended with status 1 and printed no error'
+    # A usage request succeeds over a file that does not load, and prints the usage alone (issue-creation.md § 3).
+    for bad in 'if then' 'false'; do
+      { cat "$SB_TMP/config.good"; printf '%s\n' "$bad"; } > "$cfg"
+      rc=0; out="$( cd "$SB_WORK" && "./scripts/$s" --help </dev/null 2>&1 )" || rc=$?
+      [ "$rc" -eq 0 ] && [ -n "$out" ] || cf "(--help over '$bad') $s exited $rc: $(printf '%s' "$out" | cut -c1-200)"
+      ! printf '%s' "$out" | grep -F 'syntax error' >/dev/null || cf "(--help over '$bad') $s prints the shell's error: $(printf '%s' "$out" | cut -c1-200)"
+    done
     cp "$SB_TMP/config.good" "$cfg"; rm -f "$lib"
     _cl_run; _cl_judge "library gone" 'scripts/lib/config-lib.sh is missing or broken'
     cp "$SB_TMP/config-lib.good" "$lib"; rm -f "$cfg"

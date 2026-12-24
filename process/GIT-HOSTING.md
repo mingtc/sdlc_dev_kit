@@ -186,7 +186,7 @@ git ls-remote git@<host>:<org>/<repo>.git
 
 Make `ls-remote` the gate in any migration or setup checklist, and make its output — the refs it
 printed — the recorded evidence. It is also the cheapest between-leg liveness reading a run has
-(§ 6, and the between-leg belt in [`doctrine/orchestration.md`](doctrine/orchestration.md)).
+(§ 6, and the checks between legs in [`doctrine/orchestration.md`](doctrine/orchestration.md)).
 
 ### 4.3 Commit identity
 

@@ -45,7 +45,7 @@ Where each item lands in the template: **Problem Statement** → Context; **User
 - **Problem Statement**: The user problem, who is affected, and impact of not solving it (2-3 sentences)
 - **Goals**: 3-5 specific, measurable outcomes tied to user or business metrics
 - **Non-Goals**: 3-5 things explicitly out of scope, with brief rationale for each
-- **User Stories**: Standard format ("As a [user type], I want [capability] so that [benefit]"), grouped by persona
+- **User Stories**: Standard format ("As a [user type], I want [capability] so that [benefit]")
 - **Requirements**: Categorized as Must-Have (P0), Nice-to-Have (P1), and Future Considerations (P2), each with acceptance criteria
 - **Success Metrics**: Leading indicators (change quickly) and lagging indicators (change over time), with specific targets
 - **Open Questions**: Unresolved questions tagged with who needs to answer (engineering, design, legal, data)
@@ -136,12 +136,6 @@ Good user stories are:
 - Internal focus: "As the engineering team, we want to refactor the database" — this is a task, not a user story
 
 ## Requirements Categorization
-
-### MoSCoW Framework
-- **Must have**: Without these, the feature is not viable. Non-negotiable.
-- **Should have**: Important but not critical for launch. High-priority fast follows.
-- **Could have**: Desirable if time permits. Will not delay delivery if cut.
-- **Won't have (this time)**: Explicitly out of scope. May revisit in future versions.
 
 ### Tips for Categorization
 - Be ruthless about P0s. The tighter the must-have list, the faster you ship and learn.

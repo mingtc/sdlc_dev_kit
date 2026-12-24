@@ -8,11 +8,8 @@
 # =============================================================================
 # A SCHEMA'S `required` MUST NAME PROPERTIES THE SCHEMA DEFINES
 # =============================================================================
-# A `required` naming an undefined property means the schema cannot validate. `node --check`
-# cannot see it (the defect is semantic), and the VERDICTS enum case is a different
-# assertion. The extractor keys on `^const <NAME>_SCHEMA`, so every schema is covered. One
-# direction only: "a property no consumer reads" would fire on legitimate keys, while an
-# undefined `required` name is always a defect.
+# Such a schema cannot validate, and `node --check` cannot see it. The extractor keys on `^const <NAME>_SCHEMA`, so every schema
+# is covered. One direction only: "a property no consumer reads" would fire on legitimate keys.
 _schema_extract_awk() {
   cat <<'AWKEOF'
 /^const [A-Za-z_]+_SCHEMA[[:space:]]*=/ { s=$2; inprops=0; next }
@@ -2818,7 +2815,8 @@ case_a_worker_pin_that_says_inherit_is_set_and_reported_like_any_other() {
   case "$out" in *"⚠"*) cf "(blank) a disagreement is reported: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"0 pin field(s) compared with the ladder"*"nothing was compared"*) ;; *) cf "(blank) the report does not say that nothing was compared: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
 
-  rc=0; out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model test-model --effort medium 2>&1 )" || rc=$?
+  _mn_late_writer "$SB_TMP/late.sh"   # the class table read under it: a reader that stops at its row must not lose the row
+  rc=0; out="$( cd "$SB_WORK" && BASH_ENV="$SB_TMP/late.sh" ./scripts/set-models.sh --class dev --model test-model --effort medium 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] && grep -qx 'model: test-model' "$ad/dev-worker.md" && [ "$(_model_ladder_row "$lad" Dev)" = test-model ] \
     || cf "(class) --class dev exited $rc and did not write the pin and the row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   for f in "$ad"/*.md; do [ "${f##*/}" = dev-worker.md ] || grep -qx 'model: inherit' "$f" || cf "(class) --class dev changed ${f##*/}"; done
@@ -2843,17 +2841,10 @@ case_a_worker_pin_that_says_inherit_is_set_and_reported_like_any_other() {
 # =============================================================================
 # CASE — model-pins.sh's `optional` flag and the pin files' own DELETE-IF-UNUSED header are ONE fact.
 #
-# model-pins.sh's KIT_MODEL_CLASS_MAP flags a class `optional` so a project that deleted its pin
-# file is not reported as damage; a pin file declares the same fact in its header as
-# KIT-DISPOSITION: DELETE-IF-UNUSED. Two declarations of one fact drift, so the set of pin files
-# whose header declares it must EQUAL the set of classes flagged `optional`.
-#
-# Both sets are derived from the SHIPPED tree before anything is transformed (a sandbox copy or an
-# adopted tree may have deleted the very file whose absence is legitimate), by the declaration form
-# check-board.sh arm [g] reads. The comparison is run three times: on the shipped tree (equal), on a
-# copy of the agents directory with the marker added to one more pin (the header side moved alone),
-# and with the flag stripped from the map (the map side moved alone) — each of the last two must
-# be reported, or the comparison has no power.
+# KIT_MODEL_CLASS_MAP flags a class `optional` so that a project that deleted its pin file is not reported as damage; the
+# pin file says the same in its header (KIT-DISPOSITION: DELETE-IF-UNUSED). The two sets must be EQUAL. Both are read from
+# the SHIPPED tree (an adopted one may have deleted the file), by the form check-board.sh arm [g] reads. ABLATION: the
+# marker added to one more pin, and the flag stripped from the map, must each be reported.
 # =============================================================================
 _optional_pin_tie() {   # <agents dir> [strip] -> differences between the two sets, or nothing
   local ad="$1" strip="${2:-}" f declared="" optional=""
@@ -3541,13 +3532,16 @@ case_set_models_list_changes_nothing() {
 #   (empty)    a process/MODELS.md with no ladder row: the same refusal;
 #   (unmoved)  ladder rows in orchestrator.md § Model & effort contract beside a filled home: ladder-unmoved, naming both
 #              files, so two tables never both stand; with no home as well, the Next: restores process/MODELS.md first;
+#              (unmoved-spaced) the same for rows a table formatter spaced otherwise; both are in the drift report too;
+#   (spaced)   a process/MODELS.md whose rows open `|**` or `|  **` is a ladder like any other: --class writes the row where it stands,
+#              keeping its spacing, --list names the class as in the ladder and the drift report compares its cells;
 #   (runners)  --runners reads no ladder, and writes the runners with the home missing.
 # (missing), (empty) and (unmoved) fail on a set-models.sh that reads orchestrator.md's table, which writes in all three.
 # =============================================================================
 case_set_models_refuses_a_missing_or_unmoved_ladder_home() {
   cf_reset
   make_sandbox
-  local L="set-models.sh refuses a missing or rowless process/MODELS.md as ladder-home-missing and ladder rows left in orchestrator.md as ladder-unmoved, each with a Next:, a record and no file changed; --runners needs no ladder"
+  local L="set-models.sh refuses a missing or rowless process/MODELS.md as ladder-home-missing and ladder rows left in orchestrator.md, however spaced, as ladder-unmoved, each with a Next:, a record and no file changed; it writes a ladder row whose spacing a formatter set; --runners needs no ladder"
   local ad lad
   local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "$L" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
@@ -3568,7 +3562,8 @@ case_set_models_refuses_a_missing_or_unmoved_ladder_home() {
       empty)    awk '!/^\| \*\*/' "$base/process/MODELS.md" > "$SB_WORK/process/MODELS.md" ;;
       unmoved*) awk '{ print } /^## Model & effort contract/ { print ""; print "| Role / work class | Model | Effort |"; print "| --- | --- | --- |"; print "| **Dev** | `m-old` | `e-old` |" }' \
                   "$base/.claude/roles/orchestrator.md" > "$SB_WORK/.claude/roles/orchestrator.md"
-                [ "$row" != unmoved-nohome ] || rm -f "$SB_WORK/process/MODELS.md" ;;
+                [ "$row" != unmoved-nohome ] || rm -f "$SB_WORK/process/MODELS.md"
+                [ "$row" != unmoved-spaced ] || { sed 's/^| \*\*Dev\*\*/|**Dev**/' "$SB_WORK/.claude/roles/orchestrator.md" > "$orch.new" && mv "$orch.new" "$SB_WORK/.claude/roles/orchestrator.md"; } ;;
     esac
     cp -R "$SB_WORK" "$SB_TMP/sm-before"
     rm -rf "$SB_TMP/sm-rec"
@@ -3576,6 +3571,7 @@ case_set_models_refuses_a_missing_or_unmoved_ladder_home() {
     out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/sm-rec" ./scripts/set-models.sh $args 2>&1 )"; rc=$?
     [ "$rc" -eq 1 ] || cf "($row) exited $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
     printf '%s\n' "$out" | grep -F 'process/MODELS.md' >/dev/null || cf "($row) the refusal does not name process/MODELS.md: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+    case "$row" in unmoved*) printf '%s\n' "$( . "$SB_WORK/scripts/lib/model-pins.sh" && kit_model_blank_rows "$SB_WORK" )" | grep -F 'ladder rows still stand' >/dev/null || cf "($row) the drift report does not say that rows still stand in the role doc" ;; esac
     case "$row" in unmoved*) printf '%s\n' "$out" | grep -F 'orchestrator.md' >/dev/null || cf "($row) the refusal does not name orchestrator.md, where the rows still are: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)" ;; esac
     # With the home missing too, the route starts by restoring it: there is nowhere to move the rows to.
     [ "$row" != unmoved-nohome ] || printf '%s\n' "$out" | grep '^Next:' | grep -F 'restore process/MODELS.md' >/dev/null \
@@ -3593,7 +3589,19 @@ missing-all;ladder-home-missing;--all --model m-x --effort high
 empty;ladder-home-missing;--class dev --model m-x --effort high
 unmoved;ladder-unmoved;--class dev --model m-x --effort high
 unmoved-nohome;ladder-unmoved;--class dev --model m-x --effort high
+unmoved-spaced;ladder-unmoved;--class dev --model m-x --effort high
 SM_HOME_ROWS
+  # (spaced)
+  rm -rf "$SB_WORK" && cp -R "$base" "$SB_WORK"
+  sed -e 's/^| \*\*Dev/|**Dev/' -e 's/^| \*\*QA/|  **QA/' "$base/process/MODELS.md" > "$SB_WORK/process/MODELS.md"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model m-x --effort high 2>&1 && ./scripts/set-models.sh --class qa --model m-y --effort high 2>&1 )" \
+    || cf "(spaced) --class refused a ladder over its rows' spacing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
+  grep '^|\*\*Dev.*`m-x`.*`high`' "$SB_WORK/process/MODELS.md" >/dev/null && grep '^|  \*\*QA.*`m-y`.*`high`' "$SB_WORK/process/MODELS.md" >/dev/null \
+    || cf "(spaced) the two rows were not written where they stand: $(grep -E '\*\*(Dev|QA)' "$SB_WORK/process/MODELS.md" | tr '\n' '|' | cut -c1-240)"
+  ( cd "$SB_WORK" && ./scripts/set-models.sh --list 2>&1 ) | grep -E '^dev .*\(in the ladder\)' >/dev/null || cf "(spaced) --list does not name dev as in the ladder"
+  out="$( . "$SB_WORK/scripts/lib/model-pins.sh"; kit_model_ladder_cell "$SB_WORK/process/MODELS.md" Dev model; kit_model_ladder_cell "$SB_WORK/process/MODELS.md" QA model )"
+  [ "$out" = "m-x
+m-y" ] || cf "(spaced) the drift report's reader finds '$(printf '%s' "$out" | tr '\n' ' ')' in the two rows, want m-x m-y"
   # (runners) the runner fallback is no ladder row: it is written with the home missing.
   rm -rf "$SB_WORK" && cp -R "$base" "$SB_WORK" && rm -f "$SB_WORK/process/MODELS.md"
   out="$( cd "$SB_WORK" && ./scripts/set-models.sh --runners --model m-r --effort high 2>&1 )"; rc=$?

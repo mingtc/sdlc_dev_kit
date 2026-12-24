@@ -7,11 +7,11 @@ description: Use when a refactor touches public surface (API paths, type exports
 
 ## Overview
 
-Most refactor moves are internal — they reshape code that nothing outside the project sees. But the moment a refactor touches *public surface* (anything a downstream caller depends on), the move is no longer "rename + verify tests pass." It becomes "introduce new name, keep old name working, migrate callers, deprecate, sunset."
+Most refactor moves are internal — they reshape code that nothing outside the project sees. But the moment a refactor touches *public surface* (anything a caller outside the project depends on), the move is no longer "rename + verify tests pass." It becomes "introduce new name, keep old name working, migrate callers, deprecate, sunset."
 
 This skill plans that sequence.
 
-**Core principle:** Public surface changes are *staged*, not atomic. A single commit that breaks downstream callers is never acceptable, even when the rename is "obviously correct."
+**Core principle:** Project-external surface changes are *staged*, not atomic. A single commit that breaks callers outside the project is never acceptable, even when the rename is "obviously correct."
 
 ## When to Use
 
@@ -22,7 +22,7 @@ If `refactor-planning` produces no public-surface moves, skip this skill entirel
 **Don't skip when:**
 
 - The change is "obviously safe" — what's safe to the Refactorer is rarely safe to every consumer
-- The downstream callers are "internal" — internal callers in other modules still break atomically if the rename happens without a coexistence window
+- The downstream callers are "internal" — internal callers still need finding and updating in the same change (Phase 2)
 - "Nobody uses that" — verify with grep, not with belief
 
 ## Phase 1: Enumerate the Surface
@@ -146,7 +146,7 @@ The `Risk Calls` subsection is *also* surfaced into the refactor pass doc's top-
 
 If you catch yourself:
 
-- "Just rename it, callers will figure it out" → never. Stage every public-surface change.
+- "Just rename it, callers will figure it out" → never. Stage every project-external change; update internal callers in the same one.
 - "It's internal, no migration needed" without grepping → grep first, then classify.
 - Skipping the deprecation marker because "we'll just remove it later" → markers protect callers from surprise; never skip.
 - Designing a migration that adds capability or removes capability → that's a PRD-level change; kick to PM.

@@ -198,11 +198,8 @@ _mu_subject_ok() {
 
 # =============================================================================
 # CASE — kit-init --with ENABLES A MODULE INSIDE THE INITIALIZATION COMMIT.
-#   Operand: the commit kit-init makes, read back from git. The module's role doc, skill, record, table
-#   and ignore block are in THAT commit (not left beside it), carry this project's prefix and name, and
-#   the trunk has them. The self-check that follows mints a card and moves it through the module's own move
-#   check, so the fragment the module adds is in the card. Without --with nothing is enabled. A name given
-#   twice is enabled once.
+#   Operand: the commit kit-init makes, read back from git. What the module places is in THAT commit, carries this project's prefix and
+#   name, and is on the trunk. The self-check's card passes the module's own move check. Without --with nothing is enabled.
 # =============================================================================
 case_kit_init_with_enables_a_module_inside_the_initialization_commit() {
   cf_reset
@@ -224,7 +221,8 @@ case_kit_init_with_enables_a_module_inside_the_initialization_commit() {
 
   # the module also places a file in docs/, which no part of kit-init's own commit names: it joins through the record
   _mu_ki_sandbox 'file: gitignore.txt -> docs/example-note.txt'
-  out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --with example --with example 2>&1)"; rc=$?
+  _mn_late_writer "$SB_TMP/late.sh"   # module.sh's lines are printed up to one of them: a reader that stopped there must not end the run
+  out="$(BASH_ENV="$SB_TMP/late.sh" "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --with example --with example 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) kit-init --with example exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep 'kit-init COMPLETE and PROVEN' >/dev/null || cf "(a) no COMPLETE-and-PROVEN line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep '✗' >/dev/null && cf "(a) a self-check assertion failed with the module enabled: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -1032,7 +1030,7 @@ _mu_trace_last() { awk -F'\t' -v re="$2" '$3 ~ re { n = $1 } END { if (n != "") 
 #   Killed after its last write to process/KIT-MANIFEST, process/KIT-VERSION still names the old kit: the version goes last.
 #   Killed after its record and before the archive, the version edited by hand is still the project's change
 #   (upgrade-target-dirty); killed after the archive, an archive replaced by hand is still another upgrade's record
-#   (upgrade-archive-exists); each refusal's own route then finishes.
+#   (upgrade-archive-exists); each refusal's own route then finishes, and only the run that put the killed one's writes back says so.
 # =============================================================================
 case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_again() {
   cf_reset
@@ -1142,8 +1140,10 @@ case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_agai
     printf '9.9.9\n' > "$run/process/KIT-VERSION"
     _mu_fin "$run"
     [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-target-dirty)" -ge 1 ] || cf "(edited version) a hand edit of process/KIT-VERSION after the kill was not refused upgrade-target-dirty (exit $_mu_rc): $(_mu_flat)"
+    case "$_mu_out" in *"is put back"*) cf "(edited version) the refused --finish says the killed run's writes are put back, and it put none back: $(_mu_flat)" ;; esac
     git -C "$run" checkout -q -- process/KIT-VERSION
     _mu_fin "$run"
+    case "$_mu_out" in *"is put back, and every check runs again"*) ;; *) cf "(edited version) (control) the --finish that put them back does not say so: $(_mu_flat)" ;; esac
     [ "$_mu_rc" -eq 0 ] || cf "(edited version) --finish after the edit was undone exited $_mu_rc: $(_mu_flat)"
     _md_snap "$run" > "$SB_TMP/run.snap"
     cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(edited version) the finished tree is not the uninterrupted one: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"
