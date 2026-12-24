@@ -6,6 +6,7 @@
 #
 #   kit_aform_get <form> <name>          the value of the form's `- <name>: ` line, without backticks; nothing where the line is absent, empty or still a <blank>
 #   kit_aform_hook_file <root>           the project's hook file: the form's, `none` where the form says so, Claude Code's where there is no form or its line is blank
+#   kit_aform_odd <root>                 the form's hook-file line where it is neither one path nor `none`; nothing where it can be read
 #   kit_aform_wired <root> [<hook>]      0 where that file runs a hook of scripts/hooks/ (or the one named)
 #   kit_aform_sessions                   the agents whose session this is: `<agent> <variable>` per line
 #   kit_aform_known <agent>              0 for an agent the kit holds the files and the form of
@@ -33,6 +34,7 @@ kit_aform_get() {
 }
 
 kit_aform_blanks() {
+  [ -f "$1" ] || return 0
   LC_ALL=C awk '{ sub(/\r$/, "") } /^- [a-z][a-z -]*:/ { n = $0; sub(/^- /, "", n); sub(/:.*/, "", n); v = $0; sub(/^[^:]*:[ \t]*/, "", v); if (v == "" || v ~ /<[^>]*>/) print n }' "$1"
 }
 
@@ -72,6 +74,13 @@ kit_aform_version() {
 
 # A path the form gives is used only inside the project: an absolute one, or one that climbs out, is no hook file.
 kit_aform_inside() { case "/$1/" in //*|*/../*|*'/~/'*) return 1 ;; esac; return 0; }   # return-class: predicate
+
+# A hook-file line that is neither one path nor the word none (`None.`, a path with a remark after it) is printed here, for whoever reads the form to
+# refuse by name. Guessing at it would name a file that is not there.
+kit_aform_odd() {   # <root>
+  local v; v="$(kit_aform_get "$1/$KIT_AFORM_REL" "hook file")"
+  case "$v" in none) ;; *[[:space:]]*|[Nn][Oo][Nn][Ee]|[Nn][Oo][Nn][Ee].) printf '%s\n' "$v" ;; esac
+}
 
 kit_aform_hook_file() {
   local v; v="$(kit_aform_get "$1/$KIT_AFORM_REL" "hook file")"
@@ -278,10 +287,12 @@ _kit_aform_form() {   # <root> <agent> — the template with its comments droppe
   done
 }
 
-# What a file must hold to count as wired: each hook command, as often as the kit's own text has it, and the settings beside them.
+# What a file must hold to count as wired: each hook command, as often as the kit's own text has it, and the settings' names beside them. A command is
+# read from scripts/hooks/ on, without its quotes, so one with the project's full path written in is the same command. Under which event and
+# which tool it stands is not read, and whoever prints `wired` says so.
 _kit_aform_parts() {   # <root> <agent> <path>
   case "$3" in
-    *.json) kit_aform_text "$@" | sed -nE -e 's/.*"command": ("([^"\\]|\\.)*").*/\1/p' -e 's/^  ("attribution"):.*/\1/p' ;;
+    *.json) kit_aform_text "$@" | sed -nE -e 's/\\"//g' -e 's/.*"command": "[^"]*(scripts\/hooks\/[^"]*").*/\1/p' -e 's/^  ("attribution"):.*/\1/p' ;;
     *.toml) kit_aform_text "$@" | grep . ;;
   esac
 }
@@ -289,8 +300,10 @@ _kit_aform_parts() {   # <root> <agent> <path>
 kit_aform_missing() {
   local part n have
   _kit_aform_parts "$@" | LC_ALL=C sort | uniq -c | while read -r n part; do
-    have="$(grep -v '^[[:space:]]*#' "$1/$3" 2>/dev/null | grep -oF -- "$part" | wc -l)"
-    [ "$have" -ge "$n" ] || printf '%s\n' "$part"
+    have="$(sed -e '/^[[:space:]]*#/d' -e 's/\\"//g' "$1/$3" 2>/dev/null | grep -oF -- "$part" | wc -l)"
+    [ "$have" -ge "$n" ] && continue
+    case "$part" in scripts/*) part="${part%\"}" ;; esac
+    printf '%s\n' "$part"
   done
 }
 
@@ -306,7 +319,8 @@ _kit_aform_clear() {   # <root> <path>
 }
 
 kit_aform_state() {
-  if ! _kit_aform_clear "$1" "$3"; then echo blocked
+  if ! _kit_aform_clear "$1" "$3"; then   # a link is never written through, and what it leads to may be wired all the same
+    if [ "$3" != "$KIT_AFORM_REL" ] && [ -f "$1/$3" ] && [ -z "$(kit_aform_missing "$@")" ]; then echo wired; else echo blocked; fi
   elif [ ! -e "$1/$3" ]; then echo absent
   elif kit_aform_text "$@" | cmp -s - "$1/$3"; then echo same
   elif [ "$3" != "$KIT_AFORM_REL" ] && [ -z "$(kit_aform_missing "$@")" ]; then echo wired

@@ -1709,6 +1709,8 @@ else
   case "$g_hp" in scripts/githooks|*/scripts/githooks) g_hp_ok=1 ;; *) g_hp_ok=0 ;; esac
   if ! command -v kit_aform_wired >/dev/null 2>&1; then
     echo "      hooks: not read — scripts/lib/agent-form.sh is missing. Restore it:  git checkout -- scripts/lib/agent-form.sh"
+  elif g_odd="$(kit_aform_odd "$CB_TREE")" && [ -n "$g_odd" ]; then
+    echo "      hooks: not read — the hook file line of $KIT_AFORM_REL reads \`$g_odd\`, which is neither one path nor \`none\`; write the one path there and nothing after it"
   elif ! kit_aform_wired "$CB_TREE"; then
     g_hf="$(kit_aform_hook_file "$CB_TREE")"
     if [ "$g_hf" = none ]; then g_hk="$KIT_AFORM_REL says this agent has none"

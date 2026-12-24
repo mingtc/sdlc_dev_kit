@@ -64,11 +64,17 @@ if [ -z "$PRINT" ]; then
   [ -z "$IN" ] || kit_refuse 1 agent-setup-in-session \
     "Error: this is a session of ${IN%% *} (${IN#* } is set), and the wiring of an agent is a person's to write." \
     "Next: a person runs this in their own terminal, outside any agent, at the project root: ./scripts/agent-setup.sh $AGENT" \
+    "       Your own terminal may have inherited the variable from an agent that opened it: open a new one, or unset it there first." \
     "       (a session with nobody watching files that with ./scripts/ask.sh and carries on). --print shows what it would write." \
     "       NOTHING WAS CHANGED."
 fi
 
 FORM="$ROOT/$KIT_AFORM_REL"
+ODD="$(kit_aform_odd "$ROOT")"
+[ -z "$ODD" ] || kit_refuse 1 agent-setup-form-unread \
+  "Error: the hook file line of $KIT_AFORM_REL reads '$ODD', which is neither one path nor the word none, so nothing can read it." \
+  "Next: write the project path of the hook file there and nothing after it, or none, then run this again." \
+  "       NOTHING WAS CHANGED."
 WRITE=(); LEFT=(); BLOCKED=()
 while IFS= read -r rel; do
   state="$(kit_aform_state "$ROOT" "$AGENT" "$rel")"
@@ -78,7 +84,7 @@ while IFS= read -r rel; do
       printf '\n%s\n' "── $rel (new)"
       kit_aform_text "$ROOT" "$AGENT" "$rel" | sed 's/^/    /' ;;
     same)    echo "$rel: as the kit writes it, left alone" ;;
-    wired)   echo "$rel: yours, and it holds the kit's hooks and settings already; left alone" ;;
+    wired)   echo "$rel: yours, and it names every hook command of the kit; left alone (under which event and tool each one stands was not compared)" ;;
     differs) LEFT+=("$rel") ;;
     blocked) BLOCKED+=("$rel") ;;
   esac

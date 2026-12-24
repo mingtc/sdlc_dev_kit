@@ -28,6 +28,7 @@ person runs; and to keep the facts about that agent in one short form that both 
 - A session variable of an agent the kit knows is set ⇒ refuse, naming the person's own terminal. Showing the text
   without writing is not refused.
 - A file cannot be written, or a part of the kit it needs is missing ⇒ refuse, naming it.
+- The form's hook file line is neither one path nor `none` ⇒ refuse, quoting it. The board report says the same.
 - No answer can be read to its question, and the caller did not waive the question ⇒ write nothing.
 
 A file left alone is not a refusal: the run goes on, writes the rest, and says that the file is not wired.
@@ -35,7 +36,8 @@ A file left alone is not a refusal: the run goes on, writes the rest, and says t
 ## 4. WHAT GREEN MEANS
 
 Each file the agent needs is in the project and holds every hook command of the kit's text, or the output names it as not
-wired. A second run writes nothing. It does **not** mean the agent ran a hook: only a session shows that.
+wired. A second run writes nothing. It does **not** mean that each command stands under the right event, which is not
+compared in a file of your own, nor that the agent ran a hook: only a session shows that.
 
 ## 5. MINIMAL INTERFACE
 
