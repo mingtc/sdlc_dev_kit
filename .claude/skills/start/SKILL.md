@@ -55,8 +55,8 @@ your memory of it.
 
 Look for what already exists:
 
-- Does `PROJECT.md` still read as the shipped blank (`<project name>`, `<one or two sentences>`,
-  other `<angle-bracket>` placeholders), or has it been filled in?
+- Do `PROJECT.md` and `README.md` still hold blanks (`<one or two sentences>`, other `<angle-bracket>`
+  placeholders), or have they been filled in?
 - Does `AGENTS.md` still carry the `BOOTSTRAP-SCAFFOLDING` line? (`[g]` reads it; take its verdict.)
 - Is there a board at all (`progress/todo/`, `progress/in_progress/`, etc.) with anything in it?
 - Does `process/LOCAL-PROCEDURES.md` exist? Its presence is SEED step 8's closing act, and its

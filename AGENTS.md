@@ -25,7 +25,7 @@ sequence with you. What follows is what `/start` runs; read it either way, in th
    names the authority that actually governs it. Do not improvise the order — the sequence exists
    because each step out of place fails **later and in disguise**.
 2. **Interview the human about what this project IS before writing its own content into it** (the stamp's values come first, SEED step 2) — the
-   conversations of SEED step 3 (`PROJECT.md`) and step 6 (the first PRD). This is the step most likely to be skipped under pressure to look
+   conversations of SEED step 3 (`PROJECT.md`, the README's blanks) and step 6 (the first PRD). This is the step most likely to be skipped under pressure to look
    productive, and a repository configured before anyone has said what it is for gets configured
    wrong in ways that are expensive to unwind.
 3. **At `process/SEED.md` step 5, REPLACE THIS FILE** with the adapter you build from

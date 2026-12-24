@@ -8,9 +8,9 @@
 **Files you add to a project, so that the AI agent building your software works step by step and has its work checked.**
 (SDLC: software development life cycle.)
 
-> **This page is about the kit.** When you set a project up with it, the project's own README replaces this page: write it
-> afresh at step 5 of [`process/SEED.md`](process/SEED.md), do not edit this one. What you still need from here afterwards
-> is in [`process/README.md`](process/README.md).
+> **This page is about the kit.** Do not edit it: when you set a project up, `scripts/kit-init.sh` puts the project's own
+> README in its place, and you fill that in at step 5 of [`process/SEED.md`](process/SEED.md). What you still need from
+> here afterwards is in [`process/README.md`](process/README.md).
 
 ## What it is
 

@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — the corpus manifest's shape, blank. Fill every blank, each when you reach what it describes; the format is law. -->
+<!-- KIT-CLASS: KIT — the corpus manifest. Fill each blank when you reach what it describes; the format is law. -->
 # CORPUS.md — what the requirements corpus IS
 
 > **Pattern vs instance.** This file is **two things at once**, and a stranger cannot tell them
@@ -10,7 +10,7 @@
 > and travels to nobody. Keep this note in your copy: it is what makes the file imitable.
 > *(The same split is stated in [`process/EXTRACTION.md`](../process/EXTRACTION.md) § 1.2.)*
 
-**Fill this file on day one, nearly empty.** A corpus manifest written after the fact is written
+**This file starts on day one, nearly empty, and is filled as the project grows.** A corpus manifest written after the fact is written
 from memory, which is the exact failure it exists to prevent.
 
 ## The north star
@@ -123,8 +123,8 @@ rules, in the order they cost the most:
 
 1. **A corpus gap is a MISSING SENTENCE with a HOME.** Record each gap as the exact sentence that
    was absent *and* the document that should have carried it. *"The corpus is thin here"* is not
-   actionable; *"`<function>` takes `<arg>`; the parameter names are part of the contract — belongs
-   in `<doc>` § `<section>`"* is.
+   actionable; *"`load_rows(path, limit)`: the parameter names are part of the contract — belongs
+   in `API.md` § Loading"* is.
 2. **Three classes, not two.** A divergence is (a) **the product is wrong** — the corpus was right
    and nothing caught it; (b) **a corpus gap** — the product is defensible, the corpus never said;
    (c) **merely different** — genuinely undefined, and the corpus should say *that*. Collapsing (b)

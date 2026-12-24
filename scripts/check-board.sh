@@ -320,6 +320,7 @@ GRADUATION_FILL_MEMBERS='.gitignore|# FILL ME.
 GRADUATION_LOCAL_PROCEDURES='process/LOCAL-PROCEDURES.md'
 # Arm [g]'s (g6) ADAPTER BLANKS line: the template AGENTS.md is built from, whose own blanks are the operand.
 GRADUATION_ADAPTER_TEMPLATE='process/templates/AGENTS-adapter.template.md'
+GRADUATION_README_TEMPLATE='process/templates/README.template.md'
 
 # Repo root: the repository this script sits in (scripts/..). An inherited CLAUDE_PROJECT_DIR may name
 # another project, so it is followed only by a copy that sits in no repository.
@@ -1762,7 +1763,7 @@ else
     sed -n '1,12p' "$CB_TREE/$f" | grep -E "$g_decl" >/dev/null || continue
     if cb_staged "$f"; then g_skip=$((g_skip+1)); continue; fi
     g_repl_pop="$g_repl_pop $f"
-    grep -qxF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' "$CB_TREE/$f" 2>/dev/null && g_repl="$g_repl $f"
+    LC_ALL=C tr -d '\r' < "$CB_TREE/$f" | grep -xF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' >/dev/null && g_repl="$g_repl $f"
   done < <(git -C "$REPO_ROOT" grep -lzE "$g_decl" ${CB_REF:+"$CB_REF"} -- 2>/dev/null || true)
   # The output never quotes the sentinel string (that would be one more copy of it). The clearing line must NOT contain "still scaffolding": cases assert that
   # phrase only on the complaining branch.
@@ -1776,14 +1777,15 @@ else
     echo "      REPLACE: 0 file(s) in this tree declare KIT-DISPOSITION: REPLACE  ✓ (whole tree scanned; graduated and never-shipped are indistinguishable from here) — $(cb_src)"
     g_measured=$((g_measured+1))
   elif [ -n "$g_repl" ]; then
-    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from $GRADUATION_ADAPTER_TEMPLATE — $(cb_src)"
+    g_why=""; [ "${g_repl/ README.md/}" = "$g_repl" ] || g_why=", README.md from $GRADUATION_README_TEMPLATE"
+    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from $GRADUATION_ADAPTER_TEMPLATE$g_why — $(cb_src)"
     g_find=1; g_measured=$((g_measured+1))
   else
     echo "      REPLACE:$g_repl_pop carry no scaffolding sentinel  ✓ — $(cb_src)"
     g_measured=$((g_measured+1))
   fi
 
-  # (g2) FILL class — unfilled <angle-bracket> blanks, in PROJECT.md ONLY: the other FILL members
+  # (g2) FILL class — unfilled <angle-bracket> blanks, in PROJECT.md (README.md and CORPUS.md use its reader, below): the other FILL members
   # write blanks in shell or ignore-file syntax (the span line below says so).
   # Read when PROJECT.md declares `KIT-DISPOSITION: FILL` or declares nothing (its marker is
   # stripped at graduation, and rewrites drop it); not when it declares another disposition.
@@ -1797,19 +1799,11 @@ else
   # its two rewrites, since an adopted tree holds no pristine copy of the sheet to tell its blanks by); `<host>:<port>` in one span
   # does not. A blank wrapped over lines is one blank, as far as its paragraph, list item or quote goes
   # (a blank line, a heading, a table row, a fence or a new item ends it); one wrapped past that is not seen.
-  g_pm="$CB_TREE/PROJECT.md"
-  g_fill_state=""
-  if [ ! -f "$g_pm" ]; then
-    g_fill_state="absent"
-  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*FILL\b' "$g_pm" 2>/dev/null; then
-    g_fill_state="declared"
-  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:' "$g_pm" 2>/dev/null; then
-    g_fill_state="other"
-  else
-    g_fill_state="undeclared"
-  fi
-  if [ "$g_fill_state" = "declared" ] || [ "$g_fill_state" = "undeclared" ]; then
-    g_text="$(awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
+  # cb_blank_text <file> [nospan]: its text with comments, fences and code samples gone (nospan: every code span);
+  # cb_blank_list: the blanks in such text, one a line.
+  cb_blank_list() { LC_ALL=C tr -s ' \t' '  ' | LC_ALL=C grep -oE '<[a-z][^<>]*>' | grep -v '://' || true; }
+  cb_blank_text() {
+    awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
       # A span: a run of N backticks closed by the next run of EXACTLY N on the line.
       function run_at(s, n,   p, k, m) {
         p = 1
@@ -1833,7 +1827,7 @@ else
           c = substr(after, 1, j - 1); rest = substr(after, j + n)
           gsub(/^[ \t]+/, "", c); gsub(/[ \t]+$/, "", c)
           # A one-word span is marked with \001, for the lone-span hint: it is also the shape of an HTML tag (<video>).
-          if (c ~ /^<[a-z][^<>]*>$/) out = out " " ((c ~ /^<[a-z][a-z0-9.-]*>$/) ? "\001" : "") c " "
+          if (!nospan && c ~ /^<[a-z][^<>]*>$/) out = out " " ((c ~ /^<[a-z][a-z0-9.-]*>$/) ? "\001" : "") c " "
           else out = out " "
         }
         return out rest
@@ -1890,9 +1884,23 @@ else
       # A FENCE STILL OPEN AT END OF FILE HIDES NOTHING: its lines are read as prose, so a
       # blank after a broken fence still counts. The error runs toward a red, never a clean.
       END { if (fence) for (k = 1; k <= nh; k++) emit(held[k]); flush()
-      }' "$g_pm" 2>/dev/null)" && g_read=ok || g_read=""
+      }' nospan="${2:-}" "$1" 2>/dev/null
+  }
+  g_pm="$CB_TREE/PROJECT.md"
+  g_fill_state=""
+  if [ ! -f "$g_pm" ]; then
+    g_fill_state="absent"
+  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*FILL\b' "$g_pm" 2>/dev/null; then
+    g_fill_state="declared"
+  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:' "$g_pm" 2>/dev/null; then
+    g_fill_state="other"
+  else
+    g_fill_state="undeclared"
+  fi
+  if [ "$g_fill_state" = "declared" ] || [ "$g_fill_state" = "undeclared" ]; then
+    g_text="$(cb_blank_text "$g_pm")" && g_read=ok || g_read=""
     # An unread sheet is not a clean one: the count is taken only from a reading that completed.
-    g_blanks="$(printf '%s\n' "$g_text" | grep -oE '<[a-z][^<>]*>' | grep -v '://' | wc -l | tr -d ' ')"
+    g_blanks="$(printf '%s\n' "$g_text" | cb_blank_list | wc -l | tr -d ' ')"
     if [ "$g_fill_state" = "undeclared" ]; then
       g_why="PROJECT.md carries no KIT-DISPOSITION declaration (graduated, or the line was dropped in a rewrite) and"
     else
@@ -2121,6 +2129,42 @@ else
       echo "      FILL (PROJECT.md principal:): declared  ✓ (read the same way scripts/ask.sh reads it) — $(cb_src)"
       g_measured=$((g_measured+1))
     fi
+  fi
+
+  # (g2e) README.md, held to the exact blanks its template ships, so a usage line such as `tool <file>` is none of them; the template puts
+  # none in a code span, so no span is one. One left keeps day one open. An absent README, or one with no text, is REPORTED ONLY, as are
+  # CORPUS.md's blanks and setup.sh's box below: a project that finished day one before this was read must not become unfinished by upgrading.
+  g_more=""
+  if case " $g_repl " in *" README.md "*) false ;; esac; then
+    g_text=""; [ ! -f "$CB_TREE/README.md" ] || g_text="$(LC_ALL=C cb_blank_text "$CB_TREE/README.md" nospan)" || g_text=unread
+    g_left="$(awk 'NR == FNR { t[$0] = 1; next } ($0 in t) && !s[$0]++ && ++n <= 5 { printf "%s%s", (n > 1 ? ", " : ""), $0 } END { if (n > 5) printf ", and %d more", n - 5 }' \
+      <(LC_ALL=C cb_blank_text "$CB_TREE/$GRADUATION_README_TEMPLATE" | cb_blank_list) <(printf '%s\n' "$g_text" | cb_blank_list))"
+    if [ -n "$g_left" ]; then
+      echo "      FILL (README.md): still holds blank(s) $GRADUATION_README_TEMPLATE ships: $g_left  ⚠ fill each with your project's answer (\"Nothing yet.\" is one) — $(cb_src)"
+      g_find=1; g_measured=$((g_measured+1))
+    elif [ ! -f "$CB_TREE/README.md" ] && [ -n "$(find "$CB_TREE/." -maxdepth 1 \( -iname readme -o -iname 'readme.*' \))" ]; then
+      echo "      FILL (README.md): none, and your README has another name  ✓ — $(cb_src)"
+      g_measured=$((g_measured+1))
+    elif [ -z "${g_text//[[:space:]]/}" ]; then
+      echo "      README.md: absent, or holds no text  ⚠ copy $GRADUATION_README_TEMPLATE over it and fill its blanks; reported only, it does not change the verdict below — $(cb_src)"
+      g_more=README.md
+    elif [ "$g_text" = unread ] || [ ! -f "$CB_TREE/$GRADUATION_README_TEMPLATE" ]; then
+      echo "      FILL (README.md): not read — the reader failed on it, or this source has no $GRADUATION_README_TEMPLATE to read it against  (reported only) — $(cb_src)"
+    else
+      echo "      FILL (README.md): holds none of the blanks $GRADUATION_README_TEMPLATE ships  ✓ — $(cb_src)"
+      g_measured=$((g_measured+1))
+    fi
+  fi
+  g_corpus="${CORPUS_FILE:-requirements/CORPUS.md}"
+  g_text=""; [ ! -f "$CB_TREE/$g_corpus" ] || g_text="$(LC_ALL=C cb_blank_text "$CB_TREE/$g_corpus" | cb_blank_list)"
+  if [ -n "$g_text" ]; then
+    case "$g_text" in *'<function>'*'<arg>'*'<doc>'*'<section>'*) g_why=" (\`<function>\`, \`<arg>\`, \`<doc>\` and \`<section>\` are an older copy's example, not yours to fill: take the kit's new line)" ;; *) g_why="" ;; esac
+    echo "      CORPUS.md: $g_corpus still holds $(printf '%s\n' "$g_text" | wc -l | tr -d ' ') blank(s)  ⚠ fill each when you reach what it describes$g_why; reported only, it does not change the verdict below — $(cb_src)"
+    g_more="${g_more:+$g_more and }CORPUS.md"
+  fi
+  if grep -q '^# │ FILL ME\.' "$CB_TREE/setup.sh" 2>/dev/null; then
+    echo "      setup.sh: still holds its FILL ME box  ⚠ write its runtime half and delete the box; reported only, it does not change the verdict below — $(cb_src)"
+    g_more="${g_more:+$g_more and }setup.sh"
   fi
 
   # (g3) DELETE-IF-UNUSED class. The population is every tracked file whose HEADER BLOCK (first
@@ -2372,6 +2416,7 @@ else
   elif [ "$g_find" -eq 0 ]; then
     g_rep=""
     [ -n "$g_dof_missing" ] && g_rep="DAY-ONE FILES"
+    [ -n "$g_more" ] && g_rep="${g_rep:+$g_rep and }$g_more"
     [ "$g_ab_warn" -eq 1 ] && g_rep="${g_rep:+$g_rep and }ADAPTER BLANKS"
     if [ -n "$g_rep" ]; then
       case "$g_rep" in
