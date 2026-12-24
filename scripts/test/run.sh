@@ -100,9 +100,10 @@
 #        /^[A-Za-z_][A-Za-z0-9_]*\(\)/{fn=$1}' scripts/test/run.sh scripts/test/lib/*.sh scripts/test/cases/*.sh
 #
 # THE PIPEFAIL RULE. Under `set -o pipefail`, a reader that exits before draining its
-# input — `grep -q`, `grep -m`, `head`, `sed …q`, `read` — closes the pipe; once the
-# producer's output exceeds the 64KB pipe buffer the producer dies of SIGPIPE, and
-# pipefail makes that the pipeline's status, so a match reads as "not found". Capturing
+# input — `grep -q`, `grep -m`, `head`, `sed …q`, `awk '… exit'`, `read` — closes the pipe; a
+# producer that writes again dies of SIGPIPE, and pipefail makes that the pipeline's status,
+# so a match reads as "not found". Size is not the condition: bash's `printf` writes a text
+# of several lines line by line, so a short one can lose the race on a loaded machine. Capturing
 # the output into a variable first does not help: it only moves which process dies.
 #   • IN THIS HARNESS write no `find … | head -1` and no piped `grep -q`: every producer is a
 #     fixture a future case can enlarge. Other early readers (`head` after grep or sed,
@@ -421,7 +422,7 @@ CASES=(
   case_pack_remove_keeps_an_edited_member
   case_pack_refusals_name_their_next_step
   case_pack_verify_reports_a_partly_unpacked_pack
-  case_a_killed_readers_temp_file_does_not_stop_the_prune_and_a_signal_leaves_no_part_file
+  case_a_killed_readers_temp_file_does_not_stop_the_prune_and_an_unpack_only_adds_to_its_record
   case_smoke_list_is_defined_and_alone_sufficient
   case_run_says_how_many_cases_are_in_a_pack
   case_defined_equals_listed_per_population
@@ -587,7 +588,6 @@ CORE_CASES=(
   case_archive_progress_honest_noop
   case_archive_progress_dry_run_writes_nothing
   case_archive_progress_apply_does_not_say_would_write
-  case_settings_example_glosses_only_real_placeholders
   case_downtime_queue_claim_drift
   case_check_board_arm_j_reads_the_named_source
   case_check_board_arm_j_finding_is_not_folded

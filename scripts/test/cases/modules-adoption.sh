@@ -271,14 +271,14 @@ _mu_ki_sandbox() {
   rm -f "$SB_WORK/.claude/roles/example.md"
   if [ -d "$REAL_REPO_ROOT/modules" ]; then cp -R "$REAL_REPO_ROOT/modules" "$SB_WORK/modules"; else mkdir -p "$SB_WORK/modules"; fi   # DELETE-IF-UNUSED
   [ -z "${1:-}" ] || printf '%s\n' "$1" >> "$SB_WORK/modules/example/module.manifest"
-  # fixture modules that place a path kit-init itself writes: the Claude Code settings it copies unless --no-hooks, and progress.md
+  # fixture modules that place a path kit-init itself writes: the Claude Code settings it writes unless --no-hooks, and progress.md
   mkdir -p "$SB_WORK/modules/hooky" "$SB_WORK/modules/notey" "$SB_WORK/.claude"
   printf 'name: hooky\nversion: 0.1.0\npurpose: A fixture module that places the settings file.\nfile: h.json -> .claude/settings.json\n' > "$SB_WORK/modules/hooky/module.manifest"
   printf '{"hooks": {}}\n' > "$SB_WORK/modules/hooky/h.json"
   printf 'name: notey\nversion: 0.1.0\npurpose: A fixture module that places the progress log.\nfile: n.md -> progress.md\n' > "$SB_WORK/modules/notey/module.manifest"
   printf '# a progress log a module placed\n' > "$SB_WORK/modules/notey/n.md"
   # fixture modules that place one path between them (ca and cb), or two spellings of it (ca and cc), and one that spells
-  # the settings file kit-init copies in another case
+  # the settings file kit-init writes in another case
   local c
   for c in "ca docs/same.txt" "cb docs/same.txt" "cc docs/SAME.txt" "hookycase .claude/Settings.json"; do
     mkdir -p "$SB_WORK/modules/${c%% *}"
@@ -295,7 +295,6 @@ _mu_ki_sandbox() {
   mkdir -p "$SB_WORK/modules/ga"
   printf 'name: ga\nversion: 0.1.0\npurpose: A fixture module whose ignore block covers a path.\ngitignore: ignore.txt\n' > "$SB_WORK/modules/ga/module.manifest"
   printf 'docs/g/\n' > "$SB_WORK/modules/ga/ignore.txt"
-  printf '{}\n' > "$SB_WORK/.claude/settings.json.example"
   printf '# <project name> — PROJECT.md (sandbox)\n\nIssue ids are <PREFIX>-NNN on <trunk>.\n\n| Gate | Your command | The contract it implements |\n|---|---|---|\n| g | `x` | y |\n\n<!-- KIT-MODULES:gates the slot -->\n\ntail\n' > "$SB_WORK/PROJECT.md"
   publish_sandbox
 }
@@ -1033,7 +1032,7 @@ _mu_trace_last() { awk -F'\t' -v re="$2" '$3 ~ re { n = $1 } END { if (n != "") 
 #   Killed after its last write to process/KIT-MANIFEST, process/KIT-VERSION still names the old kit: the version goes last.
 #   Killed after its record and before the archive, the version edited by hand is still the project's change
 #   (upgrade-target-dirty); killed after the archive, an archive replaced by hand is still another upgrade's record
-#   (upgrade-archive-exists); each refusal's own route then finishes.
+#   (upgrade-archive-exists); each refusal's own route then finishes, and only the run that put the killed one's writes back says so.
 # =============================================================================
 case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_again() {
   cf_reset
@@ -1143,8 +1142,10 @@ case_a_kit_upgrade_finish_killed_before_any_write_is_finished_by_running_it_agai
     printf '9.9.9\n' > "$run/process/KIT-VERSION"
     _mu_fin "$run"
     [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-target-dirty)" -ge 1 ] || cf "(edited version) a hand edit of process/KIT-VERSION after the kill was not refused upgrade-target-dirty (exit $_mu_rc): $(_mu_flat)"
+    case "$_mu_out" in *"is put back"*) cf "(edited version) the refused --finish says the killed run's writes are put back, and it put none back: $(_mu_flat)" ;; esac
     git -C "$run" checkout -q -- process/KIT-VERSION
     _mu_fin "$run"
+    case "$_mu_out" in *"is put back, and every check runs again"*) ;; *) cf "(edited version) (control) the --finish that put them back does not say so: $(_mu_flat)" ;; esac
     [ "$_mu_rc" -eq 0 ] || cf "(edited version) --finish after the edit was undone exited $_mu_rc: $(_mu_flat)"
     _md_snap "$run" > "$SB_TMP/run.snap"
     cmp -s "$SB_TMP/clean.snap" "$SB_TMP/run.snap" || cf "(edited version) the finished tree is not the uninterrupted one: $(diff "$SB_TMP/clean.snap" "$SB_TMP/run.snap" | tr '\n' '|' | cut -c1-300)"

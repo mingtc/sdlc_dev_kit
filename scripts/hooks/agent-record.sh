@@ -2,7 +2,7 @@
 # KIT-CLASS: KIT — records which agent made each commit, around every Bash call.
 # See process/contracts/agent-record.md.
 #
-# Wired in .claude/settings.json.example as PreToolUse(Bash) `agent-record.sh pre`, and as
+# Wired by scripts/agent-setup.sh, for Claude Code as PreToolUse(Bash) `agent-record.sh pre`, and as
 # PostToolUse(Bash) and PostToolUseFailure(Bash) `agent-record.sh post`. The harness passes the
 # event as JSON on stdin; this reads `tool_use_id`, `cwd`, `session_id` and `agent_id` (present
 # only for a dispatched agent; its absence is the session's own thread, recorded as `main`).
@@ -55,7 +55,7 @@ marker="$dir/$id"
 
 _tips() {
   { git for-each-ref --format='%(objectname)' refs/heads refs/remotes  # card-read-exempt: collects every ref tip; resolves no card branch
-    git worktree list --porcelain | sed -n 's/^HEAD //p'; } 2>/dev/null | sort -u
+    git worktree list --porcelain | sed -n '/^HEAD 0*$/d; s/^HEAD //p'; } 2>/dev/null | sort -u   # all zeros: a worktree with no commit yet, which rev-list cannot read
 }
 
 case "$mode" in

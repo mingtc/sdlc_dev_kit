@@ -22,7 +22,7 @@ is acting as.
   not an intention held in the actor's context.
   *Why:* an undeclared role is unverifiable after the fact, which is the same as no role at all.
 - **The declaration is per session and does NOT survive one.** A new session starts with no hat
-  wherever the session-start hook is wired (in `.claude/settings.json`); where it is not
+  wherever the session-start hook is wired ([agent-setup.md](agent-setup.md)); where it is not
   nothing clears the declaration, so a new session reads whose it is and overwrites it with its own.
   *Why:* a role that outlives its session becomes a permanent global claim, and the next actor
   inherits an assertion nobody made.
@@ -166,7 +166,7 @@ declared, never that it was the right one. (The one **warning** a mismatching su
   purpose), in the standing kanban worktree, and under an `Orchestrator` declaration for a tag the seat dispatches (its runners and leaf workers): a seat's
   dispatched leg declares no hat and tags its own role (§ 2). A tag no seat dispatches still warns under that declaration.
 - `scripts/hooks/session-start.sh` — KIT-CLASS: KIT. Clears the declaration when a new session starts (a resume or a
-  compaction is the same session, and keeps it), and says so when it held a role, which is what makes it per-session; it runs only where `.claude/settings.json` wires it.
+  compaction is the same session, and keeps it), and says so when it held a role, which is what makes it per-session; it runs only where the agent's hook file wires it.
 - `scripts/lib/hat-file.sh` — KIT-CLASS: KIT. The declaration's location, `KIT_HAT_FILE_REL`, defined
   once and sourced by every script that reads, clears or writes the hat file or declares a hat for one commit
   (`grep -rl hat-file.sh scripts` lists them), so a test can derive it rather than restate it —

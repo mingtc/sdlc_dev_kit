@@ -3456,41 +3456,38 @@ EOF
 
 # =============================================================================
 # CASE — kit-init WIRES THE CLAUDE CODE HOOKS UNLESS TOLD NOT TO, AND A SETTINGS FILE THAT DIFFERS NO LONGER REFUSES THE RUN.
-# The hooks are what let the landing tell two agents apart, and they shipped off: no default install saw the Dev → QA boundary hold. The default flips: .claude/settings.json is copied from the
-# example, byte for byte, and committed with the rest. `--no-hooks` leaves it off and the closing output names the human's own act; `--enable-hooks` stays accepted and changes nothing; a
-# settings file that differs from the example is the project's own: the run FINISHES, the file is untouched, and the closing output says what to merge instead of refusing the whole run.
-# Each scenario is its own sandbox, built in the order the adopter's day one runs: copy-list, publish, kit-init. The example is the operand: the copy must be byte-equal to it.
-#   (a) no flag: the copy exists, equals the example, reaches the trunk, and the closing output does not say the hooks are off;
-#   (b) --no-hooks: no copy, and the closing output names the act (the cp, where it is taken, the restart);
+# The hooks are what let the landing tell two agents apart, and they shipped off: no default install saw the Dev → QA boundary hold. The default flips: .claude/settings.json is written, as
+# agent-setup.sh writes it, and committed with the rest. `--no-hooks` leaves it off and the closing output names the human's own act; `--enable-hooks` stays accepted and changes nothing; a
+# settings file that differs is the project's own: the run FINISHES, the file is untouched, and the closing output says what to merge instead of refusing the whole run.
+# Each scenario is its own sandbox, built in the order the adopter's day one runs: copy-list, publish, kit-init. What lib/agent-form.sh prints is the operand: the file must be byte-equal to it.
+#   (a) no flag: the file exists, equals the kit's text, reaches the trunk, and the closing output does not say the hooks are off;
+#   (b) --no-hooks: no copy, and the closing output names the act (the command, where it is taken, the restart);
 #   (c) --enable-hooks: accepted, the same as (a);
-#   (d) a differing settings file: exit 0, the file untouched, the run finished (config stamped), and the closing output names the example and says to merge, never the cp that would overwrite;
+#   (d) a differing settings file: exit 0, the file untouched, the run finished (config stamped), and the closing output names agent-setup.sh and says to merge;
 #   (e) an identical file: left alone, exit 0.
 # =============================================================================
 _hk_sandbox() {   # [pre-placed settings.json content]
   kit_init_sandbox
-  cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json.example"
   publish_sandbox
   [ "$#" -eq 0 ] || printf '%s\n' "$1" > "$SB_WORK/.claude/settings.json"
 }
+_hk_text() { ( . "$SB_WORK/scripts/lib/agent-form.sh" && kit_aform_text "$SB_WORK" claude .claude/settings.json ); }   # what the kit writes for Claude Code
 _hk_run() { _hk_rc=0; _hk_out="$( cd "$SB_WORK" && ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" "$@" 2>&1 </dev/null )" || _hk_rc=$?; }
 
 case_kit_init_wires_the_hooks_unless_told_not_to_and_a_differing_settings_file_does_not_refuse() {
   cf_reset
-  local L="kit-init wires the Claude Code hooks by default (.claude/settings.json byte-equal to the example, committed), --no-hooks leaves them off and names the human's act, --enable-hooks is accepted as before, and a settings file that differs finishes the run untouched with the merge named instead of a refusal"
+  local L="kit-init wires the Claude Code hooks by default (.claude/settings.json as agent-setup.sh writes it, committed), --no-hooks leaves them off and names the human's act, --enable-hooks is accepted as before, and a settings file that differs finishes the run untouched with the merge named instead of a refusal"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  if [ ! -f "$REAL_REPO_ROOT/.claude/settings.json.example" ]; then
-    skp_lived "$L" ".claude/settings.json.example is absent from this tree"; return
-  fi
-  local act='cp .claude/settings.json.example .claude/settings.json' flag
+  local act='./scripts/agent-setup.sh claude' flag
 
-  # (a) no flag, and (c) --enable-hooks: the copy exists, equals the example, reaches the trunk; the act is not repeated as pending.
+  # (a) no flag, and (c) --enable-hooks: the file exists, equals the kit's text, reaches the trunk; the act is not repeated as pending.
   for flag in "" --enable-hooks; do
     _hk_sandbox; _hk_run ${flag:+"$flag"}
     [ "$_hk_rc" -eq 0 ] || cf "(a${flag:+/c}) the run${flag:+ with $flag} exited $_hk_rc: $(printf '%s\n' "$_hk_out" | tail -5 | tr '\n' '|')"
     if [ -f "$SB_WORK/.claude/settings.json" ]; then
-      cmp -s "$SB_WORK/.claude/settings.json" "$SB_WORK/.claude/settings.json.example" || cf "(a${flag:+/c}) .claude/settings.json is not byte-equal to the example"
-      origin_has_path ".claude/settings.json" || cf "(a${flag:+/c}) the copy was not committed and pushed to the trunk"
+      _hk_text | cmp -s - "$SB_WORK/.claude/settings.json" || cf "(a${flag:+/c}) .claude/settings.json is not what agent-setup.sh writes"
+      origin_has_path ".claude/settings.json" || cf "(a${flag:+/c}) the file was not committed and pushed to the trunk"
     else
       cf "(a${flag:+/c}) the run${flag:+ with $flag} did not create .claude/settings.json"
     fi
@@ -3515,51 +3512,39 @@ case_kit_init_wires_the_hooks_unless_told_not_to_and_a_differing_settings_file_d
   [ "$_hk_rc" -eq 0 ] || cf "(d) a differing .claude/settings.json refused the run (exit $_hk_rc): $(printf '%s\n' "$_hk_out" | tail -5 | tr '\n' '|')"
   grep -F '"mine"' "$SB_WORK/.claude/settings.json" >/dev/null || cf "(d) the project's own file was changed"
   grep -q 'Stamped by scripts/kit-init.sh' "$SB_WORK/scripts/config.sh" || cf "(d) the run did not finish: scripts/config.sh was not stamped"
-  printf '%s\n' "$_hk_out" | grep -F 'settings.json.example' >/dev/null || cf "(d) the closing output does not name the example to merge from"
+  printf '%s\n' "$_hk_out" | grep -F "$act" >/dev/null || cf "(d) the closing output does not name the command that shows what to merge"
   printf '%s\n' "$_hk_out" | grep -i 'merge' >/dev/null || cf "(d) the closing output does not say to merge"
-  printf '%s\n' "$_hk_out" | grep -F "$act" >/dev/null && cf "(d) the closing output names the cp that would overwrite the project's own file"
   teardown
 
   # (e) an identical file: idempotent, no refusal.
-  _hk_sandbox; cp "$SB_WORK/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"; _hk_run
-  [ "$_hk_rc" -eq 0 ] || cf "(e) a settings.json identical to the example was refused (exit $_hk_rc)"
-  cmp -s "$SB_WORK/.claude/settings.json" "$SB_WORK/.claude/settings.json.example" || cf "(e) the identical file changed"
+  _hk_sandbox; _hk_text > "$SB_WORK/.claude/settings.json"; _hk_run
+  [ "$_hk_rc" -eq 0 ] || cf "(e) a settings.json identical to what it writes was refused (exit $_hk_rc)"
+  _hk_text | cmp -s - "$SB_WORK/.claude/settings.json" || cf "(e) the identical file changed"
   teardown
 
   finish "$L"
 }
 
-# CASE — kit-init's own text is true: the header lists the --enable-hooks copy under HOOKS, the
-# --enable-hooks refusal's re-run line drops the flag it says to drop, and the .gitignore count
+# CASE — kit-init's own text is true: the header lists the hook file under HOOKS, and the .gitignore count
 # prints a real singular or plural.
 case_kit_init_text_matches_what_it_does() {
   cf_reset
-  local L="kit-init's header lists the settings copy; a differing settings.json no longer refuses a run that names --enable-hooks; the refusal for a missing example keeps the flag in its re-run line; the .gitignore line reads '1 entry' or 'N entries', never the pattern"
+  local L="kit-init's header lists the settings file; a differing settings.json no longer refuses a run that names --enable-hooks; the .gitignore line reads '1 entry' or 'N entries', never the pattern"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  if [ ! -f "$REAL_REPO_ROOT/.claude/settings.json.example" ]; then
-    skp_lived "$L" ".claude/settings.json.example is absent from this tree"; return
-  fi
   local ki="$REAL_REPO_ROOT/scripts/kit-init.sh"
 
   # (a) the header's HOOKS step names the settings copy.
   sed -n '1,40p' "$ki" | grep -E '^#.*HOOKS.*' >/dev/null || cf "(a) the header has no HOOKS step"
-  sed -n '1,40p' "$ki" | grep -F 'settings.json' >/dev/null || cf "(a) the header's HOOKS step does not mention the .claude/settings.json copy"
+  sed -n '1,40p' "$ki" | grep -F 'settings.json' >/dev/null || cf "(a) the header's HOOKS step does not mention .claude/settings.json"
 
-  # (b) an explicit --enable-hooks with the example missing is still refused, and that refusal's re-run line keeps the flag (the file is to be restored); a differing settings.json is no longer a refusal (its case is above).
+  # (b) a differing settings.json is no refusal under an explicit --enable-hooks either (its case is above).
   _hk_sandbox '{ "mine": true }'
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1; sbcommit -m "[PM] the project's own settings" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "case_kit_init_text_matches_what_it_does: the project's own settings file could not be published"
   _hk_run --enable-hooks
   [ "$_hk_rc" -eq 0 ] || cf "(b) a differing settings.json with --enable-hooks refused the run (exit $_hk_rc)"
   printf '%s\n' "$_hk_out" | grep -F 're-run without --enable-hooks' >/dev/null && cf "(b) the run still tells the human to re-run without --enable-hooks"
-  teardown
-
-  # (c) the missing-example refusal says to restore the file and re-run, so its line keeps the flag.
-  _hk_sandbox; rm -f "$SB_WORK/.claude/settings.json.example"; _hk_run --enable-hooks
-  [ "$_hk_rc" -ne 0 ] || cf "(c) --enable-hooks without the example was not refused"
-  rerun="$(printf '%s\n' "$_hk_out" | grep -F './scripts/kit-init.sh' | grep -F -- '--prefix' | tail -1)"
-  case "$rerun" in *--enable-hooks*) : ;; *) cf "(c) the re-run line dropped --enable-hooks although the refusal says to restore the file and re-run: $rerun" ;; esac
   teardown
 
   # (d) the .gitignore count: one entry missing prints '1 entry', all missing prints 'N entries'.
@@ -3578,12 +3563,12 @@ case_kit_init_text_matches_what_it_does() {
 # CASE — the human's act is worded the same in every place the kit names it.
 case_the_hooks_act_is_worded_the_same_wherever_the_kit_names_it() {
   cf_reset
-  local L="the act that turns the Claude Code hooks on (the cp command, where it is taken, the restart) is worded the same in kit-init's closing output, the /start skill, SEED.md, MANUAL.md, EXTRACTION.md and settings.json.example"
+  local L="the act that turns the agent's hooks on (the command, where it is taken, the restart) is worded the same in kit-init's closing output, the /start skill, SEED.md, MANUAL.md and EXTRACTION.md"
   if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "process/SEED.md and process/MANUAL.md are the project's own on an adopted tree"; return; fi
   local f missing=""
-  for f in scripts/kit-init.sh .claude/skills/start/SKILL.md process/SEED.md process/MANUAL.md process/EXTRACTION.md .claude/settings.json.example; do
+  for f in scripts/kit-init.sh .claude/skills/start/SKILL.md process/SEED.md process/MANUAL.md process/EXTRACTION.md; do
     if [ ! -f "$REAL_REPO_ROOT/$f" ]; then cf "(control) $f is absent, so its wording was not read"; continue; fi
-    grep -F 'cp .claude/settings.json.example .claude/settings.json' "$REAL_REPO_ROOT/$f" >/dev/null || cf "$f does not name the cp command"
+    grep -E '\./scripts/agent-setup\.sh (<agent>|\$AGENT)' "$REAL_REPO_ROOT/$f" >/dev/null || cf "$f does not name the command"
     grep -i 'in your own terminal, at the project root' "$REAL_REPO_ROOT/$f" >/dev/null || cf "$f does not say the act is taken in the human's own terminal at the project root"
     grep 'restart the session' "$REAL_REPO_ROOT/$f" >/dev/null || cf "$f does not say to restart the session"
   done
@@ -3666,16 +3651,26 @@ case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_repl
 # after a refusal inside git and one before `git init`: no record is committed and kit-init exits 0; (tracked) a project whose
 # trunk already holds the folder is refused before anything is written, and the printed command clears it; (lived) one a run has
 # stamped since is refused as already lived, whose own steps git refuses over that change, so the command stands before them; (behind) the same in
-# a checkout behind its trunk, every printed step run as printed: the merge is a fast-forward only while no new commit stands before it. These
+# a checkout behind its trunk whose later commit changed the same record, every printed step run as printed: the merge is a fast-forward only
+# while no new commit stands before it, and git refuses it over a changed record; where that commit untracked the folder, no untrack command. These
 # three run with a role set that has no PM and the hooks on, so a command that names a role of its own is refused; (staged) one that has
 # it in the index alone, with no commit, is given the command for that.
 # =============================================================================
+# _rk_prose_bad — of the recipe on stdin, the prose lines a whole paste trips over. A command is a line indented by eight spaces, whatever its
+# first word; any other line is prose, and is named when it holds a character a shell acts on or opens with a word that opens a construct (`if`
+# swallows every line below it), ends the shell or reads the next line.
+_rk_prose_bad() {
+  grep -v '^        [^ ]' | grep -E "[]['\"\`\$\\;&|<>(){}*?!~]|^ *(if|then|elif|else|fi|for|foreach|while|until|repeat|select|case|esac|do|done|end|function|time|coproc|nocorrect|noglob|exec|exit|logout|read)( |\$)" || true
+}
 case_the_recipe_a_kit_init_refusal_prints_commits_no_progress_record() {
   cf_reset
   local T="the recipe a kit-init refusal prints, walked as printed in a project with its own .gitignore, commits no .progress-records/ and ends in an adopted project; a project that already tracks the folder is refused with the command that untracks it"
   if ! has_kit_init; then skp "$T" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$T" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local out rc row bare rec step text n0 hat="" set_=""
+  local out rc row bare bad rec step text n0 hat="" set_=""
+  # The reading itself, on planted lines: a git in prose is prose, an `if` that opens a line is found, a command and plain prose are not.
+  bad="$(printf '%s\n' "  git keeps the bare side's HEAD" '  if the trunk is absent, make it' '  Step 2, the trunk if it is absent:' "        git commit -m '[PM] init'" '  iffy words, done' | _rk_prose_bad | tr '\n' '|')"
+  [ "$bad" = "  git keeps the bare side's HEAD|  if the trunk is absent, make it|" ] || cf "(instrument) the prose reading gave [$bad] on the planted lines"
   _rk_run() { out="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ${hat:+"KIT_INIT_ROLE=$hat"} ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' ${set_:+--roles "$set_"} 2>&1 </dev/null)" && rc=0 || rc=$?; }
   for row in "inside git" "before git"; do
     kit_init_sandbox
@@ -3689,14 +3684,15 @@ case_the_recipe_a_kit_init_refusal_prints_commits_no_progress_record() {
     ls "$SB_WORK/.progress-records/"*.tsv >/dev/null 2>&1 || cf "($row) (premise) the refusal left no record, so there is nothing to commit"
     # The printed steps, in order, with the one path a reader fills in.
     bare="$SB_TMP/rk-$(printf '%s' "$row" | tr ' ' '-').git"
-    rec="$(printf '%s\n' "$out" | awk '/^  The remote \+ trunk recipe/ { on = 1 } /^  Step 4 names/ { on = 0 } on && /^ *git / { sub(/^ */, ""); print }' | sed "s|/path/to/[^ ]*|$bare|")"
+    rec="$(printf '%s\n' "$out" | awk '/^  The remote \+ trunk recipe/ { on = 1 } /^  Step 4 names/ { on = 0 } on && /^        [^ ]/ { sub(/^ */, ""); print }' | sed "s|/path/to/[^ ]*|$bare|")"
     [ "$(printf '%s\n' "$rec" | grep -c .)" -eq 7 ] || cf "($row) (instrument) read $(printf '%s\n' "$rec" | grep -c .) step(s) of the printed recipe, want 7: $(printf '%s' "$rec" | tr '\n' '|' | cut -c1-300)"
     # A person drags over the whole recipe, prose included, into an interactive zsh, which reads no # as a comment: outside a command no quote,
     # bracket, `;` or other character a shell acts on, and behind a command no remark.
     text="$(printf '%s\n' "$out" | awk '/^  The remote \+ trunk recipe/ { on = 1 } on')"
     [ -n "$text" ] || cf "($row) (instrument) no recipe in the refusal"
     ! printf '%s\n' "$text" | grep '#' >/dev/null || cf "($row) the recipe holds a #: $(printf '%s\n' "$text" | grep '#' | head -2 | tr '\n' '|' | cut -c1-240)"
-    ! printf '%s\n' "$text" | grep -v '^ *git ' | grep "[]['\"\`\$\\;&|<>(){}*?!~]" >/dev/null || cf "($row) the recipe's prose holds a character a shell acts on: $(printf '%s\n' "$text" | grep -v '^ *git ' | grep "[]['\"\`\$\\;&|<>(){}*?!~]" | head -2 | tr '\n' '|' | cut -c1-240)"
+    bad="$(printf '%s\n' "$text" | _rk_prose_bad)"
+    [ -z "$bad" ] || cf "($row) the recipe's prose holds a character a shell acts on, or opens a line with a word the shell reserves: $(printf '%s\n' "$bad" | head -2 | tr '\n' '|' | cut -c1-240)"
     while IFS= read -r step; do
       [ -n "$step" ] || continue
       case "$step" in "git switch -c"*) [ "$(git -C "$SB_WORK" symbolic-ref --short HEAD 2>/dev/null)" != "$SB_TRUNK" ] || continue ;; esac   # "if the trunk does not exist yet"
@@ -3733,8 +3729,18 @@ RK_STEPS_EOF
     printf '%s\n' "$out" | grep -F 'already lived' >/dev/null || cf "(lived) (premise) a second kit-init was not refused as already lived: $(printf '%s\n' "$out" | grep '✗' | cut -c1-200)"
     printf '%s\n' "$out" | awk '/git rm -r .*\.progress-records/ && !/git push/ { rm = NR } /git revert --no-commit/ { rv = NR } END { exit !(rm && rv && rm < rv) }' \
       || cf "(lived) the refusal does not print the untrack command, without a push, before its git revert: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-400)"
-    # (behind) the trunk holds one commit more than this checkout.
-    git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q --allow-empty -m "a later commit" >/dev/null 2>&1
+    # (behind, untracked there) the trunk's later commit untracked the folder, so after the merge an untrack command would only fail.
+    git -C "$SB_WORK" rm -rq --cached -- .progress-records >/dev/null 2>&1; git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -qm "untrack the records" >/dev/null 2>&1
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null push -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard HEAD~1
+    _rk_run
+    printf '%s\n' "$out" | grep -F 'git merge --ff-only' >/dev/null || cf "(behind, untracked there) (premise) the refusal prints no fast-forward: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-400)"
+    ! printf '%s\n' "$out" | grep -F 'git rm -r' >/dev/null || cf "(behind, untracked there) the refusal prints an untrack command that the merge leaves nothing for"
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null push -qf origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard
+    # (behind) the trunk holds one commit more than this checkout, and that commit changed the record this refusal appends to.
+    rec="$(basename "$(ls "$SB_WORK/.progress-records/"*.tsv | tail -1)")"
+    git -C "$SB_WORK" ls-files --error-unmatch ".progress-records/$rec" >/dev/null 2>&1 || cf "(behind) (premise) today's record $rec is not tracked"
+    printf 'a record of another clone\n' >> "$SB_WORK/.progress-records/$rec"
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "a later commit" -- .progress-records >/dev/null 2>&1
     git -C "$SB_WORK" -c core.hooksPath=/dev/null push -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard HEAD~1
     _rk_run
     rec="$(printf '%s\n' "$out" | grep -E '^        (cd|git|[A-Z_]+=[^ ]+ git|rm) ' | sed 's/^ *//')"

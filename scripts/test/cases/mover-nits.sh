@@ -396,6 +396,7 @@ case_finish_pr_lands_through_its_own_landed_at_move_however_the_card_reached_dev
 #   (b) two squashes: landed-at-ambiguous, exit 1, nothing moved, a ./scripts/move-issue.sh … --squash line per squash; one printed line lands it,
 #       every check run (qa_check=verdict-checked, landed_at=chosen:<sha12>);
 #   (b2) two squashes and the template table: the printed --squash line is still refused by the verdict check;
+#       (b) and (b2) follow a line each with a late writer (_mn_late_writer), so one of the two finds its squash before its list is written out;
 #   (c) CONTROL, no squash: no Note, qa_check=verdict-checked, no landed_at;
 #   (d) a squash older than the card's last move into dev_complete/ (a re-cut card): --landed-at it refuses landed-at-unverified, and the bare
 #       move takes (c)'s path;
@@ -416,6 +417,18 @@ _mn_move() {  # <row> <id> [args…] — a move to qa_complete as QA; sets _MN_O
 }
 _mn_rec() { cat "$SB_TMP/rec-$1"/*.tsv 2>/dev/null | grep -F 'event=move'; }   # <row> — the row's move records
 _mn_short() { printf '%s' "$1" | tr '\n' '|' | cut -c1-400; }
+_mn_late_writer() {  # <file> — a BASH_ENV whose printf sends the last line of a text down a pipe late: a reader that stopped early is gone by then, as on a loaded machine
+  cat > "$1" <<'LATE'
+printf() {
+  if [ "$1" != -v ] && [ -p /dev/stdout ]; then
+    local o b; o="$(builtin printf "$@"; echo x)"; o="${o%x}"; b="${o%$'\n'}"
+    case "$b" in *$'\n'*) builtin printf '%s\n' "${b%$'\n'*}"; sleep 0.05; builtin printf '%s' "${b##*$'\n'}${o#"$b"}"; return ;; esac
+    builtin printf '%s' "$o"; return
+  fi
+  builtin printf "$@"
+}
+LATE
+}
 
 case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_be_its_own() {
   cf_reset
@@ -475,6 +488,7 @@ case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_
   grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/rec-a2"/*.tsv 2>/dev/null || cf "(a2) the verdict check did not refuse: $(_mn_short "$_MN_OUT")"
   origin_has_path "progress/dev_complete/$ida2-tmpl.md" || cf "(a2) the card left dev_complete/"
   # (b)
+  _mn_late_writer "$SB_TMP/late.sh"
   _mn_move b "$idb"
   [ "$_MN_RC" -eq 1 ] || cf "(b) two squashes: the move exited $_MN_RC, not 1: $(_mn_short "$_MN_OUT")"
   grep -q 'refusal=landed-at-ambiguous' "$SB_TMP/rec-b"/*.tsv 2>/dev/null || cf "(b) no record carries refusal=landed-at-ambiguous: $(_mn_short "$_MN_OUT")"
@@ -486,7 +500,7 @@ case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_
   case "$_MN_OUT" in *"--landed-at $sb1"*|*"--landed-at $sb2"*) cf "(b) the refusal prints a --landed-at route, which skips the checks: $(_mn_short "$_MN_OUT")" ;; esac
   cmd="$(printf '%s\n' "$_MN_OUT" | sed -n "s|.*\(\./scripts/move-issue.sh $idb qa_complete --role QA --squash $sb2\)[[:space:]]*$|\1|p" | head -1)"
   if [ -n "$cmd" ]; then
-    rc=0; ( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-b1" bash -c "$cmd --note 'Review PASS'" ) >"$SB_TMP/follow-b.out" 2>&1 </dev/null || rc=$?
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-b1" BASH_ENV="$SB_TMP/late.sh" bash -c "$cmd --note 'Review PASS'" ) >"$SB_TMP/follow-b.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -eq 0 ] || cf "(b) the printed line failed (exit $rc): $(_mn_short "$(cat "$SB_TMP/follow-b.out")")"
     origin_has_path "progress/qa_complete/$idb-two.md" || cf "(b) the printed line did not land the card"
     _mn_rec b1 | grep -F 'qa_check=verdict-checked' >/dev/null || cf "(b) the --squash move did not run the verdict check: $(_mn_rec b1 | cut -c1-300)"
@@ -498,7 +512,7 @@ case_a_bare_move_of_a_landed_card_records_its_squash_and_a_given_landed_at_must_
   _mn_move b2 "$idb2"
   cmd="$(printf '%s\n' "$_MN_OUT" | sed -n "s|.*\(\./scripts/move-issue.sh $idb2 qa_complete --role QA --squash $sb21\)[[:space:]]*$|\1|p" | head -1)"
   if [ -n "$cmd" ]; then
-    rc=0; ( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-b2f" bash -c "$cmd --note 'Review PASS'" ) >"$SB_TMP/follow-b2.out" 2>&1 </dev/null || rc=$?
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-b2f" BASH_ENV="$SB_TMP/late.sh" bash -c "$cmd --note 'Review PASS'" ) >"$SB_TMP/follow-b2.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -ne 0 ] || cf "(b2) the printed --squash line landed a template verdict: it took the --landed-at exemption"
     grep -q 'refusal=qa-verdict-evidence-missing' "$SB_TMP/rec-b2f"/*.tsv 2>/dev/null || cf "(b2) the verdict check did not refuse the --squash move: $(_mn_short "$(cat "$SB_TMP/follow-b2.out")")"
     origin_has_path "progress/dev_complete/$idb2-tmpl2.md" || cf "(b2) the card left dev_complete/"

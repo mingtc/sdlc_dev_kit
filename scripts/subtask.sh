@@ -68,6 +68,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _held_files="
 check-board.sh
 lib/addon-check.sh
+lib/agent-form.sh
 lib/agent-record.sh
 lib/attrib-trailer.sh
 lib/board-properties.sh
@@ -211,7 +212,7 @@ usage_help() {   # --help: the whole header; the path is an ARGUMENT — see lib
   # The prefix is RENDERED, never typed: a literal in the help window is a second copy of the
   # seam value. With the seam absent, name it rather than print the kit's placeholder. `:-`
   # because `set -u` would otherwise turn a usage request into an abort.
-  [ -f "$SCRIPT_DIR/config.sh" ] && . "$SCRIPT_DIR/config.sh" || true
+  ( . "$SCRIPT_DIR/config.sh" ) >/dev/null 2>&1 && . "$SCRIPT_DIR/config.sh" || true
   prd="${PRD_PREFIX:-}"
   [ -n "$prd" ] || prd='<PRD_PREFIX from scripts/config.sh>'
   # SUBSTITUTED BY POSITION, in ONE left-to-right pass: `sed` and gsub would interpret `|`, `&`

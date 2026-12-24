@@ -13,13 +13,13 @@ loads until it does.
 
 ## The catalogue
 
-What the kit ships, enabled or not; nothing here is read by a harness. The words in a row are the manifest's (its `purpose`, and the ids of its requirements or `declares nothing`), and
-`./scripts/module.sh list` prints them from the manifests. A module's placed files are the live copy and its directory is only what `enable` copies from, so a project may delete the directory after enabling and keep its row (`disable` reads the record, and the self-test reads the deletion as intended once the project has finished day one).
+What the kit ships, enabled or not; nothing here is read by a harness. Each row is copied from the module's manifest, which
+`./scripts/module.sh list` prints, save any closing sentences on what a missing requirement costs. A module's placed files are the live copy and its directory is only what `enable` copies from, so a project may delete the directory after enabling and keep its row (`disable` reads the record, and the self-test reads the deletion as intended once the project has finished day one).
 
 | Module | What it enables | What it needs |
 |---|---|---|
 | `example` | A toy module to read and copy; enable it to see what a module does, then disable it. | git (required), awk (optional), example-account (agent check) |
-| `design` | Evergreen screen designs beside the PRDs: the rules for where they live and how a story and a card cite them, and a Designer role to keep them true. | python3 (required), node (optional), chrome (optional), claude-code (optional), claude-ai-login (agent check) |
+| `design` | Evergreen screen designs beside the PRDs: the rules for where they live and how a story and a card cite them, and a Designer role to keep them true. | python3 (required), node (optional), chrome (optional), claude-code (optional), claude-ai-login (agent check). An agent draws on the canvas, and runs `/design-pull` and `/design-publish`, only in Claude Code signed in to claude.ai. With any other agent the rules, the checkers and the token tools work, and so does the renderer once it has the design runtime; a person can draw there by hand, but only a Claude Code session takes it into the repo. |
 
 **Asked for something a disabled module provides, an agent says which module does it, what it needs, and offers to
 enable it. It never enables one on its own:** enabling is the person's yes, recorded as a register entry the way the

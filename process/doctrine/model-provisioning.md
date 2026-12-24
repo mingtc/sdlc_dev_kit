@@ -46,11 +46,10 @@ the ladder's rows, filled in `process/MODELS.md`, and its riders.
    default, it is an INHERITANCE.** Dispatch machinery commonly inherits the *caller's*
    configuration for any value left unset — so the coordinator's expensive tier silently becomes
    every worker's, or a combination the ladder has ruled out entirely becomes the one they all get.
-   Where the harness behaves that way, **naming the tier and the effort on every spawn is not
-   belt-and-braces, it is the only way the ladder binds.** State it per work item *before* the run,
-   so the report can grade against it: a tier decided at dispatch time is a tier decided under
-   pressure. *(Stated with [`subagent-control.md`](subagent-control.md) § A.2, which is where the
-   briefing side of this rule lives.)*
+   Where the harness behaves that way, **the ladder binds only what is pinned or named on the spawn**
+   (§ B.1, point 1, says which spawns name it). State the tier and the effort per work item *before*
+   the run, so the report can grade against it: a tier decided at dispatch time is a tier decided
+   under pressure.
 
 **How to adopt:** copy the points above, then fill `process/MODELS.md` — one table, work class by
 work class, ratified by whoever owns the budget. Do **not** copy a table from another project; a
@@ -66,13 +65,12 @@ ladder is calibrated to one workload, one price sheet and one date.
 
 1. **Defaults are structural, and that is where the ladder lives.** Every worker type's
    `(model, effort)` pair is pinned in its agent definition's frontmatter — `.claude/agents/<worker>.md`,
-   the `model:` and `effort:` keys. A plain spawn of that type is correctly provisioned with **no
-   per-call action**. As shipped, `model:` says `inherit`: the worker runs on the session's own model until
+   the `model:` and `effort:` keys. **A spawn of a pinned worker type needs no model once its ladder row is
+   filled; every other spawn names one.** As shipped, `model:` says `inherit`: the worker runs on the session's own model until
    `set-models.sh` writes a name there, which is § A.7's inheritance chosen on purpose, so fill the ladder early. **Frontmatter effort OUTRANKS the session's**, which cuts both ways: defaults
    cannot drift with a window's setting, and no session toggle can reach a pinned worker.
 2. **Check whether the spawn tool takes an effort parameter** (the paragraph below says how). Where it
-   takes only `model`, "explicit model on every spawn" is a rule you can keep and effort never travels
-   on the call.
+   takes only `model`, effort never travels on the call.
 3. **Escalating one work item above its type default** — in preference order:
    - **(a) The per-call route.** Where the harness's spawn call takes an `effort`, that is the
      documented override: per-call, parallel-safe, no shared state touched. If a run ever observes

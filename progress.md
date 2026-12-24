@@ -8,12 +8,11 @@ this file is the *history*.
 ## What goes here
 
 - **PM** appends strategic decisions only (chose option X over Y, killed an idea,
-  reordered the roadmap). Routine issue creation does **not** belong here — it
-  already shows up in `progress/todo/`.
+  reordered the roadmap), not routine issue creation: `progress/todo/` shows it.
 - **Dev** appends per-session work entries: decisions made, deviations from the
   plan, tests skipped or marked expected-failure with reasons, anything QA needs
   to know.
-- **QA** appends one line per review:
+- **QA** appends one line per review, under its session's `###` heading:
   `YYYY-MM-DD [QA] review of <PREFIX>-NNN: PASS/FAIL — <reason or bug ids>`.
 - **Orchestrator** appends coordination notes when driving an issue Dev → QA.
 

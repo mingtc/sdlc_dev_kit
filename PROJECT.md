@@ -109,6 +109,7 @@ blank in this table is filled, delete this paragraph.
 | The configuration seam | `scripts/config.sh` — the NAME is fixed, the VALUES are yours | [`process/contracts/config-seam.md`](process/contracts/config-seam.md) |
 | The initializer | `./scripts/kit-init.sh` | [`process/contracts/initializer.md`](process/contracts/initializer.md) |
 | The role gate | `scripts/hooks/require-role.sh` and the `pre-commit` and `commit-msg` git hooks read `.kit/session-role` | [`process/contracts/role-gate.md`](process/contracts/role-gate.md) |
+| The agent's wiring | `./scripts/agent-setup.sh` | [`process/contracts/agent-setup.md`](process/contracts/agent-setup.md) |
 | The process self-test harness | `./scripts/test/run.sh` | [`process/contracts/self-test-harness.md`](process/contracts/self-test-harness.md) |
 | Liveness (i) — DURATION: is a long run still alive? | `<how a long run is watched, or N/A with the reason>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 1a |
 | Liveness (ii) — ABSENCE: has work stopped moving? **N/A is not a legal answer here** | `<what reads the remote's freshest ref, at what threshold, and who it reaches>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 2a |
@@ -119,7 +120,7 @@ blank in this table is filled, delete this paragraph.
 | The non-blocking ask — a question that returns | `./scripts/ask.sh` | [`process/contracts/ask.md`](process/contracts/ask.md) |
 | The model-provisioning seam — one pair per work class, everywhere it is written | `./scripts/set-models.sh` | [`process/contracts/model-provisioning-seam.md`](process/contracts/model-provisioning-seam.md) |
 | The unattended Stop hook (optional — launched only with the unattended profile) | `<e.g. the Stop hook in .claude/settings.unattended.json.example>` | [`process/contracts/stop-ask.md`](process/contracts/stop-ask.md) |
-| The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the Bash hooks in .claude/settings.json.example; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
+| The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the hooks ./scripts/agent-setup.sh wires; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
 | The module lifecycle — enable and disable an optional module without a hand edit | `./scripts/module.sh` | [`process/contracts/module-lifecycle.md`](process/contracts/module-lifecycle.md) |
 | Packs — shipped files that leave the default unpack, put on disk and taken off again without a hand edit | `./scripts/pack.sh` | [`process/contracts/pack.md`](process/contracts/pack.md) |
 

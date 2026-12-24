@@ -7,7 +7,7 @@ Throughout, `<PREFIX>-NNN` is an issue id in this project's scheme (prefix: `ISS
 
 ## When to put on the PM hat
 
-When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, writing a stakeholder update, and triaging `progress/blocked/` (unblock, or kill: § Moving an issue). Cadence: PROJECT.md.
+When the work is about what to build and why, not how: stress-testing an idea, writing the next PRD, grooming `progress/todo/` (creating, splitting, sequencing, killing), prioritizing the next 1–3 issues against the build order, answering an open question in PROJECT.md or a PRD, resolving a direction conflict Dev or QA surfaced, deciding whether `progress.md` calls for a pivot or a cut, stakeholder updates, triaging `progress/blocked/` (unblock, or kill: § Moving an issue), and running the pre-cut sweep before a release that follows a round of findings (`process/hygiene-checklist.md` § Before a cut). Cadence: PROJECT.md.
 
 ## Model & effort contract
 
@@ -38,7 +38,7 @@ End: issue files ready for Dev. Three intake shapes:
 
 ### Rulings: where a ruling goes
 
-*When your ruling overturns part of a PRD or story*, annotate the PRD's frontmatter `superseded_in_part: [<issue-id> → <section>]` in the same change; the section may carry a pointer line (format and ethic: [`supersession.md`](../../process/doctrine/supersession.md) § A.2); a ruling overturning any recorded conclusion is not done until the predecessor carries its stamp ([`staleness.md`](../../process/doctrine/staleness.md)). **Every ruling in this hat gets its register entry in that same change** ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6; the shape: [`requirements/DECISIONS.md`](../../requirements/DECISIONS.md)).
+*When your ruling overturns part of a PRD or story*, annotate the PRD's frontmatter `superseded_in_part: [<issue-id> → <section>]` in the same change; the section may carry a pointer line ([`supersession.md`](../../process/doctrine/supersession.md) § A.2); a ruling that overturns a record is not done until that record carries its stamp ([`staleness.md`](../../process/doctrine/staleness.md)). **Every ruling in this hat gets its register entry in that same change** ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6; its shape, `**Supersedes.** D-NN` included: [`requirements/DECISIONS.md`](../../requirements/DECISIONS.md)).
 
 Fork or fact? A *fork* (two defensible answers existed, one was chosen) is a `D-NN` in the register; a *fact* (what the product does changed, no fork) amends the PRD. Diagnostic, for any reading including a card's AC: *could a competent stranger, reading only the source text, arrive at a different answer and be reasonable?* Yes → fork. A fork that constrains a requirement gets both the register entry and the PRD citing it as `[decision: D-NN]` in its § Decision Log (a citation list, never a second copy of the ruling); a fork that binds the whole project is marked `[cross-cutting]` instead (`requirements/DECISIONS.md` § *Which decisions live HERE*); a lite card's (`prd: n/a`) is anchored by its own `forks:` (`check-board.sh` arm `[r]`).
 
@@ -53,7 +53,7 @@ PM's moves: triaging `progress/blocked/` (answer the blocker, then return the ca
 ./scripts/move-issue.sh <PREFIX>-NNN declined --role PM --note "Refused: <why, in enough detail that the next person proposing this meets the argument>."
 ```
 
-The script moves it in the standing kanban worktree, logs it, commits as `[PM] <PREFIX>-NNN → <target>: <note>` and pushes (`--help` lists targets). `declined/` is PM's column and requires `--note` with the *reasoning*, not the verdict: a decline with no recorded why is a deletion with extra steps. It is terminal.
+The script moves it in the standing kanban worktree, logs it, commits as `[PM] <PREFIX>-NNN → <target>: <note>` and pushes (`--help` lists targets). `declined/` is PM's column, terminal, and its `--note` holds the *reasoning*, not the verdict.
 
 ## Dogfooding rounds — the PM's half
 
@@ -78,7 +78,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 
 ## Handoff to Dev
 
-What Dev reads is [dev.md](dev.md)'s to say. The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
+The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
 
 ## Project duties
 

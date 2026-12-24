@@ -1599,7 +1599,7 @@ KWT_FFERR_EOF
           case $'\n'"$_lc_mv$_lc_dl$_lc_ot" in *$'\n'"$_lc_r"$'\n'*) continue ;; esac
           if git -C "$KWT" cat-file -e "$post_head:$_lc_r" 2>/dev/null; then
             _lc_ot="$_lc_ot$_lc_r"$'\n'; _lc_not=$((_lc_not + 1))
-          elif _lc_n="$(printf '%s' "$_lc_mvmap" | awk -F'\t' -v o="$_lc_r" '$1 == o { print $2; exit }')" && [ -n "$_lc_n" ]; then
+          elif _lc_n="$(awk -F'\t' -v o="$_lc_r" '$1 == o { print $2; exit }' <<< "$_lc_mvmap")" && [ -n "$_lc_n" ]; then
             _lc_mv="$_lc_mv$_lc_r"$'\n'; _lc_nmv=$((_lc_nmv + 1))
           else
             _lc_dl="$_lc_dl$_lc_r"$'\n'; _lc_ndl=$((_lc_ndl + 1))
@@ -1611,7 +1611,7 @@ KWT_FFERR_EOF
         _lc_l=""; _lc_q=""
         while IFS= read -r _lc_o; do
           [ -n "$_lc_o" ] || continue
-          _lc_n="$(printf '%s' "$_lc_mvmap" | awk -F'\t' -v o="$_lc_o" '$1 == o { print $2; exit }')"
+          _lc_n="$(awk -F'\t' -v o="$_lc_o" '$1 == o { print $2; exit }' <<< "$_lc_mvmap")"
           _lc_l="$_lc_l $(kwt__sq "$_lc_o") (now $(kwt__sq "$_lc_n"); the trunk's copy:  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_lc_n") )"; _lc_q="$_lc_q $(kwt__sq "$_lc_o")"
         done <<< "$_lc_mv"
         _lc_otht="$_lc_otht Its edit of$_lc_l is at a path the trunk has since moved: re-apply it to the trunk's copy at the new path and land it (./scripts/register-commit.sh), then clear the old one with  git checkout HEAD --$_lc_q  ."

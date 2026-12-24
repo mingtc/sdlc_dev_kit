@@ -979,15 +979,15 @@ case_unattended_profile_denies_the_tool() {
   _ask_denies_ask_user_question "$f" \
     || cf "settings.unattended.json.example does not deny AskUserQuestion under permissions.deny"
 
-  # THE CONTROL: the BASE settings file must NOT deny it — the deny is opt-in, launch-time,
-  # never the default every project copies.
-  local base="$REAL_REPO_ROOT/.claude/settings.json.example"
-  if [ -f "$base" ]; then
-    ! _ask_denies_ask_user_question "$base" \
-      || cf "(control) settings.json.example ALSO denies AskUserQuestion — the deny is meant to be opt-in, not the default every project copies"
-  fi
+  # THE CONTROL: the file agent-setup.sh writes must NOT deny it — the deny is opt-in, launch-time,
+  # never the default every project gets.
+  local base; base="$(_tmp_make f kit-base-settings)"
+  ( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && kit_aform_text "$REAL_REPO_ROOT" claude .claude/settings.json ) > "$base"
+  [ -s "$base" ] || cf "(control) agent-form.sh prints no settings file for Claude Code"
+  ! _ask_denies_ask_user_question "$base" \
+    || cf "(control) the settings agent-setup.sh writes ALSO deny AskUserQuestion — the deny is meant to be opt-in, not the default every project gets"
 
-  finish "settings.unattended.json.example is brace-balanced and denies AskUserQuestion via permissions.deny (checked with floor tools only, its own instrument proven on a planted control); settings.json.example (the default every project copies) does not"
+  finish "settings.unattended.json.example is brace-balanced and denies AskUserQuestion via permissions.deny (checked with floor tools only, its own instrument proven on a planted control); the settings agent-setup.sh writes do not"
 }
 
 # =============================================================================
@@ -1984,7 +1984,7 @@ _up_class() {
     # an invocation a human types, and a span that is a name, a flag or a shape and not a command to run
     /*|'qa:'*|'--decision <D-NN>'|'{ planPath, decisionsForYou: [] }'|'would REFUSE'|'children: none | all_returned'|'kit-feedback: manual'|'── GATE: <name>') echo prose ;;
     './scripts/module.sh list') echo route ;;
-    './setup.sh --kit-only'|'cp .claude/settings.json.example .claude/settings.json'|'kit-init.sh --enable-hooks') echo human ;;
+    './setup.sh --kit-only'|'./scripts/agent-setup.sh <agent>'|'./scripts/agent-setup.sh --print claude'|'kit-init.sh --enable-hooks') echo human ;;
     *) echo new ;;
   esac
 }

@@ -199,8 +199,8 @@ case_probe_victim_selection_survives_pipefail() {
     || cf "a find/head pipeline is back, and run.sh's header forbids it by name: $(printf '%s' "$rows" | tr '\n' ' ' | cut -c1-200)"
 
   # ── THE SAME HAZARD, THE OTHER READER: `… | grep -q` behind a pipe. Assert the construct's
-  #    ABSENCE, not its symptom: the false red appears only above the 64KB buffer, so a case
-  #    waiting for it on a realistic payload stays green forever. A bare `grep -q FILE` is fine.
+  #    ABSENCE, not its symptom: the false red appears only when the writer loses a race, so a case
+  #    waiting for it stays green on a quiet machine. A bare `grep -q FILE` is fine.
   #    A pipe, not `||`, which is no pipe; the instrument check holds the pattern to both forms.
   local qrows qre='(^|[^|])[|][[:space:]]*grep -q'
   printf 'a | grep -q b\n'  | awk -v re="$qre" '$0 ~ re { f=1 } END { exit !f }' \
@@ -242,7 +242,7 @@ case_probe_victim_selection_survives_pipefail() {
     ' "$f"
   done)"
   [ -z "$shipped_rows" ] \
-    || cf "a SHIPPED script pipes a growable producer into 'grep -q', which under pipefail returns the producer's SIGPIPE instead of the reader's answer once it clears the 64KB buffer — on an adopter's tree that is a refusal of a good state. Drop the -q and redirect (\`| grep -F pat >/dev/null\`): $(printf '%s' "$shipped_rows" | tr '\n' ' ' | cut -c1-300)"
+    || cf "a SHIPPED script pipes a growable producer into 'grep -q', which under pipefail returns the producer's SIGPIPE instead of the reader's answer when it loses the race — on an adopter's tree that is a refusal of a good state. Drop the -q and redirect (\`| grep -F pat >/dev/null\`): $(printf '%s' "$shipped_rows" | tr '\n' ' ' | cut -c1-300)"
 
   finish "probe_pick returns the first match with the RIGHT STATUS on a corpus that makes 'find | head -1' SIGPIPE under pipefail (the value was never the problem; the status was), returns nothing for a pattern that matches nothing, neither a find/head pipeline nor a piped 'grep -q' remains in this harness, and no SHIPPED script pipes a growable producer into 'grep -q'"
   teardown

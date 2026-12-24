@@ -67,8 +67,7 @@ Read when the change or its handoff makes a claim of one of these kinds; the Def
 ## Subagent strategy
 
 > **Seated hat only.** This section is for the human-partnered Dev hat choosing how to run its
-> own session. A **dispatched** Dev worker is a **leaf** — it does not spawn subagents
-> (a worker spawned for the Dev hat does not spawn subagents; [orchestrator.md § Model & effort contract](../orchestrator.md#model--effort-contract)). Fan-out is a coordinator decision, not a worker's.
+> own session. A dispatched worker spawns nothing ([orchestrator.md § Model & effort contract](../orchestrator.md#model--effort-contract)).
 
 | Mode | When to pick | Source |
 | --- | --- | --- |

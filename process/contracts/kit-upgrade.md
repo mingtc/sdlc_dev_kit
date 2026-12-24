@@ -37,7 +37,8 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   the two leaves the rows in both files, never in neither; a first upgrade keeps a `process/MODELS.md` that differs from the new copy in
   its rows alone. *Why:* day one filled a kit-owned file, so every upgrade of the role doc was a hand merge.
 - **A file the kit did not change is left as the project has it**, edited or not; a file the project
-  never touched is replaced; a file new upstream is added, unless the project removed its directory.
+  never touched is replaced; a file new upstream is added, unless the project removed its directory. `install-kit.sh` is never
+  added: it only puts a kit into a folder that has none.
   *Why:* only the three-way comparison tells "the kit moved" from "the project moved"; comparing two
   sides reads every local edit as drift.
 - **Nothing is written through a symbolic link.** A kit path that is a symbolic link in the project, or

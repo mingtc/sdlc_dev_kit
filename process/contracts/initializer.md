@@ -111,7 +111,8 @@ the only thing that can, because a clone starts with neither.
   override. No manifest, or one with no readable paths ⇒ no check, and the run says so; no commits
   yet ⇒ the no-commits refusal already stands.
 - The progress records are TRACKED ⇒ refuse, with the command that untracks them and keeps them on disk; the
-  already-lived refusal prints it too, after its fast-forward and before its rebase or its revert. *Why:* every
+  already-lived refusal prints it too, after its fast-forward and before its rebase or its revert, and before the
+  fast-forward the command that puts the folder back as committed. *Why:* every
   refusal appends a record, so the tree is changed again by each run and the initializer's own push stops on it
   **after** stamping (measured).
 - A path the initializer will COMMIT is ignored ⇒ refuse, naming it and the rule's finder, with a
@@ -150,9 +151,8 @@ the only thing that can, because a clone starts with neither.
   refuse, naming them, before anything is written. *Why:* the commit step stages those paths
   whole, so the files would be committed and pushed with the init commit, and the contract says
   it commits only what it writes. An ignored file is not the commit's and is not asked about, and
-  neither are the two files the initializer itself edits or copies: `.gitignore`, and
-  `.claude/settings.json` when it is byte-equal to the example (a differing one is the project's
-  own, and is named).
+  neither are the files the initializer itself edits or writes: `.gitignore`, and an agent's file
+  that is byte-equal to what it would write (a differing one is the project's own, and is named).
 - The repository shows signs of already being configured, or of already having lived ⇒ refuse,
   naming the evidence.
 - A required gate runner is absent (no `scripts/verify.sh`) and no gate command was supplied ⇒
