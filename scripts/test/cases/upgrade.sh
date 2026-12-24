@@ -594,6 +594,77 @@ case_kit_upgrade_blocks_the_stub_over_a_graduated_agents_md() {
 }
 
 # =============================================================================
+# CASE — THE TEMPLATE BEHIND A PROJECT'S OWN AGENTS.md OR README.md CHANGED: THE CHECKLIST PRINTS THE COMMAND THAT SHOWS IT.
+#
+# The upgrade replaces the template and keeps the project's file, so nothing else says what changed. Each printed command is RUN, on
+# the staged tree and again once the upgrade is committed, at the root and from a subfolder, and must print the old line and the new one.
+#   (a) the stub changed too: the words stand on the "kept, not replaced: AGENTS.md" item, once;
+#   (b) README.md, whose stub the new kit does not carry: an item of its own;
+#   (c) a template this project edited is a merge item, so the command compares with the staged copy;
+#   (d) controls: a template only this project changed, one new in this version, and a file that is still the stub get no command.
+# =============================================================================
+case_kit_upgrade_prints_the_command_that_shows_what_a_template_behind_a_projects_file_changed() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh's checklist prints, for a project's own AGENTS.md or README.md whose shipped template changed, a command that shows the change before the upgrade is committed and after, and prints none where there is no change to show"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local A=process/templates/AGENTS-adapter.template.md R=process/templates/README.template.md cl row when cmd out
+  _kt_pair() {   # <the old and new AGENTS.md template line> <the README's: old, or - for none> <new> — KU_T graduated, with files of its own
+    _ku_scaffold_pair 0.1.0 0.2.0
+    mkdir -p "$KU_OLD/process/templates" "$KU_NEW/process/templates"
+    printf 'ladder: %s\n' "$1" > "$KU_OLD/$A"; printf 'ladder: %s\n' "$2" > "$KU_NEW/$A"
+    [ "$3" = - ] || printf 'front: %s\n' "$3" > "$KU_OLD/$R"
+    printf 'front: %s\n' "$4" > "$KU_NEW/$R"
+    _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+    rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+    printf '# AGENTS.md\n\nOur own law.\n' > "$KU_T/AGENTS.md"; printf '# Our app\n' > "$KU_T/README.md"
+    [ -z "${5:-}" ] || printf '%s\n' "$5" >> "$KU_T/$A"
+    [ -z "${6:-}" ] || cp "$KU_OLD/AGENTS.md" "$KU_T/AGENTS.md"
+    git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "our own files" >/dev/null 2>&1
+    cl="$KU_T/$KU_CHECKLIST_REL"
+    _ku_run up --into "$KU_T"
+    [ "$(_ku_rc up)" = 0 ] || cf "the upgrade exited $(_ku_rc up), want 0: $(_ku_out up)"
+  }
+  _kt_shows() {   # <row> <item pattern> <old line> <new line> — one unmarked item; its command prints both lines, staged and committed
+    [ "$(grep -c "^- \[ \] .*$2" "$cl")" = 1 ] || { cf "$1 want one item matching '$2': $(grep -F "$2" "$cl" | tr '\n' '|' | cut -c1-500)"; return; }
+    cmd="$(grep "^- \[ \] .*$2" "$cl" | sed -n 's/.*changed in this version: `\([^`]*\)`.*/\1/p')"
+    [ -n "$cmd" ] || { cf "$1 the item prints no command: $(grep "$2" "$cl" | cut -c1-400)"; return; }
+    for when in staged committed; do
+      [ "$when" = staged ] || { git -C "$KU_T" add -A >/dev/null 2>&1; git -C "$KU_T" commit -qm "the upgrade" >/dev/null 2>&1; }
+      out="$( cd "$KU_T" && bash -c "$cmd" 2>&1 )"
+      case "$out" in *"-$3"*"+$4"*) ;; *) cf "$1 $when: \`$cmd\` does not show '$3' becoming '$4': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+      # From a subfolder: the git form shows the same; the form that reads the staged copy cannot, so its item says where to run it.
+      case "$cmd" in
+        *'| diff '*) grep "^- \[ \] .*$2" "$cl" | grep -F 'at the project root, until --finish removes the staged copy' >/dev/null \
+             || cf "$1 the item does not say where, and until when, \`$cmd\` works" ;;
+        *) out="$( cd "$KU_T/process" && bash -c "$cmd" 2>&1 )"
+           case "$out" in *"-$3"*"+$4"*) ;; *) cf "$1 $when, from a subfolder: \`$cmd\` does not show '$3' becoming '$4': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac ;;
+      esac
+    done
+  }
+  _kt_pair old-home new-home one two
+  _kt_shows "(a)" 'kept, not replaced: AGENTS\.md ' 'ladder: old-home' 'ladder: new-home'
+  [ "$(grep -c 'AGENTS-adapter' "$cl")" = 1 ] || cf "(a) the template is named in more than one line of the checklist"
+  _kt_shows "(b)" 'your own README\.md, which no upgrade writes' 'front: one' 'front: two'
+  [ "$(cat "$KU_T/AGENTS.md")" = "$(printf '# AGENTS.md\n\nOur own law.')" ] || cf "(a) the project's AGENTS.md was written"
+
+  _kt_pair old-home new-home - two 'a line of ours'
+  grep -F "merge $A" "$cl" >/dev/null || _control_did_not_run "make the edited template a merge item"
+  _kt_shows "(c)" 'kept, not replaced: AGENTS\.md ' 'ladder: old-home' 'ladder: new-home'
+  ! grep -F 'your own README.md' "$cl" >/dev/null || cf "(d) a template new in this version got an item, though there is nothing to compare: $(grep -F 'your own README.md' "$cl" | cut -c1-300)"
+
+  _kt_pair same same one one 'a line of ours'
+  grep -F 'kept, not replaced: AGENTS.md' "$cl" >/dev/null || _control_did_not_run "keep AGENTS.md"
+  ! grep -F 'changed in this version' "$cl" >/dev/null || cf "(d) an unchanged template got a command: $(grep -F 'changed in this version' "$cl" | cut -c1-300)"
+  _kt_pair old-home new-home one one '' stub
+  ! grep -F 'changed in this version' "$cl" >/dev/null || cf "(d) a project whose AGENTS.md is still the stub got a command: $(grep -F 'changed in this version' "$cl" | cut -c1-300)"
+  unset -f _kt_pair _kt_shows
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — A DAY-ONE TREE THAT NEVER GRADUATED STILL GETS THE STUB REPLACED AS TODAY.
 #
 # The mechanism in the case above must not over-block: a target whose AGENTS.md still carries the

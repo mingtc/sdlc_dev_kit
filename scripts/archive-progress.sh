@@ -51,10 +51,8 @@
 #     boundary in its own right: nested inside a "## " section it inherits that
 #     section's bucket instead.
 #   * a "## YYYY-MM-DD ..." session heading — accepted so a log that already uses it
-#     is not stranded, but NOT documented and NOT to be migrated toward: check-board.sh's
-#     [c] log arm, its [n] kit-feedback-line arm and kit-init.sh's already-lived probe all
-#     stop at the next "##", so a "##" dated entry ends § Log for them. It carries every line up to the next
-#     "## " heading, which is why the other two forms are not boundaries beneath it.
+#     is not stranded, but NOT documented and NOT to be migrated toward: it carries every line up to the next
+#     "## " heading, so the other two forms are not boundaries beneath it and its sessions rotate as one.
 #   * a bare/bulleted "YYYY-MM-DD ..." or "- YYYY-MM-DD ..." line — the oldest,
 #     flattest form. A boundary only when not under a "## " section; under a "### " session
 #     it belongs to the session when its date is no later than the session's own, and ends
