@@ -55,7 +55,7 @@ marker="$dir/$id"
 
 _tips() {
   { git for-each-ref --format='%(objectname)' refs/heads refs/remotes  # card-read-exempt: collects every ref tip; resolves no card branch
-    git worktree list --porcelain | sed -n 's/^HEAD //p'; } 2>/dev/null | sort -u
+    git worktree list --porcelain | sed -n '/^HEAD 0*$/d; s/^HEAD //p'; } 2>/dev/null | sort -u   # all zeros: a worktree with no commit yet, which rev-list cannot read
 }
 
 case "$mode" in
