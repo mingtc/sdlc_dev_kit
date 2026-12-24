@@ -16,7 +16,8 @@
 #   <R> = @ROLE_SET@
 #
 # Target folders: @TARGET_FOLDERS@
-#   blocked/, declined/       need --note: the reason is what the card is kept for. A declined card is never swept.
+#   blocked/, declined/       need --note: the reason is what the card is kept for, and nobody else can unpark a card
+#                             whose blocker is not written down. A declined card is never swept.
 #   in_progress/, dev_complete/  warn, never refuse, when a `blocked_by` card is not in qa_complete/ or done/ on the trunk.
 #   dev_complete/             refuses the template's own text left in the card, and a `forks:` field the landing would refuse.
 #   qa_complete/              refuses what the landing would: the `## QA Verdict` table (read on the trunk, so land it
