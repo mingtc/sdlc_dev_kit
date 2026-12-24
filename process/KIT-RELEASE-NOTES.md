@@ -357,6 +357,9 @@ columns and never the cards.*
 - **A new card is about 2 KB shorter:** its Ablation and QA Verdict sections point at the role docs in place of repeating them. The blanks and tables are the same, and cards you already have are read as before.
 - **On a card, the finishing skill pushes and hands off without asking which ending you want.** It offers its menu when there is no card, or when the person asks.
 - **The subagent skill takes each worker's model from `process/MODELS.md`,** never above your ceiling, and brainstorming no longer asks for a design where the Dev role says to skip it.
+- **The hygiene checklist is half its size and opens with a pass you can start with one sentence.** Four readers each walk your documents as one kind of user and ask at every step
+  whether they could do it as told; someone else judges each claim before anything is edited (`process/hygiene-checklist.md`). Run it by hand and once before a release; it is a report, never
+  a gate. It replaces the shape rows with their evidence columns, the two ratchet rules and the free-reading lane; keep any row you filled when you merge. The pre-cut sweep is unchanged. Nothing to do.
 - **The pre-cut sweep has an owner who is told.** `pm.md` names it, `process/hygiene-checklist.md` § Before a cut says when, and `release.sh` prints that it does not check it.
 - **`process/MANUAL.md` opens with the words the kit uses in its own sense** (leg, seat, belt, slate, ring and others).
 - **A seated session reads the newest handoff at its start.** The line is in `process/templates/AGENTS-adapter.template.md` § Session start; your own `AGENTS.md` is yours to extend.

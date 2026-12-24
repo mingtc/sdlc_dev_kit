@@ -975,8 +975,8 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`generality.md`](doctrine/generality.md) | **When one consumer's request may become everyone's rule** — the questions asked before a request changes shipped behaviour; the load-bearing one is the **flip-flop test**: *would the opposite request be equally reasonable from a different consumer?* If yes it is a **setting**, answered by a declared seam with a default. § A.6 forbids wiring any of it as a gate. | Here |
 
 Neighbours of the doctrine directory, deliberately outside it:
-[`hygiene-checklist.md`](hygiene-checklist.md) (the shapes a periodic hygiene pass looks for, and
-the instruments that look — **the periodic cadence is advisory; the pre-cut sweep in it is
+[`hygiene-checklist.md`](hygiene-checklist.md) (the hygiene pass, in which four
+readers walk your documents — **advisory; the pre-cut sweep in it is
 MANDATORY when the slate came from a round**), [`GIT-HOSTING.md`](GIT-HOSTING.md) (the
 local-only-to-hosted spectrum), [`UPGRADE-SEAT.md`](UPGRADE-SEAT.md) (the brief for the seat that
 applies a kit upgrade) and [`MODULES.md`](MODULES.md) (what an optional module is, enabling and
