@@ -2961,7 +2961,7 @@ kit_verdict_code_check() {
   if [ -n "$held" ]; then
     why="when QA's verdict was committed the branch was at ${held:0:9} and made another change to the code"
   else
-    [ "$(_vcc_change "$repo" "$trunk" "$tip" "$tip")" != "$(git -C "$repo" hash-object --stdin < /dev/null)" ] || { echo "VERDICT_CODE_CHECK: PASS — '$branch' changes no code path."; return 0; }
+    if r="$(_vcc_change "$repo" "$trunk" "$tip" "$tip")" && [ "$r" = "$(git -C "$repo" hash-object --stdin < /dev/null)" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes no code path."; return 0; fi
     [ -n "$why" ] || why="git does not know what the branch held when QA's verdict was committed, so a harmless rebase cannot be told from a change"
     echo "VERDICT_CODE_CHECK: UNRUNNABLE — $why."
     [ -z "$unchecked" ] || { KIT_VERDICT_CODE_UNCHECKED_USED=1; echo "VERDICT_CODE_CHECK: UNCHECKED — $unchecked"; return 0; }
@@ -2977,7 +2977,7 @@ kit_verdict_code_check() {
     "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason. NOTHING WAS CHANGED."
 }
 
-# _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; it fails where git does.
+# _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.
 # Context and blob ids are left out. Line positions stay, so a moved line is a change, except in a file the trunk changed between the two revisions' bases, where they shift by
 # themselves. Each option states what a user's git config could change; xargs takes any number of paths, and `.git`, which matches none, keeps it from running git without one.
 _vcc_change() {

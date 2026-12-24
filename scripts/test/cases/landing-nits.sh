@@ -872,6 +872,11 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_branch 821; _vca_code -10 docs/q2.md "a note"; _vca_push -9; _vca_verdict
   _vca_git 10 checkout -q "$br"; _vca_git 10 commit -q --amend --no-edit; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
   _vca_land --dry-run; _vca_passes q2
+  # (q3) a git that fails while it reads the change prints the hash of nothing: that is not "no code"
+  out="$( cd "$SB_WORK" && set +eu && . scripts/config.sh && for f in scripts/lib/*.sh; do . "$f"; done >/dev/null 2>&1
+    _vcc_change() { git hash-object --stdin < /dev/null; return 1; }
+    kit_verdict_code_check "$PWD" "origin/$SB_TRUNK" "$id" "progress/dev_complete/$id-code.md" "$br" "$(git rev-parse "$br")" origin QA 2>&1 )"
+  printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNRUNNABLE' >/dev/null || cf "(q3) a failed read of the change was taken for no change: $(_vca_tail)"
 
   # (r) more paths than one argument list holds, in a commit nothing checks out
   held="$(_vca_many)" || _fixture_die "${FUNCNAME[0]}: (r) the commit of many paths was not made"
