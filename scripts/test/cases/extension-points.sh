@@ -1141,6 +1141,11 @@ case_marker_block_insert_is_idempotent_and_remove_restores_the_bytes() {
   printf '%s\n' "$out" | grep -x 'CHANGED=0' >/dev/null || cf "(b) the re-insert did not report CHANGED=0: $out"
   _mb kit_mb_has "$f" alpha >/dev/null || cf "(b) kit_mb_has does not see the block"
   _mb kit_mb_has "$f" nosuch >/dev/null && cf "(b) kit_mb_has sees a block that is not there"
+  _mb kit_mb_any "$f" >/dev/null || cf "(b) kit_mb_any does not see the block"
+  _mb kit_mb_any "$d/original.md" >/dev/null && cf "(b) kit_mb_any sees a block in a file that has a slot and none"
+  sed 's/$/\r/' "$f" > "$d/any-crlf"; _mb kit_mb_any "$d/any-crlf" >/dev/null || cf "(b) kit_mb_any does not see a block in a CRLF file"
+  printf '#   <!-- KIT-MODULE:alpha BEGIN -->\n#   <!-- KIT-MODULE:alpha END -->\n<!-- KIT-MODULE:<id> BEGIN -->\n<!-- KIT-MODULE:<id> END -->\n<!-- KIT-MODULE:beta BEGIN -->\n' > "$d/any-named"
+  _mb kit_mb_any "$d/any-named" >/dev/null && cf "(b) kit_mb_any takes a file that names the markers, or holds a lone one, for a file with a block"
 
   # (c) a CHANGED content replaces the block in place: one block, new rows, nothing else moved.
   out="$(_mb kit_mb_insert "$f" alpha gates "$d/one-v2.txt")"; rc=$?

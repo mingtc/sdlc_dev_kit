@@ -80,7 +80,8 @@ case_board_property_check_refuses_an_arm_that_did_not_answer() {
 # CASE — THE REPORT NEVER READS clean OVER A CHECK THAT DID NOT RUN.
 # (a) control: a card whose id disagrees is reported. (b) board-properties.sh removed, (c) the
 # library stops part way (some arm functions undefined), (d) the awk the [d] arm reads with fails,
-# (e) a card with an undecodable byte in a UTF-8 locale: every one still ends in findings and
+# (e) a card with an undecodable byte in a UTF-8 locale, (f) pm-field.sh or lived-probe.sh absent, which
+# [n] and [c]'s § Log slice, and [t], read with: every one still ends in findings and
 # says "did not run" or shows the finding, never `board-drift: clean` and never `✓ none` for [d].
 # =============================================================================
 case_check_board_does_not_read_clean_over_a_check_that_did_not_run() {
@@ -510,7 +511,7 @@ case_check_board_other_arms_say_did_not_run_when_their_reader_failed() {
 a|a|END{print l}|✓ none across|1
 c|c|if (inlog) exit|Log SLICE: 0 /|0
 j|j|Wake condition|no open row claims a landed issue ✓|1
-m|m|k=prd|landed issue(s) carry prd|1
+m|m|n++; next }|landed issue(s) carry prd|1
 nproject|n|kit-feedback[|newest entry|1
 nlog|n|have = 1|newest entry|1
 tchannel|t|marker|does not cite it since the answer|1
@@ -565,8 +566,9 @@ NR_ROWS
 # =============================================================================
 # CASE — A CARD READ THAT FAILED INSIDE THE LANDING'S BOARD-PROPERTY CHECK IS board-property-unreadable.
 # check-board.sh records a failed card read (kit_card_field / kit_card_list, whose awk exited 2) and says
-# DID NOT RUN; the landing must refuse the same way, not read an empty id and pass. One awk shim per
-# reader exits 2 for that reader's own program, and only on a file under the check's scratch tree
+# DID NOT RUN; the landing must refuse the same way, not read an empty id and pass. The reader of many cards
+# hands a failed read to those two, so a shim that broke only one of the two ways would be answered by the other. One awk shim per
+# reader exits 2 for that reader's own program and for the reader of many, by a line both hold, and only on a file under the check's scratch tree
 # (board-props.*), so nothing else in the landing fails. (control) no shim: lands. (field) the field
 # reader fails; (list) the list reader fails: each refuses board-property-unreadable.
 # =============================================================================
@@ -592,17 +594,17 @@ case_landing_refuses_a_card_read_that_failed_in_the_board_property_check() {
 
   _bpf_expect_landed "(control) no shim" "$idc" control "d i l" "p r q"
 
-  _nr_shim_awk_scratch "$SB_TMP/shim-field" 'exit !found'
+  _nr_shim_awk_scratch "$SB_TMP/shim-field" 'n++; next }'
   PATH="$SB_TMP/shim-field:$oldp"
   _bpf_expect_refused "(field) kit_card_field's awk exited 2 inside the check" "$idf" field board-property-unreadable "board-property check could not read"
   PATH="$oldp"
 
-  _nr_shim_awk_scratch "$SB_TMP/shim-list" 'inlist = 1'
+  _nr_shim_awk_scratch "$SB_TMP/shim-list" 'm = split(line, p,'
   PATH="$SB_TMP/shim-list:$oldp"
   _bpf_expect_refused "(list) kit_card_list's awk exited 2 inside the check" "$idl" list board-property-unreadable "board-property check could not read"
   PATH="$oldp"
   # (new) the read fails only on the one card this branch adds: the refusal is the new side's, and says so
-  _nr_shim_awk_scratch "$SB_TMP/shim-new" 'exit !found' "$SB_PREFIX-935-extra"
+  _nr_shim_awk_scratch "$SB_TMP/shim-new" 'n++; next }' "$SB_PREFIX-935-extra"
   PATH="$SB_TMP/shim-new:$oldp"
   _bpf_expect_refused "(new) kit_card_field's awk exited 2 on a card the branch adds" "$idn" newcard board-property-unreadable "board-property check could not read"
   PATH="$oldp"
@@ -653,6 +655,7 @@ case_a_register_read_that_failed_says_did_not_run() {
   done
 
   # <row>@<command>@<fragment of its arguments>@<fragment of its stdin, or empty>@<arms that must not answer>
+  # A citation is read by the one pass over all files, and by the reader of one file when that fails: the cited rows break both.
   while IFS='@' read -r row cmd frag sfrag arms; do
     [ -n "$row" ] || continue
     _nr_shim_cmd "$SB_TMP/shim-$row" "$cmd" "$frag" "$sfrag"
@@ -675,8 +678,8 @@ filterretired@grep@-E ^(D-[0-9]+)$@D-00@l
 retiredawk@awk@BEGIN{c=0}@@l
 retiredfirst@grep@-oE ^[[:space:]]*@@l
 retiredid@grep@-oE D-[0-9]+@D-@l
-cited@grep@-IaoE@@l r
-citedtoken@grep@-qE ^D-[0-9]+$@@l r
+cited@grep@aoE@@l r
+citedtoken@grep@E ^D-[0-9]+$@@l r
 citednorm@sed@-e s/@@l r
 NR_ROWS
 
@@ -687,7 +690,8 @@ NR_ROWS
   _bpf_begin "$idr" liveids; _bpf_end "$idr" liveids
   _bpf_expect_landed "(landing control) no shim" "$idc" control "d i l" "p r q"
   mkdir -p "$SB_TMP/shim-lc" "$SB_TMP/shim-ll"
-  printf '#!/bin/sh\ncase "$*" in *-IaoE*board-props.*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$SB_TMP/shim-lc/grep"
+  # -aoE and -laiE are the two passes over all the files, -IaoE the read of one: this branch's files cite nothing, so with -laiE working no file would be read alone
+  printf '#!/bin/sh\ncase "$*" in *-aoE*|*-laiE*|*-IaoE*board-props.*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$SB_TMP/shim-lc/grep"
   printf '#!/bin/sh\ncase "$*" in *"-E ^### D-"*board-props.*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v grep)" > "$SB_TMP/shim-ll/grep"
   chmod +x "$SB_TMP/shim-lc/grep" "$SB_TMP/shim-ll/grep"
   PATH="$SB_TMP/shim-lc:$oldp"

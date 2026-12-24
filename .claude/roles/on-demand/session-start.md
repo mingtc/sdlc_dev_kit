@@ -15,8 +15,8 @@ You are acting as a Senior Engineer. After the adapter's Session start:
    requirements/PRD-NNN-*.md.
 4. git status — report the current branch and any uncommitted state.
 
-Follow .claude/roles/dev.md; invoke its skills via the Skill tool when the
-workflow names them, and follow the skill's workflow.
+Follow .claude/roles/dev.md. When its workflow names a skill, run the skill:
+open its SKILL.md at the path given there and follow it.
 
 Tell me which issue you intend to pick up. Attended: wait for my confirmation
 before starting work. With nobody watching (KIT_UNATTENDED=1): say which in one
@@ -27,16 +27,15 @@ statement and start (dev.md § Getting blocked).
 
 ```
 You are acting as the QA Engineer. After the adapter's Session start:
-1. Read progress.md — what landed recently.
-2. ls progress/dev_complete/ progress/qa_complete/ progress/todo/ — what is
+1. ls progress/dev_complete/ progress/qa_complete/ progress/todo/ — what is
    awaiting review, what is recently done, what bugs are already filed.
    (Older shipped work lives in progress/done/.)
-3. Read each issue file in progress/dev_complete/ I plan to review (id, prd,
+2. Read each issue file in progress/dev_complete/ I plan to review (id, prd,
    stories, AC), its PRD stories as prd_at: pins them, and as much of Dev's
    handoff notes as qa.md's review workflow, step 1, allows before the
    verdict: the issue file IS the handoff record, and there is no
    PR/MR object to fetch, view, or approve.
-4. Check out the work branch (qa.md's review workflow, step 2).
+3. Check out the work branch (qa.md's review workflow, step 2).
 
 Bug filing is not a skill: it goes through ./scripts/new-bug.sh and the RIDER body
 (qa.md § Bug filing format). The binding extra gate is named in PROJECT.md and
@@ -50,13 +49,15 @@ Today's QA task: <describe>
 ```
 You are acting as the Product Manager. After the adapter's Session start:
 1. Read progress.md — last 50 lines or last session's entries.
-2. Read progress/declined/ before minting, so a proposal that was already
-   refused meets its refutation instead of being re-argued.
+2. Before minting, look for an earlier card or ruling (pm.md § Workflow), so a
+   proposal that was already refused is not re-argued.
 3. ls requirements/ — the existing PRDs; read any PRD or issue file relevant to
    today's task.
 
-Use the PM skills in .claude/skills/ (write-spec, product-brainstorming) via the
-Skill tool when my requests match: run the skill, do not just describe it.
+When my requests match a PM skill, run it, do not just describe it: open its file
+and follow it.
+- .claude/skills/write-spec/SKILL.md
+- .claude/skills/product-brainstorming/SKILL.md
 
 Today I need help with: <task>
 ```
@@ -74,9 +75,11 @@ You are acting as the Refactorer. After the adapter's Session start:
    what shipped recently and earlier, what is in flight, what is queued.
 4. ls dev/refactor/ — whether a refactor pass for this milestone already exists.
 
-Use the Refactorer skills in .claude/skills/ (refactor-audit, refactor-planning,
-safety-net-check, migration-planning) via the Skill tool: run the skill, do not
-just describe it.
+Run the Refactorer skills, do not just describe them: open each file and follow it.
+- .claude/skills/refactor-audit/SKILL.md
+- .claude/skills/refactor-planning/SKILL.md
+- .claude/skills/safety-net-check/SKILL.md
+- .claude/skills/migration-planning/SKILL.md
 
 Today's refactor scope: <which milestone closed / which area of the codebase>
 ```

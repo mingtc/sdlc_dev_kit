@@ -38,23 +38,17 @@ case_kit_init_refuses_the_adopters_untracked_files_in_the_paths_it_commits_and_n
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || cf "(b) an untracked file outside the committed paths refused the run (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" ls-files --error-unmatch zz-notes-outside-the-paths.txt >/dev/null 2>&1 && cf "(b) the init commit holds a file outside its paths"
-  # (c) the initializer's own two files are not the adopter's: an untracked .gitignore, and a settings.json equal to the example, are not refused;
-  # (d) a settings.json that differs from the example is the project's own and is named.
+  # (c) the initializer's own two files are not the adopter's: an untracked .gitignore, and a settings.json equal to what it writes, are not refused;
+  # (d) a settings.json that differs is the project's own and is named.
   teardown
-  if [ ! -f "$REAL_REPO_ROOT/.claude/settings.json.example" ]; then
-    finish "$L — NOT COVERED on this tree: rows (c) and (d) need .claude/settings.json.example, which it does not carry"
-    return
-  fi
   kit_init_sandbox
-  cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json.example" 2>/dev/null || true
   publish_sandbox
   printf '%s\n' '.env' > "$SB_WORK/.gitignore"
-  [ ! -f "$SB_WORK/.claude/settings.json.example" ] || cp "$SB_WORK/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
+  ( . "$SB_WORK/scripts/lib/agent-form.sh" && kit_aform_put "$SB_WORK" claude .claude/settings.json ) || _fixture_die "init-nits: Claude's settings file could not be written"
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
-  [ "$rc" -eq 0 ] || cf "(c) an untracked .gitignore and a settings.json equal to the example refused the run (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$rc" -eq 0 ] || cf "(c) an untracked .gitignore and a settings.json equal to what it writes refused the run (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   teardown
   kit_init_sandbox
-  cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json.example" 2>/dev/null || true
   publish_sandbox
   printf '{"mine": true}\n' > "$SB_WORK/.claude/settings.json"
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
@@ -551,15 +545,17 @@ case_setup_wires_no_hooks_from_a_kit_below_the_repository_root() {
 # CASE — check-board.sh IN NO GIT REPOSITORY SAYS SO AND NAMES git init.
 # A report about a folder with no repository reads nothing; its arms skip one by one and no line says why.
 # Rows: (a) a copy of the scripts in a folder that is no repository: the header says so and names git init;
+# (a3) arm [v] compares the folder's scripts/ with the manifest, where git has no list to give it;
 # (b) control: in the sandbox's repository, no such line.
 # =============================================================================
 case_check_board_in_no_repository_names_git_init() {
   cf_reset
-  local L="check-board.sh run from a folder that is no git repository says so in its header and names git init, and a repository's report has no such line"
+  local L="check-board.sh run from a folder that is no git repository says so in its header and names git init, its arm [v] still compares scripts/ with the manifest, and a repository's report has no such line"
   make_sandbox
   publish_sandbox
   local loose="$SB_TMP/loose" out
-  mkdir -p "$loose"; cp -R "$SB_WORK/scripts" "$loose/scripts"
+  mkdir -p "$loose/process"; cp -R "$SB_WORK/scripts" "$loose/scripts"
+  printf '%s\n' "0  scripts/check-board.sh  KIT  -" "0  scripts/listed-but-gone.sh  KIT  -" > "$loose/process/KIT-MANIFEST"
   if git -C "$loose" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     cf "(control) the scratch directory is inside a repository, so (a) has no subject"
   else
@@ -570,8 +566,75 @@ case_check_board_in_no_repository_names_git_init() {
   # (a2) the arms do read the folder's files, so the header does not say they read nothing
   [ -z "${out:-}" ] || printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' | grep -F "this folder's files only" >/dev/null \
     || cf "(a2) the header does not say what the arms read in a folder with no repository: $(printf '%s' "$out" | sed -n '1,6p' | tr '\n' '|' | cut -c1-400)"
+  if [ -n "${out:-}" ]; then
+    local v; v="$(printf '%s\n' "$out" | awk '/^\[v\]/ { on = 1 } on && /^$/ { on = 0 } on')"
+    printf '%s\n' "$v" | grep -F 'scripts/listed-but-gone.sh — listed in process/KIT-MANIFEST but not' >/dev/null \
+      || cf "(a3) arm [v] did not compare the folder's scripts/ with the manifest: $(printf '%s' "$v" | tr '\n' '|' | cut -c1-400)"
+    case "$v" in *"DID NOT RUN"*) cf "(a3) arm [v] says it did not run where there is no repository: $(printf '%s' "$v" | tr '\n' '|' | cut -c1-400)" ;; esac
+  fi
   out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh 2>&1 )"
   printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' >/dev/null && cf "(b) a repository's report says it is no repository"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE FOUR SCRIPTS A PERSON RUNS FIRST STOP IN A WINDOWS SHELL, NAME WSL 2 AND CHANGE NOTHING.
+# In Git Bash git writes a folder as C:/x where bash calls it /c/x, so day one stopped half way, with commits made. Operands: install-kit.sh, setup.sh,
+# scripts/kit-init.sh and scripts/kit-upgrade.sh, with a stand-in `uname` first on PATH:
+#   (a) uname -s of Git Bash, MSYS2 and Cygwin: exit 1, the shell named, a Next: with wsl --install, ~/ and /mnt/c;  (b) the same with a uname that is
+#   absent or fails and bash's own OSTYPE msys;  (c) nothing written: no commit, no hooks path, no change in the tree, no target folder;
+#   (d) --help is still answered;  (e) control: uname -s Linux, and kit-init and setup.sh go on to their own checks.
+# =============================================================================
+case_the_first_scripts_stop_in_a_windows_shell_and_name_wsl_2() {
+  cf_reset
+  local L="install-kit.sh, setup.sh, kit-init.sh and kit-upgrade.sh, started in Git Bash, MSYS2 or Cygwin (uname -s, or bash's OSTYPE where uname does not answer), exit 1 before anything is written and name WSL 2 as the route; --help is answered there, and on Linux none of them says it"
+  make_sandbox
+  local bin="$SB_TMP/uname-bin" new="$SB_TMP/new-project" head hp st sys ost s out rc inst=""
+  mkdir -p "$bin"
+  if [ -f "$REAL_REPO_ROOT/install-kit.sh" ]; then inst=install; elif ! _member_removed install-kit.sh; then cf "install-kit.sh is not at the tree's root"; fi
+  _win_uname() { if [ -n "$1" ]; then printf '#!/bin/sh\necho %s\n' "$1"; else printf '#!/bin/sh\nexit 127\n'; fi > "$bin/uname"; chmod +x "$bin/uname"; }
+  _win_run() {   # <script> <OSTYPE> [--help] -> out, rc
+    local -a c=()
+    case "$1" in
+      install) c=(bash "$REAL_REPO_ROOT/install-kit.sh" "${3:-$new}") ;;
+      setup)   c=(./setup.sh "${3:---kit-only}") ;;
+      init)    c=(./scripts/kit-init.sh --trunk "$SB_TRUNK" ${3:+"$3"}) ;;
+      upgrade) c=(./scripts/kit-upgrade.sh --into "$SB_WORK" ${3:+"$3"}) ;;
+    esac
+    rc=0; out="$( cd "$SB_WORK" && PATH="$bin:$PATH" OSTYPE="$2" "${c[@]}" </dev/null 2>&1 )" || rc=$?
+  }
+  head="$(git -C "$SB_WORK" rev-parse HEAD)"; hp="$(git -C "$SB_WORK" config core.hooksPath || true)"; st="$(git -C "$SB_WORK" status --porcelain)"
+  while IFS='|' read -r sys ost; do
+    _win_uname "$sys"
+    for s in $inst setup init upgrade; do
+      _win_run "$s" "$ost"
+      [ "$rc" -eq 1 ] || cf "(a,b) $s with uname '$sys', OSTYPE '$ost': exit $rc, want 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+      case "$out" in *"Git Bash"*"Nothing was changed"*"Next: "*"wsl --install"*"~/"*"/mnt/c"*) ;; *) cf "(a,b) $s with uname '$sys', OSTYPE '$ost' does not name the shell and the route to WSL 2: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+    done
+  done <<'EOF'
+MINGW64_NT-10.0-26100|linux-gnu
+MSYS_NT-10.0-26100|linux-gnu
+CYGWIN_NT-10.0-26100|linux-gnu
+|msys
+|cygwin
+EOF
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$head" ] || cf "(c) a commit was made"
+  [ "$(git -C "$SB_WORK" config core.hooksPath || true)" = "$hp" ] || cf "(c) core.hooksPath was set"
+  [ "$(git -C "$SB_WORK" status --porcelain)" = "$st" ] || cf "(c) the tree changed: $(git -C "$SB_WORK" status --porcelain | tr '\n' '|' | cut -c1-200)"
+  [ ! -e "$new" ] || cf "(c) install-kit.sh made its target folder"
+  _win_uname MINGW64_NT-10.0-26100
+  for s in $inst setup init upgrade; do
+    _win_run "$s" msys --help
+    [ "$rc" -eq 0 ] || cf "(d) $s --help in Git Bash: exit $rc, want 0"
+  done
+  _win_uname Linux
+  for s in setup init; do
+    _win_run "$s" linux-gnu
+    case "$out" in *"Git Bash"*) cf "(e) $s on Linux says it is in Git Bash" ;; esac
+  done
+  case "$out" in *"--prefix is required"*) ;; *) cf "(e) kit-init.sh on Linux did not reach its own preflight (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  unset -f _win_uname _win_run
   finish "$L"
   teardown
 }

@@ -61,6 +61,8 @@ _cb_g_discharge_gitignore_env() {
     > "$SB_WORK/.gitignore"
   printf '# .env.example\n# ── project credentials ──\n# READ_TOKEN=   # read-only\n' \
     > "$SB_WORK/.env.example"
+  # setup.sh's box is reported only, and a [g] that reports anything does not fold.
+  [ ! -f "$SB_WORK/setup.sh" ] || { sed -i.bak '/^# │ FILL ME\./d' "$SB_WORK/setup.sh"; rm -f "$SB_WORK/setup.sh.bak"; }
 }
 
 # _cb_g_seed_prd / _cb_g_seed_landed_card <folder> — the day-one work arm [g] asks for (SEED steps 6
@@ -155,6 +157,9 @@ kit_init_sandbox() {   # [work_subdir] — passed to make_sandbox
   if [ -d "$REAL_REPO_ROOT/.claude/templates" ]; then
     cp -R "$REAL_REPO_ROOT/.claude/templates" "$SB_WORK/.claude/templates"
   fi
+  # The blank kit-init fills for process/AGENT.md.
+  mkdir -p "$SB_WORK/process/templates"
+  [ ! -f "$REAL_REPO_ROOT/process/templates/AGENT.template.md" ] || cp "$REAL_REPO_ROOT/process/templates/AGENT.template.md" "$SB_WORK/process/templates/"
   # The role docs are in the substitution pass; copying them gives the census an operand.
   if [ -d "$REAL_REPO_ROOT/.claude/roles" ]; then
     cp -R "$REAL_REPO_ROOT/.claude/roles" "$SB_WORK/.claude/roles"
@@ -278,15 +283,9 @@ _ku_sha() {
 
 # _ku_manifest <dir> — write <dir>/process/KIT-MANIFEST over every file in <dir>, as the build does.
 _ku_manifest() {
-  local d="$1" rel
+  local d="$1"
   printf '# KIT-CLASS: KIT — the shipped manifest (a test fixture).\n' > "$d/process/KIT-MANIFEST"
-  while IFS= read -r rel; do
-    [ -n "$rel" ] || continue
-    [ "$rel" = process/KIT-MANIFEST ] && continue
-    printf '%s  %s  %s\n' "$(_ku_sha "$d/$rel")" "$rel" "-" >> "$d/process/KIT-MANIFEST"
-  done <<KU_MAN_EOF
-$(cd "$d" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
-KU_MAN_EOF
+  ( cd "$d" && _sha_tree . ) | awk '{ h = $1; r = substr($0, 69); if (r != "process/KIT-MANIFEST") print h "  " r "  -" }' >> "$d/process/KIT-MANIFEST"
 }
 
 # The notes both kits carry. [0.1.0]'s item must never be listed from a 0.1.0 tree; [Unreleased]'s

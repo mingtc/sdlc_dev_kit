@@ -41,12 +41,12 @@ usage() {
 # A leading '-' is never a name: as new-issue.sh states (issue-creation.md § 3).
 for _a in "$@"; do
   case "$_a" in
-    -h|--help) [ -f "$CONFIG" ] && . "$CONFIG" || true; usage; exit 0 ;;
+    -h|--help) ( . "$CONFIG" ) >/dev/null 2>&1 && . "$CONFIG" || true; usage; exit 0 ;;
   esac
 done
 case "${1:-}" in
   -*) echo "Error: '$1' is not a <slug> — a leading '-' is never a name." >&2
-      [ -f "$CONFIG" ] && . "$CONFIG" || true   # the seam, for the usage text alone: one usage() prints one form
+      ( . "$CONFIG" ) >/dev/null 2>&1 && . "$CONFIG" || true   # the seam, for the usage text alone: one usage() prints one form
       usage >&2
       exit 2 ;;   # exit-class: usage
 esac
@@ -66,8 +66,8 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       prefix: a guessed prefix mints ids under a name nobody chose, and the" \
     "       board only finds out at the first move." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree that HAD it." \
-    "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived; the operator's act: file it through ./scripts/ask.sh and carry on):" \
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>"
 fi
 
 CARDLIB="$ROOT/scripts/lib/card-head.sh"

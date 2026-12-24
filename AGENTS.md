@@ -8,14 +8,14 @@
 
 **This repository is a fresh unpack of a development-process kit.** It is not yet a project:
 nothing here says what you are building, because nobody has said yet. **You are reading
-scaffolding**, and it is the same scaffolding for every agent — Claude Code, or any other harness
-that reads `AGENTS.md`.
+scaffolding**, and it is the same for every agent. If your agent does not read it by itself, give it one line in the file it
+does read: "Read `AGENTS.md` first and follow it." (in a `CLAUDE.md`: `@AGENTS.md`).
 
 ## Your one job this session is day-one setup
 
-Not features, and not a plan for features. **If you are a human opening this project, the quickest
-way in is `/start`** — it checks the environment, looks for prior work, and walks this exact
-sequence with you. What follows is what `/start` runs; read it either way, in this order:
+Not features, and not a plan for features. **The start skill** (`/start` in Claude Code; any other
+agent reads `.claude/skills/start/SKILL.md` and follows it) checks the environment, looks for prior work, and walks
+this exact sequence with the human. Read what follows either way, in this order:
 
 **First, check the unpack:** no `.claude/skills/start/SKILL.md` here means the copy dropped every dotfile (Finder, drag and
 `cp *` do); re-unzip the kit and run its `bash install-kit.sh <this folder>`.
@@ -24,7 +24,7 @@ sequence with you. What follows is what `/start` runs; read it either way, in th
    names the authority that actually governs it. Do not improvise the order — the sequence exists
    because each step out of place fails **later and in disguise**.
 2. **Interview the human about what this project IS before writing its own content into it** (the stamp's values come first, SEED step 2) — the
-   conversations of SEED step 3 (`PROJECT.md`) and step 6 (the first PRD). This is the step most likely to be skipped under pressure to look
+   conversations of SEED step 3 (`PROJECT.md`, the README's blanks) and step 6 (the first PRD). This is the step most likely to be skipped under pressure to look
    productive, and a repository configured before anyone has said what it is for gets configured
    wrong in ways that are expensive to unwind.
 3. **At `process/SEED.md` step 5, REPLACE THIS FILE** with the adapter you build from
@@ -59,16 +59,16 @@ it needs, and offer to enable it; enable one only on their yes.
 ## `.claude/` is Claude-specific machinery. Its CONTRACTS are not.
 
 The [`.claude/`](.claude/) directory holds mechanics only the Claude Code harness executes: agent
-frontmatter, effort levels, workflow routes, skill and hook wiring. **Ignore the mechanics. Obey
-the contracts they encode** — those are process law and apply to every agent, in every harness:
+frontmatter, effort levels, skill and hook wiring. **Ignore the mechanics**
+(its unattended deny list also holds Codex and Antigravity). **Obey the contracts they encode** — those are process law and apply to every agent, in every harness:
 
 | What lives in `.claude/` | What binds you |
 |---|---|
-| `roles/*.md` — one doc per role | **The role set, and each role's workflow.** You wear one hat at a time and declare it (a dispatched leg declares none): write `.kit/session-role` (create `.kit/` if absent), one line `<Role> <scope>`, before your first change or commit ([`process/contracts/role-gate.md`](process/contracts/role-gate.md)). That hat's doc is your workflow for the session; the Architect doc binds only the seated architect instance and never a subagent. |
+| `roles/*.md` — one doc per role | **The role set, and each role's workflow.** You wear one hat at a time and declare it (a dispatched sub-agent declares none): write `.kit/session-role` (create `.kit/` if absent), one line `<Role> <scope>`, before your first change or commit ([`process/contracts/role-gate.md`](process/contracts/role-gate.md)). That hat's doc is your workflow for the session; the Architect doc binds only the seated architect instance and never a subagent. |
 | `templates/*.md` — the shape of every issue type, PRD and subtask | **The shape of anything you create.** An issue you author by hand must carry the same frontmatter and sections the template does, because the board scripts and the drift report read them. |
 | `agents/*.md` — leaf worker definitions | **The leaf rule:** a dispatched worker does not spawn further workers. Fan-out is the orchestrating seat's job. |
-| `skills/*/SKILL.md` — named procedures | **The ones the manual names are steps you owe.** Read the `SKILL.md` and do it by hand. **If your own harness natively discovers skills by the open [Agent Skills](https://agentskills.io) format** (a folder with `SKILL.md`, as Codex CLI and Gemini CLI do from `.agents/skills/`) — **this kit does not duplicate them there; look in `.claude/skills/` directly.** Claude Code itself only scans `.claude/`, which is why the real files live there rather than at a shared path. |
-| hooks / settings wiring | **The guards this wiring automates still hold** even where your harness cannot run them — the commit-message role prefix (a git hook) and the declared hat (a git hook at the commit, and a tool hook for editor tools). The gate before landing is the odd one out: no hook runs it, `finish-pr.sh` does when the landing seat (QA) invokes it — which is precisely why it is the easiest of the three to skip and the one worth naming here. A guard you cannot execute you must satisfy by hand, not skip. |
+| `skills/*/SKILL.md` — named procedures | **The ones the manual names are steps you owe.** They are plain files: an agent that does not find them by itself opens `.claude/skills/<name>/SKILL.md` and follows it. The kit keeps no second copy in `.agents/skills/`: Claude Code scans only `.claude/`, so the files live there. |
+| hooks / settings wiring | **The guards this wiring automates still hold** even where your harness cannot run them — the commit-message role prefix (a git hook) and the declared hat (a git hook at the commit, and a tool hook for editor tools). The gate before landing is run by no hook: `finish-pr.sh` runs it when the landing seat (QA) invokes it, so it is the easiest of the three to skip. A guard you cannot execute you must satisfy by hand, not skip. |
 
 ## What will get you rejected
 

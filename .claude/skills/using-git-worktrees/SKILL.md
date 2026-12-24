@@ -23,10 +23,9 @@ GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
 BRANCH=$(git branch --show-current)
 ```
 
-**Submodule guard:** `GIT_DIR != GIT_COMMON` is also true inside git submodules. Before concluding "already in a worktree," verify you are not in a submodule:
+**Submodule guard:** `GIT_DIR != GIT_COMMON` is also true inside git submodules. Before concluding "already in a worktree," verify you are not in a submodule. If this returns a path, you are in one, not in a worktree — treat as normal repo:
 
 ```bash
-# If this returns a path, you're in a submodule, not a worktree — treat as normal repo
 git rev-parse --show-superproject-working-tree 2>/dev/null
 ```
 
@@ -38,7 +37,7 @@ Report with branch state:
 
 **If `GIT_DIR == GIT_COMMON` (or in a submodule):** You are in a normal repo checkout.
 
-Has the user already indicated their worktree preference in your instructions? **In this kit the Dev role's worktree rule (`.claude/roles/dev.md` § Worktree decision) is that declared preference**: where it says yes, create the worktree without asking, and where it says no, work in place. A leg nobody is watching (an orchestrated or unattended one) has nobody to ask, so it follows that rule. Only when the rule does not cover the situation and a person is present, ask for consent before creating a worktree:
+Has the user already indicated their worktree preference in your instructions? **In this kit the Dev role's worktree rule (`.claude/roles/on-demand/dev-variations.md` § Worktree decision) is that declared preference**: where it says yes, create the worktree without asking, and where it says no, work in place. A leg nobody is watching (an orchestrated or unattended one) has nobody to ask, so it follows that rule. Only when the rule does not cover the situation and a person is present, ask for consent before creating a worktree:
 
 > "Would you like me to set up an isolated worktree? It protects your current branch from changes."
 
@@ -68,8 +67,8 @@ Follow this priority order. Explicit user preference always beats observed files
 
 2. **Check for an existing project-local worktree directory:**
    ```bash
-   ls -d .worktrees 2>/dev/null     # Preferred (hidden)
-   ls -d worktrees 2>/dev/null      # Alternative
+   ls -d .worktrees 2>/dev/null
+   ls -d worktrees 2>/dev/null
    ```
    If found, use it. If both exist, `.worktrees` wins.
 
@@ -97,11 +96,10 @@ Record the choice for the steps below: `WORKTREE_DIR=<the directory chosen>` (fo
 
 #### Safety Verification (project-local directories only)
 
-**MUST verify directory is ignored before creating worktree:**
+**MUST verify directory is ignored before creating worktree.** Test the directory § Directory Selection actually CHOSE — not a guess at its name. The trailing
+slash lets a `dir/` ignore pattern match before the directory exists.
 
 ```bash
-# Test the directory § Directory Selection actually CHOSE — not a guess at its name. The trailing
-# slash lets a `dir/` ignore pattern match before the directory exists.
 git check-ignore -q "$WORKTREE_DIR/"
 ```
 
@@ -113,16 +111,14 @@ Global directories (`~/.config/superpowers/worktrees/`) need no verification.
 
 #### Create the Worktree
 
+Set `path` from the chosen location first: project-local, `path="$WORKTREE_DIR/$BRANCH_NAME"`;
+global, `path="$HOME/.config/superpowers/worktrees/$project/$BRANCH_NAME"`, with
+`project=$(basename "$(git rev-parse --show-toplevel)")`.
+`BRANCH_NAME` is the value of the card's `branch:` frontmatter (`.claude/roles/dev.md` § Workflow, step 5):
+the landing script looks for that branch, so no other name will do.
+Cut from the trunk, never from this checkout's HEAD, which may be another card's branch or behind.
+
 ```bash
-project=$(basename "$(git rev-parse --show-toplevel)")
-
-# Determine path based on chosen location
-# For project-local: path="$WORKTREE_DIR/$BRANCH_NAME"
-# For global: path="$HOME/.config/superpowers/worktrees/$project/$BRANCH_NAME"
-# BRANCH_NAME is the value of the card's `branch:` frontmatter (`.claude/roles/dev.md` § Workflow, step 5):
-# the landing script looks for that branch, so no other name will do.
-
-# Cut from the trunk, never from this checkout's HEAD, which may be another card's branch or behind.
 git fetch <remote>
 git worktree add --no-track -b "$BRANCH_NAME" "$path" <remote>/<trunk>
 cd "$path"
@@ -132,15 +128,12 @@ cd "$path"
 
 ## Step 2: Project Setup
 
-Prefer the project's own declared setup command (the adapter names it — commonly a
+Prefer the project's own declared setup command (`PROJECT.md` names it — commonly a
 `setup.sh` at the repo root). If there is none, auto-detect from the dependency manifest
-present. Examples across ecosystems — use whichever matches:
+present. The project's declared setup wins when it exists; the rest are examples across ecosystems, not exhaustive:
 
 ```bash
-# Project-declared setup wins when it exists
 if [ -x ./setup.sh ]; then ./setup.sh; fi
-
-# Otherwise auto-detect by manifest (illustrative, not exhaustive)
 if [ -f package.json ];      then npm ci || npm install; fi
 if [ -f Cargo.toml ];        then cargo build; fi
 if [ -f go.mod ];            then go mod download; fi
@@ -150,14 +143,9 @@ if [ -f requirements.txt ];  then pip install -r requirements.txt; fi
 
 ## Step 3: Verify Clean Baseline
 
-Run tests to ensure workspace starts clean:
+Run the project's declared test/gate command (`PROJECT.md` names it) to ensure workspace starts clean.
 
-```bash
-# Use the project's declared test/gate command — the adapter names it
-<the project's test command>
-```
-
-**If tests fail:** Report failures, ask whether to proceed or investigate.
+**If tests fail:** Report failures, ask whether to proceed or investigate, or you cannot tell a new bug from one that was there.
 
 **If tests pass:** Report ready.
 
@@ -187,48 +175,3 @@ Ready to implement <feature-name>
 | Permission error on create | Sandbox fallback, work in place |
 | Tests fail during baseline | Report failures + ask |
 | No declared setup and no recognized manifest | Skip dependency install |
-
-## Common Mistakes
-
-### Fighting the harness
-
-- **Problem:** Using `git worktree add` when the platform already provides isolation
-- **Fix:** Step 0 detects existing isolation. Step 1a defers to native tools.
-
-### Skipping detection
-
-- **Problem:** Creating a nested worktree inside an existing one
-- **Fix:** Always run Step 0 before creating anything
-
-### Skipping ignore verification
-
-- **Problem:** Worktree contents get tracked, pollute git status
-- **Fix:** Always use `git check-ignore` before creating project-local worktree
-
-### Assuming directory location
-
-- **Problem:** Creates inconsistency, violates project conventions
-- **Fix:** Follow the priority order in § Directory Selection — **instruction-file preference > existing project-local > existing global > default**.
-
-### Proceeding with failing tests
-
-- **Problem:** Can't distinguish new bugs from pre-existing issues
-- **Fix:** Report failures, get explicit permission to proceed
-
-## Red Flags
-
-**Never:**
-- Create a worktree when Step 0 detects existing isolation
-- Use `git worktree add` when you have a native worktree tool (e.g., `EnterWorktree`). This is the #1 mistake — if you have it, use it.
-- Skip Step 1a by jumping straight to Step 1b's git commands
-- Create worktree without verifying it's ignored (project-local)
-- Skip baseline test verification
-- Proceed with failing tests without asking
-
-**Always:**
-- Run Step 0 detection first
-- Prefer native tools over git fallback
-- Follow directory priority: **instruction-file preference > existing project-local > existing global > default** (§ Directory Selection: *explicit user preference always beats observed filesystem state*)
-- Verify directory is ignored for project-local
-- Auto-detect and run project setup
-- Verify clean test baseline

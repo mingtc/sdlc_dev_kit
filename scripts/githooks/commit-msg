@@ -173,9 +173,9 @@ _replay_next() {
   case "$_op" in
     rebase)
       # kit-route: MSG_OK=1 git commit => the operator's act, named so on these lines
-      printf '%s\n' "Next: this commit is being replayed by a rebase; reword it with a role tag, keep it as it is, or stop the rebase where it is (--quit leaves a detached HEAD at the partly rebased tip, your branch where it was, and the change staged):" \
+      printf '%s\n' "Next: this commit is being replayed by a rebase; reword it with a role tag, keep it as it is (the operator's act: file it through ./scripts/ask.sh and carry on), or stop the rebase where it is (--quit leaves a detached HEAD at the partly rebased tip, your branch where it was, and the change staged):" \
         "    git commit -m '$_q' && git rebase --continue" \
-        "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD && git rebase --continue   # the operator's act: file it through ./scripts/ask.sh and carry on" \
+        "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD && git rebase --continue" \
         "    git rebase --quit" ;;
     rebase-apply)
       printf '%s\n' "Next: this rebase applies patches, and cannot resume at a refused commit. Stop it, then run it again without --apply, where this commit stops with commands that work (--quit leaves a detached HEAD at the progress made, your branch where it was, and every earlier resolution on that HEAD):" \
@@ -184,10 +184,10 @@ _replay_next() {
       _go=""; [ -z "${KIT_REPLAY_RANGE:-}" ] || _go=" && git cherry-pick --continue"
       # kit-route: git cherry-pick => the operator's act, named so on these lines
       # kit-route: MSG_OK=1 git commit => the operator's act, named so on these lines
-      printf '%s\n' "Next: this commit is being replayed by a cherry-pick; reword it with a role tag, keep it as it is, or stop the cherry-pick where it is (--quit leaves the picked change staged):" \
+      printf '%s\n' "Next: this commit is being replayed by a cherry-pick; reword it with a role tag, keep it as it is (the operator's act: file it through ./scripts/ask.sh and carry on), or stop the cherry-pick where it is (the operator's act too; --quit leaves the picked change staged):" \
         "    git commit -m '$_q'$_go" \
-        "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD$_go   # the operator's act: file it through ./scripts/ask.sh and carry on" \
-        "    git cherry-pick --quit   # the operator's act: file it through ./scripts/ask.sh and carry on" ;;
+        "    MSG_OK=1 git commit -C CHERRY_PICK_HEAD$_go" \
+        "    git cherry-pick --quit" ;;
   esac
 }
 
@@ -225,7 +225,7 @@ if [ -n "$offender" ]; then
   msg1="✗ Commit-message guard: no generated-attribution line (a tool trailer, a \"Generated with/by …\" or \"Written with/by …\" line)."
   msg2="  Offending line: $offender"
   msg3="  process/doctrine/commit-hygiene.md § A.1 — attribution here is by ROLE (the subject prefix, rule 1 of this hook). A tool trailer adds a second, unqueryable axis, makes a provenance claim that ages badly, and taxes every git log a human reads, forever."
-  msg4="Next: delete the line, or configure your harness not to add it (set  \"attribution\": {\"commit\": \"\", \"pr\": \"\"}  in .claude/settings.json; .claude/settings.json.example carries it), and commit again."
+  msg4="Next: delete the line, or configure your harness not to add it (set  \"attribution\": {\"commit\": \"\", \"pr\": \"\"}  in .claude/settings.json), and commit again."
   [ -z "$(_replay_op)" ] || msg4="$(_replay_next)"
   msg5="  A Co-Authored-By naming a HUMAN is fine; the tool markers rejected are: $(printf '%s' "$TOOL_TRAILER_MARKERS" | tr '|' ' ')"
   msg6="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"
@@ -280,7 +280,7 @@ if printf '%s' "$subject" | grep -qE "^\[($ROLE_PREFIXES)\] "; then
       _hat_lc="$(printf '%s' "$_hat_first" | tr '[:upper:]' '[:lower:]')"; _tag_lc="$(printf '%s' "$_tag" | tr '[:upper:]' '[:lower:]')"
       # A SEAT'S DISPATCHED LEGS: under an Orchestrator hat a leg declares no hat and inherits the seat's
       # (process/contracts/role-gate.md § 2), and tags its own work for the role it was dispatched as. Those tags are
-      # the tags an Orchestrator seat dispatches (its runners and leaf workers): _hat_dispatched; every other tag under
+      # the tags an Orchestrator seat dispatches (its leaf workers): _hat_dispatched; every other tag under
       # that hat, and every tag under any other hat, is compared as before. A leg tagging the wrong one of them goes
       # uncaught: a loss accepted, since nothing checks a tag against its commit afterwards.
       _hat_dispatched='dev|qa|pm|refactorer'
@@ -303,6 +303,7 @@ if printf '%s' "$subject" | grep -qE "^\[($ROLE_PREFIXES)\] "; then
       fi
     fi
   fi
+  case "$_hat_root" in */.kit/agent-check/tree) { echo commit-msg >> "$_hat_root/../hooks-ran"; } 2>/dev/null || : ;; esac   # as pre-commit does
   exit 0
 fi
 

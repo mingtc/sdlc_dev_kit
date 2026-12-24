@@ -1,10 +1,10 @@
 <!-- KIT-CLASS: KIT — the shipped skill inventory. Project-specific notes go in the adapter. -->
 # Project Skills
 
-This directory contains the **Claude Code skills the kit ships**, version-controlled with the
+This directory contains the **skills the kit ships**, version-controlled with the
 repo and organized into role-based skill sets — **PM**, **Dev**, **Refactorer** (QA ships none:
-see below) — plus the standalone skills (`orchestrate`, `start`). Anyone who clones the repo gets them automatically:
-Claude Code discovers skills in `.claude/skills/` and exposes them to the session.
+see below) — plus the standalone skills (`orchestrate`, `start`). Each is a plain file that any
+agent can open and follow; Claude Code finds them by itself.
 
 How many? The directory listing is the count — `find .claude/skills -name SKILL.md | wc -l` —
 and no digit is typed here on purpose: a count written in prose is right until the next skill is
@@ -34,10 +34,9 @@ which its manifest states.
 
 ## How skills work
 
-Each subdirectory is one skill containing a `SKILL.md` (the entry point Claude loads). Skills
-are surfaced to Claude by their `description:` frontmatter; Claude invokes them via the
-`Skill` tool when a request matches. You can also invoke any skill explicitly by typing its
-name as a slash command (e.g. `/test-driven-development`).
+Each subdirectory is one skill, entered at its `SKILL.md`. An
+agent that lists skills picks one by its `description:` frontmatter; any other opens the file
+that a role doc or the manual names.
 
 Some skills carry sibling files — prompt templates, reference tables, helper scripts. Those
 are loaded on demand by the `SKILL.md` that owns them; they are not entry points.
@@ -146,12 +145,10 @@ skill menu. A module may bring its own ([`process/MODULES.md`](../../process/MOD
 
 ## How to invoke a skill
 
-- **Slash command (any session):** type the skill name, e.g. `/write-spec`,
-  `/test-driven-development`, `/refactor-audit`. Claude loads that skill's `SKILL.md` and
-  follows it. Works regardless of which role hat you are wearing.
+- **By name (any session, any hat):** ask for the skill, e.g. "use write-spec" (in Claude Code,
+  `/write-spec`). The agent opens its `SKILL.md` and follows it.
 - **From inside a role session:** the role docs in [`../roles/`](../roles/) name the skills
-  each role uses. Start there for an end-to-end workflow in any role; the adapter (`AGENTS.md`) explains how
-  to pick a hat.
+  each role uses. Start there for an end-to-end workflow in any role.
 
 ## Provenance & licensing
 
@@ -198,19 +195,19 @@ which of them carry one rather than trusting this paragraph: `grep -rl 'KIT-CLAS
 | Set | Origin | License | Class |
 | --- | --- | --- | --- |
 | Dev | **Adopted from a public collection — the upstream "superpowers" collection, `https://github.com/obra/superpowers`.** Its link also survives in `brainstorming/scripts/frame-template.html`, kept there deliberately as provenance | **MIT, Copyright (c) 2025 Jesse Vincent** — confirmed 2026-10-02 by reading the upstream `LICENSE` file directly | `KIT` |
-| PM | **Adapted from Anthropic's `knowledge-work-plugins`, `https://github.com/anthropics/knowledge-work-plugins`** (its product-management plugin's `write-spec` and `product-brainstorming`). Each directory's `NOTICE` names the upstream file and says what this kit changed | **Apache-2.0** — confirmed 2026-11-24 by reading the upstream `LICENSE` file directly; a copy is in each directory | `MIXED` — carries this kit's PRD template wiring, story ids and `AC<n>` ids (`write-spec`) and its capture route (`product-brainstorming`), and `write-spec` has no connected-tools step (its `argument-hint` key is Claude Code's own and is kept); a blind re-copy erases them |
+| PM | **Adapted from Anthropic's `knowledge-work-plugins`, `https://github.com/anthropics/knowledge-work-plugins`** (its product-management plugin's `write-spec` and `product-brainstorming`). Each directory's `NOTICE` names the upstream file and says what this kit changed | **Apache-2.0** — confirmed 2026-11-24 by reading the upstream `LICENSE` file directly; a copy is in each directory | `MIXED` — carries this kit's PRD template wiring, story ids and `AC<n>` ids (`write-spec`) and its capture route (`product-brainstorming`), `write-spec` groups stories by feature and ranks by P0/P1/P2 alone, and has no connected-tools step (its `argument-hint` key is Claude Code's own and is kept); a blind re-copy erases them |
 | Refactorer | Authored for this kit | Same as this repo | `KIT` |
 | `orchestrate` | Authored for this kit | Same as this repo | `KIT` — and marked in-file |
 | `start` | Authored for this kit | Same as this repo | `KIT` |
-| `finishing-a-development-branch` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries THIS kit's landing law (the landing script, the Dev role doc); a blind re-copy erases it |
-| `requesting-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its mandatory-review trigger and the reviewer's verdict field say "hand off", not "merge", because the Dev does not land (`process/MANUAL.md` § The Dev → QA handoff); and a leaf worker self-reviews and reports an independent review owed; and its worked example shows the kit's plan filename; a blind re-copy erases it |
-| `subagent-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its worked example says "ready to hand off", not "ready to merge", for the same reason, and its Advantages line says implementers are isolated, not parallel-safe, because they run one at a time; its worked example shows the kit's plan filename; a blind re-copy erases them |
-| `using-git-worktrees` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — setup commands demoted to named examples, an external-directory note, the branch taken from the card's `branch:` and cut from the trunk, and the Dev role's worktree rule as the declared preference, and its steps numbered consecutively (setup is Step 2); a blind re-copy erases it |
-| `brainstorming` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves the approved design under `dev/specs/`, and its description is the kit's "how to build it is not yet settled" wording, and its closing instruction names no skill this kit does not ship; its visual companion keeps sessions under `.brainstorm/` and its `stop-server.sh` takes a defined `$SESSION_DIR`, removes `server-info`, writes `server-stopped` and deletes a session directory only when its path starts `/tmp/`, holds no `..` and resolves under `/tmp`, or it is a `brainstorm.*` directory under `$TMPDIR` by the same tests; its server admits a WebSocket only with the per-session token and, from a browser, its own origin; an unnamed session gets an owner-only `mktemp -d` directory; and it reads a zombie server (state `Z` in `ps -o stat=`) as gone in `stop-server.sh`'s `alive` and a zombie owner as exited in `server.cjs`'s `ownerAlive`, and `start-server.sh --foreground` runs the server by `exec` so the pid it records is the server's; a blind re-copy erases it |
+| `finishing-a-development-branch` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries THIS kit's landing law (the landing script, the Dev role doc); on a card it takes Option 1 without asking, and its closing lists of mistakes and red flags are cut because its steps say the same; Discard removes the worktree before it leaves it; a blind re-copy erases it |
+| `requesting-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its mandatory-review trigger and the reviewer's verdict field say "hand off", not "merge", because the Dev does not land (`process/MANUAL.md` § The Dev → QA handoff); and a leaf worker self-reviews and reports an independent review owed; and its worked example shows the kit's plan filename; and it says to start a sub-agent, not to use one agent's tool; a blind re-copy erases it |
+| `subagent-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its worked example says "ready to hand off", not "ready to merge", for the same reason, and its Advantages line says implementers are isolated, not parallel-safe, because they run one at a time; its worked example shows the kit's plan filename; its model rule cites this kit's ladder and ceiling, its implementer prompt gives the commit's role tag, and its prompts name no agent's tool; a blind re-copy erases them |
+| `using-git-worktrees` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — setup commands demoted to named examples, an external-directory note, the branch taken from the card's `branch:` and cut from the trunk, and the Dev role's worktree rule as the declared preference, and its steps numbered consecutively (setup is Step 2), and its closing lists of mistakes and red flags cut because its steps say the same; a blind re-copy erases it |
+| `brainstorming` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves the approved design under `dev/specs/`, and its description is the kit's "how to build it is not yet settled" wording, and its gate cites the Dev role doc for when to skip it, with no "too simple" section; its closing instruction names no skill this kit does not ship; its visual companion keeps sessions under `.brainstorm/` and its `stop-server.sh` takes a defined `$SESSION_DIR`, removes `server-info`, writes `server-stopped` and deletes a session directory only when its path starts `/tmp/`, holds no `..` and resolves under `/tmp`, or it is a `brainstorm.*` directory under `$TMPDIR` by the same tests; its server admits a WebSocket only with the per-session token and, from a browser, its own origin; an unnamed session gets an owner-only `mktemp -d` directory; and it reads a zombie server (state `Z` in `ps -o stat=`) as gone in `stop-server.sh`'s `alive` and a zombie owner as exited in `server.cjs`'s `ownerAlive`, and `start-server.sh --foreground` runs the server by `exec` so the pid it records is the server's; a blind re-copy erases it |
 | `executing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its description draws the INLINE-versus-delegated line against `subagent-driven-development`; a blind re-copy erases it |
 | `writing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves plans under this kit's id-keyed name, and states that its code blocks are neutral pseudocode to be written in the project's language; a blind re-copy erases both |
 | `systematic-debugging` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its `find-polluter.sh` takes its runner from `TEST_CMD`, refuses a clean result over zero matched files, a pre-existing path or a `TEST_CMD` that is not a runnable command, and runs each matched path whole; its body carries a paragraph making an environment-behaviour finding a hypothesis until an off-environment control has run; a blind re-copy erases it |
-| `test-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries a language-agnostic note over its Good/Bad snippets and `<the project's single-file test command>` in place of one runner's command, and names the Dev role doc as the home of this kit's TDD exception rule; a blind re-copy erases them |
+| `test-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries a language-agnostic note over its Good/Bad snippets and `<the project's single-file test command>` in place of one runner's command, and names the Dev role doc as the home of this kit's TDD exception rule, in place of the upstream's list and its "Refactoring" line; a blind re-copy erases them |
 | `receiving-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — the review-thread reply command is demoted to a named example; a blind re-copy erases it |
 | `<a skill that departs from its set>` | `<fill in>` | `<fill in>` | `<MIXED\|PROJECT, and why>` |
 

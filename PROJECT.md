@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — the project-facts sheet, blank. Fill every <angle-bracket>; delete a section
+<!-- KIT-CLASS: KIT — the project-facts sheet. Fill every <angle-bracket>; delete a section
      only when you can say why this project does not have it. -->
 <!-- KIT-DISPOSITION: FILL — not done until no <angle-bracket> blank remains (usage placeholders in a code sample are not blanks). -->
 # PROJECT.md — <project name>
@@ -7,9 +7,8 @@
 
 This file is the **project-specific half** of the process:
 [`process/MANUAL.md`](process/MANUAL.md) holds the transferable half, and [`AGENTS.md`](AGENTS.md) is
-the adapter that points at both — *on day one it is still the bootstrap stub, and you replace it with
-your adapter at [`process/SEED.md`](process/SEED.md) step 5.* **Read the section a step cites, never
-the whole file.**
+the adapter that points at both, written at [`process/SEED.md`](process/SEED.md) step 5. **Read the
+section a step cites, never the whole file.**
 
 ## What <project name> is
 
@@ -91,8 +90,8 @@ carries, and the values `config.sh` holds.
 **A command this table ships filled is the kit's shipped default: leave it.** Change one only if you
 reimplement the gate in another toolchain, and then the contract sheet, not the row, is what you must
 satisfy. Write `TODO` where a command is not yet known, and `N/A` with the reason for a gate you do
-not keep, rather than deleting the row. Fill the blanks, the rows with no shipped script; once every
-blank in this table is filled, delete this paragraph.
+not keep, rather than deleting the row. Once every blank in this table is filled,
+delete this paragraph.
 
 | Gate | Your command | The contract it implements |
 |---|---|---|
@@ -109,6 +108,7 @@ blank in this table is filled, delete this paragraph.
 | The configuration seam | `scripts/config.sh` — the NAME is fixed, the VALUES are yours | [`process/contracts/config-seam.md`](process/contracts/config-seam.md) |
 | The initializer | `./scripts/kit-init.sh` | [`process/contracts/initializer.md`](process/contracts/initializer.md) |
 | The role gate | `scripts/hooks/require-role.sh` and the `pre-commit` and `commit-msg` git hooks read `.kit/session-role` | [`process/contracts/role-gate.md`](process/contracts/role-gate.md) |
+| The agent's wiring | `./scripts/agent-setup.sh`, `./scripts/agent-check.sh` | [`process/contracts/agent-setup.md`](process/contracts/agent-setup.md) |
 | The process self-test harness | `./scripts/test/run.sh` | [`process/contracts/self-test-harness.md`](process/contracts/self-test-harness.md) |
 | Liveness (i) — DURATION: is a long run still alive? | `<how a long run is watched, or N/A with the reason>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 1a |
 | Liveness (ii) — ABSENCE: has work stopped moving? **N/A is not a legal answer here** | `<what reads the remote's freshest ref, at what threshold, and who it reaches>` | [`process/contracts/liveness-watchdog.md`](process/contracts/liveness-watchdog.md) § 2a |
@@ -119,7 +119,7 @@ blank in this table is filled, delete this paragraph.
 | The non-blocking ask — a question that returns | `./scripts/ask.sh` | [`process/contracts/ask.md`](process/contracts/ask.md) |
 | The model-provisioning seam — one pair per work class, everywhere it is written | `./scripts/set-models.sh` | [`process/contracts/model-provisioning-seam.md`](process/contracts/model-provisioning-seam.md) |
 | The unattended Stop hook (optional — launched only with the unattended profile) | `<e.g. the Stop hook in .claude/settings.unattended.json.example>` | [`process/contracts/stop-ask.md`](process/contracts/stop-ask.md) |
-| The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the Bash hooks in .claude/settings.json.example; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
+| The agent record — the QA verdict's (session, agent) is not the code's | `<e.g. the hooks agent-setup.sh wires; finish-pr.sh and subtask.sh read it>` | [`process/contracts/agent-record.md`](process/contracts/agent-record.md) |
 | The module lifecycle — enable and disable an optional module without a hand edit | `./scripts/module.sh` | [`process/contracts/module-lifecycle.md`](process/contracts/module-lifecycle.md) |
 | Packs — shipped files that leave the default unpack, put on disk and taken off again without a hand edit | `./scripts/pack.sh` | [`process/contracts/pack.md`](process/contracts/pack.md) |
 
@@ -133,15 +133,13 @@ because you have decided not to keep the *gate* is different — say why *in the
 removing it silently.
 
 To prove every **contract-sheet** reference in this file resolves, and that no sheet is missing a
-row, from the repository root. *It checks that class and no other:* command 1 greps only
+row, from the repository root. *It checks that class and no other:* command 1 (every link points at a real sheet) greps only
 `process/contracts/[a-z-]*\.md`, so this file's other references — the manual, the adapter, the
-role docs — are outside it. Say what a check covers, or its green is read as covering everything:
+role docs — are outside it; command 2 asks that every sheet has a row in the gates table (a mention elsewhere is not a row). Say what a check covers, or its green is read as covering everything:
 
 ```sh
-# 1. every link points at a real sheet
 grep -o 'process/contracts/[a-z-]*\.md' PROJECT.md | sort -u |
   while read -r p; do [ -f "$p" ] || echo "MISSING $p"; done
-# 2. every sheet has a row in the gates table (a mention elsewhere in this file is not a row)
 rows=$(awk '/^\| Gate \|/ { t=1 } t && !/^\|/ { t=0 } t' PROJECT.md)
 for p in process/contracts/*.md; do
   case "$p" in */README.md) continue ;; esac

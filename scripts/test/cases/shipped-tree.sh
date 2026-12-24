@@ -1543,7 +1543,7 @@ $rel
     # Cited by some sheet — literally, or in the placeholder form a sheet may legitimately
     # use for an adopter-instance path (self-test-harness.md's scripts/test/cases/<name>.sh).
     grep -rqF "$rel" "$cdir" 2>/dev/null && continue
-    grep -rqE "$(printf '%s' "${rel%/*}" | sed 's/[.[\*^$]/\\&/g')/<[a-z-]+>\.(sh|py)" "$cdir" 2>/dev/null && continue
+    grep -rqE "$(printf '%s' "${rel%/*}" | sed 's/[.[\*^$]/\\&/g')/<[a-z-]+>\.(sh|py|message)" "$cdir" 2>/dev/null && continue
     miss="$miss $rel"
   done <<EOF
 $(grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/setup.sh" "$REAL_REPO_ROOT/install-kit.sh" 2>/dev/null | sort)
@@ -2298,7 +2298,7 @@ case_help_never_opens_with_the_class_marker() {
     [ -n "$out" ] \
       || { cf "$rel --help printed nothing — every tool the CLI contract binds answers a usage request, and this one is bound"; continue; }
     # THE FIRST FIVE LINES are the window's opening; a marker that wraps shows up there.
-    printf '%s\n' "$out" | head -5 | grep "$marker_key" >/dev/null \
+    head -5 <<< "$out" | grep "$marker_key" >/dev/null \
       && cf "$base --help opens with its own $marker_key marker — the window START is assuming the marker is one line, and this file's is not: $(printf '%s' "$out" | head -3 | tr '\n' '|' | cut -c1-140)"
   done <<EOF
 $(grep -v '^#' "$man" | awk '{print $2}')
@@ -2479,7 +2479,7 @@ case_scaffolding_fixture_matches_the_tree() {
 
   # (b) check-board.sh LOOKS for exactly that line, with the same whole-line match. A constant
   #     the tool does not look for reddens here.
-  grep -qF "grep -qxF '$KIT_SCAFFOLD_MARK'" "$SB_WORK/scripts/check-board.sh" \
+  grep -qF "grep -xF '$KIT_SCAFFOLD_MARK'" "$SB_WORK/scripts/check-board.sh" \
     || cf "(b) check-board.sh does not probe for '$KIT_SCAFFOLD_MARK' with a whole-line match — the tool and the harness disagree, so the graduation arm is looking for a mark nobody writes"
 
   # (c) THE ARM SELECTS ITS POPULATION FROM THE FILES' OWN DECLARATION: the tool must READ the
@@ -3007,7 +3007,7 @@ KM_ROWS
   [ -n "$recipe" ] || cf "(a2) no commit command could be read from the Next line: $out"
   case "$recipe" in *MSG_OK*) cf "(a2) the printed command uses MSG_OK: $recipe" ;; esac
   case "$recipe" in *"KIT_COMMIT_HAT=PM git commit -m '[PM] "*) : ;; *) cf "(a2) the printed command does not declare a hat and wear its tag: $recipe" ;; esac
-  case "$recipe" in *'process/MANUAL.md'*) : ;; *) cf "(a2) the printed command does not cite the manual: $recipe" ;; esac
+  printf '%s\n' "$out" | grep '^Next: ' | grep -F 'process/MANUAL.md' >/dev/null || cf "(a2) the Next that prints the command does not cite the manual: $out"
   if [ -n "$recipe" ]; then
     local ro rrc; ro="$( cd "$c2" && env -u CLAUDE_PROJECT_DIR -u MSG_OK -u KIT_COMMIT_HAT bash -c "$recipe" 2>&1 )"; rrc=$?
     [ "$rrc" -eq 0 ] || cf "(a2) the printed command failed under the commit hooks (exit $rrc): $(printf '%s' "$ro" | tr '\n' '|' | cut -c1-300)"
@@ -3466,12 +3466,14 @@ case_shipped_tree_is_citation_clean_after_kit_init() {
   kit_init_sandbox
   local e name notes="process/KIT-RELEASE-NOTES.md"
   # Every shipped top-level entry the sandbox does not already have, taken from the real tree
-  # BEFORE the stamp (process/, docs/, requirements/, dev/ and the root documents).
+  # BEFORE the stamp (docs/, requirements/, dev/ and the root documents), and the whole of
+  # process/, of which kit_init_sandbox holds only a part.
   for e in "$REAL_REPO_ROOT"/* "$REAL_REPO_ROOT"/.[!.]*; do
     [ -e "$e" ] || continue
     name="$(basename "$e")"
     case "$name" in .git|.claude) continue ;; esac
-    [ -e "$SB_WORK/$name" ] || cp -R "$e" "$SB_WORK/$name"
+    if [ "$name" = process ]; then cp -R "$e/." "$SB_WORK/$name"
+    else [ -e "$SB_WORK/$name" ] || cp -R "$e" "$SB_WORK/$name"; fi
   done
   [ -f "$SB_WORK/$notes" ] \
     || { cf "the sandbox carries no $notes — the scan has lost the file this case exists for"; finish "shipped tree is [l]-clean after kit-init"; teardown; return; }
@@ -4152,5 +4154,110 @@ case_manifest_walking_checks_see_pack_members() {
     [ "$got" = "$want" ] || cf "(e) the shipped paths lack a file of the module pack $n that is on disk: $(comm -13 <(printf '%s\n' "$got") <(printf '%s\n' "$want") | head -3 | tr '\n' ' ')"
   done
   rm -rf "$t"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — EVERY SKILL A ROLE DOC NAMES IS REACHED BY A PLAIN PATH.
+#
+# An agent with no skill support can still follow a skill: it opens the file and does what it says. It can only
+# do that when the role doc gives the file, so each role doc that names a skill holds a path to its SKILL.md at
+# least once, and no path stops at the folder or leads nowhere.
+#   S1  a skill is named in a file that holds no path to its SKILL.md
+#   S2  a path into skills/<name>/ names no file: the folder alone, or a skill or file that is not there
+# A NAME counts when it stands in backticks or brackets or behind a slash (`x`, [x], /x), and for a name with a
+# hyphen also as a bare word. `start`, `orchestrate` and `brainstorming` are ordinary words too, so they are not read bare.
+# A module's role docs are read where the module stores them, against the core's skills and its own. Of a card template the paths are read (S2).
+# N/A once day one has begun: the project's role docs are its own from then on.
+# =============================================================================
+# _skp_check <root> — findings, one line each; then `READ <files> <mentions>`.
+_skp_check() {
+  local root="$1" f d m names n files=0 seen=0 p t
+  for f in "$root"/.claude/roles/*.md "$root"/.claude/roles/*/*.md "$root"/modules/*/_claude/roles/*.md "$root"/.claude/templates/*.md; do
+    [ -f "$f" ] || continue
+    files=$((files + 1)); m=""
+    case "$f" in "$root"/modules/*) m="${f%/_claude/roles/*}/_claude" ;; esac
+    names="$(for d in "$root"/.claude/skills/*/SKILL.md ${m:+"$m"/skills/*/SKILL.md}; do
+      [ -f "$d" ] || continue; d="${d%/SKILL.md}"; printf '%s\n' "${d##*/}"; done)"
+    case "$f" in "$root"/.claude/templates/*) names="" ;; esac   # a template also names a skill as the source of a section: its paths alone are read
+    while IFS= read -r n; do
+      [ -n "$n" ] || continue
+      SKN="$n" awk '
+        BEGIN { n = ENVIRON["SKN"]; hy = index(n, "-") }
+        { t = " " $0 " "
+          while ((i = index(t, n)) > 0) {
+            a = substr(t, i - 1, 1); b = substr(t, i + length(n), 1)
+            if (b !~ /[A-Za-z0-9_-]/ && a !~ /[A-Za-z0-9_-]/ && (hy || (a ~ /[`\[]/ && b ~ /[`\]]/) || (a == "/" && b != "/" && b != "."))) hit = 1
+            t = " " substr(t, i + length(n)) } }
+        END { exit !hit }' "$f" || continue
+      seen=$((seen + 1))
+      grep -qF "skills/$n/SKILL.md" "$f" || printf 'S1 %s names the skill %s and gives no path to its SKILL.md\n' "${f#"$root"/}" "$n"
+    done <<SKP_NAMES_EOF
+$names
+SKP_NAMES_EOF
+    while IFS= read -r t; do
+      [ -n "$t" ] || continue
+      p="${t#*skills/}"
+      { [ -f "$root/.claude/skills/$p" ] || { [ -n "$m" ] && [ -f "$m/skills/$p" ]; }; } \
+        || { printf 'S2 %s holds the path %s, which names no file\n' "${f#"$root"/}" "$t"; continue; }
+      # A climbing path is a link: from the folder the file sits in, it has to arrive at .claude/skills/; from progress/<state>/ for a
+      # template, whose links are the card's.
+      case "$t" in
+        ../*) d=.claude/roles; case "$f" in "$root"/.claude/roles/*/*) d="$d/x" ;; "$root"/.claude/templates/*) d=card ;; esac
+              case "$d:${t%%skills/*}" in .claude/roles:../|.claude/roles/x:../../|card:../../.claude/) ;;
+                *) printf 'S2 %s holds the link %s, which climbs to the wrong folder\n' "${f#"$root"/}" "$t" ;; esac ;;
+      esac
+    done <<SKP_PATHS_EOF
+$(awk '{ t = $0; while (match(t, /[A-Za-z0-9_.\/-]*skills\/[a-z0-9-]+\/[A-Za-z0-9_.\/-]*/)) { print substr(t, RSTART, RLENGTH); t = substr(t, RSTART + RLENGTH) } }' "$f" | awk '!seen[$0]++')
+SKP_PATHS_EOF
+  done
+  printf 'READ %s %s\n' "$files" "$seen"
+}
+
+case_every_skill_a_role_doc_names_has_a_path_to_its_file() {
+  cf_reset
+  local L="every skill a role doc names is given by a path to its SKILL.md, and every such path in a role doc or a card template resolves" out fx f want
+  if _rd_started "$REAL_REPO_ROOT"; then
+    skp_lived "$L" "day one has begun here, so the role docs are this project's own"
+    return
+  fi
+  out="$(_skp_check "$REAL_REPO_ROOT")"
+  printf '%s\n' "$out" | awk '$1 == "READ" && $2 > 0 && $3 > 0 { ok = 1 } END { exit !ok }' \
+    || cf "(instrument) the check read no role doc, or found no skill named in one"
+  printf '%s\n' "$out" | grep '^S' >/dev/null && cf "$(printf '%s\n' "$out" | awk '/^S/ { printf "%s%s", sep, $0; sep = "; " }')"
+
+  # Each fixture plants one fault in a copy of the role docs and must draw its own finding, and only the first none.
+  fx="$(mktemp -d)"; _scratch_register "$fx"
+  while IFS='|' read -r f want; do
+    rm -rf "$fx/t"; mkdir -p "$fx/t/.claude/templates" "$fx/t/.claude/roles/on-demand" "$fx/t/.claude/skills/write-spec" "$fx/t/.claude/skills/start"
+    printf 'x\n' > "$fx/t/.claude/skills/write-spec/SKILL.md"; printf 'x\n' > "$fx/t/.claude/skills/start/SKILL.md"
+    printf 'To start, use [write-spec](../skills/write-spec/SKILL.md).\n' > "$fx/t/.claude/roles/a.md"
+    case "$f" in
+      clean)  : ;;
+      name)   printf 'Use `write-spec`.\n' > "$fx/t/.claude/roles/a.md" ;;
+      bare)   printf 'Use the skills (write-spec) here.\n' > "$fx/t/.claude/roles/a.md" ;;
+      slash)  printf 'Type `/start`.\n' >> "$fx/t/.claude/roles/a.md" ;;
+      folder) printf 'Use [write-spec](../skills/write-spec/).\n' >> "$fx/t/.claude/roles/a.md" ;;
+      gone)   printf 'Use [x](../skills/no-such-skill/SKILL.md).\n' >> "$fx/t/.claude/roles/a.md" ;;
+      climb)  printf 'Use [write-spec](../skills/write-spec/SKILL.md).\n' > "$fx/t/.claude/roles/on-demand/b.md" ;;
+      card)   printf -- '- Plan (from [write-spec](../../.claude/skills/write-spec/SKILL.md))\n' > "$fx/t/.claude/templates/c.md" ;;
+      cardfolder) printf -- '- Plan (from [write-spec](../../.claude/skills/write-spec/))\n' > "$fx/t/.claude/templates/c.md" ;;
+      cardclimb) printf -- '- Plan (from [write-spec](../skills/write-spec/SKILL.md))\n' > "$fx/t/.claude/templates/c.md" ;;
+    esac
+    out="$(_skp_check "$fx/t" | awk '/^S/')"
+    if [ -z "$want" ]; then [ -z "$out" ] || cf "fixture $f: a sound file drew: $out"
+    else case "$out" in *"$want"*) ;; *) cf "fixture $f: wanted a finding holding '$want', got: ${out:-nothing}" ;; esac; fi
+  done <<'SKP_FIXTURES_EOF'
+clean|
+name|S1 .claude/roles/a.md names the skill write-spec
+bare|S1 .claude/roles/a.md names the skill write-spec
+slash|S1 .claude/roles/a.md names the skill start
+folder|S2 .claude/roles/a.md holds the path ../skills/write-spec/,
+gone|S2 .claude/roles/a.md holds the path ../skills/no-such-skill/SKILL.md
+climb|S2 .claude/roles/on-demand/b.md holds the link ../skills/write-spec/SKILL.md, which climbs
+card|
+cardfolder|S2 .claude/templates/c.md holds the path ../../.claude/skills/write-spec/,
+cardclimb|S2 .claude/templates/c.md holds the link ../skills/write-spec/SKILL.md, which climbs
+SKP_FIXTURES_EOF
   finish "$L"
 }

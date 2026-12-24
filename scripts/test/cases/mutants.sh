@@ -26,7 +26,7 @@ _mz_branch() {
   git -C "$SB_WORK" checkout -b "feature/${id}-work" "$SB_TRUNK" --quiet >/dev/null 2>&1
   printf 'other() { echo other; }\n' > "$SB_WORK/src/other.sh"
   git -C "$SB_WORK" add src/other.sh >/dev/null 2>&1
-  sbcommit -m "[Dev] ${id}: change the code" --quiet >/dev/null 2>&1
+  before_the_verdict sbcommit -m "[Dev] ${id}: change the code" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push -u origin "feature/${id}-work" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
 }
@@ -717,7 +717,7 @@ BUMP_EOF
 # such a slice in flight is refused at the move for the first time, so the notes carry a Verify line that finds them (KIT-RELEASE-NOTES.md, Action required).
 #   (a) the premise: an armed project, a slice with its own branch and a PASS row with no mutant and no waiver: the move is refused mutant-unusable;
 #   (b) the line, run in the project's root, exits 1 and names that slice;
-#   (c) with a waiver for the AC the line exits 0; with a mutant file for it, 0; with the lever off, 0 (the slice is the same);
+#   (c) with a waiver for the AC the line exits 0; with a mutant file for it, 0; with the lever off, 0 (the same slice, asked last, where (e) has just read it as 1);
 #   (d) a PASS row in another table of the card is no AC: with AC1 waived the line exits 0, without it 1 naming AC1 alone;  (e) a slice whose branch only the remote holds is read, the remote named upstream.
 # =============================================================================
 case_the_notes_line_for_slice_mutant_coverage_names_a_slice_the_move_would_refuse() {
@@ -759,7 +759,7 @@ case_the_notes_line_for_slice_mutant_coverage_names_a_slice_the_move_would_refus
   rc=0; out="$( cd "$SB_WORK" && KWT_REMOTE=upstream bash -c "$line" 2>&1 )" || rc=$?
   [ "$rc" -eq 1 ] || cf "(e) a slice whose branch is on the remote upstream only was skipped (exit $rc)"
   sed -i.bak "/^MUTANT_CMD=/d" "$SB_WORK/scripts/config.sh" && rm -f "$SB_WORK/scripts/config.sh.bak"
-  rc=0; out="$( cd "$SB_WORK" && bash -c "$line" 2>&1 )" || rc=$?
+  rc=0; out="$( cd "$SB_WORK" && KWT_REMOTE=upstream bash -c "$line" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(c) with the lever off the line exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   finish "$L"
   teardown

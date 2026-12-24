@@ -330,6 +330,7 @@ case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
 #       index still hold it: the trunk records 100755 (`git add` of a path new to the index records 100644 under that setting);
 #   (i) a branch that committed a trunk 100755 file as 100644, then `git add --chmod=+x` (staged, not on the file): the bit is the
 #       caller's, equal to the trunk's, so the call has nothing to commit and the trunk keeps 100755;
+#   (j) `git add --chmod=-x` alone, the file on disk still executable: the trunk records 100644;
 #   (d) and (i2), the same branch with nothing staged: the bit goes, and the output names the path and how to put it back; that route,
 #       run from a checkout at the trunk's tip, does. (a) says no such thing.
 # =============================================================================
@@ -406,6 +407,12 @@ case_register_commit_carries_an_executable_bit_the_caller_changed() {
   ( cd "$SB_TMP/leg-back" && eval "${back:-false}" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "b's bit back" docs/b.txt ) >/dev/null 2>&1 || cf "(i2) the printed way back failed: ${back:-none printed}"
   _rcx_mode docs/b.txt
   [ "$mode" = 100755 ] || cf "(i2) after the printed way back the trunk records docs/b.txt as $mode, want 100755"
+  li="$SB_TMP/leg-j"
+  git -C "$SB_WORK" worktree add -q --detach "$li" "origin/$SB_TRUNK" >/dev/null 2>&1 && git -C "$li" add --chmod=-x docs/b.txt && [ -x "$li/docs/b.txt" ] \
+    || _fixture_die "${FUNCNAME[0]}: (j) could not stage a chmod -x that the file on disk does not have"
+  rc=0; out="$( cd "$li" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "b's bit off, staged" docs/b.txt 2>&1 )" || rc=$?
+  _rcx_mode docs/b.txt
+  [ "$rc" -eq 0 ] && [ "$mode" = 100644 ] || cf "(j) a bit taken off with git add --chmod=-x was dropped (exit $rc, the trunk records $mode, want 100644): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" config core.fileMode false
   git -C "$SB_WORK" update-index --chmod=+x docs/f.txt
   _rcx_land e "chmod f in the index" docs/f.txt; _rcx_mode docs/f.txt
@@ -679,7 +686,7 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
   nxt="$(printf '%s\n' "$out" | awk '/^Next:/{b=""} {b=b $0 "\n"} END{printf "%s", b}')"   # from the refusal's own Next: line (an earlier notice carries one too)
   case "$nxt" in *"Dev"*) : ;; *) cf "(a) the Next does not hand the branch to its Dev: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
   case "$nxt" in *"git rebase origin/$SB_TRUNK"*) : ;; *) cf "(a) the Next does not name the rebase on origin/$SB_TRUNK: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
-  case "$nxt" in *"finish-pr.sh ${id}"*) : ;; *) cf "(a) the Next does not name the re-run of finish-pr.sh ${id}" ;; esac
+  case "$nxt" in *"where the code changed, commits its verdict again:  ./scripts/finish-pr.sh ${id}"*) : ;; *) cf "(a) the Next does not name the new verdict and the re-run of finish-pr.sh ${id}" ;; esac
   case "$nxt" in *".kanban-wt"*|*"merge --squash"*|*"HEAD:${SB_TRUNK}"*|*"git -C '"*) cf "(a) the Next still names the kanban-worktree merge or push: $(printf '%s' "$nxt" | tr '\n' '|' | cut -c1-500)" ;; esac
   # THE ORDER the Dev step prints: the force push is the operator's act (the profile denies it), so an unattended Dev files the ask, PARKS the card in blocked/ with a note naming the question (dev.md
   # § Getting blocked, step 1: a card left in in_progress with no note is one nobody is woken for) and carries on; the card goes on to dev_complete only once the push has landed, or QA would re-run against the old remote tip.
@@ -704,7 +711,7 @@ case_finish_pr_squash_conflict_hands_the_branch_back_to_its_dev() {
     rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -c "$park" ) >"$SB_TMP/follow-c2.out" 2>&1 </dev/null || rc=$?
     [ "$rc" -eq 0 ] || cf "(b) the printed park of the card in blocked/ failed (exit $rc): $(tr '\n' '|' < "$SB_TMP/follow-c2.out" | cut -c1-300)"
   fi
-  rebase="$(printf '%s\n' "$nxt" | sed -n "s|^ *Dev:  \(git fetch origin && git rebase origin/$SB_TRUNK .*\)\$|\1|p" | head -1)"
+  rebase="$(printf '%s\n' "$nxt" | sed -n "s|^ *\(git fetch origin && git rebase origin/$SB_TRUNK .*\)\$|\1|p" | head -1)"
   [ -n "$rebase" ] || cf "(b) no 'git fetch origin && git rebase origin/$SB_TRUNK …' line to follow in the Next"
   if [ -n "$rebase" ]; then
     ( cd "$SB_WORK" && env -u MSG_OK GIT_EDITOR=true bash -c "$rebase" ) >/dev/null 2>&1 </dev/null || :   # stops on the conflict, as a Dev meets it
@@ -813,7 +820,7 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
   make_sandbox
   local p="$SB_PREFIX" out rc wt replay line n
   seed_issue todo "$p-971" sandbox chore "Stranded one"
-  seed_issue todo "$p-972" sandbox chore "Stranded two"
+  seed_issue todo "$p-972" "$GQ_E" chore "Stranded two, a card whose name git would quote"
   seed_issue todo "$p-973" sandbox chore "Successor's own"
   seed_issue todo "$p-974" sandbox chore "Stranded with a hand commit"
   seed_issue todo "$p-975" sandbox chore "Edited"
@@ -849,7 +856,7 @@ case_a_successor_gets_out_of_a_commit_stranded_in_the_board_worktree_by_replayin
       [ "$rc" -eq 0 ] || cf "(a) the printed line failed (exit $rc): $line :: $(tr '\n' '|' < "$SB_TMP/replay.out" | cut -c1-300)"
     done <<< "$replay"
     origin_has_path "progress/in_progress/$p-971-sandbox.md" || cf "(a) ${p}-971 did not reach the trunk in in_progress/"
-    origin_has_path "progress/in_progress/$p-972-sandbox.md" || cf "(a) ${p}-972 did not reach the trunk in in_progress/"
+    origin_has_path "progress/in_progress/$p-972-$GQ_E.md" || cf "(a) ${p}-972 did not reach the trunk in in_progress/"
     [ -z "$(git -C "$wt" log "origin/$SB_TRUNK..HEAD" --format=%s)" ] || cf "(a) the board worktree still holds unpublished commits after the replay"
     rc=0; out="$( cd "$SB_WORK" && ./scripts/move-issue.sh "$p-973" dev_complete --role Dev --note "successor" 2>&1 )" || rc=$?
     [ "$rc" -eq 0 ] || cf "(a) the successor's own op still fails after the replay (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

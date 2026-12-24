@@ -198,7 +198,7 @@ case_the_catalogue_lists_a_disabled_module_with_what_it_needs() {
   [ "$_md_rc" -eq 0 ] || cf "(a) list exited $_md_rc: $(_mq_flat)"
   printf '%s\n' "$_md_out" | grep -E '^  cat1 +0\.1\.0 +disabled +A fabricated module that needs things\.' >/dev/null || cf "(a) list does not show cat1 as disabled with its purpose: $(_mq_flat 400)"
   printf '%s\n' "$_md_out" | grep -F 'needs: flag (required), gizmo (optional), login (agent check)' >/dev/null || cf "(a) list does not show what cat1 needs: $(_mq_flat 500)"
-  printf '%s\n' "$_md_out" | awk '/^  cat2 /{f=1; next} f && /needs:/{print; exit}' | grep -F 'declares nothing' >/dev/null || cf "(b) list does not say that cat2 declares nothing: $(_mq_flat 500)"
+  awk '/^  cat2 /{f=1; next} f && /needs:/{print; exit}' <<< "$_md_out" | grep -F 'declares nothing' >/dev/null || cf "(b) list does not say that cat2 declares nothing: $(_mq_flat 500)"
   [ ! -e "$SB_WORK/process/MODULES" ] || cf "(c) asking for the catalogue created a record"
   finish "$L"
   teardown

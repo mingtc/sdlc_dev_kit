@@ -21,10 +21,10 @@
 #       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
 #       worktrees ([f6]) (advisory); then, under a fifth,
 #       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
-#   (g) graduation — has day one finished, a `hooks: off` line while `.claude/settings.json` wires none of the kit's, and whether
+#   (g) graduation — has day one finished, a `hooks: off` line while the agent's hook file (process/AGENT.md names it; Claude Code's with no form) wires none of the kit's, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
-#       exist (advisory);
+#       exist (advisory), and whether scripts/agent-check.sh has passed for the agent the form names (a finding only while the form of a new project says that day one waits);
 #   (h) generated-trailer scan of the same commits as (e), acknowledged ones listed the same way;
 #   (i) blocks:/blocked_by: symmetry (advisory here; a landing refuses a finding it introduces);
 #   (j) downtime-queue claim drift (advisory);
@@ -36,12 +36,12 @@
 #   (o) the kit upgrade: KIT-VERSION's form, and an open upgrade checklist's unmarked items (advisory).
 #   (p) CORPUS.md forward-reference integrity — a dangling id, a landed id not flipped to present,
 #       and a SEED-step marker once day one has closed.
-#   (q) declared-register entry SHAPE — every `D-NN` entry is exactly three fields, and a later
-#       entry that reopens or supersedes an earlier one names a stamp on the earlier entry; under --full,
+#   (q) declared-register entry SHAPE — every `D-NN` entry is exactly three fields, and one
+#       a later entry's `**Supersedes.**` line names is stamped or retired; under --full,
 #       a commit that changed a Ruling carries a stamp; `## Findings` numbering does not collide
 #       (advisory here; a landing that changes a register refuses a shape finding it introduces).
 #   (r) declared reverse coverage — a live register entry that CONSTRAINS a PRD but that PRD never
-#       cites; a `[cross-cutting]` entry is exempt (advisory here; a landing that changes
+#       cites; a `[cross-cutting]` entry, or one a `prd: n/a` card's `forks:` names, is exempt (advisory here; a landing that changes
 #       `requirements/` refuses a finding it introduces).
 #   (s) model pins vs the ladder — a leaf-worker pin that disagrees with its ladder cell, or, where
 #       that cell is unfilled, with what scripts/set-models.sh last wrote; and a line counting the
@@ -111,7 +111,7 @@ for _a in "$@"; do
       echo "runs only from a copy of scripts/ that is the trunk's, as the landing does. Nothing is fetched. It exits 0."
       echo ""
       echo "Environment it reads: KWT_REMOTE (the remote, default origin), DQ_FILE (arm [j]'s queue),"
-      echo "CORPUS_FILE (arm [p]'s manifest), and CLAUDE_PROJECT_DIR (the project root, followed only"
+      echo "CORPUS_FILE (arm [p]'s manifest), KIT_UNATTENDED (1 turns arm [w] on), and CLAUDE_PROJECT_DIR (the project root, followed only"
       echo "when this script sits in no git repository; otherwise the report is about its own)."
       echo ""
       echo "Informational by convention: it exits 0 whatever it finds (2 only for a usage error), because drift belongs in the"
@@ -320,6 +320,7 @@ GRADUATION_FILL_MEMBERS='.gitignore|# FILL ME.
 GRADUATION_LOCAL_PROCEDURES='process/LOCAL-PROCEDURES.md'
 # Arm [g]'s (g6) ADAPTER BLANKS line: the template AGENTS.md is built from, whose own blanks are the operand.
 GRADUATION_ADAPTER_TEMPLATE='process/templates/AGENTS-adapter.template.md'
+GRADUATION_README_TEMPLATE='process/templates/README.template.md'
 
 # Repo root: the repository this script sits in (scripts/..). An inherited CLAUDE_PROJECT_DIR may name
 # another project, so it is followed only by a copy that sits in no repository.
@@ -343,6 +344,8 @@ cb_staged() { [ -n "$CB_STAGE_DIR" ] || return 1; case "$1" in "$CB_STAGE_DIR"/*
 CB_LOG_DATED_H2='^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
 
 CB_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)/lib"
+# shellcheck source=lib/hold-output.sh
+[ ! -f "$CB_LIB_DIR/hold-output.sh" ] || { . "$CB_LIB_DIR/hold-output.sh"; kwt_hold_output; }   # a reader that stops early gets its lines and no write error
 CB_LIVED_LIB_ERR=""
 # shellcheck source=lib/lived-probe.sh
 if [ ! -f "$CB_LIB_DIR/lived-probe.sh" ] || ! . "$CB_LIB_DIR/lived-probe.sh"; then
@@ -350,6 +353,10 @@ if [ ! -f "$CB_LIB_DIR/lived-probe.sh" ] || ! . "$CB_LIB_DIR/lived-probe.sh"; th
 elif ! command -v kit_lived_signals >/dev/null 2>&1; then
   CB_LIVED_LIB_ERR="scripts/lib/lived-probe.sh sourced, but kit_lived_signals is NOT DEFINED"
 fi
+
+# Which hook file is in force (arm [g]): the form's, or Claude Code's where there is no form.
+# shellcheck source=lib/agent-form.sh
+[ ! -f "$CB_LIB_DIR/agent-form.sh" ] || . "$CB_LIB_DIR/agent-form.sh"
 
 # The one reader of a config.sh glob array (CODE_GLOBS, TEST_GLOBS), shared with the ablation
 # check. Without it the arms that read those arrays cannot run: a recorded skip, never an exit
@@ -526,13 +533,15 @@ cb_head_label() {
 }
 
 CB_REF=""
+CB_REV=""   # the one commit CB_REF named when the report began: the cards and the PRDs' history are read from it, so a fetch meanwhile splits no answer
 CB_SRC_KIND="worktree"
 CB_SRC_LABEL=""
 if [ -n "$CB_TRUNK" ] \
    && git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/remotes/$CB_REMOTE/$CB_TRUNK" >/dev/null 2>&1; then  # card-read-exempt: the trunk, not a card branch
   CB_REF="$CB_REMOTE/$CB_TRUNK"
   CB_SRC_KIND="ref"
-  CB_SRC_LABEL="$CB_REF @ $(git -C "$REPO_ROOT" rev-parse --short "$CB_REF" 2>/dev/null || echo '?')"
+  CB_REV="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$CB_REF^{commit}" 2>/dev/null || true)"
+  CB_SRC_LABEL="$CB_REF @ $(git -C "$REPO_ROOT" rev-parse --short "${CB_REV:-$CB_REF}" 2>/dev/null || echo '?')"
 else
   CB_SRC_LABEL="WORKING TREE on $(cb_head_label "$REPO_ROOT") (no $CB_REMOTE/${CB_TRUNK:-<unresolved trunk>} ref)"
 fi
@@ -545,8 +554,9 @@ fi
 #    A branch name is the LOCAL branch (lib/branch-rev.sh, `-`), as the landing reads it; any other revision is read
 #    as git names it. No card is named, so the landing's own move of the card is not applied. It runs only from a copy
 #    of scripts/ the landing would run from: every file the landing holds (finish-pr.sh's _held_files, read from the
-#    trunk's copy, never restated here) must equal the trunk ref's, as the landing's lander-not-trunk-copy test reads
-#    them; otherwise this copy's answer is not the landing's, and it says so instead of answering.
+#    trunk's copy, never restated here) must hold the bytes of the trunk ref's, as the landing's lander-not-trunk-copy
+#    test asks. That test compares git's ids by one listing and this one the bytes file by file, so the two part only where
+#    this clone holds a local `git replace` of such a file or lacks its object; otherwise this copy's answer is not the landing's, and it says so instead of answering.
 # cbb_held_off — prints " scripts/<f>" for each held file that differs from $CB_REF's; returns 1 when the list
 # cannot be read (or this copy's scripts/lib is not there to compare).
 cbb_held_off() {
@@ -604,8 +614,7 @@ if [ "$CB_BRANCH" -eq 1 ]; then
     # worktree registered under it is removed, then the directory. Bash runs that trap when TERM or HUP ends the
     # subshell too; an INT (Ctrl-C) may end only the step it lands in (bash 3.2 does), and the function runs on to its
     # own cleanup.
-    # Its cleanup's bare `git worktree prune` would also drop a registration of the user's whose directory is gone,
-    # so it is skipped here; this reap prunes only when a removal of its own failed. The body is a function, called
+    # This reap removes its own registration by the path git lists, folder or none. The body is a function, called
     # inside the command substitution (the subshell its trap and exits belong to): bash 3.2 cannot parse a `case`
     # written inside $( ).
     cbb_compare() {
@@ -613,15 +622,13 @@ if [ "$CB_BRANCH" -eq 1 ]; then
       cbb_tmp="$(cd "$cbb_tmp" && pwd -P)"
       export TMPDIR="$cbb_tmp"   # before the trap: the reap takes only what is under this run's own directory
       cbb_reap() {
-        local w left=0
-        while IFS= read -r w; do
-          case "$w" in "worktree $cbb_tmp"/*) command git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || left=1 ;; esac
-        done < <(command git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
+        local w
         rm -rf "$cbb_tmp" 2>/dev/null
-        [ "$left" -eq 0 ] || command git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1
+        while IFS= read -r w; do
+          case "$w" in "worktree $cbb_tmp"/*) git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || true ;; esac
+        done < <(git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
       }
       trap cbb_reap EXIT
-      git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
       { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
       unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha"
     }
@@ -657,14 +664,14 @@ if [ "$CB_SRC_KIND" = "ref" ]; then
   # every arm while the label still names the ref as read. A throwaway index checked out whole reads all of it.
   CB_IDX="$(mktemp 2>/dev/null || true)"
   if [ -n "$CB_TMP" ] && [ -n "$CB_IDX" ] \
-     && GIT_INDEX_FILE="$CB_IDX" git -C "$REPO_ROOT" read-tree "$CB_REF" >/dev/null 2>&1 \
+     && GIT_INDEX_FILE="$CB_IDX" git -C "$REPO_ROOT" read-tree "${CB_REV:-$CB_REF}" >/dev/null 2>&1 \
      && GIT_INDEX_FILE="$CB_IDX" git -C "$REPO_ROOT" checkout-index -a -f --prefix="$CB_TMP/" >/dev/null 2>&1; then
     CB_TREE="$CB_TMP"
   else
     # Checkout of the ref failed: degrade to the working tree and RELABEL, so no arm names a ref it did not read.
     CB_SRC_KIND="worktree"
     CB_SRC_LABEL="WORKING TREE on $(cb_head_label "$REPO_ROOT") (could not read $CB_REF — checkout of the ref failed)"
-    CB_REF=""
+    CB_REF=""; CB_REV=""
     CB_TREE="$REPO_ROOT"
   fi
 fi
@@ -704,8 +711,9 @@ PRD_SURFACE="$(kit_prd_surface "$CB_TREE/scripts/config.sh" 2>/dev/null || true)
 drift=0
 echo "── check-board.sh — board-drift report @ $(date +%Y-%m-%dT%H:%M:%S)"
 echo "   repo: $REPO_ROOT"
+CB_NO_REPO=0
 git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-  || echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read this folder's files only: nothing about a trunk, a branch or a commit was read. Make one with git init (process/SEED.md step 1)."
+  || { CB_NO_REPO=1; echo "   ⚠ NOT A GIT REPOSITORY: $REPO_ROOT holds none, so the arms below read this folder's files only: nothing about a trunk, a branch or a commit was read. Make one with git init (process/SEED.md step 1)."; }
 echo "   $(cb_src)"
 if [ "$CB_SRC_KIND" = "ref" ]; then
   echo "   (not fetched — this is the last known state of $CB_REF; refresh with: git fetch $CB_REMOTE $CB_TRUNK)"
@@ -913,7 +921,7 @@ if [ -f "$pmd" ]; then
       echo "[c] progress.md § Log SLICE: THIS CHECK DID NOT RUN — no byte count was taken, the reason follows  (not measured) — $(cb_src)"
       cb_rd_say "      "
     elif [ "$logbytes" -gt "$PROGRESS_LOG_BYTE_THRESHOLD" ]; then
-      echo "[c] progress.md § Log SLICE: $logbytes / $PROGRESS_LOG_BYTE_THRESHOLD bytes  ⚠ over — run ./scripts/archive-progress.sh — $(cb_src)"
+      echo "[c] progress.md § Log SLICE: $logbytes / $PROGRESS_LOG_BYTE_THRESHOLD bytes  ⚠ over — run ./scripts/archive-progress.sh --milestone <name> --keep-last <N> --apply — $(cb_src)"
       drift=1
     else
       echo "[c] progress.md § Log SLICE: $logbytes / $PROGRESS_LOG_BYTE_THRESHOLD bytes  ✓ — $(cb_src)"
@@ -925,7 +933,7 @@ if [ -f "$pmd" ]; then
   if [ "$wholebytes" -gt "$PROGRESS_WHOLE_FILE_BYTE_THRESHOLD" ]; then
     # `reports only` is a machine contract (contracts/drift-report.md § 4): kit-init's
     # self-check drops advisory sections by that literal. Without it this ⚠ fails an install.
-    echo "[c] progress.md WHOLE FILE: $wholebytes / $PROGRESS_WHOLE_FILE_BYTE_THRESHOLD bytes  ⚠ over (reports only — it never changes the verdict below) — a rotation is due, see ./scripts/archive-progress.sh — $(cb_src)"
+    echo "[c] progress.md WHOLE FILE: $wholebytes / $PROGRESS_WHOLE_FILE_BYTE_THRESHOLD bytes  ⚠ over (reports only — it never changes the verdict below) — a rotation is due: ./scripts/archive-progress.sh --milestone <name> --keep-last <N> --apply — $(cb_src)"
   else
     echo "[c] progress.md WHOLE FILE: $wholebytes / $PROGRESS_WHOLE_FILE_BYTE_THRESHOLD bytes  ✓ — $(cb_src)"
   fi
@@ -1424,7 +1432,7 @@ else
   f3_none="none for a card in done/ or qa_complete/"; [ -z "$f3_kept" ] || f3_none="none left over"
   if [ -n "$f3_stale" ]; then
     # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing, or a branch another clone has deleted since. Run git fetch --prune $remote first; then delete one that is still named, if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
     echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, $f3_none  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   fi
@@ -1470,7 +1478,7 @@ else
               f4_dirty="$(git -C "$f4_path" status --porcelain 2>/dev/null | awk 'END { print NR }')"
               if [ "${f4_dirty:-0}" -eq 0 ]; then f4_state="clean"; else f4_state="$f4_dirty path(s) with uncommitted or untracked changes"; fi
             else
-              f4_state="directory missing, git worktree prune clears it"
+              f4_state="directory missing, git worktree remove clears it"
             fi
             f4_stale="${f4_stale}${f4_stale:+, }$f4_path (${f4_br:-detached}; $f4_state${f4_locked:+;$f4_locked})" ;;
         esac
@@ -1514,7 +1522,7 @@ if [ -z "$f6_porc" ]; then
   echo "      [f6] linked worktrees: no worktree list from $REPO_ROOT  (skipped) — inspected: git worktree list"
 else
   f6_chan="$(cb_channel)"
-  f6_n=0; f6_dirty=0; f6_hot=0; f6_list=""; f6_blk=0; f6_path=""; f6_br=""
+  f6_n=0; f6_gone=""; f6_dirty=0; f6_hot=0; f6_list=""; f6_blk=0; f6_path=""; f6_br=""
   while IFS= read -r f6_l || [ -n "$f6_l" ]; do
     case "$f6_l" in
       "worktree "*) f6_path="${f6_l#worktree }"; f6_br=""; continue ;;
@@ -1530,7 +1538,8 @@ else
     f6_seg="${f6_br:+${f6_br##*/}}"; [ -n "$f6_seg" ] || f6_seg="${f6_path##*/}"
     f6_id="$(printf '%s\n' "$f6_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
     if [ -n "$f6_id" ]; then case "${f3_ids:-}" in *" $f6_id "*) f6_path=""; continue ;; esac; fi   # a landed card's worktree: [f4]
-    if [ -d "$f6_path" ]; then
+    if [ ! -d "$f6_path" ]; then f6_n=$((f6_n-1)); f6_gone="${f6_gone}${f6_gone:+, }$f6_path"
+    else
       f6_rows="$(cb_status_rows "$f6_path" all)"
       if [ -n "$f6_rows" ]; then
         f6_dirty=$((f6_dirty+1))
@@ -1549,12 +1558,14 @@ F6_ROWS
     f6_path=""
   done <<< "$f6_porc"$'\n'
   if [ "$f6_dirty" -eq 0 ]; then
-    echo "      [f6] linked worktrees (reports only): $f6_n read, none holds uncommitted work  ✓ — inspected: git worktree list (a landed card's worktree is [f4]'s)"
+    f6_ok="none holds uncommitted work  ✓"; [ -z "$f6_gone" ] || f6_ok="none of those holds uncommitted work"
+    echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_ok — inspected: git worktree list (a landed card's worktree is [f4]'s)"
   elif [ "$f6_hot" -gt 0 ]; then
     echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work  ⚠ $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — nothing in a worktree reaches the trunk until it is committed there; a metadata file (a question, a register): ./scripts/register-commit.sh --role <role> --message \"<what changed>\" <path>, run from that worktree"
   else
     echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work, none where an arm would read it: $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — a live lane's own work in progress reads the same"
   fi
+  [ -z "$f6_gone" ] || echo "           ↳ NOT READ, no folder there: $f6_gone — moved with the project, it may hold uncommitted work:  git worktree repair <its path now>  (never in a copy whose original is still there: it takes the original's worktrees); deleted:  git worktree remove <that path>"
 fi
 # END [f5]
 
@@ -1704,8 +1715,20 @@ else
   # setting is per clone (.git/config is never committed), so a fresh clone has none until setup.sh runs.
   g_hp="$(git -C "$REPO_ROOT" config --get core.hooksPath 2>/dev/null || true)"
   case "$g_hp" in scripts/githooks|*/scripts/githooks) g_hp_ok=1 ;; *) g_hp_ok=0 ;; esac
-  g_hk="absent"; [ ! -f "$CB_TREE/.claude/settings.json" ] || g_hk="wires none of the kit's"
-  grep -q '"command".*scripts/hooks/' "$CB_TREE/.claude/settings.json" 2>/dev/null || echo "      hooks: off (\`.claude/settings.json\` $g_hk) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
+  if ! command -v kit_aform_wired >/dev/null 2>&1; then
+    echo "      hooks: not read — scripts/lib/agent-form.sh is missing. Restore it:  git checkout -- scripts/lib/agent-form.sh"
+  elif g_odd="$(kit_aform_odd "$CB_TREE")" && [ -n "$g_odd" ]; then
+    echo "      hooks: not read — the hook file line of $KIT_AFORM_REL reads \`$g_odd\`, which is neither one path nor \`none\`; write the one path there and nothing after it"
+  elif ! kit_aform_wired "$CB_TREE"; then
+    g_hf="$(kit_aform_hook_file "$CB_TREE")"
+    if [ "$g_hf" = none ]; then g_hk="$KIT_AFORM_REL says this agent has none"
+    elif [ -f "$CB_TREE/$g_hf" ]; then g_hk="\`$g_hf\` wires none of the kit's"
+    else g_hk="\`$g_hf\` absent"; fi
+    if [ -f "$CB_TREE/$KIT_AFORM_REL" ] && [ -z "$(kit_aform_get "$CB_TREE/$KIT_AFORM_REL" "hook file")" ]; then
+      g_hk="the hook file line of $KIT_AFORM_REL is blank, so Claude Code's was read: $g_hk"
+    fi
+    echo "      hooks: off ($g_hk) — the editor-tool hat gate and the agent's own record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
+  fi
   if [ "$g_hp_ok" -eq 1 ]; then
     echo "      git hooks: core.hooksPath = $g_hp  ✓ (the commit-message and pre-commit guards run) — read from: git config core.hooksPath"
   else
@@ -1734,6 +1757,35 @@ else
   g_unmeasured=""
   g_skip=0
 
+  # THE AGENT'S CHECK. A form (process/AGENT.md) says what holds the agent; scripts/agent-check.sh proves it and writes the result
+  # there. ONLY A NEW PROJECT WAITS FOR IT: kit-init.sh gives its form a `day one` line, and a check that passes takes the line out. Without that line, or with
+  # no form, all of this is said and changes no verdict, so a finished project stays finished whatever it adds. So is a result for another version of the agent.
+  if ! command -v kit_aform_verdict >/dev/null 2>&1; then :   # the hooks line above has said that the library is missing
+  elif [ ! -f "$CB_TREE/$KIT_AFORM_REL" ]; then
+    echo "      agent check: none, for there is no $KIT_AFORM_REL (reported only) — $(cb_src)"
+  else
+    g_measured=$((g_measured+1)); g_af="$CB_TREE/$KIT_AFORM_REL"; g_aa="$(kit_aform_get "$g_af" agent)"; g_av="$(kit_aform_verdict "$g_af")"
+    if [ -n "$(kit_aform_get "$g_af" "day one")" ]; then g_wait=1; g_only=""; g_no="; a project with no such agent takes the \`day one\` line out of that form"; else g_wait=0; g_no=""; g_only=" (reported only)"; fi
+    case "$g_av" in
+      passed)
+        g_was="$(kit_aform_checked "$g_af" version)"; g_now="$(kit_aform_version "$g_aa")"
+        if [ -n "$g_now" ] && [ "$g_now" != "$g_was" ]; then
+          echo "      agent check: passed on $(kit_aform_checked "$g_af" date) with $g_aa $g_was; $g_now is installed here  ⚠ reported only: have a session of $g_aa run ./scripts/agent-check.sh again — $(cb_src)"
+        else
+          echo "      agent check: passed on $(kit_aform_checked "$g_af" date) with $g_aa $g_was  ✓ — $(cb_src)"
+        fi ;;
+      none)
+        g_blank="$(kit_aform_blanks "$g_af" | tr '\n' ',' | sed -e 's/,$//' -e 's/,/, /g')"
+        if [ -n "$g_blank" ]; then
+          echo "      agent check: $KIT_AFORM_REL has blanks ($g_blank)  ⚠ Next: have the agent fill them, then a person runs ./scripts/agent-setup.sh ${g_aa:-with the name of the agent}$g_only — $(cb_src)"
+        else echo "      agent check: $KIT_AFORM_REL holds no result for ${g_aa:-an agent it names}  ⚠ nothing has shown that the kit's guards hold it. Next: have a session of ${g_aa:-the agent} run ./scripts/agent-check.sh and do what it prints (one act is a person's: starting a second session${g_no})$g_only — $(cb_src)"; fi
+        g_find=$((g_find+g_wait)) ;;
+      *)
+        echo "      agent check: not passed for $g_aa (check ${g_av#failed })  ⚠ $KIT_AFORM_REL § Last check says what was seen. Next: put that right, or take back the claim on the form, then have a session of $g_aa run ./scripts/agent-check.sh again$g_only — $(cb_src)"
+        g_find=$((g_find+g_wait)) ;;
+    esac
+  fi
+
   # (g1) REPLACE class. The population is every tracked file whose HEADER BLOCK (first 12 lines)
   # declares `KIT-DISPOSITION: REPLACE` — process/EXTRACTION.md's derivation; a manual quoting the
   # marker further down is not a member. git grep reads the ref this report reads, or the tracked
@@ -1749,7 +1801,7 @@ else
     sed -n '1,12p' "$CB_TREE/$f" | grep -E "$g_decl" >/dev/null || continue
     if cb_staged "$f"; then g_skip=$((g_skip+1)); continue; fi
     g_repl_pop="$g_repl_pop $f"
-    grep -qxF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' "$CB_TREE/$f" 2>/dev/null && g_repl="$g_repl $f"
+    LC_ALL=C tr -d '\r' < "$CB_TREE/$f" | grep -xF '<!-- BOOTSTRAP-SCAFFOLDING — a tool reads this line. It goes when this file goes. -->' >/dev/null && g_repl="$g_repl $f"
   done < <(git -C "$REPO_ROOT" grep -lzE "$g_decl" ${CB_REF:+"$CB_REF"} -- 2>/dev/null || true)
   # The output never quotes the sentinel string (that would be one more copy of it). The clearing line must NOT contain "still scaffolding": cases assert that
   # phrase only on the complaining branch.
@@ -1763,14 +1815,15 @@ else
     echo "      REPLACE: 0 file(s) in this tree declare KIT-DISPOSITION: REPLACE  ✓ (whole tree scanned; graduated and never-shipped are indistinguishable from here) — $(cb_src)"
     g_measured=$((g_measured+1))
   elif [ -n "$g_repl" ]; then
-    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from $GRADUATION_ADAPTER_TEMPLATE — $(cb_src)"
+    g_why=""; [ "${g_repl/ README.md/}" = "$g_repl" ] || g_why=", README.md from $GRADUATION_README_TEMPLATE"
+    echo "      REPLACE: still scaffolding —$g_repl  ⚠ replace (do not edit) with your own; the adapter is built from $GRADUATION_ADAPTER_TEMPLATE$g_why — $(cb_src)"
     g_find=1; g_measured=$((g_measured+1))
   else
     echo "      REPLACE:$g_repl_pop carry no scaffolding sentinel  ✓ — $(cb_src)"
     g_measured=$((g_measured+1))
   fi
 
-  # (g2) FILL class — unfilled <angle-bracket> blanks, in PROJECT.md ONLY: the other FILL members
+  # (g2) FILL class — unfilled <angle-bracket> blanks, in PROJECT.md (README.md and CORPUS.md use its reader, below): the other FILL members
   # write blanks in shell or ignore-file syntax (the span line below says so).
   # Read when PROJECT.md declares `KIT-DISPOSITION: FILL` or declares nothing (its marker is
   # stripped at graduation, and rewrites drop it); not when it declares another disposition.
@@ -1784,19 +1837,11 @@ else
   # its two rewrites, since an adopted tree holds no pristine copy of the sheet to tell its blanks by); `<host>:<port>` in one span
   # does not. A blank wrapped over lines is one blank, as far as its paragraph, list item or quote goes
   # (a blank line, a heading, a table row, a fence or a new item ends it); one wrapped past that is not seen.
-  g_pm="$CB_TREE/PROJECT.md"
-  g_fill_state=""
-  if [ ! -f "$g_pm" ]; then
-    g_fill_state="absent"
-  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*FILL\b' "$g_pm" 2>/dev/null; then
-    g_fill_state="declared"
-  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:' "$g_pm" 2>/dev/null; then
-    g_fill_state="other"
-  else
-    g_fill_state="undeclared"
-  fi
-  if [ "$g_fill_state" = "declared" ] || [ "$g_fill_state" = "undeclared" ]; then
-    g_text="$(awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
+  # cb_blank_text <file> [nospan]: its text with comments, fences and code samples gone (nospan: every code span);
+  # cb_blank_list: the blanks in such text, one a line.
+  cb_blank_list() { LC_ALL=C tr -s ' \t' '  ' | LC_ALL=C grep -oE '<[a-z][^<>]*>' | grep -v '://' || true; }
+  cb_blank_text() {
+    awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
       # A span: a run of N backticks closed by the next run of EXACTLY N on the line.
       function run_at(s, n,   p, k, m) {
         p = 1
@@ -1820,7 +1865,7 @@ else
           c = substr(after, 1, j - 1); rest = substr(after, j + n)
           gsub(/^[ \t]+/, "", c); gsub(/[ \t]+$/, "", c)
           # A one-word span is marked with \001, for the lone-span hint: it is also the shape of an HTML tag (<video>).
-          if (c ~ /^<[a-z][^<>]*>$/) out = out " " ((c ~ /^<[a-z][a-z0-9.-]*>$/) ? "\001" : "") c " "
+          if (!nospan && c ~ /^<[a-z][^<>]*>$/) out = out " " ((c ~ /^<[a-z][a-z0-9.-]*>$/) ? "\001" : "") c " "
           else out = out " "
         }
         return out rest
@@ -1877,9 +1922,23 @@ else
       # A FENCE STILL OPEN AT END OF FILE HIDES NOTHING: its lines are read as prose, so a
       # blank after a broken fence still counts. The error runs toward a red, never a clean.
       END { if (fence) for (k = 1; k <= nh; k++) emit(held[k]); flush()
-      }' "$g_pm" 2>/dev/null)" && g_read=ok || g_read=""
+      }' nospan="${2:-}" "$1" 2>/dev/null
+  }
+  g_pm="$CB_TREE/PROJECT.md"
+  g_fill_state=""
+  if [ ! -f "$g_pm" ]; then
+    g_fill_state="absent"
+  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*FILL\b' "$g_pm" 2>/dev/null; then
+    g_fill_state="declared"
+  elif grep -qE '^[[:space:]]*(#|<!--)?[[:space:]]*KIT-DISPOSITION:' "$g_pm" 2>/dev/null; then
+    g_fill_state="other"
+  else
+    g_fill_state="undeclared"
+  fi
+  if [ "$g_fill_state" = "declared" ] || [ "$g_fill_state" = "undeclared" ]; then
+    g_text="$(cb_blank_text "$g_pm")" && g_read=ok || g_read=""
     # An unread sheet is not a clean one: the count is taken only from a reading that completed.
-    g_blanks="$(printf '%s\n' "$g_text" | grep -oE '<[a-z][^<>]*>' | grep -v '://' | wc -l | tr -d ' ')"
+    g_blanks="$(printf '%s\n' "$g_text" | cb_blank_list | wc -l | tr -d ' ')"
     if [ "$g_fill_state" = "undeclared" ]; then
       g_why="PROJECT.md carries no KIT-DISPOSITION declaration (graduated, or the line was dropped in a rewrite) and"
     else
@@ -1933,17 +1992,16 @@ else
   done <<< "$(printf '%s\n' "$GRADUATION_FILL_MEMBERS")"
 
   # (g2c) CODE_GLOBS / TEST_GLOBS, in scripts/config.sh — read by lib/glob-array.sh's kit_glob_array,
-  # the reader the ablation check in scripts/lib/qa-gate.sh uses too (the one fixed shape:
-  # `VAR=(` opens, `)` closes, each held line un-quoted and stripped of a trailing comment):
+  # the reader the ablation check in scripts/lib/qa-gate.sh uses too (its header says what it reads):
   # never a second, divergent reader of the same array. Both ship EMPTY ON PURPOSE —
-  # config.sh's own comment says so — and empty means UNDECLARED to both consumers, which means
+  # lib/config-lib.sh says so — and empty means UNDECLARED to both consumers, which means
   # UNENFORCED, not "this project has no code/tests". That is exactly the gap this member closes:
   # nothing before this arm told the adopter the seam exists, so an empty array read as silence.
   #
   # DELIBERATELY EMPTY: an adopter who has decided (not merely not-yet-decided) that a seam stays
   # empty says so with a `# DECLARED EMPTY —` comment line inside that array's parens — the one
-  # mechanical form, the same shape for both arrays, documented once beside them in config.sh. A
-  # declaring line still reads config.sh's rule (empty means unenforced); it only stops THIS arm
+  # mechanical form, the same shape for both arrays, documented once in lib/config-lib.sh. A
+  # declaring line still reads that file's rule (empty means unenforced); it only stops THIS arm
   # from reporting the emptiness as an oversight.
   g_cfg="$CB_TREE/scripts/config.sh"
   if [ -n "$CB_GLOB_LIB_ERR" ]; then
@@ -2109,6 +2167,42 @@ else
       echo "      FILL (PROJECT.md principal:): declared  ✓ (read the same way scripts/ask.sh reads it) — $(cb_src)"
       g_measured=$((g_measured+1))
     fi
+  fi
+
+  # (g2e) README.md, held to the exact blanks its template ships, so a usage line such as `tool <file>` is none of them; the template puts
+  # none in a code span, so no span is one. One left keeps day one open. An absent README, or one with no text, is REPORTED ONLY, as are
+  # CORPUS.md's blanks and setup.sh's box below: a project that finished day one before this was read must not become unfinished by upgrading.
+  g_more=""
+  if case " $g_repl " in *" README.md "*) false ;; esac; then
+    g_text=""; [ ! -f "$CB_TREE/README.md" ] || g_text="$(LC_ALL=C cb_blank_text "$CB_TREE/README.md" nospan)" || g_text=unread
+    g_left="$(awk 'NR == FNR { t[$0] = 1; next } ($0 in t) && !s[$0]++ && ++n <= 5 { printf "%s%s", (n > 1 ? ", " : ""), $0 } END { if (n > 5) printf ", and %d more", n - 5 }' \
+      <(LC_ALL=C cb_blank_text "$CB_TREE/$GRADUATION_README_TEMPLATE" | cb_blank_list) <(printf '%s\n' "$g_text" | cb_blank_list))"
+    if [ -n "$g_left" ]; then
+      echo "      FILL (README.md): still holds blank(s) $GRADUATION_README_TEMPLATE ships: $g_left  ⚠ fill each with your project's answer (\"Nothing yet.\" is one) — $(cb_src)"
+      g_find=1; g_measured=$((g_measured+1))
+    elif [ ! -f "$CB_TREE/README.md" ] && [ -n "$(find "$CB_TREE/." -maxdepth 1 \( -iname readme -o -iname 'readme.*' \))" ]; then
+      echo "      FILL (README.md): none, and your README has another name  ✓ — $(cb_src)"
+      g_measured=$((g_measured+1))
+    elif [ -z "${g_text//[[:space:]]/}" ]; then
+      echo "      README.md: absent, or holds no text  ⚠ copy $GRADUATION_README_TEMPLATE over it and fill its blanks; reported only, it does not change the verdict below — $(cb_src)"
+      g_more=README.md
+    elif [ "$g_text" = unread ] || [ ! -f "$CB_TREE/$GRADUATION_README_TEMPLATE" ]; then
+      echo "      FILL (README.md): not read — the reader failed on it, or this source has no $GRADUATION_README_TEMPLATE to read it against  (reported only) — $(cb_src)"
+    else
+      echo "      FILL (README.md): holds none of the blanks $GRADUATION_README_TEMPLATE ships  ✓ — $(cb_src)"
+      g_measured=$((g_measured+1))
+    fi
+  fi
+  g_corpus="${CORPUS_FILE:-requirements/CORPUS.md}"
+  g_text=""; [ ! -f "$CB_TREE/$g_corpus" ] || g_text="$(LC_ALL=C cb_blank_text "$CB_TREE/$g_corpus" | cb_blank_list)"
+  if [ -n "$g_text" ]; then
+    case "$g_text" in *'<function>'*'<arg>'*'<doc>'*'<section>'*) g_why=" (\`<function>\`, \`<arg>\`, \`<doc>\` and \`<section>\` are an older copy's example, not yours to fill: take the kit's new line)" ;; *) g_why="" ;; esac
+    echo "      CORPUS.md: $g_corpus still holds $(printf '%s\n' "$g_text" | wc -l | tr -d ' ') blank(s)  ⚠ fill each when you reach what it describes$g_why; reported only, it does not change the verdict below — $(cb_src)"
+    g_more="${g_more:+$g_more and }CORPUS.md"
+  fi
+  if grep -q '^# │ FILL ME\.' "$CB_TREE/setup.sh" 2>/dev/null; then
+    echo "      setup.sh: still holds its FILL ME box  ⚠ write its runtime half and delete the box; reported only, it does not change the verdict below — $(cb_src)"
+    g_more="${g_more:+$g_more and }setup.sh"
   fi
 
   # (g3) DELETE-IF-UNUSED class. The population is every tracked file whose HEADER BLOCK (first
@@ -2360,6 +2454,7 @@ else
   elif [ "$g_find" -eq 0 ]; then
     g_rep=""
     [ -n "$g_dof_missing" ] && g_rep="DAY-ONE FILES"
+    [ -n "$g_more" ] && g_rep="${g_rep:+$g_rep and }$g_more"
     [ "$g_ab_warn" -eq 1 ] && g_rep="${g_rep:+$g_rep and }ADAPTER BLANKS"
     if [ -n "$g_rep" ]; then
       case "$g_rep" in
@@ -2585,16 +2680,22 @@ fi
 # ---------------------------------------------------------------------------
 echo
 m_total=0; m_na=0; m_noreason=0; m_cols=""; m_neither=0; m_neither_ids=""
+# cb_col_cards <column> — sets CB_COL_CARDS to that column's card files.
+cb_col_cards() {
+  local f
+  CB_COL_CARDS=()
+  for f in "$CB_TREE/progress/$1"/*.md; do [ ! -e "$f" ] || CB_COL_CARDS+=("$f"); done
+}
 cb_rd_begin
 m_read=""; command -v kit_card_field >/dev/null 2>&1 && m_read="qa_complete done"   # no reader loaded, no columns read
 for col in $m_read; do
   [ -d "$CB_TREE/progress/$col" ] || continue
   m_cols="${m_cols}${m_cols:+ + }$col"
-  for f in "$CB_TREE/progress/$col"/*.md; do
-    [ -e "$f" ] || continue
+  m_i=0; cb_col_cards "$col"
+  while IFS=$'\037' read -r m_prd m_why; do
+    [ "$m_i" -lt "${#CB_COL_CARDS[@]}" ] || continue   # a column with no card
+    f="${CB_COL_CARDS[$m_i]}"; m_i=$((m_i+1))
     m_total=$((m_total+1))
-    m_prd="$(kit_card_field "$f" prd)"
-    m_why="$(kit_card_field "$f" prd_reason)"
     # A card naming no PRD (no value, or `none`) and giving no reason is in neither population
     # below — it is counted on its own so it cannot drop out of the denominator unseen.
     case "$m_prd" in
@@ -2607,26 +2708,46 @@ for col in $m_read; do
     [ "$m_prd" = "n/a" ] || continue
     m_na=$((m_na+1))
     [ -n "$m_why" ] || m_noreason=$((m_noreason+1))
-  done
+  done <<< "$(kit_card_rows 'prd prd_reason' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
 done
 # THE PRD TRAIL (advisory, part of this arm; never sets `drift`, and a read that fails here only drops the line it would
 # have printed: it never turns the count above into DID NOT RUN). A PRD is on the trail once it lists a change ticket in
 # `pending_changes:` or holds a line under `## Changes`; a PRD with neither draws nothing, and a ticket with no `prd_at:`
-# draws a line only once its PRD is on the trail. Six findings, one derived report:
+# draws a line only once its PRD is on the trail. Its findings, and one derived report:
 #   a listed change ticket that has landed;  a listed id that names no card in any column;  an open `changes_prd:` ticket its PRD does not list;
 #   an open implementing ticket whose `prd_at:` is behind the PRD's latest version;  one whose `prd_at:` names a commit that never changed the PRD's file;
 #   an open one naming a PRD and no `prd_at:`;
 #   and, not a finding, a change that has landed with no landed ticket checked against it yet ("not yet built").
 # Cards are read from the source this report names; versions are read from the same ref's history. Each PRD is read ONCE
-# into a table (id|file|on-trail|latest|latest-full|pending|changes|last-ticket) and each ticket looks its PRD up there.
+# into a table (id|file|on-trail|latest|latest-full|pending|changes|last-ticket|number), with the commits that touched it in m_hist[number], and each ticket looks its PRD up there.
 m_trail=""
 m_trail_add() { m_trail="${m_trail}${m_trail:+
 }$1"; }
-# m_commit <rev> — the full id of a commit, nothing when this repository has none.
-m_commit() { git -C "$REPO_ROOT" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null || true; }
-# m_row <PRD-id> — that PRD's row of the table, nothing when it has none.
-m_row() { printf '%s\n' "$m_tab" | awk -F'|' -v k="$1" '$1 == k { print; exit }'; }
-m_tab=""; m_landed=""
+# Every card is read once with the others of its column (kit_card_rows), and git is asked once for each different commit or
+# pair, never once a card: most cards of a board name the same few PRD commits. The two keep their answers here and are called directly, never in $( ).
+# A pin may hold a tab, so \037, which no value of kit_card_rows holds, parts it from its answer.
+# m_commit <rev> — sets m_c to the full id of a commit, to nothing when this repository has none.
+m_nl=$'\n'; m_us=$'\037'; m_commits="$m_nl"; m_ancs="$m_nl"
+m_commit() {
+  case "$m_commits" in *"$m_nl$1$m_us"*) m_c="${m_commits#*"$m_nl$1$m_us"}"; m_c="${m_c%%"$m_nl"*}"; return 0 ;; esac
+  m_c="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null || true)"
+  m_commits="$m_commits$1$m_us$m_c$m_nl"
+}
+# m_is_ancestor <full id> <full id> — the first commit is in the history of the second.
+m_is_ancestor() {
+  local r=0
+  case "$m_ancs" in *"$m_nl$1 $2 0$m_nl"*) return 0 ;; *"$m_nl$1 $2 1$m_nl"*) return 1 ;; esac   # return-class: predicate
+  git -C "$REPO_ROOT" merge-base --is-ancestor "$1" "$2" 2>/dev/null || r=1
+  m_ancs="$m_ancs$1 $2 $r$m_nl"
+  return "$r"   # return-class: predicate
+}
+# m_row <PRD-id> — sets that PRD's row of the table, m_r and the names read from it, all empty when it has none.
+m_row() {
+  local r=""
+  case "$m_nl$m_tab" in *"$m_nl$1|"*) r="$m_nl$m_tab"; r="${r#*"$m_nl$1|"}"; r="$1|${r%%"$m_nl"*}" ;; esac
+  IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast m_rk <<< "$r"
+}
+m_tab=""; m_landed=""; m_k=0; m_hist=()
 # The columns the trail reads. A ticket that has landed or been refused sits in a landed column; every other column of the
 # one declaration (lib/status-folders.sh, through STATUS_FOLDERS) is open, so a column added there is read without an edit here.
 m_landed_cols="qa_complete done declined"; m_open_cols=""
@@ -2635,61 +2756,63 @@ for col in $(printf '%s' "$STATUS_FOLDERS" | tr '|' ' '); do
 done
 m_kcf_saved="${KIT_CARD_FAIL_FILE:-}"; KIT_CARD_FAIL_FILE=""   # the trail is outside the reader window (above): its failures are not the count's
 if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/null 2>&1 && [ -d "$CB_TREE/requirements" ]; then
+  m_commit "${CB_REV:-HEAD}"; m_rev="${m_c:-HEAD}"
   for pf in "$CB_TREE"/requirements/*.md; do
     [ -e "$pf" ] || continue
     # ONE LOOKUP: a PRD is found by its file name, <id>-<slug>.md, as the creating scripts find it (lib/card-head.sh kit_prd_file),
     # so a ticket's prd: or changes_prd: reaches the same file here as at its mint, whatever the file's own id: line says.
     m_pid="$(basename "$pf" .md | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)-.*$/\1/p')"; [ -n "$m_pid" ] || continue
     m_pend="$(kit_card_list "$pf" pending_changes | tr '\n' ' ')"; m_pend="${m_pend% }"
-    m_nl="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; t = $3 } END { print n + 0, t }' "$pf" 2>/dev/null || true)"
-    m_nchg="${m_nl%% *}"; m_last="${m_nl#* }"; [ "$m_last" != "$m_nl" ] || m_last=""
+    m_chg="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; t = $3 } END { print n + 0, t }' "$pf" 2>/dev/null || true)"
+    m_nchg="${m_chg%% *}"; m_last="${m_chg#* }"; [ "$m_last" != "$m_chg" ] || m_last=""
     case "$m_nchg" in ''|*[!0-9]*) m_nchg=0 ;; esac
     m_on=0; { [ -n "$m_pend" ] || [ "$m_nchg" -gt 0 ]; } && m_on=1
     m_lat=""; m_latfull=""
     if [ "$m_on" -eq 1 ]; then
-      m_lat="$(kit_prd_version "$REPO_ROOT" "${CB_REF:-HEAD}" "requirements/$(basename "$pf")")"
-      m_latfull="$(m_commit "$m_lat")"
+      m_lat="$(kit_prd_version "$REPO_ROOT" "$m_rev" "requirements/${pf##*/}")"
+      m_commit "$m_lat"; m_latfull="$m_c"
+      m_hist[m_k]="$(kit_prd_commits "$REPO_ROOT" "$m_rev" "requirements/${pf##*/}")" || m_hist[m_k]=unread
     fi
     m_tab="${m_tab}${m_tab:+
-}$m_pid|$(basename "$pf")|$m_on|$m_lat|$m_latfull|$m_pend|$m_nchg|$m_last"
+}$m_pid|${pf##*/}|$m_on|$m_lat|$m_latfull|$m_pend|$m_nchg|$m_last|$m_k"
+    m_k=$((m_k+1))
   done
   for col in $m_open_cols; do
-    for f in "$CB_TREE/progress/$col"/*.md; do
-      [ -e "$f" ] || continue
-      m_tid="$(kit_card_field "$f" id)"; [ -n "$m_tid" ] || m_tid="$(basename "$f" .md)"
-      m_cp="$(kit_card_field "$f" changes_prd)"
+    m_i=0; cb_col_cards "$col"
+    while IFS=$'\037' read -r m_tid m_cp m_prd m_pin; do
+      [ "$m_i" -lt "${#CB_COL_CARDS[@]}" ] || continue
+      f="${CB_COL_CARDS[$m_i]}"; m_i=$((m_i+1))
+      [ -n "$m_tid" ] || m_tid="$(basename "$f" .md)"
       if [ -n "$m_cp" ]; then
-        IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast <<< "$(m_row "$m_cp")"
+        m_row "$m_cp"
         if [ -n "$m_rid" ]; then
           case " $m_rpend " in *" $m_tid "*) ;; *) m_trail_add "      ⚠ $m_tid is an open change ticket against $m_cp, which does not list it in pending_changes: — add it there ($m_rfile)" ;; esac
         fi
         continue
       fi
-      m_prd="$(kit_card_field "$f" prd)"
       case "$m_prd" in ""|none|None|NONE|n/a) continue ;; esac
-      IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast <<< "$(m_row "$m_prd")"
+      m_row "$m_prd"
       [ "${m_ron:-0}" = 1 ] && [ -n "$m_rlat" ] || continue
-      m_pin="$(kit_card_field "$f" prd_at)"
+      m_pinfull=""; [ -z "$m_pin" ] || { m_commit "$m_pin"; m_pinfull="$m_c"; }
       if [ -z "$m_pin" ]; then
         m_trail_add "      ⚠ $m_tid names $m_prd and no prd_at: — set it to the PRD commit its ACs are checked against (now $m_rlat)"
-      elif [ -z "$(m_commit "$m_pin")" ]; then
+      elif [ -z "$m_pinfull" ]; then
         if [ -s "$(kit_shallow_file "$REPO_ROOT")" ]; then
           m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is not a commit this clone has, and the clone is shallow, so it may be older than the history here — deepen it (git fetch --unshallow) or set it to a PRD commit ($m_prd is at $m_rlat)"
         else
           m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is not a commit this repository has — set it to a PRD commit ($m_prd is at $m_rlat)"
         fi
       else
-        m_pinfull="$(m_commit "$m_pin")"
-        m_orphan=0; kit_prd_touched "$REPO_ROOT" "${CB_REF:-HEAD}" "requirements/$m_rfile" "$m_pinfull" || { [ "$?" -ne 1 ] || m_orphan=1; }
+        m_orphan=1; case "$m_nl${m_hist[m_rk]}$m_nl" in *"$m_nl$m_pinfull$m_nl"*|"${m_nl}unread$m_nl") m_orphan=0 ;; esac   # a history git could not read accuses no pin
         if [ "$m_orphan" -eq 1 ]; then
           m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is a commit that never changed $m_rfile — set it to the PRD commit its ACs are checked against ($m_prd is at $m_rlat)"
-        elif [ "$m_pinfull" != "$m_rlatfull" ] && git -C "$REPO_ROOT" merge-base --is-ancestor "$m_pinfull" "$m_rlatfull" 2>/dev/null; then
+        elif [ "$m_pinfull" != "$m_rlatfull" ] && m_is_ancestor "$m_pinfull" "$m_rlatfull"; then
           m_trail_add "      ⚠ $m_tid is checked against $m_prd at $m_pin, behind the PRD's latest version $m_rlat — read the ACs at $m_rlat and move prd_at:, or say why the change does not touch it"
         fi
       fi
-    done
+    done <<< "$(kit_card_rows 'id changes_prd prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
   done
-  while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast; do
+  while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast m_rk; do
     [ -n "$m_rid" ] || continue
     for m_tid in $m_rpend; do
       m_seen=0
@@ -2697,7 +2820,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
         for f in "$CB_TREE/progress/$col/$m_tid".md "$CB_TREE/progress/$col/$m_tid"-*.md; do
           [ -e "$f" ] || continue
           m_seen=1
-          case " $m_landed_cols " in *" $col "*) m_trail_add "      ⚠ $m_rid lists $m_tid in pending_changes:, but that ticket is in $col/ — remove it there and add its line under ## Changes" ;; esac
+          case " $m_landed_cols " in *" $col "*) m_trail_add "      ⚠ $m_rid lists $m_tid in pending_changes:, but that ticket is in $col/ — remove it there; if it landed, add its line under ## Changes" ;; esac
         done
       done
       [ "$m_seen" -eq 1 ] || m_trail_add "      ⚠ $m_rid lists $m_tid in pending_changes:, but no card of that id is in any column — remove it there, or find the card it named"
@@ -2707,18 +2830,18 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
     if [ -z "$m_landed" ]; then   # the landed cards' (PRD, pin) pairs, read once, and only when some PRD has a landed change
       m_landed="-"
       for col in qa_complete done; do
-        for f in "$CB_TREE/progress/$col"/*.md; do
-          [ -e "$f" ] || continue
-          m_pin="$(kit_card_field "$f" prd_at)"; [ -n "$m_pin" ] || continue
-          m_landed="$m_landed
-$(kit_card_field "$f" prd)|$(m_commit "$m_pin")"
-        done
+        cb_col_cards "$col"
+        while IFS=$'\037' read -r m_prd m_pin; do
+          [ -n "$m_pin" ] || continue
+          m_commit "$m_pin"
+          case "$m_nl$m_landed$m_nl" in *"$m_nl$m_prd|$m_c$m_nl"*) ;; *) m_landed="$m_landed$m_nl$m_prd|$m_c" ;; esac
+        done <<< "$(kit_card_rows 'prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"})"
       done
     fi
     m_built=0
     while IFS='|' read -r m_lp m_lc; do
       [ "$m_lp" = "$m_rid" ] && [ -n "$m_lc" ] || continue
-      { [ "$m_lc" = "$m_rlatfull" ] || git -C "$REPO_ROOT" merge-base --is-ancestor "$m_rlatfull" "$m_lc" 2>/dev/null; } && m_built=1
+      { [ "$m_lc" = "$m_rlatfull" ] || m_is_ancestor "$m_rlatfull" "$m_lc"; } && m_built=1
     done <<< "$m_landed"
     [ "$m_built" -eq 1 ] || m_trail_add "      · $m_rid: change $m_rlast landed (PRD at $m_rlat); no landed ticket is checked against it yet — not yet built"
   done <<< "$m_tab"
@@ -3281,8 +3404,8 @@ else
   v_listed="$(cb_awk -F'  ' -v pfx=scripts/ '!/^#/ && NF >= 2 && index($2, pfx) == 1 { print $2 "\t" (NF >= 4 ? $4 : "-") }' "$v_man" 2>/dev/null || true)"
   v_disk=""; v_on="in the working tree"; [ "$CB_SRC_KIND" != ref ] || v_on="on the trunk"
   if [ -d "$CB_TREE/scripts" ]; then
-    if [ "$CB_SRC_KIND" = ref ]; then
-      # a checkout of the trunk: every file and symlink in it is the project's
+    if [ "$CB_SRC_KIND" = ref ] || [ "$CB_NO_REPO" -eq 1 ]; then
+      # a checkout of the trunk, where every file and symlink is the project's, or a folder in no repository, where git has no list
       v_disk="$(cd "$CB_TREE" && find scripts \( -type f -o -type l \) 2>/dev/null)" || cb_rd_note "find exited non-zero reading scripts/"
     else
       # the working tree: git's own list (tracked, and untracked but not ignored), so a build leftover is not "the project's own"
@@ -3363,6 +3486,8 @@ w_prof="$CB_TREE/.claude/settings.unattended.json"
 [ -f "$w_prof" ] || w_prof=""
 if [ -z "$w_prof" ] && [ "${KIT_UNATTENDED:-}" != 1 ]; then
   echo "      – not read: no .claude/settings.unattended.json, and KIT_UNATTENDED is not 1, so this project is not read as running unattended  (skipped)"
+elif w_agent="$(kit_aform_get "$CB_TREE/$KIT_AFORM_REL" agent 2>/dev/null)"; [ -n "$w_agent" ] && [ "$w_agent" != claude ]; then
+  echo "      – not compared: only Claude Code reads the profile's allow list; $w_agent is held by its deny list, through the hooks, and a call $w_agent itself refused is not seen  (skipped)"
 else
   [ -n "$w_prof" ] || w_prof="$CB_TREE/.claude/settings.unattended.json.example"
   w_pn="${w_prof#"$CB_TREE"/}"
@@ -3397,7 +3522,7 @@ else
         # kit-route: chmod +x scripts/run-it.sh => the operator's act, named so on this line
         w_find="scripts/run-it.sh is not executable, so the profile's ./scripts/run-it.sh cannot run it. Next: the operator's act (the unattended profile allows no chmod and no edit of this script): chmod +x scripts/run-it.sh and commit the mode"
       elif [ "$(w_allows ./scripts/run-it.sh)" != yes ]; then
-        w_find="$w_pn does not allow ./scripts/run-it.sh. Next: add \"Bash(./scripts/run-it.sh)\" to its allow list and \"Edit(scripts/run-it.sh)\" to its deny list, as the shipped .claude/settings.unattended.json.example holds them"
+        w_find="$w_pn does not allow ./scripts/run-it.sh. Next: add \"Bash(./scripts/run-it.sh)\" to its allow list and \"Edit(scripts/run-it.sh)\" and \"Edit(scripts/run-it.probes)\" to its deny list, as the shipped .claude/settings.unattended.json.example holds them"
       else
         case "$w_cmd" in
           ''|'<'*|none|./scripts/run-it.sh) w_ok="scripts/run-it.sh is there and executable, and $w_pn allows ./scripts/run-it.sh" ;;

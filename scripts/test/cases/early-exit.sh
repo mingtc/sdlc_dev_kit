@@ -44,3 +44,46 @@ case_an_ac_bullet_reader_does_not_fail_when_the_body_runs_on_after_the_bullet() 
   { [ "$rc" -eq 0 ] && [ "$out" = "$want_l|$want_t" ]; } || cf "(control) a small body did not give '$want_l|$want_t' with status 0 (status $rc, got '$(printf '%s' "$out" | cut -c1-100)')"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — A REPORT WHOSE READER HAS GONE PRINTS NO WRITE ERROR AND KEEPS ITS STATUS.
+# `read-verdict.sh <id> 2>&1 | head -3` in a shell that ignores SIGPIPE (an agent's) printed `echo: write error: Broken pipe` for every
+# line after the third, into what the caller reads. Operands: the reports that write line by line, read-verdict.sh, check-board.sh --full
+# and pack.sh list.
+# Rows, for each: (gone) the reader closes before the first line, SIGPIPE ignored and at its default: nothing more on stderr, and the
+# status is the one of a run into a file; (whole) a reader that stays gets every line that run wrote.
+# =============================================================================
+case_a_report_whose_reader_has_gone_prints_no_write_error() {
+  cf_reset
+  make_sandbox
+  local L="read-verdict.sh, check-board.sh --full and pack.sh list, with a reader that has gone, print no write error and end with the status they end with otherwise, SIGPIPE ignored or at its default; a reader that stays gets every line"
+  local id="$SB_PREFIX-741" s mode want rc n=0 gone
+  seed_issue todo "$id" early-reader chore "A card a report reads"
+  if [ -d "$REAL_REPO_ROOT/packs" ]; then cp -R "$REAL_REPO_ROOT/packs" "$SB_WORK/packs"; fi
+  publish_sandbox
+  # shellcheck disable=SC2086  # the words of $s are the command's
+  _er_run() { ( cd "$SB_WORK" && exec env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" LC_ALL=C ./scripts/$s </dev/null ); }
+  # two runs a second apart differ in check-board.sh's clock and in its minutes since a fetch; only those figures are blanked
+  _er_no_clock() { sed -e 's/ @ [0-9-]*T[0-9:]*$/ @ <time>/' -e 's/[0-9][0-9]* minute(s) ago/<n> minute(s) ago/'; }
+  for s in "read-verdict.sh $id" "check-board.sh --full" "pack.sh list"; do
+    if [ ! -f "$SB_WORK/scripts/${s%% *}" ]; then cf "scripts/${s%% *} is absent from the tree under test"; continue; fi
+    want=0; _er_run > "$SB_TMP/er.file" 2> "$SB_TMP/er.file-err" || want=$?
+    [ "$(grep -c . "$SB_TMP/er.file")" -ge 1 ] || cf "($s, control) wrote nothing into a file, so a reader that leaves loses nothing"
+    n=$((n + 1))
+    for mode in ignored default; do
+      gone="$SB_TMP/er.gone-$n-$mode"   # there once the reader has closed its end: the writer starts after that
+      ( set +e; [ "$mode" = default ] || trap '' PIPE
+        { while [ ! -e "$gone" ]; do sleep 0.05; done; _er_run 2> "$SB_TMP/er.err"; echo $? > "$SB_TMP/er.rc"; } | { exec 0</dev/null; : > "$gone"; } )
+      rc="$(cat "$SB_TMP/er.rc")"
+      cmp -s "$SB_TMP/er.file-err" "$SB_TMP/er.err" || cf "($s, gone, $mode) stderr after the reader had gone: $(tr '\n' '|' < "$SB_TMP/er.err" | cut -c1-200)"
+      [ "$rc" = "$want" ] || cf "($s, gone, $mode) exit $rc, and $want into a file"
+    done
+    _er_run 2> "$SB_TMP/er.err" | _er_no_clock > "$SB_TMP/er.pipe"
+    _er_no_clock < "$SB_TMP/er.file" > "$SB_TMP/er.want"
+    cmp -s "$SB_TMP/er.want" "$SB_TMP/er.pipe" || cf "($s, whole) a reader that stays did not get what a file gets: $(diff "$SB_TMP/er.want" "$SB_TMP/er.pipe" | head -3 | tr '\n' '|' | cut -c1-200)"
+  done
+  unset -f _er_run _er_no_clock
+  [ "$n" -eq 3 ] || cf "(control) $n of 3 reports were run"
+  finish "$L"
+  teardown
+}

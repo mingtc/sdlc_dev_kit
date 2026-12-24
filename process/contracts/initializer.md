@@ -10,13 +10,17 @@ precondition the process depends on and then demonstrating each one working.
 
 - **It CONFIGURES; it does not copy the process in, and it writes no kit file.** The list of what travels is authored in the
   manifest, and the initializer does not carry a second copy of it. What it writes is the project's own: the values in
-  `scripts/config.sh`, the blanks of `PROJECT.md`, the gate in `scripts/verify.sh` and the role set in `process/ROLES`. Every
+  `scripts/config.sh`, the blanks of `PROJECT.md`, the project's `README.md`, the gate in `scripts/verify.sh` and the role set in `process/ROLES`. Every
   other file stays the bytes the zip carried, so an upgrade replaces it; a file the initializer stamped was a hand merge at every release.
   *Why:* two copy-lists drift, and the executable one wins by accident.
   The build ships a machine-readable manifest, `process/KIT-MANIFEST`, generated from the tree;
-  reading it is not carrying a second copy. The preflight uses it for exactly ONE question — is any
-  shipped path on disk and not committed (§ 3) — and enforces presence only for a **hand-listed
+  reading it is not carrying a second copy. The preflight asks it two questions, is any
+  shipped path on disk and not committed (§ 3), and is the root README still the shipped page, and enforces presence only for a **hand-listed
   minimum**, for the reason § 3 gives.
+- **It replaces the kit's own page and no other README.** Where the root `README.md` is the page the kit shipped, unchanged, or there is
+  none, the project's is written from the template; any other is left byte for byte, a page it cannot compare with the shipped one
+  included, and the run says which it did.
+  *Why:* a page about the kit is the wrong front for a project, and a README somebody wrote is not the initializer's to lose.
 - **It PROVES what it claims, by exercising it.** After configuring, it creates a throwaway work
   item, moves it, asks the drift report for a verdict, and forces a deliberately-invalid commit to
   be rejected.
@@ -29,6 +33,9 @@ precondition the process depends on and then demonstrating each one working.
   there is no resume path.
   *Why:* a half-configured repository is the worst state available, and resuming into one requires
   knowing which half is real — which nothing can know.
+  The refusal prints the undo of a run cut off after its commits. A self-check item written or staged
+  and not committed is unstaged and deleted first; one whose removal was staged and not committed is
+  put back first. *Why:* the undo's commit takes what is staged, and a revert conflicts over the other.
 - **A repository that has already lived is protected by the same refusal.** Existing work items, an
   existing history, an existing index: each is evidence that this repository is not new.
   *Why:* the destructive case is running the initializer in a working repository, and it must be
@@ -96,7 +103,7 @@ the only thing that can, because a clone starts with neither.
   that travels but is not in the minimum is not caught here** — say so rather than implying a
   coverage the tool does not have.
 - A shipped path — per the shipped `process/KIT-MANIFEST` — is on disk but not committed ⇒ refuse,
-  naming them and the command that commits the kit. *Why:* the initializer commits only the paths it
+  naming them and the command that commits the kit (for one tracked under another case of its name, the command that renames it). *Why:* the initializer commits only the paths it
   writes and trusts the first commit to hold the rest of the kit; an empty first commit made that
   false, and the run still reported success with the root documents, the adapter stub and the setup
   script untracked and absent from the trunk (measured). **On disk AND not tracked, never merely
@@ -108,7 +115,8 @@ the only thing that can, because a clone starts with neither.
   override. No manifest, or one with no readable paths ⇒ no check, and the run says so; no commits
   yet ⇒ the no-commits refusal already stands.
 - The progress records are TRACKED ⇒ refuse, with the command that untracks them and keeps them on disk; the
-  already-lived refusal prints it too, after its fast-forward and before its rebase or its revert. *Why:* every
+  already-lived refusal prints it too, after its fast-forward and before its rebase or its revert, and before the
+  fast-forward the command that puts the folder back as committed. *Why:* every
   refusal appends a record, so the tree is changed again by each run and the initializer's own push stops on it
   **after** stamping (measured).
 - A path the initializer will COMMIT is ignored ⇒ refuse, naming it and the rule's finder, with a
@@ -147,9 +155,8 @@ the only thing that can, because a clone starts with neither.
   refuse, naming them, before anything is written. *Why:* the commit step stages those paths
   whole, so the files would be committed and pushed with the init commit, and the contract says
   it commits only what it writes. An ignored file is not the commit's and is not asked about, and
-  neither are the two files the initializer itself edits or copies: `.gitignore`, and
-  `.claude/settings.json` when it is byte-equal to the example (a differing one is the project's
-  own, and is named).
+  neither are the files the initializer itself edits or writes: `.gitignore`, and an agent's file
+  that is byte-equal to what it would write (a differing one is the project's own, and is named).
 - The repository shows signs of already being configured, or of already having lived ⇒ refuse,
   naming the evidence.
 - A required gate runner is absent (no `scripts/verify.sh`) and no gate command was supplied ⇒
@@ -186,7 +193,7 @@ reimplementation may leave it to `unzip`), creating a remote, or choosing the pr
 > One implementation, not the definition.
 
 - `scripts/kit-init.sh` — KIT-CLASS: KIT. Configure, create the board, wire the attribution
-  guard, write the ignore entries, commit and publish, then the placeholder-free self-check.
+  guard, write the ignore entries, commit and publish, then the self-check.
 - [`../EXTRACTION.md`](../EXTRACTION.md) § 1.3 — the precondition table it performs, which doubles
   as the manual fallback for an adopter reimplementing it.
 - Note for a reimplementer: given a gate command, that script **fills** the shipped gate runner's

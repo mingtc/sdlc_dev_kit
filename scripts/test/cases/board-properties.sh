@@ -576,7 +576,7 @@ EOF
   _bpf_end "$idd" shaped
   _bpf_expect_landed "(d) a branch adding a well-shaped entry beside a misshapen one" "$idd" shaped "d i l p r q" "none"
 
-  # (e) the branch adds an entry that uses "replaces" as an ordinary word near an id: LANDS, and no stamp is asked of D-09.
+  # (e) the branch adds an entry whose ordinary sentences, or a supersession told in prose alone, stand near an id: LANDS.
   local ide="$SB_PREFIX-765"
   # D-09 is named too: a hunk that reaches its trailing blank line counts as touching it.
   _bpf_begin "$ide" ordinary "[D-09, D-10]"
@@ -584,14 +584,49 @@ EOF
 
 ### D-10
 
-**Ruling.** [cross-cutting] The welcome letter replaces the phone call. Its table follows D-09. An email replaces the reminder; its rows use D-09's format.
+**Ruling.** [cross-cutting] The welcome letter replaces the phone call. Its table follows D-09. An email replaces the reminder; its rows use D-09's format. The shop reopens on Monday. Its hours follow D-09.
 **Why.** Because.
 **Provenance.** Here.
 EOF
   _bpf_end "$ide" ordinary
-  _bpf_expect_landed "(e) a branch adding an entry that says one thing replaces another, near an id" "$ide" ordinary "d i l p r q" "none"
+  _bpf_expect_landed "(e) a branch adding an entry with a word of supersession near an id and no Supersedes line" "$ide" ordinary "d i l p r q" "none"
 
-  finish "finish-pr.sh refuses a branch that changes the register to add an entry with a fourth field, or a second stacked amendment onto an entry that already has one (refusal=board-register-shape, nothing merged), and lands an unrelated branch over a misshapen entry (the arm did not run) and a well-shaped entry beside one"
+  # (f) the branch adds an entry that says it supersedes D-09 and leaves D-09 without a stamp: REFUSED, naming D-09 and the stamp to write.
+  local idf="$SB_PREFIX-766"
+  _bpf_begin "$idf" unanswered "[D-10, D-11]"
+  cat >> "$SB_WORK/requirements/DECISIONS.md" <<'EOF'
+
+### D-11
+
+**Ruling.** [cross-cutting] Eleven.
+**Why.** Because.
+**Provenance.** Here.
+
+**Supersedes.** D-09
+EOF
+  _bpf_end "$idf" unanswered
+  _bpf_expect_refused "(f) a branch adding an entry that supersedes an unstamped one" "$idf" unanswered board-register-shape "D-09 — D-11 says it supersedes this"
+  case "$_BPF_OUT" in *"write **Amended <YYYY-MM-DD>.** D-11 rules <what> inside its Ruling"*) : ;; *) cf "(f) the refusal does not print the stamp D-09 needs: $(printf '%s' "$_BPF_OUT" | tr '\n' '|' | cut -c1-600)" ;; esac
+
+  # (g) the same entry with D-09 stamped in the same branch: LANDS.
+  local idg="$SB_PREFIX-767"
+  _bpf_begin "$idg" answered "[D-09, D-10, D-12]"
+  sed -i.bak 's/^\*\*Ruling\.\*\* \[cross-cutting\] Nine\./& **Amended 2026-12-24.** D-12 rules the tenth part./' "$SB_WORK/requirements/DECISIONS.md"; rm -f "$SB_WORK/requirements/DECISIONS.md.bak"
+  grep -qF 'D-12 rules the tenth part' "$SB_WORK/requirements/DECISIONS.md" || _fixture_die "${FUNCNAME[0]}: (g) the stamp did not take"
+  cat >> "$SB_WORK/requirements/DECISIONS.md" <<'EOF'
+
+### D-12
+
+**Ruling.** [cross-cutting] Twelve.
+**Why.** Because.
+**Provenance.** Here.
+
+**Supersedes.** D-09
+EOF
+  _bpf_end "$idg" answered
+  _bpf_expect_landed "(g) a branch adding an entry that supersedes one it stamps" "$idg" answered "d i l p r q" "none"
+
+  finish "finish-pr.sh refuses a branch that changes the register to add an entry with a fourth field, a second stacked amendment onto an entry that already has one, or an entry that says it supersedes one left unstamped (refusal=board-register-shape, nothing merged), and lands an unrelated branch over a misshapen entry (the arm did not run), a well-shaped entry beside one, words of supersession with no Supersedes line, and a supersession whose old entry is stamped"
   teardown
 }
 
@@ -956,6 +991,8 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
     fi
     git -C "$SB_WORK" worktree list | grep -F "$tmpd" >/dev/null \
       || _control_did_not_run "show the scratch worktree is registered under TMPDIR at the moment of the $sig (list: $(git -C "$SB_WORK" worktree list | tr '\n' '|'))"
+    # TERM: the scratch worktree has lost its .git file too, which git will not remove while the folder stands; (g)'s stale registration must survive that as well
+    [ "$sig" = INT ] || rm -f "$(git -C "$SB_WORK" worktree list --porcelain | sed -n 's/^worktree //p' | grep -F "$tmpd" | head -1)/.git"
     kill -"$sig" "-$pid" 2>/dev/null
     for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
     if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "(h) $sig: check-board.sh --branch was still running 30 s after it"; fi

@@ -31,7 +31,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   of claimants and refuses it only under a verdict by one of them, and a verdict commit so claimed as
   UNRUNNABLE (ambiguous), since it has no one identity to compare; neither is read as unrecorded. One exception,
   where the commit's git record (below) says whose it is: a call whose own lineage key is stable does
-  not claim a commit whose git record holds a stable key when its own key is none of that record's keys.
+  not claim a commit whose git record holds a stable key when its own key is none of that record's keys; where the record holds an id under the calling agent's own name, that id decides instead, and Claude claims none that names another agent and not Claude.
   The record holds, beneath its identity, every stable ancestor's key, so a commit a session made through
   a long-lived program (a `make` older than ten minutes, whose key is the identity) is still that session's
   and is claimed by its calls. Two agents of one session
@@ -43,7 +43,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   git record is no guess: it is written inside the committing call, before any call's claim, by the
   committer's lineage, so the exception reads only what the commit itself recorded.
 - **The hook rewrites nothing, blocks nothing and prints nothing.** It always exits 0 and discards
-  its own output; a payload it cannot read records nothing.
+  its own output; a payload it cannot read records nothing. Codex's and Antigravity's reach it through `scripts/hooks/agent-message.sh`.
   *Why:* it runs around every Bash call, so a defect in it must never be able to stop one, and a
   rewritten command would change what an adopter's permission rules see.
 - **The landing reads the record before the squash.** The squash replaces the branch's commits
@@ -52,7 +52,8 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   with no single recorded identity, or a landing the comparison below cannot judge, prints
   `AGENT_CHECK: UNRUNNABLE — <why>` and refuses (`agent-check-unrunnable`); the one named route past it is
   `--unchecked "<reason>"`, which writes the reason into the squash body and the card's Activity line
-  (`AGENT_CHECK: UNCHECKED — <reason>`), so the ledger separates checked landings from unchecked ones.
+  (`AGENT_CHECK: UNCHECKED — <reason>`), so the ledger separates checked landings from unchecked ones. That reason passes
+  the landing's code check ([`landing-gate.md`](landing-gate.md) § 3) too only where it names `VERDICT_CODE_CHECK`.
   *Why:* the front door says the Dev → QA boundary is hard, and a check that prints and lands is a boundary
   that holds only where the hooks happened to be on. A project without the hooks wired (a harness that
   records nothing, a card whose commits predate them) still lands, by naming the reason once, not by default.
@@ -70,22 +71,21 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   of them, Dev and QA, so it is neither a refusal nothing waives nor a pass.
 - **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
   (and `post-merge` for a merge commit, which git makes without running `post-commit`) writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
-  harness exports them, and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
+  harness exports them, else from the agent's own session variable (`KIT_AGENT_TABLE` in `scripts/lib/agent-record.sh`: every one that is set, each with its agent's name, since an agent started from another's shell inherits that one's; one with no variable of its own is recorded under the outer one's name alone), and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. Beneath a stable identity the git record
   also holds a `lineage=<key>` line for every ancestor old enough to have a key, and beneath the variables' the nearest one's as `key=<key>`.
-  The exception above reads them, and so does 3 where one commit was made with `KIT_SESSION_ID` and the other without: one nearest process is
-  the same session; one inside the other's chain, or no `key=`, is UNRUNNABLE; else two sessions, whatever older process they share. An ancestor younger than 600 s is not a
+  The exception above reads them, and so does 3 where two commits name their session in two ways (`KIT_SESSION_ID`, the agent's own variable, the process), one names an agent more, or both carry one agent's name and not one process: one nearest process is
+  the same session; no `key=`, or one way inside the other's chain, is UNRUNNABLE; else two sessions, whatever older process they share, as is a commit made straight under a process above an agent's (a person in the next pane). One name with no process on either side, or from two of which neither is inside the other (two such tools beside each other, or one beside that agent's own `make`), is refused as the same session. An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
   limit of ten minutes), so its key is `unstable`: UNRUNNABLE, never a second agent. *Why not skip it and take the next
   ancestor:* a session's own process is younger than that for its first ten minutes, so its early commits would key to the shared
   host and its later ones to itself, and one session would read as two. A freshly started session therefore reads UNRUNNABLE
   for its first ten minutes, which the refusal's `Next:` says.
-  *What this claims:* the verdict commit and the code commits did not come from ONE PROCESS LINEAGE. It catches the accident (one
+  *What this claims:* the verdict commit and the code commits did not come from ONE SESSION as its variable names it, or, with none, from one process lineage; one process whose agent took a new id (a cleared conversation) is two. It catches the accident (one
   session made both) and not the adversary: `setsid`, a fresh `claude -p` or another OS user each change a lineage (`nohup` does not: it is skipped, and the key is the same), and a
   `python3` driver that outlives ten minutes, or a backgrounded one, is not caught; nor, on Linux, one session across a step of the system clock (a virtual machine waking), since the key holds a start time that follows it: `KIT_SESSION_ID` and the hooks do not depend on it. A different OS user or a container separates two
   agents with no mechanism at all, and is the strong tier. `KIT_SESSION_ID`, `KIT_AGENT_ID`, and the self-test's three seams (`KIT_AGENT_PS`, `KIT_AGENT_IOREG`, `KIT_AGENT_MACHINE_ID_FILES`) can each be set by an author to give a different key: deliberate evasion, out of scope.
-  *Where it fails closed:* a long-lived shared ancestor (a tmux server, an editor's pty host, the extension host when a human commits
-  from its terminal) gives two terminals one key; a harness hosted on Windows with WSL as its shell has a fresh Relay and
+  *Where it fails closed:* a long-lived shared ancestor (a tmux server, an editor's pty host) gives two terminals one key; a harness hosted on Windows with WSL as its shell has a fresh Relay and
   SessionLeader for every call and no stable ancestor, so it reads UNRUNNABLE and its route is the Claude hook record or the two variables.
 
 ## 3. REFUSAL CONDITIONS
@@ -104,8 +104,8 @@ commits a changed table on the trunk, and that session lands it under the role's
 when the hat the session declared is not the role the landing signs as (first word, without regard to
 case; the landing checkout's own hat file is read before the main checkout's): the seat that
 transcribed a review and landed it as the reviewer. A verdict a separate QA session wrote is landed
-by that session, as the landing gate says. A dispatched
-leg declares no hat and inherits the seat's ([`role-gate.md`](role-gate.md) § 2), so the hat alone
+by that session, as the landing gate says. A
+sub-agent declares no hat and inherits the seat's ([`role-gate.md`](role-gate.md) § 2), so the hat alone
 proves nothing; a verdict a leg committed is recorded to the leg and lands under the seat's hat, with
 the hat warning. No hat file, or no record, is not compared. `subtask.sh move` does not apply it: its
 lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` refuses lands on a slice.
@@ -132,7 +132,7 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
   skipping the review cost a forgery, not to make forgery impossible.
 - **A commit no hook saw** (`git commit-tree` with `update-ref`, which leaves no reflog entry; or one made outside the
   harness where `core.hooksPath` is not `scripts/githooks`) has no record, so the check is UNRUNNABLE for it. One made in a
-  terminal with the githooks on has the git record, unless `git am` made it: git runs no `post-commit` for that.
+  terminal with the githooks on has the git record, unless `git am` or `git rebase --apply` made it: git runs no `post-commit` for either.
 - **A forge that squashes or rebases on merge** changes the shas the records name.
 - **A human committing while an agent's Bash call is open** is recorded as that agent unless the
   agent also commits it — the same limit overlapping calls have, without the second claim.
@@ -158,8 +158,8 @@ into `refs/kit-agent-remote/`, which is read together with the local record. The
 
 > One implementation, not the definition.
 
-- `scripts/hooks/agent-record.sh` — KIT-CLASS: KIT. Wired in
-  [`.claude/settings.json.example`](../../.claude/settings.json.example) as PreToolUse(Bash)
+- `scripts/hooks/agent-record.sh` — KIT-CLASS: KIT. Wired by
+  `scripts/agent-setup.sh` ([agent-setup.md](agent-setup.md)); for Claude Code as PreToolUse(Bash)
   `agent-record.sh pre` and as PostToolUse(Bash) and PostToolUseFailure(Bash)
   `agent-record.sh post`. `pre` snapshots every branch and remote-tracking tip and every worktree's
   HEAD under the git directory, keyed by the call's id; `post` diffs against it.

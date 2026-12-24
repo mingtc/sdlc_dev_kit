@@ -25,7 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 
 # ── THE PREFIX HAS ONE AUTHORITY: scripts/config.sh — as new-issue.sh states; change one, change all.
 # Arguments are read first (issue-creation.md § 3): a usage request always succeeds, in any
-# position, and must never print a mintable id; anything else exits 2.
+# position, and must never print a mintable id; an unknown option exits 2, a surplus argument 1.
 for _a in "$@"; do
   case "$_a" in
     -h|--help)
@@ -56,8 +56,8 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       prefix: a guessed prefix mints ids under a name nobody chose, and the" \
     "       board only finds out at the first move." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree that HAD it." \
-    "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived; the operator's act: file it through ./scripts/ask.sh and carry on):" \
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>"
 fi
 if [ -z "${ISSUE_PREFIX:-}" ]; then
   kit_refuse 1 prefix-empty \

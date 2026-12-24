@@ -46,11 +46,10 @@ the ladder's rows, filled in `process/MODELS.md`, and its riders.
    default, it is an INHERITANCE.** Dispatch machinery commonly inherits the *caller's*
    configuration for any value left unset — so the coordinator's expensive tier silently becomes
    every worker's, or a combination the ladder has ruled out entirely becomes the one they all get.
-   Where the harness behaves that way, **naming the tier and the effort on every spawn is not
-   belt-and-braces, it is the only way the ladder binds.** State it per work item *before* the run,
-   so the report can grade against it: a tier decided at dispatch time is a tier decided under
-   pressure. *(Stated with [`subagent-control.md`](subagent-control.md) § A.2, which is where the
-   briefing side of this rule lives.)*
+   Where the harness behaves that way, **the ladder binds only what is pinned or named on the spawn**
+   (§ B.1, point 1, says which spawns name it). State the tier and the effort per work item *before*
+   the run, so the report can grade against it: a tier decided at dispatch time is a tier decided
+   under pressure.
 
 **How to adopt:** copy the points above, then fill `process/MODELS.md` — one table, work class by
 work class, ratified by whoever owns the budget. Do **not** copy a table from another project; a
@@ -66,15 +65,14 @@ ladder is calibrated to one workload, one price sheet and one date.
 
 1. **Defaults are structural, and that is where the ladder lives.** Every worker type's
    `(model, effort)` pair is pinned in its agent definition's frontmatter — `.claude/agents/<worker>.md`,
-   the `model:` and `effort:` keys. A plain spawn of that type is correctly provisioned with **no
-   per-call action**. **Frontmatter effort OUTRANKS the session's**, which cuts both ways: defaults
+   the `model:` and `effort:` keys. **A spawn of a pinned worker type needs no model once its ladder row is
+   filled; every other spawn names one.** As shipped, `model:` says `inherit`: the worker runs on the session's own model until
+   `set-models.sh` writes a name there, which is § A.7's inheritance chosen on purpose, so fill the ladder early. **Frontmatter effort OUTRANKS the session's**, which cuts both ways: defaults
    cannot drift with a window's setting, and no session toggle can reach a pinned worker.
 2. **Check whether the spawn tool takes an effort parameter** (the paragraph below says how). Where it
-   takes only `model`, "explicit model on every spawn" is a rule you can keep and effort never travels
-   on the call.
+   takes only `model`, effort never travels on the call.
 3. **Escalating one work item above its type default** — in preference order:
-   - **(a) The Workflow route.** Where the harness exposes a programmatic spawn
-     (`agent(prompt, { agentType: '<worker>', effort: 'high' })`), the per-call `effort` is the
+   - **(a) The per-call route.** Where the harness's spawn call takes an `effort`, that is the
      documented override: per-call, parallel-safe, no shared state touched. If a run ever observes
      a frontmatter pin winning over it, that is a harness discrepancy — report it in the run report
      and fall back to (b).
@@ -92,15 +90,14 @@ Per-spawn effort on the spawn tool may or may not exist in the harness you are r
 **Do not take this sheet's word for it either way — check the spawn tool's own parameter list, and
 write what you find into `process/MODELS.md` with the date you checked.**
 
-5. **Every place a model is actually set, derived rather than counted:**
+5. **Every place a model is actually set, derived rather than counted** (the pins, the ladder rows)**:**
    ```sh
-   grep -n '^model:\|^effort:' .claude/agents/*.md                           # the pins
-   grep '^| \*\*' process/MODELS.md                                       # the ladder rows
-   grep -n 'defaultModel\|defaultEffort' .claude/workflows/*.js              # the runners' fallback
+   grep -n '^model:\|^effort:' .claude/agents/*.md
+   grep '^| \*\*' process/MODELS.md
    ```
    **`scripts/set-models.sh` is the one way to change them**: `--all` writes every class's `(model, effort)`
-   pair to its pin(s) and its ladder row and to both runners' fallback together, so the three agree.
-   `--class` writes one class's pin(s) and ladder row and leaves the untyped-leg fallback alone, on purpose.
+   pair to its pin(s) and its ladder row together; `--class` writes one class's.
+   A leg with no worker type has no pin: its dispatch names the model and the effort, from the ladder.
    A parked role's pin is outside the ladder and the arm, and is edited by hand. Editing any other pin or the table by hand is how they drift. `check-board.sh` arm `[s]` reports a pin that
    disagrees with its ladder cell (or, where the cell is unfilled, with what `set-models.sh` last wrote). It also counts the
    ladder rows still unfilled, and ticks only over fields it compared. A running session keeps the pins it started with: a rewrite takes effect at the next session.
@@ -108,6 +105,19 @@ write what you find into `process/MODELS.md` with the date you checked.**
 ---
 
 ## B.2 Your project's ladder — **filled in `process/MODELS.md`**
+
+**Choose each class's model by its tier.** The kit names no vendor's model; it says what the work needs. The classes are
+named as the ladder's rows name them; `--class` takes the slug `set-models.sh --list` prints.
+
+| Tier | Means | Classes |
+|---|---|---|
+| **Advanced** | the strongest model you have for long tasks | Orchestrator, Refactorer, PM-hat mint, Spike / probe |
+| **Normal** | your everyday coding model | Dev, QA |
+| **Light** | a cheaper model that still lands a card through every gate with nothing waived; a Normal one will do | XS / mechanical, Cleanup / classifier |
+
+- **QA is never given a lower tier than Dev.** No script checks the models you fill in for this.
+- With one model, write it in every row. The table is a starting point and changes no other rule.
+- An agent may propose the names from its own current list of models; the person who ratifies the ladder approves them.
 
 > **PROJECT INSTANCE.** The rows are that file's (§ A.4), blank as shipped and no default. **Fill them with
 > `scripts/set-models.sh --class <class> --model <id> --effort <tier>`** (or `--all` for one pair across every
@@ -126,7 +136,7 @@ write what you find into `process/MODELS.md` with the date you checked.**
   sanctioned ceiling governs and the seat's class is not a ceiling. A project that writes one is
   choosing something better; one that has not is not left ungoverned.
 - **The leaf clause (§ A.3, binding, not optional):** *a worker spawned for a role does not spawn
-  subagents.* Coordinator-level fan-out is the seat's and the runner's job.
+  subagents.* Coordinator-level fan-out is the seat's and the Orchestrator's job.
 - **The seat is outside the ladder** — the human-partnered instance is not a provisionable worker,
   so it gets no row. Say so explicitly; otherwise someone provisions it.
 

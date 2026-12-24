@@ -1,11 +1,11 @@
 <!-- KIT-CLASS: KIT — transferable doctrine. § A is the pattern; § B is the project instance (<fill-in>). -->
-# Orchestration doctrine — the seat, the runner, and the pack between them
+# Orchestration doctrine — the seat, the Orchestrator, and the pack between them
 
 **KIT-CLASS: KIT, with one project-bound section.** § A travels verbatim; § B is `<fill-in>`.
 
 **This sheet is the rationale; the role docs are the enforcement.** The binding statements live in
-[`../../.claude/roles/orchestrator.md`](../../.claude/roles/orchestrator.md) (the runner's
-contract: the pause law, the between-leg belt, the run-plan gates) and
+[`../../.claude/roles/orchestrator.md`](../../.claude/roles/orchestrator.md) (the Orchestrator's
+contract: the pause law, the checks between legs, the run-plan gates) and
 [`../../.claude/roles/architect.md`](../../.claude/roles/architect.md) (the seat's contract: which
 delegation pattern to use, and the duty to verify independently). When this sheet and a role doc
 appear to differ, **the role doc binds** and the difference is a defect in this sheet.
@@ -20,12 +20,12 @@ appear to differ, **the role doc binds** and the difference is a defect in this 
   or commissions the issues, authors the **pack** that launches a run, answers batched decisions
   between runs, and **verifies independently** after a run closes. The seat does not execute the
   run it commissioned.
-- **The runner** — a fresh instance per run, wearing the orchestrator hat for the whole session.
+- **The Orchestrator** — a fresh instance per run, in that hat for the whole session.
   It executes one pack, serially, dispatching worker legs and grading them, and writes the **run
   report**. It does not renegotiate the pack.
 
 **Why the split, and why it is worth the handoff cost.** The seat's value is accumulated context;
-the runner's value is that it has none — it reads the pack, the role doc and the issue files, and
+the Orchestrator's is that it has none — it reads the pack, the role doc and the issue files, and
 therefore executes what is *written* rather than what was *meant*. Every place the pack was
 ambiguous shows up as a question in the report instead of being silently patched from memory. The
 handoff cost is the price of that signal, and it is also what makes the pack a testable artifact:
@@ -33,7 +33,7 @@ a pack that only its author can execute is not finished.
 
 **This is the heaviest of several delegation patterns.** Lighter ones exist and are usually
 correct: the seat doing the work itself; the seat driving one level of subagents. Reserve the
-seat-plus-runner arrangement for work that genuinely needs **fan-out inside each issue**
+seat-plus-Orchestrator arrangement for work that genuinely needs **fan-out inside each issue**
 (implementer plus independent reviewer per slice, adversarial review panels, a high-risk refactor)
 or a run long enough that the seat's context would be spent on relay. The role docs carry the
 ladder; the failure mode here is using the heavy pattern by default.
@@ -43,13 +43,9 @@ on the most expensive configuration available and **its context is the scarcest 
 system**. So where a task is **mechanical, repetitive, or large**, dispatch it — and there are no
 exceptions for *"it's faster if I just do it."*
 
-That does not contradict the paragraph above it, and the qualifier is what keeps the two apart: the
-paragraph above chooses **which delegation pattern to reach for** (and the light ones usually win);
-this one governs **what the seat's own context is spent on** once a pattern is chosen. Doing the work
-itself is a legitimate pattern; doing *bulk* work itself is how a seat runs out of the one thing it
-cannot refill. *(Stated with the qualifier deliberately: unqualified, it would be an absolute
-standing beside this section's own permission with nothing to resolve them —
-[`subagent-control.md`](subagent-control.md) § A.5's defect, in the sheet that warns about it.)*
+This governs what the seat's own context is spent on, not which delegation pattern to reach for: doing the
+work itself is a legitimate pattern; doing *bulk* work itself is how a seat runs out of the one thing it
+cannot refill.
 
 ### A.2 — The pack is a commissioning contract, and the report grades against it
 
@@ -95,18 +91,16 @@ re-checked between issues.
   half-landed residue. "Parked" and "parked and verified" are different states, and only the
   second is a close. A park nobody could verify halts the run — it is the one state where you
   cannot tell whether work is finished or abandoned.
-- **A dispatched worker does not spawn subagents.** Fan-out is the seat's and the runner's job;
-  an unbounded tree is where a budget surprise comes from. See
-  [`model-provisioning.md`](model-provisioning.md).
-- **Every leg is explicitly provisioned** — never left to a default nobody chose — including the
-  fix round and the second review pass, which are the call sites that get forgotten. Budget the
+- **A dispatched worker does not spawn subagents**: [`model-provisioning.md`](model-provisioning.md) § A, point 3.
+- **Every leg's provisioning is chosen**, never left to a default nobody chose
+  ([`model-provisioning.md`](model-provisioning.md) § B.1, point 1) — including the fix round and the second review pass, which are the call sites that get forgotten. Budget the
   FAIL path: a FAIL costs a fix leg *and* a second review leg at the same tier, and forecasts
   routinely miss by half for exactly this reason.
 - **Never relay a leg's self-report as a measurement.** A returned leg's claim without its own
-  gate transcript is unverified and gets re-measured by the runner. A leg's report types each
+  gate transcript is unverified and gets re-measured by the Orchestrator. A leg's report types each
   claim as observed, inferred or not checked, and only an observed claim reaches a verdict
   ([`../MANUAL.md`](../MANUAL.md) § The leg-report contract). This is the cheap half of the
-  between-leg belt; the rest is in
+  checks between legs; the rest is in
   [`live-resources.md`](live-resources.md) § A.5 and the orchestrator role doc.
 
 ### A.5 — The pause law: a closed list of stops, and everything else parks and passes
@@ -114,7 +108,7 @@ re-checked between issues.
 **The binding statement is the orchestrator role doc's § The pause law.** The rationale, which is
 what this sheet is for: a run that stops is a run that costs a human a context switch, and the
 overwhelming majority of mid-run surprises do not need one. So **the stop list is closed and short**:
-the events below, and the runner outcomes the role doc names beside them. Everything else is *parked and
+the events below, and the outcomes the role doc names beside them. Everything else is *parked and
 passed*:
 
 1. An **unresolved fork about what to build**, on an issue that **cannot be parked** (one that can
@@ -158,12 +152,9 @@ human**. Dispatching first ends the turn on a tool call *by construction* rather
 to: belt → **dispatch** → status, never belt → status → dispatch. The gap between status and dispatch
 is where every measured instance lived.
 
-*Why an ordering and not a prohibition:* the rule was written after a run paused twice on things
-that were not stop events and once wrote "resuming" in a turn that then ended — and the prohibition
-alone did not hold, because **describing the transition discharged the urge to make it**. The
-instances were paid by coordinators who had the rule in front of them, including the party that
-wrote the brief forbidding it: **care was not the cure.** What earns a mechanism is that the failure
-is **silent** — an idle session is indistinguishable from a working one — which is the second half of
+*Why an ordering and not a prohibition:* **describing the transition discharges the urge to make it**, so
+the prohibition alone did not hold, even for coordinators who had the rule in front of them. The failure is
+**silent** — an idle session is indistinguishable from a working one — which is the second half of
 [`fix-execution.md`](fix-execution.md) § A.5b's test.
 
 **Unattended, the session's last turn waits for its legs, and each leg is on record from its dispatch.** A session's end
@@ -172,9 +163,7 @@ refusal the leg meets after the session's last Stop reaches no Stop hook (`scrip
 it cannot see). So the resume pointer names each leg in flight from its dispatch (its label), the last turn comes only after
 every leg has returned, and a leg the session stops itself is named in the run report. *Why both:* waiting alone leaves no
 record when a turn or budget cap ends the session first, and a record alone keeps every harm above. A wait spends no turns
-until a leg's result arrives, and the launch's caps still bound it. *Not established:* what ends a leg that is still
-running: in the measured run that showed it, the session ended ten minutes after its last allowed Stop with its Workflow
-killed, and the records do not say whether a cap or the harness ended it.
+until a leg's result arrives, and the launch's caps still bound it. *Not established:* what ends a leg that is still running.
 
 ### A.6 — Decisions are batched between runs, never negotiated during them
 
@@ -182,7 +171,7 @@ Everything that needs a human or seat judgment and is not a stop event accumulat
 report's **decision batch**: the question, its evidence, a **recommendation**, an owner, and
 whether it blocks anything. The seat answers the batch **between** runs.
 
-- **A decision request without a recommendation is unfinished work handed upward.** The runner
+- **A decision request without a recommendation is unfinished work handed upward.** The Orchestrator
   saw the evidence; it owes an opinion.
 - **The batch is where filed issues, subsumed issues, unfiled minors and riders go** — including
   the small ones. A rider (a bound whose *wording* is narrower than its *reason*; a sentence that
@@ -194,7 +183,7 @@ whether it blocks anything. The seat answers the batch **between** runs.
 
 ### A.7 — Mid-run reports exist, and they are consult documents, not closes
 
-When the seat must be consulted before a run finishes, the runner writes a **mid-run report**: the
+When the seat must be consulted before a run finishes, the Orchestrator writes a **mid-run report**: the
 standing table, the incident record, the open decisions, and an explicit banner saying **this is
 not a close record** and naming the close deliverable that does not exist yet.
 
@@ -205,17 +194,17 @@ Re-summarizing an incident is how details are lost.
 
 ### A.8 — The cycle: mint → verify → pack → launch → run → report → stamp → batch
 
-1. **Mint.** Issues are written with acceptance criteria by whoever owns scope, against a charter
-   and a plan of record.
+1. **Mint.** Issues are written with acceptance criteria by whoever owns scope, against the page
+   that says what the run is for and a plan of record.
 2. **Verify the mint.** The seat re-derives the load-bearing figures **from the tree** before the
-   pack cites them — signatures, paths, counts, sizes. A stale baseline in a pack becomes a
-   runner's false failure, and the most common mint defect is a number copied from an audit that
+   pack cites them — signatures, paths, counts, sizes. A stale baseline in a pack becomes the
+   Orchestrator's false failure, and the most common mint defect is a number copied from an audit that
    the tree has since moved. Where the mint asserts something unverified, the pack labels it
    **the mint's finding to verify, not inherit.**
 3. **Pack.** The seat authors the pack: order with reasons, per-issue rigor lines, standing facts,
    hazards, the report's name and its run-specific deliverables.
 4. **Launch.** A fresh instance is started on the pack.
-5. **Run.** Serial legs, the belt between them, park-and-pass, the report kept current.
+5. **Run.** Serial legs, the checks between them, park-and-pass, the report kept current.
 6. **Report and stamp.** The report lands; the pack is stamped **SPENT against it by name in the
    same commit**; any mid-run document is stamped superseded; new documents are indexed.
 7. **Batch.** The seat answers the decisions, verifies independently, and folds what was learned
@@ -238,11 +227,11 @@ miss, and a rule whose reason is a documented incident survives its author.
 
 > `<fill-in>` — the instance. Do not restate § A here.
 
-1. **Who holds the seat**, and how a run is launched in this project (who starts the runner, with
+1. **Who holds the seat**, and how a run is launched in this project (who starts the Orchestrator, with
    what prompt). `<fill-in>`
 2. **Where packs and reports live** (the directory, the naming convention, and the index they must
    be registered in). `<fill-in>`
-3. **This project's between-leg belt**, as exact commands. `<fill-in>`
+3. **This project's checks between legs**, as exact commands. `<fill-in>`
 4. **The provisioning ladder and the escalation mechanism** this harness actually has — see
    [`model-provisioning.md`](model-provisioning.md) § B.2 *Your project's ladder*. `<fill-in>`
 5. **Who may authorize a fix round beyond the budget**, and how it is recorded (the budget is
@@ -250,5 +239,5 @@ miss, and a rule whose reason is a documented incident survives its author.
 6. **The verdict vocabulary** in this project's board and Activity-log dialect, including the
    land-ready verdict if the blocked-push regime applies
    ([`../GIT-HOSTING.md`](../GIT-HOSTING.md)). `<fill-in>`
-7. **The worktree convention** for runs — one per runner, where, and which older ones are
+7. **The worktree convention** for runs — one per run, where, and which older ones are
    provenance that must not be touched. `<fill-in>`

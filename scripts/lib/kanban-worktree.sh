@@ -258,10 +258,10 @@ KWT_REBASE_OURS=false
 # The commands that publish a commit left in $KWT; kwt_finalize's push failure and kwt_unlock each print them
 # under their own `Next:` line.
 kwt__publish_next() {
-  # kit-route: git -C '$KWT' => the operator's act, named so on this line
-  echo "         git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH   # the operator's act"
-  # kit-route: git -C '$KWT' => the operator's act, named so on this line
-  echo "         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+  # kit-route: git -C '$KWT' => the operator's act, named so in this statement
+  echo "       Each of the two commands is the operator's act:
+         git -C '$KWT' fetch $KWT_REMOTE $DEFAULT_BRANCH && git -C '$KWT' rebase $KWT_REMOTE/$DEFAULT_BRANCH
+         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
 }
 
 # What happens to a LANDING's squash left unpublished in $KWT (KWT_UNPUSHED_LANDING), for kwt_finalize's push failure and kwt_unlock: the next
@@ -274,19 +274,19 @@ kwt__landing_left_next() {
   else
     echo "       It is a landing's squash, recorded as one: once $KWT_REMOTE answers, the next board op's sync publishes it if $KWT_REMOTE/$DEFAULT_BRANCH has not moved (a fast-forward, the tree its gate read), and if the trunk has moved it drops the squash and its record and names the re-run of the landing, ./scripts/finish-pr.sh <id>, which gates it on the trunk as it is then."
   fi
-  echo "Next: nothing by hand; the next board op does the above. To publish it yourself instead, only while $KWT_REMOTE/$DEFAULT_BRANCH has not moved (the operator's act: file it through ./scripts/ask.sh and carry on; a refused push means the trunk moved, so leave it to the next board op):"
-  # kit-route: git -C '$KWT' => the operator's act, named so on this line
-  echo "         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+  # kit-route: git -C '$KWT' => the operator's act, named so in this Next:
+  echo "Next: nothing by hand; the next board op does the above. To publish it yourself instead, only while $KWT_REMOTE/$DEFAULT_BRANCH has not moved (the operator's act: file it through ./scripts/ask.sh and carry on; a refused push means the trunk moved, so leave it to the next board op):
+         git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"
 }
 
 # The other way out of a commit left in $KWT, for kwt_finalize's push failure and kwt_sync's unpushed refusal: when the
 # commit is one op's own and that op's command is still known, the operator discards it and the reader runs the command again. Printed as an
 # option under the publish route, never as the route: a commit that is not one op's own is not this tool's to discard.
 kwt__discard_next() {
-  echo "      Or, if EVERY commit left there is one op's own and you still have that op's command, the operator's act is to discard them,"
-  echo "      and yours then to run that command again; the board is then as the trunk has it, and nothing else is lost:"
-  # kit-route: git -C '$KWT' => the operator's act, named so on this line
-  echo "         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH   # the operator's act"
+  # kit-route: git -C '$KWT' => the operator's act, named so in this statement
+  echo "      Or, if EVERY commit left there is one op's own and you still have that op's command, the operator's act is to discard them,
+      and yours then to run that command again; the board is then as the trunk has it, and nothing else is lost:
+         git -C '$KWT' reset --hard $KWT_REMOTE/$DEFAULT_BRANCH"
 }
 
 # kwt__replay_line <sha> — print the move-issue.sh command that makes the board move commit <sha> made, or return 1. A commit is a board
@@ -667,9 +667,9 @@ kwt_unlock() {
   fi
 }
 
-# kwt__registered — true when git lists $KWT as a worktree.
+# kwt__registered — true when $KWT is a linked worktree of this repository. By file, not by the path git lists: a symbolic link at the project's old path keeps that one alive.
 kwt__registered() {
-  git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | grep -xF "worktree $KWT" >/dev/null
+  [ -f "$KWT/.git" ] && [ "$(git -C "$KWT" rev-parse --git-common-dir 2>/dev/null)" -ef "$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null)" ]
 }
 # kwt__relink_moved — after the project folder was renamed or moved, $KWT is on disk and its .git file names a git directory that is gone:
 # the two are linked again, with the commits and changes it holds. A .git file whose git directory still exists in another repository (a
@@ -677,7 +677,7 @@ kwt__registered() {
 # Not `git worktree repair`: it re-points every worktree in the registry, and a copied project's registry still lists the original's.
 kwt__relink_moved() {
   local gd adm old
-  [ -f "$KWT/.git" ] && ! kwt__registered || return 0
+  [ -f "$KWT/.git" ] || return 0
   gd="$(sed -n 's/^gitdir: //p' "$KWT/.git" 2>/dev/null || true)"
   adm="$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null)/worktrees/${gd##*/}"
   # A .git file that already names $adm is this function's own first half, left by a kill: it is finished.
@@ -688,7 +688,7 @@ kwt__relink_moved() {
   { printf 'gitdir: %s\n' "$adm" > "$adm/kit-relink" && mv -f "$adm/kit-relink" "$KWT/.git" \
     && printf '%s\n' "$KWT/.git" > "$adm/kit-relink" && mv -f "$adm/kit-relink" "$adm/gitdir"; } 2>/dev/null || true
   if kwt__registered && git -C "$KWT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
-    echo "Note: the project folder was renamed or moved since the last board op; the board worktree is linked to it again, with the commits and changes it held." >&2
+    echo "Note: the project folder was renamed or moved since the last board op; the board worktree is linked to it again, with the commits and changes it held. Any other worktree inside the folder needs  git worktree repair <its path>  before the next landing (never in a copy whose original is still there: it takes the original's worktrees)." >&2
   fi
 }
 # kwt__lost_commit — "<HEAD> <path>" of the first registered board worktree whose folder is gone and whose HEAD no ref holds, else nothing.
@@ -702,20 +702,45 @@ kwt__lost_commit() {
   done <<< "$(git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | awk -v b="/${KWT##*/}" '/^worktree /{ w = substr($0, 10); h = "" } /^HEAD /{ h = $2 }
     /^prunable/ && h != "" && substr(w, length(w) - length(b) + 1) == b { print h, w }')"
 }
+# kwt__drop_deleted — drop the registration of each worktree whose folder, inside $MAIN_ROOT, was deleted by hand: it holds its branch, which git then
+# refuses to switch to, check out or delete. Left alone: a folder that is there, an empty one made again too; one behind a link to a disk that is
+# away; a path outside $MAIN_ROOT, which is where a renamed project's own worktrees are listed, or one whose place under $MAIN_ROOT holds a worktree (it moved with the project), for `git worktree repair`; a HEAD no ref
+# holds, which the registration alone keeps; a locked one, which git refuses to remove. By -ef, not by name: a link or another case names the same folder.
+# None goes while $KWT's own registration names a gone folder (a worktree moved into its place): it may be the one $KWT stands on.
+kwt__drop_deleted() {
+  local l w="" h up
+  while IFS= read -r l; do
+    case "$l" in "worktree "*) w="${l#worktree }"; continue ;; "HEAD "*) h="${l#HEAD }" ;; *) continue ;; esac
+    [ ! -e "$w" ] || continue
+    up="$w"
+    while [ -n "$up" ] && ! [ "$up" -ef "$MAIN_ROOT" ]; do
+      case "$up" in */*) up="${up%/*}" ;; *) up="" ;; esac
+      [ ! -e "$MAIN_ROOT${w#"$up"}/.git" ] || up=""
+      [ ! -L "$up" ] || [ -e "$up" ] || up=""
+    done
+    [ -n "$up" ] && [ -n "$(git -C "$MAIN_ROOT" for-each-ref --count=1 --contains "$h" 2>/dev/null)" ] || continue
+    ( cd "$(git -C "$KWT" rev-parse --absolute-git-dir)" && [ -e "$(cat gitdir)" ] ) 2>/dev/null || return 0
+    git -C "$MAIN_ROOT" worktree remove "$w" >/dev/null 2>&1 || true
+  done <<< "$(git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null)"
+}
 
 # ---------------------------------------------------------------------------
-# Bootstrap: ensure $KWT is a registered worktree. Idempotent — a porcelain
-# scan of registered worktrees means a second invocation reuses the existing
-# tree with no error. Created DETACHED at the trunk's tip.
+# Bootstrap: ensure $KWT is a registered worktree. Idempotent: a sound one is
+# reused. Created DETACHED at the trunk's tip.
 # ---------------------------------------------------------------------------
 kwt_bootstrap() {
-  # Prune dead entries before the scan: a worktree directory removed by hand stays registered (prunable), and
-  # reading it as a live tree makes every later op fail. A leftover directory with no registration
-  # (e.g. partial create) blocks `worktree add`; if it still exists un-managed, bail rather than clobber.
+  # Prune only to make the board worktree again: one removed by hand stays registered (prunable), which blocks `worktree add`. Beside a sound
+  # one a prune would also drop the registrations `git worktree repair` can still use after a rename, so only a deleted worktree's goes. A leftover
+  # directory with no registration (e.g. partial create) blocks `worktree add` too: bail rather than clobber.
   # The registration holds the only reference to a commit the board worktree never published, so a renamed or moved project
   # folder is re-linked first, and no prune runs while it would drop such a commit: each run then refuses the same way.
   local _kwt_lost _kwt_aside=""
   kwt__relink_moved
+  if kwt__registered; then
+    kwt__drop_deleted
+    kwt__ensure_detached  # detach-by-construction, not assumed.
+    return $?   # return-class: relay
+  fi
   _kwt_lost="$(kwt__lost_commit)"
   if [ -e "$KWT" ]; then
     # kit-route: mv => the operator's act, named so on this line
@@ -738,10 +763,6 @@ kwt_bootstrap() {
       "      Then re-run, which makes the board worktree again. It does not publish that commit: read it (git show $_kwt_h) and run the command that made it again. To drop the commit instead of keeping it, the operator's act is  git worktree prune"
   fi
   git -C "$MAIN_ROOT" worktree prune 2>/dev/null || true
-  if kwt__registered; then
-    kwt__ensure_detached  # detach-by-construction, not assumed.
-    return $?   # return-class: relay
-  fi
   if [ -e "$KWT" ]; then
     kit_refuse 1 kanban-wt-unregistered \
       "Error: $KWT exists but is not a registered worktree." \
@@ -755,7 +776,7 @@ kwt_bootstrap() {
       kit_refuse 1 kanban-wt-bootstrap-failed \
         "Error: failed to bootstrap kanban worktree at $KWT." \
         "       Neither '$DEFAULT_BRANCH' nor '$KWT_REMOTE/$DEFAULT_BRANCH' could be checked out." \
-        "Next: fetch the trunk (git fetch $KWT_REMOTE) and re-run. If '$DEFAULT_BRANCH' is not your trunk, the trunk warning earlier in this run says how it was chosen; setting it with  git remote set-head $KWT_REMOTE <your-trunk>  is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
+        "Next: fetch the trunk (git fetch $KWT_REMOTE) and re-run. If git worktree list shows $KWT as locked, its folder was deleted under a lock: run  git worktree unlock $(kwt__sq "$KWT")  and re-run. If '$DEFAULT_BRANCH' is not your trunk, the trunk warning earlier in this run says how it was chosen; setting it with  git remote set-head $KWT_REMOTE <your-trunk>  is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
     fi
   fi
   return 0
@@ -830,9 +851,9 @@ kwt__ensure_detached() {
     kit_refuse 1 kanban-wt-attached-no-remote \
       "Error: the kanban worktree ($KWT) is ATTACHED to '$branch', and $KWT_REMOTE/$branch does" \
       "$detail" \
-      "Next: give the branch a remote counterpart, or detach deliberately by hand (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run:" \
-      "        git -C '$KWT' push -u $KWT_REMOTE '$branch'      # then re-run" \
-      "        git -C '$KWT' switch --detach                    # abandon the attachment as-is"
+      "Next: give the branch a remote counterpart (the first command), or detach and abandon the attachment as it is (the second), by hand (the operator's act: file it through ./scripts/ask.sh and carry on), then re-run:" \
+      "        git -C '$KWT' push -u $KWT_REMOTE '$branch'" \
+      "        git -C '$KWT' switch --detach"
   fi
 
   local unpub
@@ -1197,9 +1218,9 @@ kwt_sync() {
     kit_refuse 1 kanban-sync-landing-stale \
       "Error: the kanban worktree holds the squash ${sl_sha:0:9} of a landing that was never published (${sl_iss}, '${sl_br}', read at ${sl_rd:0:9}), and $KWT_REMOTE/$DEFAULT_BRANCH has moved since, so it is not the tree its gate read — refusing to publish it." \
       "       It would be dropped and the landing re-run, but '${sl_br}' no longer holds the commit the landing read (deleted or moved by hand, here and as last fetched), so the squash is the only copy of that work. Nothing was published or dropped." \
-      "Next: keep the work as a branch, then drop the squash (each the operator's act: file it through ./scripts/ask.sh and carry on; the drop keeps every commit made on top of it, which the next sync then refuses over until it is published), then send ${sl_iss} back to Dev to land it again from what was kept:" \
-      "         git -C '$MAIN_ROOT' branch '${sl_br}-unlanded' ${sl_sha}   # the operator's act" \
-      "         git -C '$KWT' rebase --onto ${sl_sha}^ ${sl_sha}   # the operator's act" \
+      "Next: keep the work as a branch (the operator's act), then drop the squash (the operator's act too: file both through ./scripts/ask.sh and carry on; the drop keeps every commit made on top of it, which the next sync then refuses over until it is published), then send ${sl_iss} back to Dev to land it again from what was kept:" \
+      "         git -C '$MAIN_ROOT' branch '${sl_br}-unlanded' ${sl_sha}" \
+      "         git -C '$KWT' rebase --onto ${sl_sha}^ ${sl_sha}" \
       "         ./scripts/move-issue.sh ${sl_iss} in_progress --role QA --note \"<why: its landing was never published and its branch no longer holds the work>\""
   fi
   if [ -n "$unpushed" ]; then
@@ -1231,7 +1252,7 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
         if [ -z "$lask" ]; then
           lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved and every commit is one a record names, so the plain push publishes them as made, the squash as its gate read it, with no fetch and no rebase. If that push is refused and $KWT_REMOTE/$DEFAULT_BRANCH has moved, run this op again: its sync drops the squash and names the re-run; if it is refused for another reason, git's words say why: ask (./scripts/ask.sh). The command is the operator's act: file it through ./scripts/ask.sh and carry on:"
           # kit-route: git -C '$KWT' push => the operator's act, named so on this line
-          lcmd="        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH   # the operator's act"
+          lcmd="        git -C '$KWT' push $KWT_REMOTE HEAD:$DEFAULT_BRANCH"   # the operator's act: lwhy, printed above it, says so
         else
           lwhy="$KWT_REMOTE/$DEFAULT_BRANCH has not moved, but a push would publish a commit no record names along with the squash, so none is offered:"
         fi
@@ -1240,7 +1261,7 @@ $(printf '%s\n' "$replay" | sed 's/^/        /')
         while IFS=$'\t' read -r lsha liss lbr lrd; do
           [ -n "$lsha" ] || continue
           # kit-route: git -C '$KWT' rebase --onto => the operator's act, named so on this line
-          lcmd="        git -C '$KWT' rebase --onto ${lsha}^ ${lsha}   # the operator's act"$'\n'"$lcmd"
+          lcmd="        git -C '$KWT' rebase --onto ${lsha}^ ${lsha}"$'\n'"$lcmd"   # the operator's act: lwhy, printed above it, says so
           lrun="$lrun"$'\n'"        ./scripts/finish-pr.sh ${liss}"
         done <<< "$lp"
         lcmd="${lcmd%$'\n'}"
@@ -1299,7 +1320,8 @@ kwt_commit() {
   kit_refuse 1 kanban-commit-refused \
     "Error: the commit in the kanban worktree was refused (the reason is printed above), so ${what} was not made." \
     "       The kanban worktree could NOT be put back: it may still hold the staged change (a landing ended by a signal resets it on exit), and every board op refuses while it does." \
-    "Next: putting the board worktree back is the operator's act: file it through ./scripts/ask.sh and carry on: git -C '$KWT' reset --hard HEAD   # then fix what the refusal named and run the same command again"
+    "Next: putting the board worktree back is the operator's act: file it through ./scripts/ask.sh and carry on. Once it is back, fix what the refusal named and run the same command again:" \
+    "         git -C '$KWT' reset --hard HEAD"
 }
 
 # kwt__sq <string> — the string as one single-quoted shell word (an embedded ' becomes '\''), for a command a Note prints.
@@ -1505,10 +1527,10 @@ kwt_finalize() {
         echo "Error: the push reported success, but $(git -C "$KWT" rev-parse --short "$post_head" 2>/dev/null || echo "$post_head") is NOT an ancestor of $KWT_REMOTE/$DEFAULT_BRANCH."
         echo "       The commit this op made is not on the trunk. It is not lost — it is"
         echo "       UNREFERENCED, which is the state no board check can see."
-        echo "Next: confirm what it carried, then replay it onto the trunk (the operator's act: file it through ./scripts/ask.sh and carry on), before the next kanban op (reflog expiry is the only clock on it):"
-        echo "         git log -1 $post_head          # confirm what it carried"
         # kit-route: git -C '$MAIN_ROOT' cherry-pick => the operator's act, named so in this Next:
-        echo "         git -C '$MAIN_ROOT' cherry-pick $post_head   # replay it onto the trunk (the operator's act)"
+        echo "Next: confirm what it carried, then replay it onto the trunk (the operator's act: file it through ./scripts/ask.sh and carry on), before the next kanban op (reflog expiry is the only clock on it):
+         git log -1 $post_head
+         git -C '$MAIN_ROOT' cherry-pick $post_head"
         echo "       (cherry-pick preserves the original author and [Role]-prefixed subject.)"
         # Only $pre_head tells a rebased commit from a lost one.
         if [ -n "$pre_head" ] && [ "$pre_head" != "$post_head" ]; then
@@ -1598,7 +1620,7 @@ KWT_FFERR_EOF
           case $'\n'"$_lc_mv$_lc_dl$_lc_ot" in *$'\n'"$_lc_r"$'\n'*) continue ;; esac
           if git -C "$KWT" cat-file -e "$post_head:$_lc_r" 2>/dev/null; then
             _lc_ot="$_lc_ot$_lc_r"$'\n'; _lc_not=$((_lc_not + 1))
-          elif _lc_n="$(printf '%s' "$_lc_mvmap" | awk -F'\t' -v o="$_lc_r" '$1 == o { print $2; exit }')" && [ -n "$_lc_n" ]; then
+          elif _lc_n="$(awk -F'\t' -v o="$_lc_r" '$1 == o { print $2; exit }' <<< "$_lc_mvmap")" && [ -n "$_lc_n" ]; then
             _lc_mv="$_lc_mv$_lc_r"$'\n'; _lc_nmv=$((_lc_nmv + 1))
           else
             _lc_dl="$_lc_dl$_lc_r"$'\n'; _lc_ndl=$((_lc_ndl + 1))
@@ -1610,7 +1632,7 @@ KWT_FFERR_EOF
         _lc_l=""; _lc_q=""
         while IFS= read -r _lc_o; do
           [ -n "$_lc_o" ] || continue
-          _lc_n="$(printf '%s' "$_lc_mvmap" | awk -F'\t' -v o="$_lc_o" '$1 == o { print $2; exit }')"
+          _lc_n="$(awk -F'\t' -v o="$_lc_o" '$1 == o { print $2; exit }' <<< "$_lc_mvmap")"
           _lc_l="$_lc_l $(kwt__sq "$_lc_o") (now $(kwt__sq "$_lc_n"); the trunk's copy:  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_lc_n") )"; _lc_q="$_lc_q $(kwt__sq "$_lc_o")"
         done <<< "$_lc_mv"
         _lc_otht="$_lc_otht Its edit of$_lc_l is at a path the trunk has since moved: re-apply it to the trunk's copy at the new path and land it (./scripts/register-commit.sh), then clear the old one with  git checkout HEAD --$_lc_q  ."
@@ -1636,7 +1658,7 @@ KWT_FFERR_EOF
     git -C "$MAIN_ROOT" fetch "$KWT_REMOTE" "$DEFAULT_BRANCH" --quiet 2>/dev/null || true
     if git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null \
          | grep -xF "branch refs/heads/$DEFAULT_BRANCH" >/dev/null; then
-      echo "Note: $DEFAULT_BRANCH is checked out in another worktree — its local ref left as-is (pull there when ready)." >&2
+      echo "Note: $DEFAULT_BRANCH is checked out in another worktree — its local ref left as-is (pull there when ready; if that folder is gone,  git worktree remove <its path>  frees the branch)." >&2
     else
       # Moved only when the local trunk holds nothing the remote lacks (it is an ancestor of <remote>/<trunk>), with its
       # old value named so a commit made meanwhile is not overwritten. A local trunk holding commits the remote lacks is

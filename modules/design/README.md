@@ -6,12 +6,15 @@ repo beside the PRDs, ties each screen to the stories it serves and to the card 
 Design is the first) be the working surface without ever being the authority: the repo is the record, and a canvas edit
 reaches it only when the Designer pulls it, shows the diff and commits it.
 
-It is **off until enabled** ([`process/MODULES.md`](../../process/MODULES.md)).
+It is **off until enabled** ([`process/MODULES.md`](../../process/MODULES.md)). An agent draws on the canvas, and runs `/design-pull` and `/design-publish`, only in Claude Code signed in to claude.ai. With any other agent the rules, the checkers and the token tools work, and so does the renderer once it has the design runtime; a person can draw there by hand, but only a Claude Code session takes it into the repo.
 
 ```sh
-./scripts/module.sh enable design     # or, on day one: ./scripts/kit-init.sh … --with design. Commit what it prints, and push
-./scripts/module.sh disable design    # takes back every file and block still as enable wrote it; keeps and names an edited one
+./scripts/module.sh enable design
+./scripts/module.sh disable design
 ```
+
+Enable (or, on day one, `./scripts/kit-init.sh … --with design`), then commit what it prints, and push. Disable
+takes back every file and block still as enable wrote it; it keeps and names an edited one.
 
 Push the enabling commit before expecting `[Designer]` to be known to `check-board.sh`, which reads the trunk.
 

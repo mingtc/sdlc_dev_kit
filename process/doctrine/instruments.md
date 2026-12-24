@@ -18,12 +18,8 @@ re-aim an instrument that is already correct**, which is expensive and produces 
 The two were separated after a family of measured cases turned out to divide cleanly on *who was
 wrong*, with several of them insisting in their own words that the tool had not malfunctioned.
 
-**Why its own sheet.** [`negative-claims.md`](negative-claims.md) governs **making** a claim, at
-authoring time, and says of a registration with no falsifier that it "is not a weaker guard; it is a
-suppression file with better manners." This sheet governs the moment before that: **whether the
-check behind the claim can see anything at all.** Different moment, different reader — one is read
-while writing a sentence, this one while building the thing that would catch the sentence being
-wrong. Separate sheets, mutual pointer.
+Read this sheet while **building** a check; [`negative-claims.md`](negative-claims.md) while writing what the
+check proved.
 
 **One rule that looks like it belongs here and does not.** A **detection recipe offered inside a
 ruling** — *"the cheap check for this is `grep …`"* — is an instrument, and it owes everything below.

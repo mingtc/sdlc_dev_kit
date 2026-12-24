@@ -28,14 +28,14 @@ branch: refactor/<PREFIX>-NNN-<slug>
 pr: null   # forge PR/MR reference; stays null on the forge-agnostic path
 created_at: YYYY-MM-DD
 created_by: Refactorer
-blocks: []               # other <PREFIX>-NNN this issue blocks
+blocks: []               # other <PREFIX>-NNN this issue blocks; each names this one in its blocked_by
 blocked_by: []           # other <PREFIX>-NNN blocking this issue
 forks: none              # or a bracketed list [D-NN, ...], one id per fork resolved while working this card
 ---
 
 # <PREFIX>-NNN — <one-line summary>
 
-> **Status** is the folder this file is in (a folder under `progress/`; `./scripts/move-issue.sh --help` prints them). Move the file with **`./scripts/move-issue.sh`** — never by hand (`process/contracts/board-mover.md`: *"Only the mover moves it"*). Do not duplicate status into frontmatter.
+> **Status** is the folder this file is in (a folder under `progress/`; `./scripts/move-issue.sh --help` prints them). Move the file with **`./scripts/move-issue.sh`** — never by hand (`process/contracts/board-mover.md`: *"Only the mover moves it"*). Do not duplicate status into frontmatter. The card is the trunk's: land an edit to it with `./scripts/register-commit.sh`, never on a work branch.
 
 ## References
 
@@ -54,12 +54,9 @@ Refactor's equivalent of Acceptance Criteria. The contract Dev must hold: these 
 - [ ] B2 — <behavior>: verified by `<test>`
 - [ ] B3 — <behavior>: verified by `<test>`
 
-**Notes deliverable.** If this refactor is consumer-visible — a moved or renamed path an adopter
-imports, a changed command, a changed default — its Behaviors Preserved list must NAME its notes
-deliverable as a `- [ ] B<n> — …` item of its own, because that list is what QA grades and an unnamed deliverable is
-an ungraded one. **A refactor is the case most likely to need the explicit dismissal**, and the
-issue template names it by name: a test-only refactor with no shipped-surface delta still owes an
-item stating that it has no notes deliverable. **Named, or explicitly dismissed — never absent.**
+**Notes deliverable.** If a consumer can see this refactor (a moved path an adopter imports, a changed command or
+default), name its notes as a `- [ ] B<n> — …` item of its own, because that list is what QA grades; if not, as with most
+refactors, add an item saying it has no notes deliverable. **Named, or explicitly dismissed — never absent.**
 
 If any behavior is intentionally unconstrained (safety-net-check Phase 3 decided the behavior is incidental and refactor is free to change it), list it separately so Dev and QA know not to defend it:
 
@@ -70,14 +67,14 @@ If any behavior is intentionally unconstrained (safety-net-check Phase 3 decided
 
 ## Ablation
 
-Filled by Dev, only if this branch's diff touches a path the project's `TEST_GLOBS` (`scripts/config.sh`) declares as a test path — `finish-pr.sh` refuses such a landing if this section is absent or not well formed (a non-empty `Broken:` line and a non-empty `Red line:` line). Not required, and left as-is, when the diff touches no declared test path. If the red line appears only after a build step (a test that reads built output), name that step on the `Broken:` line. The card is the trunk's: land this section's edit with `./scripts/register-commit.sh`, never on a work branch.
+Dev fills this only if the branch's diff touches a `TEST_GLOBS` path (`scripts/config.sh`): what was broken, with any build step between it and the red, then the red line it gave. Otherwise leave it as it is.
 
 Broken: <placeholder>
 Red line: <placeholder>
 
 ## QA Verdict
 
-Filled by QA at review time ([qa.md § Workflow: review pass / fail](../../.claude/roles/qa.md#workflow-review-pass--fail), step 4, which gives the row rules), one row per Behaviors-Preserved id above (read as this template's AC), plus the fixed `shadow-check` row, whose bracketed prompt you replace with `assertions removed: none` or each removed or weakened assertion with its replacement. `verdict` is one of the tokens the first row's blank lists; `evidence kind` is one of the kinds `kit_qa_evidence_kinds` reads (`scripts/lib/qa-gate.sh`); a `test`/`file:line` pointer is a `path:line` and a short verbatim quote in double quotes, e.g. `src/add.js:12 "return a + b"`, and the other kinds' pointer forms are in that step and `dev/evidence/README.md`. `finish-pr.sh` — and `move-issue.sh <ID> qa_complete` for a card that did not land through it — refuses a PASS landing when the table breaks a rule in `process/contracts/landing-gate.md` § 3. `PASS_AC_CORRECTED` amends a bullet frozen since the card left `todo/`, so it needs a decision citation on that bullet (`process/MANUAL.md` § Execution discipline, item 6). The card is the trunk's: land this section's edit with `./scripts/register-commit.sh`, never on a work branch.
+QA fills this by [qa.md § Workflow: review pass / fail](../../.claude/roles/qa.md#workflow-review-pass--fail), step 4: one row per Behaviors-Preserved id above, plus `shadow-check`. The evidence kinds are the ones `kit_qa_evidence_kinds` reads (`scripts/lib/qa-gate.sh`).
 
 | AC id | verdict | evidence kind | evidence pointer |
 |---|---|---|---|
@@ -135,8 +132,7 @@ What this issue does **not** touch. Often easier to list for refactors than for 
 significant decision is logged elsewhere. Elsewhere is the decision register,
 [`requirements/DECISIONS.md`](../../requirements/DECISIONS.md); cite its id as `[decision: D-NN]`.
 
-**The entry shape is the INDENTED line below, deliberately not a bullet** — it is an example, not
-an entry. Copy it out; do not leave it in place as a bullet.
+The entry shape is the indented line below, an example and so not a bullet: copy it out.
 
     YYYY-MM-DD [<Role>] <the decision> [decision: D-NN]
 

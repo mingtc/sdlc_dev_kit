@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — Dev workflow variations read on demand: a bug or refactor card, a claim the change makes, and a seated session choosing how to fan out. See process/EXTRACTION.md. -->
+<!-- KIT-CLASS: KIT — Dev workflow variations read on demand: a bug or refactor card, a claim the change makes, and a seated session choosing a worktree, minting a follow-up or fanning out. See process/EXTRACTION.md. -->
 # Dev variations
 
 Read the section the card, the change or the session needs; the workflow, the Definition of Done and the handoff are in [dev.md](../dev.md).
@@ -10,9 +10,9 @@ Starts from a `type: bug` issue in `progress/todo/` (not a feature). Most of the
 | Step | Feature flow | Bug-fix flow |
 | --- | --- | --- |
 | Branch name | `feature/<PREFIX>-NNN-<slug>` (from frontmatter) | `fix/<PREFIX>-NNN-<slug>` (from frontmatter) |
-| First action | [brainstorming] / [writing-plans] | **[systematic-debugging](../../skills/systematic-debugging/) Phase 1 first** — read the RIDER bug report carefully, reproduce consistently, check recent changes. No fixes until root cause is identified. |
-| First test | A normal AC test | **A failing test that reproduces the bug** (per [systematic-debugging] Phase 4 Step 1 + [test-driven-development] "Debugging Integration"). Becomes the permanent regression test. |
-| Verification | [verification-before-completion] on AC | Same, **plus** red-green-revert-red on the regression test to prove it actually catches the bug. |
+| First action | [brainstorming](../../skills/brainstorming/SKILL.md) / [writing-plans](../../skills/writing-plans/SKILL.md) | **[systematic-debugging](../../skills/systematic-debugging/SKILL.md) Phase 1 first** — read the RIDER bug report carefully, reproduce consistently, check recent changes. No fixes until root cause is identified. |
+| First test | A normal AC test | **A failing test that reproduces the bug** (per [systematic-debugging] Phase 4 Step 1 + [test-driven-development](../../skills/test-driven-development/SKILL.md) "Debugging Integration"). Becomes the permanent regression test. |
+| Verification | [verification-before-completion](../../skills/verification-before-completion/SKILL.md) on AC | Same, **plus** red-green-revert-red on the regression test to prove it actually catches the bug. |
 | Done bar | All AC pass | AC pass **and** the bug's reproduction is now a permanent test in the suite. |
 | Handoff notes | Standard | Add a `## Root cause` section to the issue's Handoff-to-QA notes per [systematic-debugging] — what was wrong, why, what test prevents recurrence. |
 
@@ -27,12 +27,12 @@ Starts from a `type: refactor` issue in `progress/todo/` (created by the Refacto
 | Issue body | Acceptance Criteria | **Behaviors Preserved** (existing + characterization tests) + **Move Sequence** (Fowler primitives, ordered) + **Safety-Net Assessment** + **Migration Plan** (if applicable). The contract is "these behaviors continue to work," not "this new behavior exists." |
 | Branch name | `feature/<PREFIX>-NNN-<slug>` | `refactor/<PREFIX>-NNN-<slug>` |
 | First action | [brainstorming] / [writing-plans] | **Verify the safety-net claims still hold.** Check out the baseline tag (e.g. `refactor-baseline-<UTC instant>`), run the full suite — green? Read the Refactorer's Move Sequence. **If you disagree with the plan, see "Disagreeing with the plan" below.** |
-| First test | A failing test for new behavior | **No new failing test.** The existing tests + characterization tests added during safety-net-check *are* the test scaffold. |
+| First test | A failing test for new behavior | **No new failing test.** The existing tests + characterization tests added during [safety-net-check](../../skills/safety-net-check/SKILL.md) *are* the test scaffold. |
 | TDD loop | Red → Green → Refactor | **Green → Move → Green → Commit per Fowler primitive.** Each move is one commit named for the primitive (e.g. `[Dev] <PREFIX>-NNN: Extract Function <name>`). After every move, the full suite must pass; if it doesn't, revert the move and either re-attempt smaller or escalate. |
 | Multiple moves in one commit | Allowed (within a single AC slice) | **Forbidden.** Each Fowler primitive is its own commit. Horizontal sweeps may group commits by directory or rule application but never mix primitives. |
 | Verification | [verification-before-completion] on AC | Same skill, different assertion: **every behavior in "Behaviors Preserved" still passes** + the full gate runner green + **no behavior outside "Intentionally unconstrained" has observably changed**. |
 | Done bar | All AC pass | All Behaviors Preserved still pass + Move Sequence executed (no skipped moves without a `progress.md` deviation note) + no public surface changed beyond what's listed in Migration Plan. |
-| Handoff notes | Standard | Fill in the card's existing `## Behaviors Preserved` (do not add a second one) with each behavior's verifying test, and add a `## Commit-by-Move log` listing each Fowler primitive and its commit SHA. |
+| Handoff notes | Standard | Leave `## Behaviors Preserved` as written (its text is frozen once the card leaves `todo/`). Add a `## Commit-by-Move log`: each Fowler primitive and its commit SHA, then each B id and its verifying test. |
 
 ### Disagreeing with the plan
 
@@ -64,20 +64,26 @@ Read when the change or its handoff makes a claim of one of these kinds; the Def
 - **Every claim names the route that produced it**, which costs three words ("cannot be caught through the command the consumer types" invites the question that is the whole mechanism). A load-bearing claim (someone will act on it, or its being wrong changes a decision) was also obtained by a second route before you wrote it: re-derive a count a second way, show a guard both firing and staying quiet, reproduce a diagnosis with the suspected cause removed. A second reading is not a second route (§ A.5, *When this binds*).
 - **A step whose report and effect are separate things** is confirmed by asking the effect, because a success message, an exit status and an absent error show the tool ran, not that it worked: wrote a file, re-read it; committed, ask the log; pushed, ask the remote and never the local ref; moved an issue file, ask the board; edited a guard, watch it fail ([`process/doctrine/fix-execution.md`](../../../process/doctrine/fix-execution.md) § A.5d).
 
+## Worktree decision
+
+Seated: use a worktree for a new feature or chore, a multi-file bug fix, a multi-task plan and a spike. Work in place for a one-line typo fix on an issue already in `in_progress/`.
+
+## Minting a follow-up
+
+Seated: look for an earlier card or ruling first ([pm.md](../pm.md) § Workflow). Then, from the primary checkout on the trunk (not your worktree or work branch), `git pull --ff-only` (`next-id.sh` reads the trunk only as last fetched), then `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ...`, and land the new `progress/todo/` card with `./scripts/register-commit.sh`. Reference it from the current issue's "Out of Scope" and `progress.md`; stay on the current ticket.
+
 ## Subagent strategy
 
 > **Seated hat only.** This section is for the human-partnered Dev hat choosing how to run its
-> own session. A **dispatched** Dev worker is a **leaf** — it does not spawn subagents
-> (a worker spawned for the Dev hat does not spawn subagents; [orchestrator.md § Model & effort contract](../orchestrator.md#model--effort-contract)). Fan-out is a coordinator decision, not a worker's.
+> own session. A dispatched worker spawns nothing ([orchestrator.md § Model & effort contract](../orchestrator.md#model--effort-contract)).
 
 | Mode | When to pick | Source |
 | --- | --- | --- |
 | **Do it yourself, inline** | Plan tightly coupled (each task depends on the last's runtime context), or no plan yet | [subagent-driven-development] decision tree |
-| **[subagent-driven-development](../../skills/subagent-driven-development/)** | Written plan, tasks mostly independent, stay in this session. Good default where each task is self-contained. | The skill's "When to Use" |
-| **[dispatching-parallel-agents](../../skills/dispatching-parallel-agents/)** | 2+ truly independent investigations (e.g. 3 unrelated test files broken). Not for executing a sequential plan. | "One agent per independent problem domain" |
+| **[subagent-driven-development](../../skills/subagent-driven-development/SKILL.md)** | Written plan, tasks mostly independent, stay in this session. Good default where each task is self-contained. | The skill's "When to Use" |
+| **[dispatching-parallel-agents](../../skills/dispatching-parallel-agents/SKILL.md)** | 2+ truly independent investigations (e.g. 3 unrelated test files broken). Not for executing a sequential plan. | "One agent per independent problem domain" |
 
 Concrete rules from the skills:
 
 - [subagent-driven-development] runs subagents **serially** (one implementer at a time) with two-stage review per task. Do not fan out implementers in parallel — explicit red flag.
-- [dispatching-parallel-agents] is for **investigation/debugging fan-out**, not implementation of a sequential plan.
 - Subagents do not inherit session context. Construct exactly what they need (task text, scene-setting, constraints).

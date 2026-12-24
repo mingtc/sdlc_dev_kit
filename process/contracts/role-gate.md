@@ -22,7 +22,7 @@ is acting as.
   not an intention held in the actor's context.
   *Why:* an undeclared role is unverifiable after the fact, which is the same as no role at all.
 - **The declaration is per session and does NOT survive one.** A new session starts with no hat
-  wherever the session-start hook is wired (in `.claude/settings.json`); where it is not
+  wherever the session-start hook is wired ([agent-setup.md](agent-setup.md)); where it is not
   nothing clears the declaration, so a new session reads whose it is and overwrites it with its own.
   *Why:* a role that outlives its session becomes a permanent global claim, and the next actor
   inherits an assertion nobody made.
@@ -39,11 +39,12 @@ is acting as.
   *Why:* versioned session state forks per branch, blocks a branch switch with "local changes
   would be overwritten", and reaches a landing gate as a merge conflict over a fact nobody was
   collaborating on.
-- **A dispatched leg DECLARES NO HAT; it inherits the seat's.** The gates ask only that the declaration
+- **A dispatched leg DECLARES NO HAT; it inherits the seat's.** (A leg run as a separate session, not a sub-agent, is one more live
+  session: the rule above gives it its own worktree, and it declares its hat there.) The gates ask only that the declaration
   exist: the commit gate in the leg's checkout or the repository's main one, the editor-tool hook in the session's
   project directory (`CLAUDE_PROJECT_DIR`, else its own repository root), so a leg's commit passes under the seat's file; a
   commit whose role tag differs from the file's first word prints a warning and still commits, except a commit under an `Orchestrator`
-  seat whose tag is one the seat dispatches (its runners and leaf workers), and a leg that wrote the file would overwrite the seat's
+  seat whose tag is one the seat dispatches (its leaf workers), and a leg that wrote the file would overwrite the seat's
   declaration for every other leg.
   *Why:* one declaration serves the seat and every leg, and a second writer turns "which hat is on" into
   a race nobody can read afterwards.
@@ -146,7 +147,7 @@ declared, never that it was the right one. (The one **warning** a mismatching su
 > One implementation, not the definition.
 
 - `scripts/hooks/require-role.sh` — KIT-CLASS: KIT. The pre-mutation gate, with the
-  allow-first, fail-open behaviour above. It reads the declaration only in the checkout the session
+  allow-first, fail-open behaviour above. `agent-message.sh` beside it hands it Codex's and Antigravity's edits and answers in their form; one it cannot read is allowed with a line on stderr and a mark. It reads the declaration only in the checkout the session
   started in (`CLAUDE_PROJECT_DIR`): a session started in the main checkout declares there, even to
   edit a linked worktree.
 - `scripts/githooks/pre-commit` — KIT-CLASS: KIT. The commit gate: it refuses a commit while the
@@ -163,10 +164,10 @@ declared, never that it was the right one. (The one **warning** a mismatching su
 - `scripts/githooks/commit-msg` — KIT-CLASS: MIXED. Adds one **warning**, never a refusal: a subject whose role tag differs from the declaration's
   first word (compared without regard to case) prints a line on stderr and the commit proceeds. It stays silent with no declaration (the commit
   gate decides that), under the operator waiver, under a script's per-commit declaration, on a replayed commit (it carries another seat's tag on
-  purpose), in the standing kanban worktree, and under an `Orchestrator` declaration for a tag the seat dispatches (its runners and leaf workers): a seat's
+  purpose), in the standing kanban worktree, and under an `Orchestrator` declaration for a tag the seat dispatches (its leaf workers): a seat's
   dispatched leg declares no hat and tags its own role (§ 2). A tag no seat dispatches still warns under that declaration.
 - `scripts/hooks/session-start.sh` — KIT-CLASS: KIT. Clears the declaration when a new session starts (a resume or a
-  compaction is the same session, and keeps it), and says so when it held a role, which is what makes it per-session; it runs only where `.claude/settings.json` wires it.
+  compaction is the same session, and keeps it), and says so when it held a role, which is what makes it per-session; it runs only where the agent's hook file wires it.
 - `scripts/lib/hat-file.sh` — KIT-CLASS: KIT. The declaration's location, `KIT_HAT_FILE_REL`, defined
   once and sourced by every script that reads, clears or writes the hat file or declares a hat for one commit
   (`grep -rl hat-file.sh scripts` lists them), so a test can derive it rather than restate it —

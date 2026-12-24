@@ -444,7 +444,7 @@ _qav_ac_ids_then() {
 # '--!>' (a browser's close too, in the raw HTML CommonMark passes it); whether a '<!--' opens one is still decided by
 # '-->', so a '--!>' in text CommonMark shows hides nothing. '<!--!>' and '<!---!>' hold a '--!>': a browser in a
 # comment closes it there and one outside opens one, so the cut reads both as empty ones too. The gate never hides a
-# line a reader sees (the owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's
+# line a reader sees, as CommonMark reads it. A fenced block (_QAV_FENCE_FN's
 # rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens
 # nothing. So does indented code, which a reader shows literally, comment and all: a line four columns past its
 # container while no paragraph is open and no HTML block runs. A paragraph ends at a blank line, a heading, a break, a
@@ -717,7 +717,7 @@ _qav_ptr_rev() {
 }
 
 # _qav_branch_shows <repo> <path> <rev> <trunk-rev> <range, or N for a name> <pointer's quotes, one a line> — true if a record pointer that does
-# not hold at <trunk-rev> holds at <rev>, and <rev>'s own commits (merge base to <rev>) changed <path>. A pointer holds when the path is a file,
+# not hold at <trunk-rev> holds at <rev>, and <rev>'s own commits (merge base to <rev>) changed <path>'s content. A pointer holds when the path is a file,
 # the range is in it (or the name, the first quote, occurs once) and every quote given is found there and is long enough or the whole range:
 # _qav_cell_events gives a `test` or `file:line` row's quotes together, and in a row of another kind asks for each alone, then for none.
 # <rev> given as `HEAD` is the pre-commit hook's check of a hand move, which lands no branch: never true.
@@ -741,12 +741,12 @@ _qav_ptr_holds() {   # <repo> <rev> <path> <range|N> <quotes>
   done <<< "$5"
 }
 _qav_branch_shows() {
-  local _base _rc=0
+  local _base
   [ "$3" != HEAD ] && [ "${_qav_hand:-0}" -eq 0 ] || return 1   # return-class: predicate
   ! _qav_ptr_holds "$1" "$4" "$2" "$5" "$6" || return 1   # return-class: predicate
   _base="$(git -C "$1" merge-base "$4" "$3" 2>/dev/null)" || return 1   # return-class: predicate
-  GIT_LITERAL_PATHSPECS=1 git -C "$1" diff --quiet "$_base" "$3" -- "$2" >/dev/null 2>&1 || _rc=$?
-  [ "$_rc" -eq 1 ] && _qav_ptr_holds "$1" "$3" "$2" "$5" "$6"
+  [ "$(git -C "$1" rev-parse --verify --quiet "${_base}:${2}")" != "$(git -C "$1" rev-parse --verify --quiet "${3}:${2}")" ] \
+    && _qav_ptr_holds "$1" "$3" "$2" "$5" "$6"   # blobs, not a diff: a mode change alone changes no line
 }
 
 # _qav_cell_events <repo> <rev> <cell> [<kind> [<trunk-rev> <code globs>]] — <cell> read left to right, one event per line, in the order
@@ -1006,6 +1006,7 @@ _qav_ruling_events() {
   if ! kit_pm_blank "$line"; then
     ctok="$(kit_pm_channel_token "$line")"
     kind="$(git -C "$repo" cat-file -t "${trunk}:${ctok%/}" 2>/dev/null || true)"
+    if [ -z "$kind" ]; then why="${ctok#./}"; if [ "$(git -C "$repo" cat-file -t "${trunk}:${why%%/*}" 2>/dev/null || true)" = tree ]; then kind=under; fi; fi
     wrc=0; why="$(kit_pm_channel_class "$ctok" "$kind")" || wrc=$?
     case "$wrc" in 0) chan_dir="$why" ;; 2) chan_file="$ctok" ;; *) chan_bad="$why" ;; esac
   fi
@@ -1269,7 +1270,7 @@ kit_prep_hint() {
     "       If the gate is green in your checkout and fails only here, the tree it ran in is fresh: tracked files, with none of your installed" \
     "       dependencies or build output. POST_MERGE_PREP in scripts/config.sh on ${2} is the command that prepares it (an install step)." \
     "       From a checkout of ${2}, set it there and land that one file (the operator's act: file it through ./scripts/ask.sh and carry on):" \
-    "         ./scripts/register-commit.sh --role ${1} --message \"declare POST_MERGE_PREP\" scripts/config.sh   # the operator's act: file it through ./scripts/ask.sh and carry on" \
+    "         ./scripts/register-commit.sh --role ${1} --message \"declare POST_MERGE_PREP\" scripts/config.sh" \
     "       then ${3}."
 }
 
@@ -1316,7 +1317,7 @@ $KIT_GATE_PREP_TAIL"
     pass) echo "Trunk gate: PASS at ${tip:0:9}"; return 0 ;;
     unavailable) kit_refuse 1 qa-complete-gate-tree-unavailable \
         "Error: ${id} cannot move to qa_complete/: could not make a fresh worktree at ${tip:0:9}, the trunk tip, to run the gate in." \
-        "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run the move. NOTHING WAS CHANGED." ;;
+        "Next: free disk space or the temporary directory (TMPDIR=${TMPDIR:-/tmp}), then re-run the move. NOTHING WAS CHANGED." ;;
     prep-failed) kit_refuse 1 qa-complete-gate-prep-failed \
         "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh worktree at ${tip:0:9} — the gate did not run, so ${id} cannot move to qa_complete/." \
         "       The command, as scripts/config.sh on the trunk declares it: ${KIT_GATE_PREP_CMD}" \
@@ -1338,7 +1339,7 @@ $KIT_GATE_PREP_TAIL"
     *) kit_refuse 1 qa-complete-gate-failed \
          "Error: the trunk's quick gate FAILED at ${tip:0:9} — ${id} cannot move to qa_complete/." \
          "       No finish-pr.sh landing gated this card (a change squash-merged by hand, or a commit made direct to the trunk), so the gate on the trunk tip is the measurement, and it is red: moving the card would record it as reviewed and landed over a red trunk." \
-         "Next: fix the trunk (a corrective commit through ./scripts/register-commit.sh, or revert the change that turned it red), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. A branch that has not landed yet goes through ./scripts/finish-pr.sh ${id}, which gates it before the merge. NOTHING WAS CHANGED." \
+         "Next: fix the trunk (code: a fix branch that ./scripts/finish-pr.sh lands; other files: a corrective commit through ./scripts/register-commit.sh), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. A branch that has not landed yet goes through ./scripts/finish-pr.sh ${id}, which gates it before the merge. NOTHING WAS CHANGED." \
          "$(kit_prep_hint "$role" "the trunk" "re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}")" ;;
   esac
 }
@@ -1801,7 +1802,7 @@ kit_qa_verdict_check() {
       case "$_qav_globs_read" in D|D$'\n'*|*$'\n'D|*$'\n'D$'\n'*) _qav_globs_how="is declared empty on purpose in the trunk's scripts/config.sh (nothing there is code)" ;; esac
       _qav_where_next="CODE_GLOBS ${_qav_globs_how}, so every pointer was read at the branch tip, which does not hold a record (evidence, a doc, a note) committed to the trunk after the branch was cut: declare CODE_GLOBS on the trunk (a path it does not name is then read at the trunk), or cite such a file as an artifact row's '<path> <full blob sha>'. If the file is code missing from the branch, that is a defect on the branch: send the card back to Dev. "
     elif [ "$_qav_split" -eq 1 ]; then
-      local _qav_where_tip=", and at the branch tip only where this branch's own commits changed the file and the trunk does not show the line (in a test or file:line row, with its quotes): read so, it resolves at neither"
+      local _qav_where_tip=", and at the branch tip only where this branch's own commits changed the file and the trunk does not show the line (in a test or file:line row, with its quotes, each of ${KIT_QAV_MIN_QUOTE} characters or more, or the whole line): read so, it resolves at neither"
       [ "$_qav_hand" -eq 0 ] || _qav_where_tip=""
       _qav_where_next=""
       [ -z "$_qav_unres_trunk" ] || _qav_where_next="A path the trunk's CODE_GLOBS does not name is a record, read at the trunk, where the code-vs-metadata rule puts it${_qav_where_tip}. Commit it to the trunk (./scripts/register-commit.sh --role QA --message \"<message>\" <path>), or push the trunk if it is committed and not pushed, and cite the line the trunk holds, or cite it as an artifact row's '<path> <full blob sha>'. "
@@ -1858,7 +1859,8 @@ kit_qa_verdict_check() {
   fi
 
   if [ -n "$_qav_table_ids" ] && [ "$_qav_quoted_rows" -eq 0 ] && [ -z "$_qav_fail_rows" ] && [ -z "$_qav_human_rows" ]; then   # a FAIL row is refused below as the reason this is no PASS landing
-    local _qav_k _qav_unquoted=""
+    local _qav_k _qav_unquoted="" _qav_cites="a spike with no code on the trunk cites a line of its findings; a table of ruling rows, the question file's line with the answer"
+    [ "$_qav_split" -eq 0 ] || [ "$_qav_hand" -eq 1 ] || [ -n "$_qav_code_globs" ] || _qav_cites="the trunk's CODE_GLOBS is empty, so the line is read at the branch tip: a table of ruling rows cites a line of the branch's code"
     for _qav_k in $_qav_kinds; do
       case "$_qav_k" in test|file:line) ;; *) _qav_unquoted="${_qav_unquoted}${_qav_unquoted:+|}${_qav_k}" ;; esac
     done
@@ -1866,10 +1868,9 @@ kit_qa_verdict_check() {
       "Error: ${issue_id}'s QA Verdict table has no test/file:line row — every AC row is one of ${_qav_unquoted} — and no row quotes a path:line the gate could re-read." \
       "       Those kinds need no quote, so a table of them gives the gate no line to re-read unless a row ends with a path:line" \
       "       and its quote; a passing qa-cell check does not stand in for one." \
-      "       Give an AC row a test or file:line pointer with a verbatim quote, or end a row of another kind with the path:line of the code that shows the AC met and a verbatim quote of it, e.g. 'src/add.js:12 \"return a + b\"'." \
-      "       (.claude/roles/qa.md step 4.)" \
+      "       Give an AC row a test or file:line pointer with a verbatim quote, or end a row of another kind with the path:line of the code that shows the AC met and a verbatim quote of it, e.g. 'src/add.js:12 \"return a + b\"'. (.claude/roles/qa.md step 4.)" \
       ${_qav_unread:+"       Quoted pointers in rows of another kind that did not count: ${_qav_unread}."} \
-      "Next: read the line that shows the behaviour of one AC and cite it, with a quote of the length qa.md step 4 gives, found on that line: as the pointer of a test or file:line row, or after the existing pointer of a row of another kind (the pointer cell may end '; <path>:<line> \"<quote>\"'); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: read the line that shows the behaviour of one AC and cite it, with a quote of the length qa.md step 4 gives, found on that line (${_qav_cites}): as the pointer of a test or file:line row, or after the existing pointer of a row of another kind (the pointer cell may end '; <path>:<line> \"<quote>\"'); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -2589,7 +2590,7 @@ kit_ablation_check() {
   if [ ${#_abl_test_globs[@]} -eq 0 ] && [ -n "$_abl_declared_empty" ]; then
     echo "ABLATION_CHECK: did not run — TEST_GLOBS is declared empty in scripts/config.sh (a project's own \"none, on purpose\"): the ablation rule stays unenforced."
   elif [ ${#_abl_test_globs[@]} -eq 0 ]; then
-    echo "ABLATION_CHECK: did not run — TEST_GLOBS is undeclared in scripts/config.sh (adopter action required)."
+    echo "ABLATION_CHECK: did not run — TEST_GLOBS has no entry this check can read in scripts/config.sh (adopter action required)."
   else
     # --no-renames: a path RENAMED out of a declared glob must still surface under its OLD
     # name, or a weakened test moved out of TEST_GLOBS (e.g. test/*.test.js -> src/*.test.js)
@@ -2684,7 +2685,6 @@ kit_board_property_check() {
   _bpc_cleanup() {
     git -C "$repo" worktree remove --force "$tree" >/dev/null 2>&1 || true
     rm -rf "$scratch" 2>/dev/null || true
-    git -C "$repo" worktree prune >/dev/null 2>&1 || true
   }
   # An arm that could not read refuses; which side it died on decides who owns the repair.
   _bpc_refuse_dead() {  # <base|new>
@@ -2879,8 +2879,9 @@ _KIT_NORM_AWK='function norm(s) { gsub(/\r/, "", s); gsub(/[ \t]+/, " ", s); sub
 # looks like: `latency < 200ms`, `<200ms`, `a < b > c`, `<=`, `<-`, `<!--` are not tokens, so a fixed line that holds only those is the project's own text, and a card that
 # carries it word for word was written. The awk runs under LC_ALL=C, so a character outside ASCII is its bytes, none of them excluded. What the token still misreads is
 # stated once, in process/contracts/landing-gate.md § 3. The release notes' Verify line for this check selects the same lines with the same token, byte for byte.
-# KIT_TEMPLATE_TOKEN is that token, its one definition. Two readers that do not source this library carry it byte for byte, and the self-test holds them identical:
-# kit-init.sh's self-check, which writes its scratch card over the same lines, and consumers/update_vendored.sh's UNFILLED_RE, which reads a seam's blank.
+# KIT_TEMPLATE_TOKEN is that token, its one definition. The readers that do not source this library carry it byte for byte, and the self-test holds them identical:
+# kit-init.sh's self-check, which writes its scratch card over the same lines, consumers/update_vendored.sh's UNFILLED_RE, which reads a seam's blank, and
+# register-commit.sh's stale-copy guard, which reads a card's blank the caller filled.
 KIT_TEMPLATE_TOKEN='<[^<>[:space:][:digit:]=!-][^<>]*>'
 _kit_template_literals() {
   local repo="$1" rev="$2" t
@@ -2913,4 +2914,105 @@ kit_card_placeholder_check() {
     "Error: ${id} still carries the card template's own text, so it was never written:" \
     "$(printf '%s\n' "$hits" | sed 's/^/    line /')" \
     "Next: replace each line above with the card's own title and acceptance criteria (its author writes them; a Dev holding it parks it with a question, ./scripts/ask.sh), land the card with ./scripts/register-commit.sh, then run the same command again. NOTHING WAS CHANGED."
+}
+
+# ── kit_verdict_code_check <repo> <trunk-rev> <card-id> <card-path> <branch> <tip> <remote> <role> [<unchecked reason>] ──
+#     THE CODE THAT LANDS IS THE CODE THE VERDICT SAW (process/contracts/landing-gate.md § 3 states the rule and its limits). One comparison: the code change the branch makes at its
+#     tip against the one it made when the card's newest verdict was committed, by content; a commit that only re-points rows is no verdict (_vcc_stated). One refusal, qa-verdict-code-changed. Where git does not know what the
+#     branch held then, it prints UNRUNNABLE and refuses the same way, unless <unchecked reason> is given: KIT_VERDICT_CODE_UNCHECKED_USED is then 1.
+#     Needs lib/agent-record.sh sourced beside this file (its reader of the card's verdict section finds the verdict commit here as it does there) and lib/push-retry.sh (the set-aside command).
+kit_verdict_code_check() {
+  local repo="$1" trunk="$2" id="$3" card="$4" branch="$5" tip="$6" remote="$7" role="$8" unchecked="${9:-}"
+  local arr line c new old at="" now by ref r held="" why="" last="" seen="" moved="" next name cmd kept _vcc_globs=()
+  KIT_VERDICT_CODE_UNCHECKED_USED=""
+  for arr in CODE_GLOBS TEST_GLOBS; do
+    while IFS= read -r line; do
+      case "$line" in E\|*) _vcc_globs+=("${line#E|}") ;; esac
+    done < <({ git -C "$repo" show "$trunk:scripts/config.sh" 2>/dev/null || :; git -C "$repo" show "$tip:scripts/config.sh" 2>/dev/null || :; } | kit_glob_array "$arr" -)
+    [ ${#_vcc_globs[@]} -gt 0 ] || { echo "VERDICT_CODE_CHECK: did not run — CODE_GLOBS is undeclared or declared empty in scripts/config.sh, so nothing tells code from a record."; return 0; }
+  done
+
+  # When: the newest trunk commit that changed what the card's section states, by its author date (a replay after a lost push race keeps it). kit_agent_landing_check reads the newest that changed
+  # the section at all; here a row re-pointed after the code moved would make changed code read.
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    new="$(_kit_agent_verdict_section "$repo" "$c" "$id" progress)"
+    old="$(_kit_agent_verdict_section "$repo" "$c^" "$id" progress 2>/dev/null || true)"
+    [ -n "$new" ] && [ "$new" != "$old" ] || continue
+    if [ "$(_vcc_stated "$new")" != "$(_vcc_stated "$old")" ]; then at="$(git -C "$repo" show -s --format=%at "$c")"; break; fi
+    moved="; a row re-pointed since (its path, line or quotation) states no new verdict"
+  done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)progress/*/${id}-*.md" 2>/dev/null)"
+
+  # What the branch held then: the newest entry in this clone's logs of it and of what was last fetched of it, else its newest commit no younger than the verdict. The commits' dates come last and
+  # never overrule a log: they cannot show a commit dropped since, and a rebase renews them all. What no log had by then may only be a late fetch, which is not known, so the answer is UNRUNNABLE.
+  # Of two entries of one second the fetched one is read first, unless the local branch holds it.
+  set -- "refs/heads/$branch" "refs/remotes/$remote/$branch"
+  git -C "$repo" merge-base --is-ancestor "$2" "$tip" 2>/dev/null || set -- "$2" "$1"
+  for by in logs dates; do
+    [ -n "$at" ] || break
+    if [ $by = logs ]; then
+      r="$(for ref in "$@"; do git -C "$repo" log -g --date=unix --format='%gd %H' "$ref" -- 2>/dev/null || :; done | LC_ALL=C sed -n 's/^.*@{\([0-9]*\)} /\1 /p' | LC_ALL=C sort -s -k1,1nr)"
+      last="${r%%$'\n'*}"; last="${last#* }"
+    else
+      r="$(git -C "$repo" log --first-parent --format='%ct %H' "$trunk..$tip" 2>/dev/null)" || r=""
+    fi
+    r="$(printf '%s\n' "$r" | LC_ALL=C awk -v t="$at" 'NF == 2 && $1 + 0 <= t + 0 { print $2 }')"
+    [ -n "$r" ] || continue
+    [ $by = dates ] || seen="$r"
+    r="${r%%$'\n'*}"
+    { now="$(_vcc_change "$repo" "$trunk" "$tip" "$r")" && old="$(_vcc_change "$repo" "$trunk" "$r" "$tip")"; } || { held=""; why="git could not compare the branch's code with what it was at ${r:0:9}"; break; }
+    if [ "$old" = "$now" ]; then
+      if [ $by = logs ] || [ -z "$held" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes the code as it did at ${r:0:9}, when the QA verdict was committed."; return 0; fi
+      # shellcheck disable=SC2086 # one commit id a word
+      [ -z "$(git -C "$repo" rev-list -1 "$r" --not $seen 2>/dev/null)" ] || { why="this clone had the branch at ${held:0:9} when QA's verdict was committed, and ${r:0:9}, dated before the verdict, came here later: QA may have read it or not"; held=""; }
+    fi
+    [ -n "$held$why" ] || held="$r"
+  done
+  if [ -n "$held" ]; then
+    why="when QA's verdict was committed the branch was at ${held:0:9} and made another change to the code$moved"
+  else
+    if r="$(_vcc_change "$repo" "$trunk" "$tip" "$tip")" && [ "$r" = "$(git -C "$repo" hash-object --stdin < /dev/null)" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes no code path."; return 0; fi
+    [ -n "$why" ] || why="git does not know what the branch held when QA's verdict was committed, so a harmless rebase cannot be told from a change"
+    echo "VERDICT_CODE_CHECK: UNRUNNABLE — $why."
+    [ -z "$unchecked" ] || { KIT_VERDICT_CODE_UNCHECKED_USED=1; echo "VERDICT_CODE_CHECK: UNCHECKED — $unchecked"; return 0; }
+  fi
+  next="the reviewing seat, never the one that wrote the code, reads the branch's change and states its verdict again:
+         git diff ${trunk}...${tip:0:9}
+         On ${trunk#"$remote"/}, freshly pulled, bring the ## QA Verdict rows of $card up to date and add, below the table and a blank line:
+         Re-read at ${tip:0:9}: <what changed, and what you checked again>
+         ./scripts/register-commit.sh --role $role --message \"$id: verdict re-read at ${tip:0:9}\" $card"
+  # The local branch is older than the last fetch: a verdict stated again would be held against the fetched one each time.
+  if [ -n "$last" ] && [ "$last" != "$tip" ] && ! git -C "$repo" merge-base --is-ancestor "$last" "$tip" 2>/dev/null; then
+    name="$branch-local-${tip:0:9}"; cmd="$(git__set_aside_cmd "$repo" "$remote" "$branch" "$name")"; kept=" (its own commits stay on '$name')"
+    ! git -C "$repo" merge-base --is-ancestor "$tip" "$last" 2>/dev/null || { cmd="${cmd/git *$name $branch && /}"; kept=""; }
+    next="'$branch' here (${tip:0:9}) is not the one this clone last fetched (${last:0:9}): bring it there$kept and land again:
+         $cmd"
+  fi
+  kit_refuse 1 qa-verdict-code-changed \
+    "Error: the code on '$branch' (tip ${tip:0:9}) is not known to be the code QA's verdict on ${id} was given on: $why." \
+    "Next: $next
+         ./scripts/finish-pr.sh $id" \
+    "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason; where that reason passes AGENT_CHECK too, it names VERDICT_CODE_CHECK. NOTHING WAS CHANGED."
+}
+
+# _vcc_stated <verdict section> — the section without where its evidence stands: each `path:line` and `path:"name"`, each quotation, an `and` before a pointer, and all punctuation and blanks. Every other word is the verdict's.
+# The quotations go first, leaving one `"`: a quoted `word:12` is no pointer.
+_vcc_stated() {
+  printf '%s\n' "$1" | LC_ALL=C sed -E 's/\\"|`//g; s/"[^"]*"/"/g; s/([[:space:]]and[[:space:]]+)?[^[:space:]|]*:([0-9]+(-[0-9]+)?|")//g; s/—//g; s/[[:space:][:punct:]]//g'
+}
+
+# _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.
+# Context and blob ids are left out. Line positions stay, so a moved line is a change, except in a file the trunk changed between the two revisions' bases, where they shift by
+# themselves. Each option states what a user's git config could change; xargs takes any number of paths, and `.git`, which matches none, keeps it from running git without one.
+_vcc_change() {
+  local base other f g
+  { base="$(git -C "$1" merge-base "$2" "$3")" && other="$(git -C "$1" merge-base "$2" "$4")"; } 2>/dev/null || return 1   # return-class: predicate
+  ( set -o pipefail
+    { git -C "$1" diff --raw --no-abbrev --no-renames --no-relative "$base" "$other" && echo && git -C "$1" diff -z --name-only --no-renames --no-relative "$base" "$3" | {
+        printf '.git\0'
+        # shellcheck disable=SC2254 # the glob is the pattern, as the pre-commit hook matches it
+        while IFS= read -r -d '' f; do for g in "${_vcc_globs[@]}"; do case "$f" in $g) printf '%s\0' "$f"; break ;; esac; done; done
+      } | GIT_LITERAL_PATHSPECS=1 xargs -0 git -C "$1" diff -U0 --inter-hunk-context=0 --binary --full-index --submodule=short --no-renames --no-relative --no-color --no-ext-diff --no-textconv "$base" "$3" --
+    } 2>/dev/null | LC_ALL=C awk '!body { if ($0 == "") body = 1; else { moved[$3]; moved[$4] }; next }
+      /^index / { split($2, blob, /\.\./); next } /^@@ / && blob[1] in moved { next } { print }' | git hash-object --stdin )
 }

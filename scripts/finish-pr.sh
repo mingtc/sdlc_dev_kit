@@ -83,9 +83,9 @@
 #   LANDED COMMIT, where the post-merge check reads the trunk; if it has uncommitted tracked
 #   changes it is not moved, and a fresh worktree is read instead (prepared by POST_MERGE_PREP when config.sh declares one).
 # --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
-# --unchecked "<reason>": land although the same-agent check could not run (AGENT_CHECK: UNRUNNABLE refuses otherwise, agent-check-unrunnable). It needs a reason (exit 2 without one), writes
-#   `AGENT_CHECK: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to UNRUNNABLE only and never waives a
-#   same-agent refusal (qa-verdict-same-agent), and is a flag, never an environment variable.
+# --unchecked "<reason>": land although the same-agent check (AGENT_CHECK), or the check that the verdict saw this code (VERDICT_CODE_CHECK), could not run: each prints UNRUNNABLE and refuses otherwise. It needs
+#   a reason (exit 2 without one), writes `<check>: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to
+#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, passes both checks only where the reason names VERDICT_CODE_CHECK, and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
 #   the worktree is shared between lanes (single operator only).
@@ -99,8 +99,8 @@
 # The gate checkout (the main one, or --worktree's) must hold a committed, unmodified scripts/verify.sh, and need not be
 # on the branch: the gate reads a fresh tree of the squash being landed. A decomposed
 # issue's subtasks (progress/subtasks/<ID>/) must all be in qa_complete/ or declined/; and this
-# script, the mover it runs, check-board.sh, every hook under scripts/githooks/ and scripts/hooks/, and
-# every library they source must be byte-identical to <trunk>'s committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
+# script, the mover it runs, every library either sources, check-board.sh, and every hook under scripts/githooks/
+# and scripts/hooks/ must be byte-identical to <trunk>'s committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
 # was forked before <trunk>'s copy last changed, lands from the main checkout on <trunk>, with
 # --worktree). Otherwise this refuses before anything moves.
 #
@@ -133,11 +133,14 @@ githooks/post-commit
 githooks/post-merge
 githooks/pre-commit
 githooks/prepare-commit-msg
+hooks/agent-message.sh
 hooks/agent-record.sh
 hooks/require-role.sh
 hooks/session-start.sh
 hooks/stop-ask.sh
+hooks/unattended-rules.sh
 lib/addon-check.sh
+lib/agent-form.sh
 lib/agent-record.sh
 lib/attrib-trailer.sh
 lib/board-properties.sh
@@ -148,6 +151,7 @@ lib/exit-trap.sh
 lib/glob-array.sh
 lib/hat-file.sh
 lib/hold-output.sh
+lib/hook-json.sh
 lib/kanban-worktree.sh
 lib/mutants.sh
 lib/pm-field.sh
@@ -177,12 +181,34 @@ _held_off=""; _held_noref=false
 # repository holds a commit; with no commit at all, an empty repository, the bootstrap refuses it by name.
 if [ "$_held_help" = true ]; then
   :
-elif git rev-parse --verify --quiet "$_held_rem/$_held_trunk^{commit}" >/dev/null 2>&1; then
+elif _held_c="$(git rev-parse --verify --quiet "$_held_rem/$_held_trunk^{commit}" 2>/dev/null)" && [ -n "$_held_c" ]; then
+  # ONE LISTING OF ONE COMMIT JUDGES EVERY FILE, and one hash-object reads the files here as they are on disk (--no-filters: a checkout that converted line
+  # endings differs, as it does byte by byte; a mode is not compared). The four GIT_*_PATHSPECS are off for the listing,
+  # since ls-tree dies under some of them. A listing that fails names no file, so every file here is one the trunk lacks. A hash
+  # that fails or comes back short is taken again file by file, and a file still without one differs: neither can pass.
+  _held_nl=$'\n'; _held_tab=$'\t'; _held_ps=(); _held_at=(); _held_i=0
   for _f in $_held_files; do
-    if git cat-file -e "$_held_rem/$_held_trunk:scripts/$_f" 2>/dev/null; then
-      [ -e "$SCRIPT_DIR/$_f" ] && git show "$_held_rem/$_held_trunk:scripts/$_f" 2>/dev/null | cmp -s - "$SCRIPT_DIR/$_f" 2>/dev/null \
-        || _held_off="$_held_off scripts/$_f"
-    elif [ -e "$SCRIPT_DIR/$_f" ]; then   # here, and not on the trunk
+    _held_ps+=("scripts/$_f")
+    [ ! -e "$SCRIPT_DIR/$_f" ] || _held_at+=("$SCRIPT_DIR/$_f")
+  done
+  _held_ls="$(GIT_LITERAL_PATHSPECS=0 GIT_NOGLOB_PATHSPECS=0 GIT_GLOB_PATHSPECS=0 GIT_ICASE_PATHSPECS=0 git ls-tree --full-tree "$_held_c" "${_held_ps[@]}" 2>/dev/null)" || _held_ls=""
+  _held_ls="$_held_nl$_held_ls$_held_nl"
+  _held_h="$(git hash-object --no-filters ${_held_at[@]+"${_held_at[@]}"} 2>/dev/null)" || _held_h=""
+  _held_h=($_held_h)
+  if [ "${#_held_h[@]}" -ne "${#_held_at[@]}" ]; then
+    _held_h=()
+    for _f in ${_held_at[@]+"${_held_at[@]}"}; do
+      _held_id="$(git hash-object --no-filters "$_f" 2>/dev/null)" || _held_id=""
+      _held_h+=("${_held_id:-unread}")
+    done
+  fi
+  for _f in $_held_files; do
+    _held_id=""   # the trunk's, empty when it lacks the file
+    case "$_held_ls" in *"${_held_tab}scripts/$_f$_held_nl"*) _held_id="${_held_ls%%"${_held_tab}scripts/$_f$_held_nl"*}"; _held_id="${_held_id##* }" ;; esac
+    if [ "$SCRIPT_DIR/$_f" = "${_held_at[$_held_i]:-}" ]; then
+      { [ -n "$_held_id" ] && [ "${_held_h[$_held_i]}" = "$_held_id" ]; } || _held_off="$_held_off scripts/$_f"
+      _held_i=$((_held_i + 1))
+    elif [ -n "$_held_id" ]; then   # on the trunk, and not here
       _held_off="$_held_off scripts/$_f"
     fi
   done
@@ -226,7 +252,7 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
   printf '%s\n%s\n' "$_held_err" "$_held_next" >&2
   exit 1   # exit-class: internal
 fi
-unset _held_files _held_help _held_rem _held_trunk _held_off _held_noref _held_rl _a _f
+unset _held_files _held_help _held_rem _held_trunk _held_off _held_noref _held_rl _held_c _held_nl _held_tab _held_ps _held_at _held_i _held_ls _held_h _held_id _a _f
 
 # shellcheck source=lib/kanban-worktree.sh
 . "$SCRIPT_DIR/lib/kanban-worktree.sh"
@@ -317,7 +343,7 @@ esac
 if [ "$UNCHECKED_SET" = true ] && [ -z "$(printf '%s' "$UNCHECKED_REASON" | tr -d '[:space:]')" ]; then
   kit_refuse 2 unchecked-reason-missing \
     "Error: --unchecked needs a reason: it is written into the squash body and the card's Activity line, and an empty one records nothing. Nothing was changed." \
-    "Next: re-run with --unchecked \"<why the same-agent check could not run for this card>\"."
+    "Next: re-run with --unchecked \"<why the check could not run for this card>\"."
 fi
 # THE REASON IS ONE LINE, as a note is: it becomes part of one Activity entry, which the mover refuses to hold a newline, and the refusal there would come after the squash and the push.
 case "$UNCHECKED_REASON" in
@@ -358,8 +384,8 @@ if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$
     echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). This warning alone stops nothing, but a verdict this session's own thread"
     echo "         committed is refused under another hat (qa-verdict-seat-hat). If '$_hat_decl' wrote"
     echo "         this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
-    echo "         A dispatched leg declares no hat (its brief says so), so the hat named here is the dispatching session's, not the leg's: for a"
-    echo "         QA leg landing as QA the warning is expected, and it is not a refusal or a reason to stop."
+    echo "         A sub-agent declares no hat (its brief says so), so the hat named here is the dispatching session's, not the sub-agent's: for a"
+    echo "         QA sub-agent landing as QA the warning is expected, and it is not a refusal or a reason to stop."
   } >&2
 fi
 
@@ -645,9 +671,9 @@ _stk_refuse_if_squashed() {
             "       A landing cut short after its push leaves this state: the commit is on ${DEFAULT_BRANCH} and the card is still in dev_complete/." \
             "Next: record the landing, then delete '${BRANCH}' if it is still there:" \
             "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${t} --note '<what the review found>'" \
-            "       The deletes, here and on ${KWT_REMOTE}, are the operator's act: file them through ./scripts/ask.sh and carry on:" \
-            "         git branch -D '${BRANCH}'   # the operator's act" \
-            "         git push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act" \
+            "       Deleting it here is the operator's act, and deleting it on ${KWT_REMOTE} is the operator's act too: file both through ./scripts/ask.sh and carry on:" \
+            "         git branch -D '${BRANCH}'" \
+            "         git push ${KWT_REMOTE} --delete '${BRANCH}'" \
             "       NOTHING WAS CHANGED."
         fi
         kit_refuse 1 stacked-branch-squashed-base \
@@ -655,7 +681,7 @@ _stk_refuse_if_squashed() {
           "       ${BRANCH} still carries that base's own, un-squashed commits up to ${cand:0:9};" \
           "       landing '${BRANCH}' as-is would re-apply them and conflict." \
           ${note:+"$note"} \
-          "Next: hand the branch to its Dev to rebase past the squash, then re-run:" \
+          "Next: hand the branch to its Dev to rebase past the squash; QA then reads the branch's new diff and commits its verdict again, before the landing is re-run:" \
           "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} ${cand} '${BRANCH}'" \
           "       NOTHING WAS CHANGED."
       fi
@@ -688,7 +714,7 @@ if [ -n "$_stk_ahead" ]; then
       "Error: '${BRANCH}' is stacked on '${_stk_old_base}', which has not landed on ${DEFAULT_BRANCH}." \
       "       ${BRANCH} carries ${_stk_old_base}'s commits; landing it now would try to land ${_stk_old_base}'s" \
       "       work too, unreviewed under this issue." \
-      "Next: land or drop '${_stk_old_base}', hand the branch to its Dev to rebase, then re-run:" \
+      "Next: land or drop '${_stk_old_base}', hand the branch to its Dev to rebase; QA then reads the branch's new diff and commits its verdict again, before the landing is re-run:" \
       "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} '${_stk_old_base}' '${BRANCH}'" \
       "       NOTHING WAS CHANGED."
   fi
@@ -753,10 +779,19 @@ kit_board_property_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_REA
 #    either side prints AGENT_CHECK: UNRUNNABLE and refuses, unless --unchecked names a reason.
 kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
 kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE" "$UNCHECKED_REASON"
-_unchecked_subject=""; _unchecked_clause=""
+_unchecked_subject=""; _unchecked_clause=""; _vcc_unchecked="$UNCHECKED_REASON"
 if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject=$'\n\n'"AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}"
   _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}."
+  # the reason was given for this check; it waives the next one only where it names it
+  case "$UNCHECKED_REASON" in *VERDICT_CODE_CHECK*) ;; *) _vcc_unchecked="" ;; esac
+fi
+
+#    The code that lands is the code the verdict saw (contracts/landing-gate.md § 3). After the same-agent check, whose refusal asks for a new verdict too: one re-read answers both.
+kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$_vcc_unchecked"
+if [ "${KIT_VERDICT_CODE_UNCHECKED_USED:-}" = 1 ]; then
+  _unchecked_subject="${_unchecked_subject:-$'\n'}"$'\n'"VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
+  _unchecked_clause="${_unchecked_clause} VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
 fi
 
 #    An add-on's move checks (scripts/move-check.d/qa_complete/, lib/addon-check.sh) for the move this
@@ -765,6 +800,99 @@ fi
 #    run here (process/contracts/board-mover.md § 3). They are the trunk's, as the checks above are.
 kit_move_checks "$MAIN_ROOT" "refs/remotes/${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" \
   "$(basename "$(dirname "$SRC")")" qa_complete "$ROLE" "$SRC"
+
+# ── A LANDING NEVER LEAVES THE TRUNK WITHOUT ITS GATE RUNNER (contracts/landing-gate.md § 3). The trunk's copy judges a branch that changes the runner, so a branch
+#    that deleted it passed, and every later landing and move then had no gate. The refusal reads the tree that lands (below, after the squash), whatever checkout
+#    the landing was started from; the plan and the missing-gate refusal use the same two functions.
+# _runner_file <tree-ish> — "<mode> <path>" of the file scripts/verify.sh is in that tree, every link on the way (a folder's too) followed by path; nothing where it leads to
+# no file inside the tree (a folder, a link out of it or to nothing, a loop).
+_runner_file() {
+  local _rf_todo=scripts/verify.sh _rf_at="" _rf_c _rf_m="" _rf_hops=0
+  while [ -n "$_rf_todo" ]; do
+    _rf_c="${_rf_todo%%/*}"
+    case "$_rf_todo" in */*) _rf_todo="${_rf_todo#*/}" ;; *) _rf_todo="" ;; esac
+    case "$_rf_c" in
+      ''|.) continue ;;
+      ..) [ -n "$_rf_at" ] || return 0
+          case "$_rf_at" in */*) _rf_at="${_rf_at%/*}" ;; *) _rf_at="" ;; esac
+          continue ;;
+    esac
+    _rf_c="${_rf_at:+$_rf_at/}$_rf_c"
+    _rf_m="$(GIT_LITERAL_PATHSPECS=1 git -C "$KWT" ls-tree "$1" -- "$_rf_c" 2>/dev/null | cut -c1-6)"
+    case "$_rf_m" in
+      120000)
+        _rf_hops=$((_rf_hops+1)); [ "$_rf_hops" -le 20 ] || return 0
+        _rf_c="$(git -C "$KWT" cat-file blob "$1:$_rf_c" 2>/dev/null)" || return 0
+        case "$_rf_c" in ''|/*) return 0 ;; esac
+        _rf_todo="$_rf_c${_rf_todo:+/$_rf_todo}" ;;
+      040000|100*) _rf_at="$_rf_c" ;;
+      *) return 0 ;;
+    esac
+  done
+  case "$_rf_m" in 100*) printf '%s %s\n' "$_rf_m" "$_rf_at" ;; esac
+}
+# _runner_state <tree-ish> — ok, absent (no such file), empty or noexec, of the file _runner_file finds.
+_runner_state() {
+  local _rs
+  _rs="$(_runner_file "$1")"
+  if [ -z "$_rs" ]; then echo absent
+  elif [ "$(git -C "$KWT" cat-file -s "$1:${_rs#* }" 2>/dev/null || echo 0)" = 0 ]; then echo empty
+  elif [ "${_rs%% *}" = 100755 ]; then echo ok
+  else echo noexec; fi
+}
+# _runner_dropped <trunk tree-ish> <tree-ish that lands> — prints what the landing would do to the trunk's runner, and nothing where it leaves one that runs, changes
+# nothing about it, or the trunk holds none.
+_runner_dropped() {
+  local _rd_t _rd_l
+  _rd_t="$(_runner_state "$1")"; _rd_l="$(_runner_state "$2")"
+  if [ "$_rd_t" = absent ] || [ "$_rd_l" = ok ] || [ "$_rd_l" = "$_rd_t" ]; then return 0; fi
+  case "$_rd_l" in
+    absent) echo "leaves no file at scripts/verify.sh" ;;
+    empty)  echo "leaves scripts/verify.sh empty" ;;
+    *)      _rd_l="$(_runner_file "$2")"; _rd_l="${_rd_l#* }"
+            if [ "$_rd_l" = scripts/verify.sh ]; then _rd_l=""; else _rd_l="$(kwt__sq "$_rd_l"), the file scripts/verify.sh links to,"; fi
+            echo "leaves ${_rd_l:-scripts/verify.sh} without its executable bit (mode 100755)" ;;
+  esac
+}
+# _runner_back_next <tree-ish that lacks the runner> — the Next of a branch that dropped it, without its opening word, followed to its landing. The pre-commit hook refuses a commit whose every path is
+# metadata on a branch, and scripts/verify.sh is metadata where CODE_GLOBS is declared and does not name it.
+_runner_back_next() {
+  local _rb_g _rb_globs _rb_code=0 _rb_do _rb_commit="then commit that on '${BRANCH}' and push it." _rb_f _rb_p=scripts/verify.sh _rb_bit="" _rb_paths=scripts/verify.sh
+  if [ "$(_runner_state "$1")" = noexec ]; then
+    # the bit is the file's, so where scripts/verify.sh is a link the line names what it leads to (git records no bit on a link)
+    _rb_f="$(_runner_file "$1")"; _rb_f="${_rb_f#* }"
+    [ "$_rb_f" = scripts/verify.sh ] || { _rb_p="$(kwt__sq "$_rb_f")"; _rb_paths="$_rb_f"; }
+    _rb_do="git add --chmod=+x ${_rb_p}"
+    _rb_bit="
+  That stages the bit and leaves the file without it, so  git commit -a  or  git add -A  would take it off again; after the commit,
+  git checkout HEAD -- ${_rb_p}  sets it on the file."
+  else
+    # where ${DEFAULT_BRANCH}'s own scripts/verify.sh is a link, the file it leads to comes back with it
+    _rb_f="$(_runner_file HEAD)"; _rb_f="${_rb_f#* }"
+    { [ -z "$_rb_f" ] || [ "$_rb_f" = scripts/verify.sh ]; } || { _rb_p="$_rb_p $(kwt__sq "$_rb_f")"; _rb_paths="$_rb_paths"$'\n'"$_rb_f"; }
+    _rb_do="git fetch ${KWT_REMOTE} && git checkout ${KWT_REMOTE}/${DEFAULT_BRANCH} -- ${_rb_p}"
+  fi
+  _rb_globs="$(kit_glob_array CODE_GLOBS "$KWT/scripts/config.sh" 2>/dev/null | sed -n 's/^E|//p')" || _rb_globs=""
+  if [ -n "$_rb_globs" ]; then
+    # shellcheck disable=SC2254 # the glob is the pattern
+    while IFS= read -r _rb_g; do
+      while IFS= read -r _rb_f; do case "$_rb_f" in $_rb_g) _rb_code=1 ;; esac; done <<< "$_rb_paths"
+    done <<< "$_rb_globs"
+    [ "$_rb_code" -eq 1 ] || _rb_commit="then commit it with the branch's next code change, that change staged by name, and push the branch. CODE_GLOBS does not name
+  ${_rb_p}, so the pre-commit hook refuses a commit of it alone here, and the ./scripts/register-commit.sh it prints lands on ${DEFAULT_BRANCH}, not
+  on this branch. With no code left to change, that commit alone is the operator's act (file it through ./scripts/ask.sh and carry on):
+        MSG_OK=1 git commit -m '[Dev] ${ISSUE_ID}: restore the gate runner'"
+  fi
+  printf '%s\n' "hand '${BRANCH}' back to its Dev, who restores the runner on the branch; ${ROLE} does not change a branch it reviewed:
+        ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role ${ROLE} --note \"the branch drops scripts/verify.sh: restore it\"
+  The Dev, in a checkout of '${BRANCH}':
+        ${_rb_do}
+  ${_rb_commit}${_rb_bit}
+  Then the card goes to dev_complete again, ${ROLE} reads the new tip, and ./scripts/finish-pr.sh ${ISSUE_ID} is re-run.
+  A branch that MOVES or REPLACES the runner keeps scripts/verify.sh as an executable file that runs the new one, because the landing, move-issue.sh and
+  release.sh all run that path. After its #!/usr/bin/env bash line it needs one more:
+        exec \"\$(dirname \"\$0\")/../<path of the new runner>\" \"\$@\""
+}
 
 # ── THE GATE CHECKOUT MUST HOLD THE COMMITTED, UNMODIFIED verify.sh
 #    (contracts/landing-gate.md § 2), on both paths, and the refusal names which check failed
@@ -787,21 +915,30 @@ if [ "$ALLOW_STUB" != "true" ]; then
     _gate_err="LOCALLY MODIFIED — $_gate_v differs from the committed copy at ${_gate_head:0:9}"
   fi
   if [ -n "$_gate_err" ]; then
+    _gate_cd="cd $(kwt__sq "$GATE_WORKTREE")"   # the line before a git command the printed routes run in the gate checkout
     if [ ! -e "$_gate_v" ] && git -C "$KWT" cat-file -e HEAD:scripts/verify.sh 2>/dev/null; then
-      # ${DEFAULT_BRANCH} holds the runner and this checkout does not: a branch that deleted it, or a checkout without it. Writing one is the wrong advice.
-      _gate_next="Next: ${DEFAULT_BRANCH} holds scripts/verify.sh and the gate checkout '$GATE_WORKTREE' does not: the branch '${BRANCH}' deleted it, or it is not checked out there.
-    • restore it on the branch (git fetch ${KWT_REMOTE} && git checkout ${KWT_REMOTE}/${DEFAULT_BRANCH} -- scripts/verify.sh, commit, push), then re-run
-    • or gate from a worktree that has it: ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>"
+      # ${DEFAULT_BRANCH} holds the runner and this checkout does not. Writing one is the wrong advice. Where the branch dropped the runner no other checkout lands it
+      # (landing-drops-gate-runner below), so --worktree is offered only for a branch that has it, or that was cut before ${DEFAULT_BRANCH} did.
+      _gate_mb="$(git -C "$KWT" merge-base HEAD "$QA_READ_FULL" 2>/dev/null || true)"
+      if [ -n "$_gate_mb" ] && [ "$(_runner_state "$QA_READ_FULL")" = absent ] && [ "$(_runner_state "$_gate_mb")" != absent ]; then
+        _gate_next="Next: $(_runner_back_next "$QA_READ_FULL")"
+      else
+        _gate_next="Next: ${DEFAULT_BRANCH} holds scripts/verify.sh and the gate checkout '$GATE_WORKTREE' does not, and '${BRANCH}' did not delete it. Gate from a worktree that has it:
+        ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>"
+        ! git -C "$GATE_WORKTREE" cat-file -e HEAD:scripts/verify.sh 2>/dev/null || _gate_next="$_gate_next
+  or restore the committed copy in this one (a staged edit of it is dropped), then re-run:
+        ${_gate_cd}
+        git checkout HEAD -- scripts/verify.sh"
+      fi
     elif [ -n "$_gate_noexec" ]; then
-      # The routes are printed as  cd <checkout>  and then a bare git command, the spelling the unattended profile allows (it allows no  git -C  form), and
-      # `git add --chmod=+x` records the bit for a tracked and an untracked file alike, and under core.fileMode=false. Which route: a link names its target; a
+      # The routes print  cd <checkout>  and a bare git command, each a call of its own: the unattended profile allows no  git -C  form, and the harness runs a  cd  inside its working
+      # directories without a rule. `git add --chmod=+x` records the bit, tracked or not, and under core.fileMode=false. Which route: a link names its target; a
       # HEAD that records 100755 lost the bit in this checkout; otherwise the bit is committed where the gate checkout's HEAD is: on the card's branch, a
       # commit there; on any other ref (the main checkout is often on the trunk), a commit on the trunk is the operator's act, or, when the branch tip already
       # records the bit, gating from a checkout of the branch.
       _gate_mode="$(git -C "$GATE_WORKTREE" ls-tree HEAD -- scripts/verify.sh 2>/dev/null | cut -c1-6)"
       _gate_on="$(git -C "$GATE_WORKTREE" symbolic-ref -q --short HEAD 2>/dev/null || true)"
       _gate_ref="${_gate_on:+'$_gate_on'}"; _gate_ref="${_gate_ref:-detached at ${_gate_head:0:9}}"
-      _gate_cd="cd $(kwt__sq "$GATE_WORKTREE")"
       _gate_fm="Under core.fileMode=false git does not see the bit on the file; set it there with  chmod +x scripts/verify.sh  (the operator's act: file it through ./scripts/ask.sh and carry on)."
       if [ -L "$_gate_v" ]; then
         _gate_tgt="$(ls -ld "$_gate_v" 2>/dev/null | sed -n 's/^.* -> //p')"
@@ -813,7 +950,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
   this checkout (an unpack, a copy). Do NOT write a new runner over it; restore the committed copy, which brings the bit back (and drops any
   edit to the file):
         ${_gate_cd}
-        git checkout -- scripts/verify.sh
+        git checkout HEAD -- scripts/verify.sh
   ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       elif [ -n "$_gate_on" ] && [ "$_gate_on" = "$BRANCH" ]; then
         # The pre-commit hook refuses a commit whose every path is metadata on a branch, and scripts/verify.sh is metadata where that checkout's
@@ -860,13 +997,15 @@ if [ "$ALLOW_STUB" != "true" ]; then
   precondition, not a recommendation (process/contracts/verify-gate.md):
     • write it — scripts/verify.sh ships as a frame with an EMPTY gate table;
       declare your gates in it
-    • or, ON A FRESH REPO, generate one:
-        ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'   # the operator's act: file it through ./scripts/ask.sh and carry on
+    • or, ON A FRESH REPO, generate one (the operator's act: file it through ./scripts/ask.sh and carry on):
+        ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'
       (kit-init REFUSES a repository that has already lived; if yours has, write it.)"
     else
+      _gate_back=", or restore the
+      committed copy with  git checkout HEAD -- scripts/verify.sh  run there"
+      case "$_gate_err" in "NOT TRACKED"*) _gate_back="" ;; esac   # its HEAD holds none
       _gate_next="Next: land ${ISSUE_ID} one of two conforming ways:
-    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it, or restore the
-      committed copy with  git checkout -- scripts/verify.sh  run there), then re-run
+    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it${_gate_back}), then re-run
     • or gate against a worktree that holds it that way:
         ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>
   Either way, the post-merge check then reads ${DEFAULT_BRANCH} at the landed commit: the gate
@@ -919,9 +1058,12 @@ if [ "$DRY_RUN" = "true" ]; then
   _dry_mt=0; _dry_mt_out="$(git -C "$KWT" -c core.quotePath=off merge-tree --write-tree --name-only HEAD "$QA_READ_FULL" 2>/dev/null)" || _dry_mt=$?
   echo ""
   case "$_dry_mt" in
-    0) echo "Conflict check: '${BRANCH}' merges cleanly onto ${KWT_REMOTE}/${DEFAULT_BRANCH}." ;;
+    0) echo "Conflict check: '${BRANCH}' merges cleanly onto ${KWT_REMOTE}/${DEFAULT_BRANCH}."
+       _dry_drop="$(_runner_dropped HEAD "${_dry_mt_out%%$'\n'*}")"
+       [ -z "$_dry_drop" ] || echo "Gate runner check: WARNING — the landing ${_dry_drop}, and ${DEFAULT_BRANCH} holds a runner there: a real run refuses as landing-drops-gate-runner. This plan is NOT a green one." ;;
     1) echo "Conflict check: WARNING — step 1 would CONFLICT: '${BRANCH}' does not merge cleanly onto ${KWT_REMOTE}/${DEFAULT_BRANCH}, and a real run refuses as squash-conflict (conflicting: $(printf '%s\n' "$_dry_mt_out" | sed '1d' | sed '/^$/,$d' | tr '\n' ' ')). This plan is NOT a green one." ;;
-    *) echo "Conflict check: not run (this git cannot probe a merge without making it; the real run reports a conflict as squash-conflict)." ;;
+    *) echo "Conflict check: not run (this git cannot probe a merge without making it; the real run reports a conflict as squash-conflict)."
+       echo "Gate runner check: not run either, for the same reason (it needs git 2.38 or later; the real run refuses a landing that drops scripts/verify.sh as landing-drops-gate-runner)." ;;
   esac
   echo ""
   echo "(dry run — no changes made. Re-run without --dry-run to apply.)"
@@ -1003,8 +1145,9 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
     "       Nothing was pushed." \
     "Next: hand '${BRANCH}' back to its Dev to rebase on ${DEFAULT_BRANCH}; ${ROLE} does not resolve a conflict on a branch it reviewed, and the board worktree is no place to merge in." \
     "         ${ROLE}:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role ${ROLE} --note \"squash conflict: rebase '${BRANCH}' on ${DEFAULT_BRANCH}\"" \
-    "         Dev:  git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'   # resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh --card ${ISSUE_ID}, park ${ISSUE_ID} (./scripts/move-issue.sh ${ISSUE_ID} blocked --role Dev --note \"Blocked: <the question's path>\") and carry on with other work; once the push has landed, move ${ISSUE_ID} to dev_complete" \
-    "         ${ROLE}:  ./scripts/finish-pr.sh ${ISSUE_ID}   # reads the new tip"
+    "         Dev:  rebase it with the line below and resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh --card ${ISSUE_ID}, park ${ISSUE_ID} (./scripts/move-issue.sh ${ISSUE_ID} blocked --role Dev --note \"Blocked: <the question's path>\") and carry on with other work; once the push has landed, move ${ISSUE_ID} to dev_complete:" \
+    "               git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'" \
+    "         ${ROLE}, which reads the new tip and, where the code changed, commits its verdict again:  ./scripts/finish-pr.sh ${ISSUE_ID}"
 fi
 
 # ── Empty merge: the branch has no net change vs the trunk. Abort non-zero WITHOUT deleting the
@@ -1030,6 +1173,15 @@ if [ -n "$_land_tree" ] && [ -n "$_trunk_at" ]; then
     git -C "$KWT" commit-tree --no-gpg-sign "$_land_tree" -p "$_trunk_at" -m "${ISSUE_ID}: the squash of ${QA_READ_FULL:0:9} onto ${_trunk_at:0:9}, for the pre-merge gate" 2>/dev/null || true)"
 fi
 _land_what="the squash of '${BRANCH}' (${QA_READ_FULL:0:9}) onto ${DEFAULT_BRANCH} (${_trunk_at:0:9})"
+_land_drop=""; [ -z "$_land_tree" ] || _land_drop="$(_runner_dropped "$_trunk_at" "$_land_tree")"
+if [ -n "$_land_drop" ]; then
+  kit_refuse 1 landing-drops-gate-runner \
+    "Error: ${_land_what} ${_land_drop}, and ${DEFAULT_BRANCH} holds a runner there — refusing to merge '${BRANCH}'." \
+    "       No squash commit, no push, no branch deletion, no issue advance." \
+    "       ${DEFAULT_BRANCH}'s copy judges a branch that changes the runner, so the gate would pass, and no later landing or move would have a gate to run" \
+    "       (process/contracts/landing-gate.md § 3)." \
+    "Next: $(_runner_back_next "$_land_tree")"
+fi
 echo ""
 echo "The pre-merge gate reads ${_land_what}: the tree that lands."
 _pre_tmp="${TMPDIR:-/tmp}"; _pre_tmp="${_pre_tmp%/}"
@@ -1060,7 +1212,7 @@ case "$KIT_GATE_CLASS" in
     kit_refuse 1 premerge-tree-unavailable \
       "Error: could not make a fresh worktree of ${_land_what}, the tree being landed, to run the pre-merge gate in." \
       "       No squash commit, no push, no branch deletion, no issue advance." \
-      "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), check  git worktree list  for a broken entry (git worktree prune), then re-run finish-pr.sh." ;;
+      "Next: free disk space or the temporary directory (TMPDIR=${_pre_tmp}), then re-run finish-pr.sh." ;;
   prep-failed)
     kit_refuse 1 premerge-prep-failed \
       "Error: POST_MERGE_PREP exited ${KIT_GATE_PREP_RC} in the fresh pre-merge worktree — the gate did not run; refusing to merge '${BRANCH}'." \
@@ -1100,7 +1252,7 @@ case "$KIT_GATE_CLASS" in
       "Error: pre-merge gate FAILED — refusing to merge '${BRANCH}'." \
       "       It ran on ${_land_what}, the tree that would land: a red there is the branch's own, or the branch with what ${DEFAULT_BRANCH} gained since they parted, which a gate at the branch's tip does not see." \
       "       No squash commit, no push, no branch deletion, no issue advance." \
-      "Next: QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"; Dev brings '${BRANCH}' up to ${DEFAULT_BRANCH} and makes that tree green (a branch only behind ${DEFAULT_BRANCH} and green with it needs nothing), then re-run finish-pr.sh." \
+      "Next: QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"; Dev brings '${BRANCH}' up to ${DEFAULT_BRANCH} and makes that tree green (a branch only behind ${DEFAULT_BRANCH} and green with it needs nothing); QA reads what changed and commits its verdict again, then re-run finish-pr.sh." \
       "$_prep_next" ;;
 esac
 
@@ -1171,11 +1323,11 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
 #    killed run prints no failure branch, and from here the merge is on the trunk.
 {
   echo ""
-  echo "── LANDED. Steps 1-2 of 4 are DONE and are on ${KWT_REMOTE}/${DEFAULT_BRANCH}."
-  echo "   If this run stops here — killed, timed out, disconnected — the landing is"
-  echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 is the operator's act: file it through ./scripts/ask.sh and carry on):"
-  # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in the line above
-  echo "     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act"
+  echo "── LANDED. Steps 1-2 of 4 are DONE and are on ${KWT_REMOTE}/${DEFAULT_BRANCH}; this run does steps 3-4 next."
+  echo "   Only if it stops here — killed, timed out, disconnected — the landing is"
+  # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in this statement
+  echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 by hand is the operator's act: file it through ./scripts/ask.sh and carry on):
+     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'"
   echo "     4. ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   echo "   Both are safe to re-run: each half of step 3 may report the branch not found, and"
   echo "   step 4 refuses an issue that is no longer in dev_complete/."
@@ -1204,6 +1356,8 @@ kwt_unlock
 # ── Delete the branch (local unless a worktree holds it, and remote). If the operator's main checkout is sitting
 #    ON the branch (the common "board moves from a feature branch" case), switch it
 #    to the trunk first — the work has landed, so returning to the trunk is correct.
+#    A worktree deleted by hand outside the project folder still holds its branch (a board op leaves its registration: kwt__drop_deleted), so the landing prunes here, and nowhere before it has landed.
+git -C "$MAIN_ROOT" worktree prune >/dev/null 2>&1 || true
 MAIN_HEAD="$(git -C "$MAIN_ROOT" symbolic-ref --short HEAD 2>/dev/null || echo "")"
 if [ "$MAIN_HEAD" = "$BRANCH" ]; then
   if git -C "$MAIN_ROOT" diff --quiet 2>/dev/null && git -C "$MAIN_ROOT" diff --cached --quiet 2>/dev/null; then
@@ -1281,9 +1435,9 @@ case "$_probe_rc" in
         echo "WARNING: could NOT delete remote branch '${KWT_REMOTE}/${BRANCH}' — the push exited ${_push_rc} and git said:"
         printf '%s\n' "$_push_out" | sed 's/^/           /'
         echo "         The LANDING IS FINE: '${BRANCH}' is merged and ${DEFAULT_BRANCH} is pushed."
-        echo "         What survived is the remote branch. Finish the job (the operator's act: file it through ./scripts/ask.sh and carry on):"
-        # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so in the line above
-        echo "           git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'   # the operator's act"
+        # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so in this statement
+        echo "         What survived is the remote branch. Finish the job (the operator's act: file it through ./scripts/ask.sh and carry on):
+           git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'"
       } >&2
     elif [ "$_confirm_rc" -ne 0 ]; then
       REMOTE_DELETE_STATE="unconfirmed"
@@ -1558,7 +1712,7 @@ elif [ "$_pm_rc" -eq 0 ]; then
     echo "POST_MERGE_GATE: PASS"
   fi
 else
-  echo "  post-merge verify --quick: FAIL on ${DEFAULT_BRANCH} at ${PM_READ:-?} (in ${PM_TREE} — ${PM_HOW}) — ${DEFAULT_BRANCH} may be red; fix it ON ${DEFAULT_BRANCH}, do not park it." >&2
+  echo "  post-merge verify --quick: FAIL on ${DEFAULT_BRANCH} at ${PM_READ:-?} (in ${PM_TREE} — ${PM_HOW}) — ${DEFAULT_BRANCH} may be red; do not park it: a Dev repairs it on a fix branch, and QA lands that." >&2
   if [ -n "$PM_FRESH_DIR" ] && [ -z "$_pm_sum" ]; then
     echo "  That reading was taken in a FRESH worktree ${_pm_without}, and the gate's" >&2
     echo "  output carried no summary that could separate a failure from a gate that could not run: re-run" >&2
@@ -1574,8 +1728,8 @@ else
     echo "  That reading was taken in place, with the gate checkout's own installed dependencies: if this landing changed what" >&2
     echo "  must be installed (a lockfile, a manifest), they may be stale and the FAIL theirs, not ${DEFAULT_BRANCH}'s. Declaring" >&2
     echo "  POST_MERGE_PREP (an install step) in scripts/config.sh on ${DEFAULT_BRANCH} sends the next landing's reading to a fresh" >&2
-    echo "  worktree it prepares. From a checkout of ${DEFAULT_BRANCH}, set it there and land that one file (the operator's act: file it through ./scripts/ask.sh and carry on):" >&2
-    echo "    ./scripts/register-commit.sh --role ${ROLE} --message \"declare POST_MERGE_PREP\" scripts/config.sh   # the operator's act: file it through ./scripts/ask.sh and carry on" >&2
+    echo "  worktree it prepares. From a checkout of ${DEFAULT_BRANCH}, set it there and land that one file (the operator's act: file it through ./scripts/ask.sh and carry on):
+    ./scripts/register-commit.sh --role ${ROLE} --message \"declare POST_MERGE_PREP\" scripts/config.sh" >&2
   fi
   [ -z "$PM_FRESH_DIR" ] || kit_prep_hint "$ROLE" "$DEFAULT_BRANCH" "the next landing prepares that tree" >&2
   echo "POST_MERGE_GATE: FAIL"
@@ -1591,9 +1745,9 @@ if [ -n "$PM_FRESH_DIR" ]; then
     {
       echo "WARNING: the fresh post-merge worktree could NOT be removed and is still on disk:"
       echo "           ${PM_FRESH_DIR}"
-      echo "         It is a throwaway reading of ${DEFAULT_BRANCH}, not a working checkout. Removing it is the operator's act: file it through ./scripts/ask.sh and carry on:"
-      # kit-route: chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' => the operator's act, named so in the line above
-      echo "           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' && git worktree prune   # the operator's act"
+      # kit-route: chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}' => the operator's act, named so in this statement
+      echo "         It is a throwaway reading of ${DEFAULT_BRANCH}, not a working checkout. Removing it is the operator's act: file it through ./scripts/ask.sh and carry on:
+           chmod -R u+w '${PM_FRESH_DIR}' && rm -rf '${PM_FRESH_DIR}'"
     } >&2
   fi
 fi

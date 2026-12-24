@@ -6,7 +6,7 @@ follow the `process/` package"*). This file is the **order of operations** — t
 nothing depends on something that does not exist yet.
 
 **The honest form of that sentence: the kit runs from `process/` PLUS the copy-list `process/` names**
-— **everything [`EXTRACTION.md` § 1](EXTRACTION.md)'s COPY table lists**, which is far more than
+— **everything [`EXTRACTION.md` § 1](EXTRACTION.md)'s COPY table lists**, far more than
 `process/`: `docs/README.md`, the whole of `.claude/`, the kanban script set, `setup.sh`
 and `consumers/` among them. **And `PROJECT.md`, which that table does NOT list** — it is CONFIGURE
 class (§ 2.5), the shipped sheet is the blank, and step 3 below cannot be done without it. Read § 1's
@@ -30,22 +30,22 @@ the kit's files on disk first.
 **The hat for day one.** Most of these steps commit before any issue exists, and every commit
 after the first still carries a role prefix. The hat for those commits is a declared seam with a default:
 [`contracts/role-gate.md`](contracts/role-gate.md) § 2a names the default (`PM`), its span, and the
-commits that fall outside it. The unpacked kit's first commit, made before the commit guard is
-wired or under its escape, carries no hat. Code carries the hat that writes it, and the
+commits that fall outside it. The unpacked kit's first commit names its hat in its own
+command. Code carries the hat that writes it, and the
 initializer signs its own commits. If you wear a different hat, you owe step 8's file one line
 saying which, and why. Once the commit guard is wired, a commit also needs the hat **declared**:
 run `mkdir -p .kit`, then write `.kit/session-role` (one line, `<Role> <scope>`) before your first commit after the initializer.
 
 | # | Do this | Authority — where the law actually lives |
 |---|---|---|
-| **1** | **Create the repo, the remote, and the remote's published default branch.** With the kit's files in place (`EXTRACTION.md` § 1), `git init -b <trunk>` — **`-b` names the trunk; a bare `git init` leaves you a branch nobody chose** — then commit them (`git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'`), add a remote (offline, a **local bare repo is fine**: step 1 of [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3, its `symbolic-ref` line included), push the trunk (from then on the kit pushes it directly: § 2 there), then `git remote set-head origin <trunk>` **naming the branch**. `<trunk>` defaults to `main`. The kit runs a repository whose trunk the project owns. Contributing to a trunk another authority owns, such as an open-source upstream, is not supported; adapt the kit for that. | [`contracts/kanban-worktree.md`](contracts/kanban-worktree.md) (why the trunk must be *resolved*, not guessed) · [`contracts/initializer.md`](contracts/initializer.md) · [`GIT-HOSTING.md`](GIT-HOSTING.md) · `./scripts/kit-init.sh` prints [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3's recipe **on refusal** when the remote precondition is unmet · [`EXTRACTION.md` § 1.3](EXTRACTION.md) row 1 |
-| **2** | **Ask the human for the stamp's values first** (name, prefix, trunk, gate command, roles, modules, hooks; `kit-init.sh --help` lists each flag), because the stamp is one-shot. **Then fork by stack — see below.** Before step 7 fill what the stamp leaves to you: `CODE_GLOBS`/`TEST_GLOBS` and `POST_MERGE_PREP` in `scripts/config.sh`, the `# FILL ME.` lines of `.gitignore` and `.env.example`, `setup.sh`'s runtime half (delete its `FILL ME` box when filled), the model-ladder rows (`set-models.sh`). | [`EXTRACTION.md` § 1](EXTRACTION.md) · [`contracts/initializer.md`](contracts/initializer.md) · [`contracts/config-seam.md`](contracts/config-seam.md) |
+| **1** | **Create the repo, the remote, and the remote's published default branch.** With the kit's files in place (`EXTRACTION.md` § 1), `git init -b <trunk>` — **`-b` names the trunk; a bare `git init` leaves you a branch nobody chose** — then commit them (`git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'`), add a remote (offline, a **local bare repo is fine**: step 1 of [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3, its `symbolic-ref` line included), push the trunk (from then on the kit pushes it directly: § 2 there), then `git remote set-head origin <trunk>` **naming the branch**. Ask the human for `<trunk>` (default `main`). The kit runs a repository whose trunk the project owns. Contributing to a trunk another authority owns, such as an open-source upstream, is not supported; adapt the kit for that. An agent that may not write `.git` (Codex and Antigravity, by default) hands the commands of steps 1 and 2 to the human. | [`contracts/kanban-worktree.md`](contracts/kanban-worktree.md) (why the trunk must be *resolved*, not guessed) · [`contracts/initializer.md`](contracts/initializer.md) · [`GIT-HOSTING.md`](GIT-HOSTING.md) · `./scripts/kit-init.sh` prints [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3's recipe **on refusal** when the remote precondition is unmet · [`EXTRACTION.md` § 1.3](EXTRACTION.md) row 1 |
+| **2** | **Ask the human for the stamp's values first** (name, prefix, trunk, gate command, roles, modules, agent, hooks; `kit-init.sh --help` lists each flag), because the stamp is one-shot. **Then fork by stack — see below.** Before step 7 fill what the stamp leaves to you: `CODE_GLOBS`/`TEST_GLOBS` and `POST_MERGE_PREP` in `scripts/config.sh`, the `# FILL ME.` lines of `.gitignore` and `.env.example`, `setup.sh`'s runtime half (delete its `FILL ME` box when filled), the model-ladder rows (`set-models.sh`; ask the human for the models). | [`EXTRACTION.md` § 1](EXTRACTION.md) · [`contracts/initializer.md`](contracts/initializer.md) · [`contracts/config-seam.md`](contracts/config-seam.md) |
 | **3** | **Fill in `PROJECT.md` IN PLACE**, from the conversation with the human about what this is. The shipped sheet is itself the blank — there is no template to copy from, because a template a stamper never touches drifts from the instance it claims to be. It is the first thing the process asks for and the one thing no project can copy. | [`PROJECT.md`](../PROJECT.md) · [`MANUAL.md` § The three documents](MANUAL.md) |
 | **4** | **Start the shipped `requirements/CORPUS.md` + `requirements/DECISIONS.md` in place** — both nearly empty on day one. **And learn what ROUTES into the register before you need it:** every ruling, in the change that makes it ([`MANUAL.md` § Execution discipline](MANUAL.md) item 6). **And copy [`templates/KIT-FEEDBACK.skeleton.md`](templates/KIT-FEEDBACK.skeleton.md) to `process/KIT-FEEDBACK.md`**, its About block by hand. | [`../requirements/CORPUS.md`](../requirements/CORPUS.md) · [`../requirements/DECISIONS.md`](../requirements/DECISIONS.md) · [`MANUAL.md` § Execution discipline](MANUAL.md) (item 6 — what routes into the register) · [`EXTRACTION.md` § 1.2](EXTRACTION.md) (format travels, content never does) |
-| **5** | **REPLACE the `AGENTS.md` bootstrap stub with your adapter.** The shipped `AGENTS.md` is scaffolding that says so in its own first lines; you **build the adapter from the template and overwrite the stub**, rather than editing the stub into shape; **`README.md` is replaced the same way.** `LICENSE`, `LICENSE-CONTENT` and `LICENSE-THIRD-PARTY` stay: they cover the kit's files in your tree, not your project, so state your own licence in your README (a forge reads the root `LICENSE` as the project's and will show the kit's). Point at `process/MANUAL.md` early, then hold **your** project law. | [`templates/AGENTS-adapter.template.md`](templates/AGENTS-adapter.template.md) · [`MANUAL.md` § Seams](MANUAL.md) (what the manual deliberately does not know) · [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md) (why `REPLACE` is replaced and not edited) |
+| **5** | **REPLACE the `AGENTS.md` bootstrap stub with your adapter.** The shipped `AGENTS.md` is scaffolding that says so in its own first lines; you **build the adapter from the template and overwrite the stub**. **`kit-init` has put your project's README in place of the kit's: fill its blanks**, What it is from step 3's conversation. No `kit-init`? Copy [its template](templates/README.template.md) over it. The `LICENSE` files stay: they cover the kit's files, not your project, so state your own licence in your README (a forge will show the kit's). Point at `process/MANUAL.md` early, then hold **your** project law. | [`templates/AGENTS-adapter.template.md`](templates/AGENTS-adapter.template.md) · [`MANUAL.md` § Seams](MANUAL.md) (what the manual deliberately does not know) · [`EXTRACTION.md` § The second axis: DISPOSITION](EXTRACTION.md) (why `REPLACE` is replaced and not edited) |
 | **6** | **Hold a REAL PM session and mint `PRD-001`** — save the human's brief verbatim as a dated `dev/` record and index it in `dev/README.md` (`requirements/DECISIONS.md`: *A ruling sourced from a CONVERSATION may not be its own evidence*) before the PRD is minted from it. **One** spec, not a backlog. A pre-written backlog is a backlog nobody scoped. **This mandate is not in tension with the lite default:** `PRD-001` **scopes the PRODUCT** on day one; [`MANUAL.md` § The default path is lite](MANUAL.md) governs **subsequent small work**, which takes one issue and no spec. Both stand. | `.claude/roles/pm.md` · [`contracts/issue-creation.md`](contracts/issue-creation.md) · [`contracts/id-minting.md`](contracts/id-minting.md) · `.claude/templates/PRD.template.md` |
-| **7** | **Drive the FIRST issue through the FULL Dev → QA boundary.** The boundary is the thing being installed; the first issue is where it is proven. If that issue sets up the toolchain, land its gate declaration on the trunk before cutting its branch: the mover refuses a branch that changed `scripts/` (`.claude/roles/dev.md` step 13). Restart the session first, so the hooks step 2 wired are on. Recommended: run `/orchestrate` on it; it dispatches the Dev and QA legs (`.claude/roles/orchestrator.md`); or wear Dev, then QA in another session (`contracts/agent-record.md`). | [`MANUAL.md` § The Dev → QA handoff](MANUAL.md) · [`contracts/verify-gate.md`](contracts/verify-gate.md) · [`contracts/board-mover.md`](contracts/board-mover.md) · [`contracts/landing-gate.md`](contracts/landing-gate.md) · `.claude/roles/qa.md` § Workflow step 4 (the `## QA Verdict` table QA fills) · [`contracts/commit-attribution.md`](contracts/commit-attribution.md) |
-| **8** | **Run the session close ritual** — board matches reality, `progress.md` written, drift report clean, archive when it accumulates. **Then mint `process/LOCAL-PROCEDURES.md`**, recording each `DELETE-IF-UNUSED` member you removed or kept — see below; it is the closing step, not an optional extra. | [`MANUAL.md` § Session close ritual](MANUAL.md) · [`contracts/drift-report.md`](contracts/drift-report.md) · [`contracts/archive-sweep.md`](contracts/archive-sweep.md) |
+| **7** | **Drive the FIRST issue through the FULL Dev → QA boundary.** The boundary is the thing being installed; the first issue is where it is proven. If that issue sets up the toolchain, land its gate declaration on the trunk before cutting its branch: the mover refuses a branch that changed `scripts/` (`.claude/roles/dev.md` step 13). First do what `kit-init.sh` ended by asking for your agent's hooks; restart the session. Recommended: `/orchestrate` it, or without slash commands follow `.claude/skills/orchestrate/SKILL.md`: it dispatches the Dev and QA legs; or wear Dev, then QA in another session (`contracts/agent-record.md`). | [`MANUAL.md` § The Dev → QA handoff](MANUAL.md) · [`contracts/verify-gate.md`](contracts/verify-gate.md) · [`contracts/board-mover.md`](contracts/board-mover.md) · [`contracts/landing-gate.md`](contracts/landing-gate.md) · `.claude/roles/qa.md` § Workflow step 4 (the `## QA Verdict` table QA fills) · [`contracts/commit-attribution.md`](contracts/commit-attribution.md) |
+| **8** | **Run the session close ritual** — board matches reality, `progress.md` written, drift report clean, archive when it accumulates. **Then mint `process/LOCAL-PROCEDURES.md`**, recording each `DELETE-IF-UNUSED` member you kept — see below; it is the closing step, not an optional extra. | [`MANUAL.md` § Session close ritual](MANUAL.md) · [`contracts/drift-report.md`](contracts/drift-report.md) · [`contracts/archive-sweep.md`](contracts/archive-sweep.md) |
 
 **Steps 3 and 6 name who must supply the content, not that it arrive synchronously:** an interview
 conducted by files, answered over hours or days, still produces `PROJECT.md`'s facts and `PRD-001`'s
@@ -68,16 +68,15 @@ line (§ Who answers when nobody is watching), or `scripts/ask.sh` has nothing t
 Add `--roles`, `--gate-command`, `--prep-command` or `--with <module>` as needed; `--help` has every option.
 
 It writes your values into the files that are yours, creates the board, wires the git hooks path and then **proves the result with a
-self-check**. (The Claude Code hooks are wired by default, unless you pass `--no-hooks`. To turn them on after such a run, in your own terminal, at the project root, run
-`cp .claude/settings.json.example .claude/settings.json`, then restart the session — or approve the prompt, if an
+self-check**. (The agent's hooks are wired by default, unless you pass `--no-hooks`, for the agent whose session runs this, else Claude Code; `--agent <name>` names yours. To turn them on after a `--no-hooks` run, in your own terminal, at the project root, run
+`./scripts/agent-setup.sh <agent>`, then restart the session — or approve the prompt, if an
 interactive session shows one. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
 
 **`--gate-command` is for this run only, and that matters HERE because of the order of operations.**
-There is no resume path (a re-run refuses, above), so a project extracting an existing tool — which may
-not have settled its gate command by the time it stamps — cannot come back for the flag later. **Omit
-it and declare your gates by hand in `scripts/verify.sh`'s `GATES` table instead.** That is a
-supported route and not a fallback: what the landing gate requires is an **executable, committed gate
-runner**, never that the initializer wrote it. What you must not do is skip both — the shipped frame
+A re-run refuses (above), so a project that has not settled its gate command when it stamps cannot come
+back for the flag later. **Omit it and declare your gates by hand in `scripts/verify.sh`'s `GATES` table
+instead.** The landing gate requires an **executable, committed gate runner**, whoever wrote it.
+What you must not do is skip both — the shipped frame
 ships with an empty table that **refuses to run**, and the landing gate refuses to land without a
 runner that does.
 *(Authority: [`contracts/initializer.md`](contracts/initializer.md) — *configure, then prove*;
@@ -88,14 +87,11 @@ runner that does.
 the requirement** — sections 1–5 of every sheet (and any binding section after 6) bind any implementation in any language; section 6
 is the pointer to this repository's scripts and is marked as such. Take **no** script at all and
 you still owe every invariant, every refusal condition, and every countable definition of green in
-the sheets `find process/contracts -type f ! -name README.md` lists. Any language,
-any task runner, any CI config: the spirit is what transfers.
+the sheets `find process/contracts -type f ! -name README.md` lists.
 *(Authority: [`contracts/README.md`](contracts/README.md) — the index and the six-section shape.)*
 
 This fork is a **ruling**, not a courtesy: *"the project need not use any particular language or
-shell if they don't want to — but the spirit needs to be there."* Branch B is not *"you could also
-roll your own"*; it is the supported route for every other stack, and `contracts/` exists to make
-it followable.
+shell if they don't want to — but the spirit needs to be there."*
 
 ---
 
@@ -221,6 +217,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
 ## Day one is done when
 
 - `./scripts/check-board.sh` (or your stack's drift report) is **clean**;
+- **`./scripts/agent-check.sh` has passed**, in two sessions of your agent (with `--no-hooks`, nothing waits);
 - `process/KIT-FEEDBACK.md` **exists, and is empty rather than fabricated**: it was copied from
   the skeleton at step 4, its About block written by hand. By the close it holds only what day one found, nothing written
   to fill it.
@@ -230,8 +227,8 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
   ([`doctrine/distribution.md`](doctrine/distribution.md) § A.8);
 - your gate runner is green and **committed**, and the full self-test has been run once and is green (`./scripts/pack.sh unpack --all`, then `./scripts/test/run.sh`: needs perl, takes hours; before committing, `./scripts/pack.sh remove <name>` for each pack you do not keep);
 - `PROJECT.md`, `AGENTS.md`, `CORPUS.md`, `DECISIONS.md`, `progress.md` all exist and are yours —
-  and **`AGENTS.md` and `README.md` have been REPLACED, not edited**: neither still carries the
-  `BOOTSTRAP-SCAFFOLDING` line;
+  and **`AGENTS.md` and `README.md` have been REPLACED**: neither carries the `BOOTSTRAP-SCAFFOLDING` line,
+  and the README's blanks are filled ("Nothing yet" is an answer);
 - **every file's disposition is discharged** — no `FILL` file still holds an `<angle bracket>` blank
   (a code sample's usage placeholders, like `tool <file>`, are not blanks), and every
   `DELETE-IF-UNUSED` member has been removed or kept **on purpose**, recorded in
@@ -263,7 +260,8 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
   if sessions here will ever run in parallel, the standing-obligations line step 8 seeds** (its section says why);
 - **`PRD-001` exists** (step 6) and the first issue cites it;
 - **the model ladder's rows in `process/MODELS.md` are filled.** `./scripts/set-models.sh` fills
-  them (what it writes: `process/contracts/model-provisioning-seam.md`);
+  them (what it writes: `process/contracts/model-provisioning-seam.md`; the tier each class
+  needs: `process/doctrine/model-provisioning.md` § B.2);
   `check-board`'s `[s]` counts the rows still `<fill in>` (it reports, it does not gate). A row for a
   class this project does not use says `DECLARED NONE` anywhere in it and is not counted, as is a class whose
   worker file was removed;
@@ -271,8 +269,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
   `## QA Verdict` table — a row per acceptance criterion, which the `qa_complete` move refuses to
   proceed without — and its handoff in its own Activity log.
 
-Anything less and the process is installed but unproven — which is the state this kit is written
-against.
+Anything less and the process is installed but unproven.
 
 **Until that issue lands, three things read red or short, and are expected:** `check-board`'s `[g]` is
 not `COMPLETE` (it also needs a PRD and an issue in `qa_complete/` or `done/`, and names whichever is

@@ -6,7 +6,7 @@
 # Run the NEW release's copy, from outside the tree it upgrades:
 #   unzip -q project-kit-v<X.Y.Z>.zip -d <scratch>
 #   <scratch>/scripts/kit-upgrade.sh --into <your project>
-#   ...work through process/UPGRADE-CHECKLIST.md, marking each item "- [x]"...
+#   ...work through process/UPGRADE-CHECKLIST.md, marking each item "- [x]" ("- [k]": a merge file kept as it is)...
 #   <your project>/scripts/kit-upgrade.sh --finish --into <your project>
 #
 # To see what the first run would do, run it with --dry-run: it classifies every path as the first run does,
@@ -18,7 +18,7 @@
 #   the kit did not change it           kept as the project has it, edited or not
 #   the project already has the new one nothing
 #   the project's copy is as shipped    replaced by the new one
-#   new upstream, absent here           added
+#   new upstream, absent here           added; install-kit.sh never is, and the run says so
 #   new copy is day-one scaffolding,    NEVER written: the checklist says so instead (below)
 #   the project's copy no longer is
 #   a symbolic link, or under one       NEVER written through: staged and a merge item, as below
@@ -112,6 +112,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 . "$SCRIPT_DIR/lib/usage.sh"
 # shellcheck source=lib/refuse.sh
 . "$SCRIPT_DIR/lib/refuse.sh"
+# shellcheck source=lib/platform.sh
+. "$SCRIPT_DIR/lib/platform.sh"
 # shellcheck source=lib/branch-rev.sh
 . "$SCRIPT_DIR/lib/branch-rev.sh"
 # shellcheck source=lib/card-field.sh
@@ -120,11 +122,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 . "$SCRIPT_DIR/lib/hat-file.sh"
 # shellcheck source=lib/role-set.sh
 . "$SCRIPT_DIR/lib/role-set.sh"
+# shellcheck source=lib/marker-block.sh
+. "$SCRIPT_DIR/lib/marker-block.sh"
 
 usage() { kit_usage "${BASH_SOURCE[0]}"; }   # the path is an ARGUMENT — see lib/usage.sh
 # A usage request always succeeds, in any position, before any argument is interpreted
 # (issue-creation.md § 3).
 for _a in "$@"; do case "$_a" in -h|--help) usage; exit 0 ;; esac; done
+kit_platform_check
 # need_val — refuse an option whose value is missing: exit 2, naming it (issue-creation.md § 3).
 need_val() {
   [ "$#" -ge 2 ] || { echo "Error: $1 requires a value." >&2; exit 2; }
@@ -666,8 +671,8 @@ fr_tail() {
   echo "  If a handoff in dev/handoffs/ describes this upgrade as unfinished, write a newer one pointing at $ARCHIVE_REL."
   exit 0
 }
-# What a printed commit command cites, as a comment after it.
-HAT_CITE='the hat for this one commit: process/MANUAL.md, § Role-attribution commit prefixes'
+# What a printed commit command cites, on the line before it.
+HAT_CITE='  (the commit in it declares its hat: process/MANUAL.md, § Role-attribution commit prefixes)'
 # st_hat — the role a printed commit command wears: the pre-role hat PM (process/contracts/role-gate.md § 2a) when the
 # target's declared set holds it or cannot be read, else that set's first tag, so the target's commit-msg hook takes it.
 st_hat() {
@@ -680,12 +685,12 @@ st_discard_cmd() {
   local r t; r="$(st_hat)"; t="$(kit_sq "$TGT")"
   # A checklist already gone, its removal committed, is a pathspec git knows nothing of, and naming it would fail the add.
   if [ ! -e "$CL" ] && ! (cd "$TGT" && git ls-files --error-unmatch -- "$UPGRADE_CHECKLIST") >/dev/null 2>&1; then
-    printf "  rm -rf %s ; git -C %s add -A -- '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s'  # %s" \
-      "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$STAGE_DIR" "$HAT_CITE"
+    printf "%s\n  rm -rf %s ; git -C %s add -A -- '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s'" \
+      "$HAT_CITE" "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$STAGE_DIR"
     return 0
   fi
-  printf "  rm -f %s && rm -rf %s ; git -C %s add -A -- '%s' '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s' '%s'  # %s" \
-    "$(kit_sq "$TGT/$UPGRADE_CHECKLIST")" "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$HAT_CITE"
+  printf "%s\n  rm -f %s && rm -rf %s ; git -C %s add -A -- '%s' '%s' && %s=%s git -C %s commit -q -m '[%s] Discard the staged kit upgrade' -- '%s' '%s'" \
+    "$HAT_CITE" "$(kit_sq "$TGT/$UPGRADE_CHECKLIST")" "$(kit_sq "$TGT/$STAGE_DIR")" "$t" "$UPGRADE_CHECKLIST" "$STAGE_DIR" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST" "$STAGE_DIR"
 }
 # cl_restore_cmd — a command line putting back a checklist that is gone while its upgrade is still staged: from the index
 # or HEAD when only the working tree lost it, else from the commit before the one that removed it, committing that;
@@ -701,8 +706,8 @@ cl_restore_cmd() {
   c="$(cd "$TGT" && git log --diff-filter=D --format=%H -1 -- "$UPGRADE_CHECKLIST" 2>/dev/null)"
   [ -n "$c" ] || return 0
   r="$(st_hat)"
-  printf "  git -C %s checkout '%s^' -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the kit upgrade checklist' -- '%s'  # %s" \
-    "$t" "$c" "$UPGRADE_CHECKLIST" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST" "$HAT_CITE"
+  printf "%s\n  git -C %s checkout '%s^' -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the kit upgrade checklist' -- '%s'" \
+    "$HAT_CITE" "$t" "$c" "$UPGRADE_CHECKLIST" "$KIT_HAT_ENV" "$r" "$t" "$r" "$UPGRADE_CHECKLIST"
 }
 # cl_gone_lines — what to do when the checklist is gone and its upgrade is still staged, as printed lines: restore it,
 # or discard the staging and start over.
@@ -722,7 +727,7 @@ st_restore_cmd() {
   c="$(cd "$TGT" && git log --diff-filter=A --format=%H -1 -- "$rel" 2>/dev/null)"
   [ -n "$c" ] || return 0
   r="$(st_hat)"
-  printf "  git -C %s checkout %s -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the staged %s' -- '%s'  # %s" "$t" "$c" "$rel" "$KIT_HAT_ENV" "$r" "$t" "$r" "$1" "$rel" "$HAT_CITE"
+  printf "%s\n  git -C %s checkout %s -- '%s' && %s=%s git -C %s commit -q -m '[%s] Restore the staged %s' -- '%s'" "$HAT_CITE" "$t" "$c" "$rel" "$KIT_HAT_ENV" "$r" "$t" "$r" "$1" "$rel"
 }
 # st_changed <path under the stage> — status 0 when git holds that file differently from the commit that added it.
 st_changed() {
@@ -890,8 +895,8 @@ if [ "$FINISH" = true ]; then
   # from it would stamp a tree that has since moved on).
   FR_RESUMED=""
   if [ -f "$CL" ] && fr_ok; then
-    echo "kit-upgrade: an earlier --finish was killed before its last writes; what it had written is put back, and every check runs again."
     fr_back
+    echo "kit-upgrade: an earlier --finish was killed before its last writes; what it had written is put back, and every check runs again."
     FR_RESUMED=1
   fi
   # A record that is not whole was never moved into place, so no write was made from it; one left with the checklist
@@ -960,6 +965,7 @@ if [ "$FINISH" = true ]; then
     kit_refuse 1 upgrade-verify-failed \
       "Error: $VF_NFAIL Action required item(s) marked done fail their Verify: command; process/KIT-VERSION is stamped only when none does." \
       "${VF_FAILED[@]}" \
+      "  To run one yourself, start \`bash +H\`, paste it there, and leave with \`exit\`." \
       "Next: do the action each names (the command ran in $TGT), then run --finish again."
   fi
   # What the stamp writes is saved first, before anything is written: a copy that fails refuses here, with nothing changed.
@@ -1265,7 +1271,7 @@ unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/c
 # A kit before process/MODELS.md kept the model ladder's rows in .claude/roles/orchestrator.md § Model & effort contract, where day one
 # filled them, so every upgrade of that kit-owned doc was a hand merge. The new kit ships their home, process/MODELS.md, which the
 # project owns. Where this project's role doc still holds ladder rows (a line opening a bold label cell, `| **`, however its spaces are set, in that section) and the new kit's holds
-# none, the rows are written, each opened `| **` (the one spelling every reader of the ladder looks for) and otherwise byte for byte, into the new kit's process/MODELS.md in place of its blank rows: added where the project
+# none, the rows are written, each opened `| **` (the spelling the release notes' Verify: line looks for) and otherwise byte for byte, into the new kit's process/MODELS.md in place of its blank rows: added where the project
 # has no such file, current where it holds exactly that (an earlier run of this pass, killed before the role doc), and left alone
 # otherwise. The role doc is replaced when putting the new kit's blank rows back in place of the project's makes it hash to its old
 # manifest row (the fill was the project's only edit there); otherwise it is a merge item that says to delete the rows. A first upgrade
@@ -1274,12 +1280,13 @@ unstamp_pop() { case "$1" in .claude/roles/*.md|.claude/templates/*.md|scripts/c
 # never in neither, and a run again finishes the move.
 LM_ORCH=.claude/roles/orchestrator.md; LM_HOME=process/MODELS.md
 LM_DIR=""; LM_STATE=""; LM_ROLE=""; LM_WHY=""; LM_N=0
+# Read byte-wise: in a UTF-8 locale an awk or sed can stop at a byte that is not UTF-8, and every row after it would be lost.
 lm_rows() {  # <file> [all] — its ladder rows: those of § Model & effort contract, or with `all` every line opening a bold label cell
-  awk -v mode="${2:-}" '/^## / { s = ($0 ~ /^## Model & effort contract/) } (mode == "all" || s) && /^\|[[:space:]]*\*\*/' "$1" 2>/dev/null
+  LC_ALL=C awk -v mode="${2:-}" '/^## / { s = ($0 ~ /^## Model & effort contract/) } (mode == "all" || s) && /^\|[[:space:]]*\*\*/' "$1" 2>/dev/null
 }
-lm_moved() { lm_rows "$1" | sed 's/^|[[:space:]]*\*\*/| **/'; }  # <role doc> — its ladder rows as they are written into process/MODELS.md
+lm_moved() { lm_rows "$1" | LC_ALL=C sed 's/^|[[:space:]]*\*\*/| **/'; }  # <role doc> — its ladder rows as they are written into process/MODELS.md
 lm_splice() {  # <file> <rows file> [all] — the file with its run of ladder rows replaced by the lines of <rows file>, where the first stood
-  awk -v rf="$2" -v mode="${3:-}" '
+  LC_ALL=C awk -v rf="$2" -v mode="${3:-}" '
     BEGIN { while ((getline l < rf) > 0) r[++n] = l }
     /^## / { s = ($0 ~ /^## Model & effort contract/) }
     (mode == "all" || s) && /^\|[[:space:]]*\*\*/ { if (!d) for (i = 1; i <= n; i++) print r[i]; d = 1; next }
@@ -1646,6 +1653,7 @@ if [ "$DRY" = true ]; then
   echo "  Counts as a first run would print them: replaced ${#REPLACED[@]}, added ${#ADDED[@]}, to merge ${#MERGE[@]}, removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
   dry_list "would replace, as shipped and untouched" "${#REPLACED[@]}" ${REPLACED[@]+"${REPLACED[@]}"}
   dry_list "would add" "${#ADDED[@]}" ${ADDED[@]+"${ADDED[@]}"}
+  [ -z "$NO_INSTALLER" ] || echo "  would not add: install-kit.sh, which only puts a kit into a folder that has none"
   if [ "${#MERGE[@]}" -gt 0 ]; then
     echo "  would stage a new copy and ask for a merge (${#MERGE[@]}):"
     i=0; while [ "$i" -lt "${#MERGE[@]}" ]; do echo "    ${MERGE[$i]} — ${MERGE_WHY[$i]}"; i=$((i + 1)); done
@@ -1693,13 +1701,25 @@ removed_addon_dir() {
   [ -z "$d" ] || [ -d "$TGT/$d" ] || [ -L "$TGT/$d" ] || printf '%s' "$d"
   return 0
 }
+# only_roles_edited — status 0 when the ROLE_PREFIXES line is all that sets the project's commit-msg apart from a copy the kit shipped: with
+# the new copy's line in its place it is the old kit's file, by the project's manifest, or the new one. Anything else is a file to merge.
+only_roles_edited() {
+  local p=scripts/githooks/commit-msg new line made was
+  new="$(new_src "$p")"; line="$(sed -n '/^ROLE_PREFIXES=/{p;q;}' "$new" 2>/dev/null)"
+  [ -n "$SHA" ] && [ -n "$line" ] && [ -f "$TGT/$p" ] || return 1   # return-class: predicate
+  made="$(L="$line" awk '/^ROLE_PREFIXES=/ { print ENVIRON["L"]; next } { print }' "$TGT/$p" | sha_of -)"
+  was="$( [ ! -f "$OLD_MAN" ] || awk -F'  ' -v p="$p" '$2 == p { print $1; exit }' "$OLD_MAN")"
+  [ -n "$made" ] && { [ "$made" = "$was" ] || [ "$made" = "$(sha_of "$new")" ]; }   # return-class: predicate
+}
 # merge_keep <path> — what a merge item for a file holding the project's own stamped values must keep.
 merge_keep() {
   case "$1" in
     scripts/config.sh) printf '%s' "; this file holds the project's own stamped values, so merge the new copy into it and keep ISSUE_PREFIX, PRD_PREFIX, PROJECT_NAME, POST_MERGE_PREP and QA_COMPLETE_THRESHOLD, and CODE_GLOBS and TEST_GLOBS (with their # DECLARED EMPTY comments), and kit-init's stamp receipt line" ;;
     "$PK_DIR"/*."$PK_EXT") printf '%s' "; never edit a pack: take the new copy as it is, and put a change to a file in the pack in the file itself once it is unpacked (./scripts/pack.sh unpack <name>); the kit reads only an unchanged pack" ;;
     scripts/verify.sh) printf '%s' "; this file holds the project's own gates, so merge the new copy into it and keep the project's GATES table" ;;
-    scripts/githooks/commit-msg) printf '%s' "; an older kit-init wrote this project's role set into its ROLE_PREFIXES line, and the kit now reads the project's set from process/ROLES, so take the new copy as it is and put the set there (a -Role line removes a role the kit has, a plain line adds one)" ;;
+    scripts/githooks/commit-msg)
+      if only_roles_edited; then printf '%s' "; an older kit-init wrote this project's role set into its ROLE_PREFIXES line, and the kit now reads the project's set from process/ROLES, so take the new copy as it is and put the set there (a -Role line removes a role the kit has, a plain line adds one)"
+      else printf '%s' "; merge the new copy into it and keep this project's own lines, all but the ROLE_PREFIXES line: take that line from the new copy, and put a role set of the project's own in process/ROLES (a -Role line removes a role the kit has, a plain line adds one)"; fi ;;
   esac
 }
 # staged_mod_rel <module> <path> <slot|-> — where a module's merge item's new copy goes: beside the core's, in a
@@ -1740,10 +1760,14 @@ made_here() {
 #              or that holds what this upgrade writes there (an earlier run of it, cut short). Never `checkout -- .`: a merge item,
 #              a file the kit did not change and any other file may hold an edit that no commit has. process/MODULES only where
 #              an upgrade's own rows are all that changed in it: an enable or a disable not committed yet stays. So does a file whose
-#              index copy holds a module's block and which this run does not write: a disable leaves it with the kit's own bytes.
-#   removed    an untracked file that was absent before this run, or that the old kit did not ship and holds what this upgrade writes
-#              there. An untracked file the old kit shipped (a project that ignores .claude/) has no copy in git, and is left.
+#              index copy holds a module's block and which no run of this upgrade writes: a disable leaves it with the kit's own bytes.
+#              The copy itself is asked, never a record of enabled modules: the index is what a checkout restores, no upgrade
+#              replaces a whole file that holds a block, and a record can be missing, or staged without the file it speaks for.
+#   removed    an untracked file that was absent before this run, or that the project did not have and holds what this upgrade writes
+#              there. An untracked file it had (a project that ignores .claude/) has no copy in git, and is left.
 #              So is the library scripts/config.sh reads, where that file is left for the edit it holds: without it no script starts.
+#   said       every changed tracked file of the kit's or an enabled module's not put back, and every untracked one that holds this
+#              upgrade's bytes and is left. Not a deleted file, nor one no kit ships: an upgrade wrote neither.
 # undo_record_ours — status 0 when process/MODULES differs from the index by nothing but `pending` sections of enabled modules: the
 # rows an upgrade records before a module's files, which no enable or disable writes. This run's or an earlier, killed one's.
 undo_record_ours() {
@@ -1752,30 +1776,53 @@ undo_record_ours() {
   [ -n "$UNDO_DIR" ] && git -C "$TGT" show :process/MODULES > "$UNDO_DIR/rec" 2>/dev/null || return 1   # return-class: predicate
   [ "$(awk "$strip" "$UNDO_DIR/rec" "$UNDO_DIR/rec")" = "$(awk "$strip" "$TGT/process/MODULES" "$TGT/process/MODULES" 2>/dev/null)" ]
 }
+# undo_mod_wrote — each path a `pending` section of an enabled module names and that holds what its row says: what a run of an
+# upgrade, this one or an earlier one, wrote there.
+undo_mod_wrote() {
+  local mn kind sha p
+  while IFS= read -r mn; do
+    [ -n "$mn" ] || continue
+    while read -r kind sha p _; do
+      [ -n "$kind" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] || continue
+      if [ "$kind" = file ]; then [ "$(_kit_mod_sha "$TGT/$p")" = "$sha" ] || continue
+      else kit_mod_upgrade_own_work "$p" || continue; fi
+      printf '%s\n' "$p"
+    done < <(kit_mod_pending_rows "$mn")
+  done < <(printf '%s' "$MOD_LIVE")
+}
 undo_cmd() {
-  local p ours="" added="" tracked wrote news
+  local p ours="" added="" left="" tracked wrote news had modw kits
   tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
-  wrote="$NL$(undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
+  modw="$NL$(undo_mod_wrote)$NL"
+  wrote="$modw$(undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
   news="$NL$(printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"})$NL"
+  # what the project had before: the files the old kit shipped that this upgrade changes, those this run replaces, and the enabled modules'
+  had="$NL$( { printf '%s\n' ${WRITE[@]+"${WRITE[@]}"}
+      [ ! -f "$OLD_MAN" ] || printf '%s\n' "$JOINED" | awk -F'\t' '$2 != "-" && $3 != "" && $2 != $3 { print $1 }'
+      printf '%s' "$MOD_LIVE" | while IFS= read -r p; do _kit_mod_rows_of "$p" module; done | awk '{ print $3 }'; } )$NL"
+  kits="$had$(printf '%s\n' "$JOINED" | cut -f1)${NL}process/MODULES$NL"
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" && ! git -C "$TGT" show ":$p" 2>/dev/null | grep 'KIT-MODULE:.* BEGIN' >/dev/null || continue ;; esac
+    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" && ! git -C "$TGT" show ":$p" 2>/dev/null | kit_mb_any - || {
+      case "$kits" in *"$NL$p$NL"*) [ ! -e "$TGT/$p" ] || left="$left    $p$NL" ;; esac; continue; } ;; esac
     ours="$ours $(kit_shq "$p")"
   done < <(git -C "$TGT" -c core.quotePath=false diff --name-only 2>/dev/null)
   while IFS= read -r p; do
     [ -n "$p" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] || continue
     case "$tracked" in *"$NL$p$NL"*) continue ;; esac
-    case "$news" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    case "$news$modw" in *"$NL$p$NL"*) ;; *) made_here "$p" || continue ;; esac
+    case "$news" in *"$NL$p$NL"*) ;; *) case "$had" in *"$NL$p$NL"*) left="$left    $p$NL"; continue ;; esac ;; esac
     if [ "$p" = scripts/lib/config-lib.sh ] && grep -qF 'lib/config-lib.sh' "$TGT/scripts/config.sh" 2>/dev/null; then
-      case "$ours " in *" scripts/config.sh "*) ;; *) continue ;; esac
+      case "$ours " in *" scripts/config.sh "*) ;; *) left="$left    $p$NL"; continue ;; esac
     fi
     added="$added $(kit_shq "$p")"
-  done < <( { printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"}
+  done < <( { printf '%s' "$news$modw$had"
       [ ! -f "$OLD_MAN" ] || printf '%s\n' "$JOINED" | awk -F'\t' '$1 != "" && $2 != "-" && $3 == "" { print $1 }'; } | LC_ALL=C sort -u )
   printf '  cd %s' "$(kit_sq "$TGT")"
   [ -z "$ours" ] || printf ' && git checkout --%s' "$ours"
   [ -z "$added" ] || printf ' && rm -f --%s' "$added"
   printf " && rm -rf -- '%s' '%s' '%s'" "$STAGE_DIR" "$UPGRADE_CHECKLIST" "$UPGRADE_CHECKLIST.new"
+  [ -z "$left" ] || printf '\n%s\n%s' "  It leaves these as they are, because each may hold a change of the project's own, or git has no copy of it to put back; look at each:" "${left%"$NL"}"
 }
 fail_write() {
   scratch_on_exit; UNDO_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kit-upgrade-undo.XXXXXX" 2>/dev/null)" || UNDO_DIR=""
@@ -1910,6 +1957,8 @@ MODNAMES_EOF
   echo "A merge item whose file you mean to keep exactly as it is: mark it \`- [k]\` instead; --finish"
   echo "refuses any other mark on a file that was not changed."
   echo "An item ending \`Verify: <command>\` is checked by --finish: the command runs in this tree and must exit 0."
+  # +H: without it an interactive bash reads a `!` inside double quotes as history, as zsh does, and runs nothing.
+  echo "To run one yourself, start \`bash +H\`, paste it there, and leave with \`exit\`."
   echo "Until every item is marked, keep this file committed: it is the upgrade's record for whoever"
   echo "comes next. Then \`./scripts/kit-upgrade.sh --finish --into .\` stamps process/KIT-VERSION,"
   echo "moves this file to process/upgrades/ and removes \`$STAGE_DIR/\`."

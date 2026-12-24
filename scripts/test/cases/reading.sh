@@ -12,8 +12,8 @@
 # not counted. Bytes are the unit; tokens are printed as bytes/4 and are an estimate.
 #
 # WHAT IT DERIVES, per leg (_rd_roots is the one place the anchors live):
-#   roots     files the leg starts from: the agent file, the runner prompt, the adapter template, the stub.
-#   forced    the .md paths a read line names: a root's `## Read order`, the runner's read line, the
+#   roots     files the leg starts from: the agent file, the leg brief, the adapter template, the stub.
+#   forced    the .md paths a read line names: a root's `## Read order`, the leg brief's read line, the
 #             adapter's opening paragraphs and `## Session start`, the stub's two read sections. Each file
 #             reached that way is read the same way (its own `## Read order`), until nothing is added.
 #             `AGENTS.md` is the floor and is not followed.
@@ -29,8 +29,7 @@
 #   K5  a leg's `read` bytes exceed its bar
 # A SECTION is: empty (the whole file); `## X` or `### X` (the heading to the next one of the same or a
 # higher level, fenced code ignored); @nocomment (the file without its HTML comments); @descriptions (the
-# `description:` line of every skill); @devPrompt, @qaPrompt (wave-runner.js: the COMMON block, each template
-# const that function names, and the function); @lines:<start>||<end> (from the first line starting <start> to the first later line starting <end>).
+# `description:` line of every skill); @lines:<start>||<end> (from the first line starting <start> to the first later line starting <end>).
 # THE BOARD REPORT IS NOT A ROW: it is a run's output, not a file.
 # =============================================================================
 
@@ -52,7 +51,7 @@ _rd_started() { grep -qF "$KIT_STAMP_MARK" "$1/scripts/config.sh" 2>/dev/null ||
 #   range <file> <start ERE> <end ERE> a read range: the .md paths in it are forced
 #   line <file> <section> <ERE>        the lines of that text matching ERE: bare words ending .md are forced
 _rd_roots() {
-  local sk='.claude/skills/*/SKILL.md' ad="$_RD_ADAPTER" rw='.claude/workflows/wave-runner.js'
+  local sk='.claude/skills/*/SKILL.md' ad="$_RD_ADAPTER" lb='process/templates/leg-brief.template.md'
   _rd_adapter_roots() {
     printf 'scan\t%s\t@nocomment\n' "$ad"
     printf 'scan\t%s\t@descriptions\n' "$sk"
@@ -63,17 +62,18 @@ _rd_roots() {
     dev-dispatched)
       printf 'scan\t.claude/agents/dev-worker.md\t\n'
       printf 'range\t.claude/agents/dev-worker.md\t^## Read order\t^## \n'
-      printf 'scan\t%s\t@devPrompt\n' "$rw"
-      printf 'line\t%s\t@devPrompt\t^- Read AGENTS\\.md first\n' "$rw"
+      printf 'scan\t%s\t## The message\nscan\t%s\t## Every leg\nscan\t%s\t## Dev leg\n' "$lb" "$lb" "$lb"
+      printf 'line\t%s\t## Every leg\t^- Read AGENTS\\.md first\n' "$lb"
       _rd_adapter_roots ;;
     qa-dispatched)
       printf 'scan\t.claude/agents/qa-worker.md\t\n'
       printf 'range\t.claude/agents/qa-worker.md\t^## Read order\t^## \n'
-      printf 'scan\t%s\t@qaPrompt\n' "$rw"
-      printf 'line\t%s\t@qaPrompt\t^- Read AGENTS\\.md first\n' "$rw"
+      printf 'scan\t%s\t## The message\nscan\t%s\t## Every leg\nscan\t%s\t## QA leg\nscan\t%s\t## Park review\n' "$lb" "$lb" "$lb" "$lb"
+      printf 'line\t%s\t## Every leg\t^- Read AGENTS\\.md first\n' "$lb"
       _rd_adapter_roots ;;
     orchestrator)
       printf 'scan\t.claude/skills/orchestrate/SKILL.md\t\n'
+      printf 'scan\t%s\t## The message\n' "$lb"
       printf 'range\t.claude/skills/orchestrate/SKILL.md\t^1\\. \\*\\*Read order\t^2\\. \n'
       _rd_adapter_roots ;;
     pm)
@@ -112,17 +112,6 @@ _rd_text() {
         }
         out = out line
         if (!hit || out ~ /[^ \t]/) print out }' "$root/$f" ;;
-    @devPrompt|@qaPrompt)
-      out="$(awk -v fn="${s#@}" '
-        tn == "" && match($0, /^const [A-Z_]+ = `/) { tn = substr($0, 7, RLENGTH - 10); tpl[tn] = $0; next }
-        tn != "" { tpl[tn] = tpl[tn] "\n" $0; if ($0 ~ /^`[ \t]*$/) { order[++n] = tn; tn = "" } next }
-        st == 0 && index($0, "function " fn "(") == 1 { st = 1; body = $0; next }
-        st == 1 { body = body "\n" $0; if ($0 ~ /^}[ \t]*$/) st = 2; next }
-        END { if (st != 2 || !("COMMON" in tpl)) exit 1
-          print tpl["COMMON"]
-          for (i = 1; i <= n; i++) if (order[i] != "COMMON" && body ~ ("(^|[^A-Za-z0-9_])" order[i] "([^A-Za-z0-9_]|$)")) print tpl[order[i]]
-          print body }' "$root/$f")" || return 1
-      printf '%s\n' "$out" ;;
     @lines:*)
       r="${s#@lines:}"; a="${r%%||*}"; b="${r#*||}"
       out="$(RD_A="$a" RD_B="$b" awk '
@@ -396,12 +385,15 @@ _rd_fixture() {
     F3) printf '\n4b. **Plan.** Invoke [product-brainstorming](../skills/product-brainstorming/)\n' >> "$dst/.claude/roles/dev.md" ;;
     # F4: bytes in a section row (the adapter without its comments)
     F4) printf '%04000d\n' 0 >> "$dst/$_RD_ADAPTER" ;;
-    # F5: bytes in the dev prompt
-    F5) f="$dst/.claude/workflows/wave-runner.js"
-        awk '/^function devPrompt/ { inside = 1 } inside && /^Return the structured result only/ { printf "- %4000s\n", "x"; inside = 0 } { print }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
-    # F15: bytes in a template the QA prompt's function sends (the worktree mode), outside COMMON and the function
-    F15) f="$dst/.claude/workflows/wave-runner.js"
-         awk '/^const WORKTREE_MODE = `/ { inside = 1 } inside && /^`[ \t]*$/ { printf "- %4000s\n", "x"; inside = 0 } { print }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
+    # F5: bytes in the Dev leg's half of the brief
+    F5) f="$dst/process/templates/leg-brief.template.md"
+        awk '{ print } /^## Dev leg/ { printf "- %4000s\n", "x" }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
+    # F15: bytes in the part of the brief that every leg reads
+    F15) f="$dst/process/templates/leg-brief.template.md"
+         awk '{ print } /^## Every leg/ { printf "- %4000s\n", "x" }' "$f" > "$f.n" && mv "$f.n" "$f" ;;
+    # F17: a section of the brief that a row names is gone
+    F17) f="$dst/process/templates/leg-brief.template.md"
+         sed 's/^## QA leg/## The QA leg/' "$f" > "$f.n" && mv "$f.n" "$f" ;;
     # F6: a heading a row names is renamed
     F6) f="$dst/process/MANUAL.md"
         sed 's/^### The leg-report contract/### The leg report contract/' "$f" > "$f.n" && mv "$f.n" "$f" ;;
@@ -484,6 +476,7 @@ F4 K5 above its bar
 F5 K5 above its bar
 F15 K5 qa-dispatched: reads
 F6 K4 does not resolve
+F17 K4 qa-dispatched: the row for process/templates/leg-brief.template.md
 F7 - -
 F16 - -
 F8 K1 .claude/roles/dev.md

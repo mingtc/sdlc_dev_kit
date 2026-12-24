@@ -50,7 +50,7 @@ needs no canvas (the registry, tokens, citations) continues.
 
 ### The packaged commands
 
-`/design-pull` and `/design-publish` (`.claude/skills/`) are this section's steps as commands: use them. Each states which surface it is written for and how to tell the other,
+`/design-pull` and `/design-publish` (`.claude/skills/design-pull/SKILL.md`, `.claude/skills/design-publish/SKILL.md`) are this section's steps as commands: use them, or open the file and follow it. Each states which surface it is written for and how to tell the other,
 makes the sign-in call (`list_artifacts`) first, and ends with a `Next:` when you are not signed in or have no artifact tools; the human is asked to look, to decide on a
 diff and to approve, and to carry nothing. The pull compares shas from one list, reads only what differs one path at a time and verifies each, runs
 `scripts/design/normalise-canvas.py` (a page save re-serialises `canvas.json` and a board's `data-props` without a value moving; it gives them the spelling an agent writes), resolves each
@@ -102,7 +102,7 @@ differs from it is found by you.
 | 409, a `changed` entry with `wouldOverwrite: true` | that file moved since `V` | pull it (`/design-pull`), redo your change on what it holds, send with the new `version` |
 | 409, `changed` with no `wouldOverwrite` | others moved; yours did not | list again, check that the files you send are unchanged, send the same set with the new `version` |
 | 409, `liveEntry: "page"` | a person saved on the page | pull and show them first (step 3) |
-| Success with `warnings` | the version before yours was a page save and you replaced a file in it | compare each named file's listed sha with the manifest's canvas sha: equal, the edit was pulled and your change sits on it, so tell the human, restore nothing and read back; otherwise **stop and tell the human which files**, restoring from your pull only if it holds their bytes (the tool will not copy them back from an earlier version) |
+| Success with `warnings` | the version before yours was a page save and you replaced a file in it | compare each named file's listed sha with the manifest's canvas sha: equal (the edit was pulled and your change sits on it), or a file the human named to restore: tell the human, restore nothing and read back; otherwise **stop and tell the human which files**, restoring from your pull only if it holds their bytes (the tool will not copy them back from an earlier version) |
 | Third refusal | | tell the human and stop |
 
 **Never resend your bytes with `live` over a file the 409 marks `wouldOverwrite`, or after `liveEntry: "page"`:** that publish
@@ -174,7 +174,7 @@ in a scratch directory: the next round regenerates from it, not from memory. Not
   `continues_reply_id`; an automatic reply is an acknowledgement, not the change.
 - `resolve_comment` after the change is published and read back. Both work unasked only on an artifact nobody else can open; on a
   shared one use `reply_shared_comment` and the user resolves.
-- Commit the sent threads in `COMMENTS.md`, which then holds only those; the `thread` column holds the thread's id, so a pull updates a thread it has and does not log it twice.
+- Commit the sent threads in `COMMENTS.md`, which holds those and what the human asked for in conversation (`thread` = `none`); the `thread` column holds the thread's id, so a pull updates a thread it has and does not log it twice.
 - **A comment an owner sent to Claude is the go-ahead for the change it asks.** Pull, make the change, publish, read back, reply and
   resolve without asking in the terminal; taking in the page edits a person made in the same pull is part of it. **Ask in the terminal
   first, and wait, when the change** (1) would send an approved row back to review (a `STALE-APPROVAL` line from the link check run over
@@ -196,13 +196,21 @@ requires; sends comments to Claude; copies a PNG; shares and deletes.
 Python 3, read-only except `prd-view.py --md` and `slice-asset.py`; each prints one finding per line. Run them from the project's top directory.
 
 ```
-python3 scripts/design/check-design-links.py                  # the registry, the markers, the approvals, the pins, both ways (a MODE line names a wireframe canvas)
-python3 scripts/design/check-design-links.py --leaving <card file> # the PM's check before a card leaves todo/ (the card's path, e.g. progress/todo/<id>-<slug>.md): pinned, resolves, approved or waived
-python3 scripts/design/prd-view.py PRD-NNN [--md]             # the screens and states one PRD reaches; --md writes views/PRD-NNN.md
-python3 scripts/design/flow-from-links.py requirements/design/<canvas>/project  # the screen-flow graph from the artboards' links, as Mermaid
-python3 scripts/design/pin-drift.py                           # each pinned state against HEAD; `check-board.sh` runs it as [+design-drift]
-python3 scripts/design/slice-asset.py requirements/design/assets/<name>.svg  # a stretchable asset's web, iOS and Android forms, the decoration rule read (requirements/design/README.md § 9); you commit what it writes
+python3 scripts/design/check-design-links.py
+python3 scripts/design/check-design-links.py --leaving <card file>
+python3 scripts/design/prd-view.py PRD-NNN [--md]
+python3 scripts/design/flow-from-links.py requirements/design/<canvas>/project
+python3 scripts/design/pin-drift.py
+python3 scripts/design/slice-asset.py requirements/design/assets/<name>.svg
 ```
+
+In order:
+- the registry, the markers, the approvals, the pins, both ways (a MODE line names a wireframe canvas);
+- the PM's check before a card leaves todo/ (the card's path, e.g. `progress/todo/<id>-<slug>.md`): pinned, resolves, approved or waived;
+- the screens and states one PRD reaches; `--md` writes `views/PRD-NNN.md`;
+- the screen-flow graph from the artboards' links, as Mermaid;
+- each pinned state against HEAD; `check-board.sh` runs it as [+design-drift];
+- a stretchable asset's web, iOS and Android forms, the decoration rule read (requirements/design/README.md § 9); you commit what it writes.
 
 An `UNCLASSIFIED` or `UNREAD` line is a report line, not a finding. A `LITERAL-COLOUR`, `TOKEN-VALUE` or `TOKEN-UNDECLARED` line is a finding and
 fails the gate: **you correct the screen with the artifact tools** (pull first, edit the screen to `var(--<token>)` or fix the

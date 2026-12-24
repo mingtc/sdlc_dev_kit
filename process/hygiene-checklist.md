@@ -1,245 +1,94 @@
-<!-- KIT-CLASS: KIT — the FORMAT travels (the five-field shape row, the two ratchet rules, the anti-pigeonhole reservation, the advisory cadence, and the pre-cut sweep with its named owner). Every row's evidence column is YOURS to fill. See process/EXTRACTION.md. -->
-# The hygiene checklist — the SHAPES a pass looks for, and the instruments that look
+<!-- KIT-CLASS: KIT — the hygiene pass, the pre-cut sweep and the shapes no reader is asked to look for. Travels unedited. See process/EXTRACTION.md. -->
+# The hygiene checklist — two readings of your documents, and the shapes a tool can look for
 
-> **Pattern vs instance.** This file is two things at once. The **pattern** — a row carrying
-> five fields (shape · what it looks like in the tree · the instrument that finds it, **by role**,
-> or `HAND LANE — no instrument` · its evidence date and source · its retire condition), the
-> two ratchet rules, the anti-pigeonhole reservation, an advisory cadence and the pre-cut sweep
-> with its named owner — is **format law and travels**. The **instance** — every date, every
-> count, every path in an evidence column — is **your project's** and travels to nobody.
-> `requirements/CORPUS.md` carries the same split for the requirements corpus;
-> [`EXTRACTION.md`](EXTRACTION.md) § 1.2 states the rule.
+| Section | When | Binding? |
+|---|---|---|
+| [The hygiene pass](#the-hygiene-pass--four-readers-walk-your-documents) | when you ask for it, and once before a release | advisory: nothing waits for it |
+| [The pre-cut sweep](#before-a-cut--the-pre-cut-sweep-mandatory-when-the-slate-came-from-a-round) | before a cut whose slate came from a round | **required** |
+| [Shapes and instruments](#shapes-and-instruments) | when you suspect one of them | advisory |
+
+## The hygiene pass — four readers walk your documents
+
+Documents drift apart while every check stays green. This pass finds where they now mislead someone.
+Run it by hand, and once before a release while there is still time to fix what it finds. To start it, tell your agent:
+
+> Put on the PM hat, run the hygiene pass in `process/hygiene-checklist.md`, and show me its report.
+
+**1. Four readers, one walk each.** Use a separate agent for each where your agent can start them; else one
+after the other in fresh sessions, keeping each answer outside the repository. No reader is told of an earlier
+finding or of a suspicion. Give each one walk and the reader's rules.
+
+| Walk | You are |
+|---|---|
+| Newcomer | a person who has never seen this project, then the agent that sets it up on a new machine and starts work: `README.md`, `AGENTS.md`, `PROJECT.md`, and the setup and run commands they send you to |
+| Dev and QA | a Dev, then a QA, on an ordinary working day: `.claude/roles/dev.md` and `qa.md` with what they send you to, `PROJECT.md`'s gates and a card's PRD included, from the session's start through a card to its landing, a bounced card, a bug card, a stacked branch, the session's close |
+| PM and Orchestrator | a PM, then an Orchestrator running a batch of cards with nobody watching: `.claude/roles/pm.md` and `orchestrator.md` with what they send you to (skills, templates, doctrine), and `requirements/`: its PRDs, `CORPUS.md`, `DECISIONS.md` |
+| Caretaker | the person who looks after this project: archiving, upgrading the kit, turning a module or a pack on and off, setting the models, cutting a release. Start from `PROJECT.md`, `process/LOCAL-PROCEDURES.md`, `process/MANUAL.md`, `MODULES.md` and `UPGRADE-SEAT.md` |
+
+The reader's rules, to hand over as they stand:
+
+> Follow every step in order, opening only what a page tells you to open, and ask at each: could I do this as told, and does the script it names say the same?
 >
-> **The instruments are Python 3, standard library only, and that is a carve-out with a reason.**
-> The kit core's floor is git and bash; `scripts/hygiene/` is carved out here, as the skill set
-> carves out its Node companion — and it holds because these are **advisory instruments, never a
-> gate** — no gate calls them (the self-test exercises how they behave, never what they measure),
-> no consumer inherits them, and no dependency enters your project because they exist. **A project
-> that forbids Python deletes the directory and loses only the measurements**: every shape below is
-> stated in prose here, which is what makes each one re-implementable in whatever you already run.
-> Say so in the adapter if that is your project. *(The shipped skill set carves out its Node
-> companion the same way — `.claude/skills/README.md`.)* **This paragraph is about the INSTRUMENTS.
-> The pre-cut sweep below is not one of them and is not advisory** — see its own section.
+> Report faults of what a reader is told: two passages that disagree; a passage that is no longer true of the scripts or of the rest; a link, file, section, command or flag that does not exist; a step in the wrong order; one fact told twice in different words so that a reader must guess. Documents, templates, role texts, script headers, comments and printed messages all count. How a script behaves does not, only what is said about it. Style does not count. Release notes, landed cards and dated entries record the past: use them, but never report them.
 >
-> **The shapes below travel as a STARTING LIST with their evidence columns blank.** They are not
-> your findings; they are the shapes that have actually been found in a real repository, kept
-> because a starting list you can refute is worth more than an empty file. Fill each evidence
-> column with your own measurement, or **retire the row** under ratchet rule 2 with the reason
-> *"not present in this tree, measured `<date>`"*.
+> Check each one before you report it: open both passages, or the script. A fault you did not check is not reported. Edit nothing, write no files, start no agents. Stop when you have used about 60 commands.
+>
+> Answer with one line per fault, the surest first, at most 40: `<path>:<first line>-<last line> | <the other passage or script line, or -> | <what is wrong, in one sentence>`. Then a last line: `not covered: <what of your walk you did not get to>`.
 
-## Why this file exists at all
+**2. Someone who was not a reader judges every claim before anyone edits.** They open both places, look first for the sentence
+that makes the claim false, and call it one of three:
 
-A hygiene census whose instruments are built in a throwaway worktree and **thrown away with it** leaves
-nothing in the repository that can reproduce a single number in its report.
+- **It misleads:** someone acting on the text goes wrong, is stopped or must guess. Fix it: in place where it is a pure
+  correction, the rest on one card for the batch.
+- **Right but harmless:** nobody would act wrongly. Fix it only where the cure adds no words.
+- **Wrong:** drop it.
 
-**The design principle, and it is the whole file: SYSTEMIZE THE INSTRUMENTS, NOT THE SUSPECTS.**
-An instrument scans everything on every run and cannot pigeonhole. A suspect list — *"check the
-plans directory for unstamped plans"* — is cheaper to write and finds exactly the problems the last
-pass already found, while the next accretion happens somewhere nobody thought to look. So the
-instruments are **committed**, under [`../scripts/hygiene/`](../scripts/hygiene/), and what is
-written down here is a list of **shapes**, kept honest by two ratchet rules and one reserved
-uninstructed lane.
+**The subject is your own text.** A fault in a file that is the kit's ([`README.md`](README.md) § Whose file is it?) is not
+edited here: an edited copy is one you merge by hand at every upgrade. Write it in `process/KIT-FEEDBACK.md`
+([`MANUAL.md`](MANUAL.md) § Kit feedback).
 
-**This file fails no build.** It is not a guard, not a gate, and not a doctrine sheet — the
-doctrine table in [`MANUAL.md`](MANUAL.md) is scoped to `process/doctrine/` and its directory
-listing is its own count, so a row for this file there would falsify that claim. Several files
-point in — `MANUAL.md`, `EXTRACTION.md`, `contracts/release-ritual.md`,
-[`doctrine/staleness.md`](doctrine/staleness.md) § D and the adapter template among them; derive
-the set with `grep -rl hygiene-checklist` rather than trusting a count written here, in the file
-whose own subject is staleness.
+**3. The report** goes in the session's `progress.md` entry: how many claims were made, fixed and left, and what was NOT
+read. **It never says that the documents are clean or consistent.** A second pass finds more; and wrong words in printed
+messages, or text that turns false only in use, come out by using the project, not by reading it.
 
-## The two ratchet rules
+It is a report, never a gate: no script reads it and no release waits for it. Nor does it replace the look before a card is filed
+and after a ruling ([`pm.md`](../.claude/roles/pm.md) § Workflow and § Rulings), which finds what one change makes untrue
+while it is cheap to mend.
 
-**RATCHET 1 — APPEND.** Every deep sweep or fresh-eyes lane that finds a shape not on this list
-**appends it, with its evidence date, in the change that found it**. The causing change holds the
-pen ([`doctrine/staleness.md`](doctrine/staleness.md) § D) — never a follow-up work item, never a
-later sweep. The list is therefore **monotone by construction**: a pass cannot end having found a
-new shape and left the checklist unchanged.
-
-**RATCHET 2 — RETIRE.** Every shape carries its evidence date and its retire condition, and
-**retires under the same doctrine it was added under**: reason preserved, conclusion superseded,
-the row **moved to `## Retired shapes` with its date and its reason — never silently deleted**
-([`doctrine/supersession.md`](doctrine/supersession.md) § A.1). **A shape whose instrument was
-built, or whose enforcement became a guard, retires from the hand list and names the mechanism
-that now owns it** — that is how this list shrinks instead of growing forever.
-
-**So the checklist polices itself: rule 1 makes it complete, rule 2 keeps it honest.**
-
-## THE ANTI-PIGEONHOLE RULE — read this before spending a pass's budget
-
-**Every systematic hygiene pass reserves budget for ONE uninstructed fresh-eyes lane** — no
-checklist, no shape list, no suspect list, told only the charter and *"find what is wrong here"*.
-**Its findings feed ratchet rule 1.** A pass that spends its whole budget on the list below can
-only ever find last time's problems.
-
-Its basis is measured, and here are the three findings rather than the assertion — each from a
-project that is not yours; the counts behind them are not carried here, because an undated count
-is the thing this checklist's own rules ban:
-
-1. **A skeptic refuted a large share of the risky proposals** when an independent one was pointed at
-   a reasoned list. Directed reasoning generates plausible targets faster than it validates them.
-2. **Two blind modalities converged on one file** that the directory-walking fan-out had missed
-   entirely — the best evidence in that census that the prose corpus was not hiding more. Blind
-   scanning found what directed reasoning did not.
-3. **Twin audits, counted rather than asserted.** Across two adjudicated sections the **unguided**
-   lane's unique finds survived adjudication at the higher rate than the **checklist-guided**
-   lane's — *that*, not the raw total, is the reservation's warrant.
-
-## The cadence — ADVISORY, and here is the negative stated
-
-Run a pass at an **era boundary** (an arc closing, a doctrine round, a seat succession) **or
-roughly every fifth release**. **Seat-triggered, never automatic, and NEVER a release gate.**
-
-**That is the CADENCE, and it is what nothing depends on.** Neither the release ritual nor the gate
-runner calls any of the hygiene instruments in this file, and no cut depends on a periodic pass
-having run. The instruments are **advisory, never a gate**.
-
-**The pre-cut sweep below is the exception, and it is not one of them.** It is a **required step** of
-the release ritual where the slate came from a round — `contracts/release-ritual.md` § 2 requires it
-with a named owner before the version is written, and **§ 3 refuses a cut without it**. *Required is
-not automated: no script arm decides it, for the reason the sweep's own section gives.* **Read the
-two sentences together or the first one reads as covering the second.**
+*Why walks and not a list of suspects:* a list finds last time's problems again, while the next fault grows where nobody
+thought to look. A walk names no suspect.
 
 ## Before a cut — the pre-cut sweep (MANDATORY when the slate came from a round)
 
-**Owner: the PM.** `doctrine/fix-execution.md` § A.4b: **one fresh-context checker per consumer-facing
-surface**, verifying that surface's claims against the tree as it stands. **Your surface list lives in
-the project doc** (`PROJECT.md` § The pre-cut sweep's surface list) — if it is still blank, the sweep
-cannot be dispatched, because *"one checker per surface"* has no leg count until the list exists.
+A required step of the release ritual ([`contracts/release-ritual.md`](contracts/release-ritual.md) § 2), and
+not the hygiene pass above, which never stands in for it.
 
-**IT RE-RUNS AFTER EVERY FIX ROUND, until a round finds nothing.** A sweep certifies the tree as it
-was *before* its own findings were fixed — and fixing a finding is a landing that edits the very
-surfaces the next reader meets. One pass is a pass over a tree that does not ship.
+**Owner: the PM. When: after the last landing, before the version is written.** The rule is
+[`doctrine/fix-execution.md`](doctrine/fix-execution.md) § A.4b: one fresh-context checker per
+consumer-facing surface, reading it as a consumer who has never seen the repository and running
+whatever can be run, and **another round after every fix round, until a round finds nothing**; a
+surface whose files did not change keeps its verdict on that section's terms. **Your surface list
+lives in the project doc** (`PROJECT.md` § The pre-cut sweep's surface list): while it is blank the
+sweep has no leg count and cannot be dispatched.
 
-**Where a surface can be EXECUTED, execute it.** A claim about what a command prints, what a refusal
-says or what a flag does is checkable by running it, and reading is the weaker instrument for exactly
-those. **Usage and `--help` text are surfaces.**
-
-**Brief the checkers adversarially and as NAIVE CONSUMERS** — the question is *"does this tell someone
-who has never seen this repository something false?"*, not *"can I reconstruct what the author
-meant?"* An author-stance read repairs the sentence silently while reading it.
-
-**This is a checklist item and not a gate, deliberately, and the reason is worth knowing:** a gate here
-would have to check an **artifact** the sweep produces rather than the sweep itself, and an artifact
-that is trivially satisfiable makes the gate self-certifying — which is the defect
-`doctrine/instruments.md` is about, wired into the release path. **A gate is the better answer once the
-surface list is machine-readable; it is the worse answer before that.**
-
-**The honest counter-argument, recorded rather than hidden:** a checklist item is only as good as the
-person who runs it, and a checklist item nobody runs ships the false statement it exists to catch.
+**This is a checklist item and not a gate, deliberately:** a gate could only check an **artifact** the
+sweep produces, and one that is trivially satisfiable makes the gate certify itself
+(`doctrine/instruments.md`). Once the surface list is machine-readable a gate is the better answer.
 **If you skip this twice, build the gate.**
 
-## The instruments
+## Shapes and instruments
 
-Named by **role**, because the concrete filenames and the implementation language belong to
-[`../scripts/hygiene/`](../scripts/hygiene/) rather than to this checklist — a reimplementation in
-another language satisfies this file unchanged.
+What the walks are not asked to look for. The instruments under [`../scripts/hygiene/`](../scripts/hygiene/) are Python 3,
+standard library only: run by hand, never a gate, and every line they print is a suspicion to check. A project that forbids
+Python deletes the directory and loses only the measurements.
 
-| Instrument | Modality |
-|---|---|
-| the **duplication scan** | cross-file n-gram containment over the prose corpus |
-| the **reachability walk** | starter-graph walk → orphan list, with its convention exemptions named *in the instrument* |
-| the **cold-signal scan** | single-commit AND cold AND zero EXACT referrers, from local history |
-| the **staleness greps** | the loose staleness signals, reported as suspicions; **no base rate ships**, so measure yours on the first adjudication |
-
-The reachability walk and the cold-signal scan share one **citation index**, which reports **EXACT and ANCESTOR referrers as separate
-columns and never collapses them.** That separation is the central honesty mechanism of the whole
-set: an ancestor referrer ("something under this directory is cited") is not evidence that *this
-file* is read, and collapsing the two turns every orphan into a false negative.
-
-## What a row may say — DATES AND COUNTS, NEVER A SUPERLATIVE
-
-**No row below may carry a superlative as prose.** "The worst offender", "the current biggest
-file", "the newest", "today" are all banned: they are true on the day they are written and
-silently false afterwards, and no guard can catch the rot. **A row states a DATE and a COUNT
-instead** — *"1,161,669 B as of 2026-01-19"* survives being read a year later; *"the biggest file"*
-does not. The rule is not local to this file: it is
-[`doctrine/lookup-tables.md`](doctrine/lookup-tables.md) § A.3, which states it for every index and
-lookup table. **Every count here is carried with its measurement date and the instrument or command
-that produced it**, and a re-measurement **PREPENDS** rather than replaces
-([`doctrine/supersession.md`](doctrine/supersession.md) § A.1).
-
-## The shapes
-
-### 1. Spent-plan decay
-
-- **What it looks like in the tree:** a closed plan whose own banner still reads `STATUS: LIVE`.
-- **Instrument:** **HAND LANE — no instrument.** The staleness greps read no plan banner and skip
-  `dev/plans/`, so they cannot see this shape. **The enforced half belongs to a
-  guard** — the closure-pairing guard of
-  [`doctrine/staleness.md`](doctrine/staleness.md) § B, derived from the citation graph — **so
-  nobody re-solves it by hand.** Name your guard here once you build it.
-- **Evidence date + source:** `<date>` — `<the command, and what it reported: how many plans, how
-  many carrying a closure verdict in their first N lines, how many genuinely live>`.
-- **Retire condition:** retire when the guard's domain covers every closure claim a plan can make
-  and the grep adds nothing the guard does not already redden on.
-
-### 2. Cold evidence trees
-
-- **What it looks like in the tree:** raw per-call machine residue committed wholesale — a capture
-  directory added in one commit and never read again.
-- **Instrument:** the **cold-signal scan**.
-- **Evidence date + source:** `<date>` — `<the tree, its file count and byte size, and whether it
-  was added in a single commit>`.
-- **Retire condition:** retire when evidence trees stop being committed wholesale — i.e. when a
-  probe's raw captures land summarized, with the raw set out of the repository.
-
-### 3. Orphans
-
-- **What it looks like in the tree:** live machinery nothing links, and stale prose everything
-  links. **Both directions**, because reachability-by-link and reachability-by-convention are two
-  different graphs.
-- **Instrument:** the **reachability walk**, with its convention exemptions named in it.
-- **Evidence date + source:** `<date>` — `<nodes, orphans, and how many of the orphans fall inside
-  the convention exemptions>`. **Measure it on the tree AS IT WILL STAND**, including any file the
-  same change adds, which is exactly what shape 5 exists to catch.
-- **Retire condition:** retire if a link-completeness guard ever owns **both** directions of your
-  retained-evidence index and the same for `requirements/` — at which point the walk becomes
-  redundant rather than merely quiet.
-
-### 4. Giant-file growth
-
-- **What it looks like in the tree:** a document too large to consult, with no index into it.
-- **Instrument:** your drift report's **whole-file** arm. ~~Once it exists — the shipped log-size
-  check measures one section, not the file (see shape 5).~~ *Superseded: the reference
-  implementation ships the whole-file arm beside the section one, as its own advisory threshold
-  constant. The reason is kept because it is still the distinction that matters — a section-size
-  check does not measure the file, and shape 5 is the other one.* The **rule** half is already
-  written:
-  [`doctrine/lookup-tables.md`](doctrine/lookup-tables.md), which is what an index into such a file
-  has to satisfy.
-- **Evidence date + source:** `<date>` — `<the file, its byte size, and whether an index exists>`.
-- **Retire condition:** retire when the whole-file arm measures the whole file **and** a lookup
-  table exists for every document above the threshold — the shape then has a guard and a rule, and
-  belongs to neither hand nor instrument.
-
-### 5. Instrument health
-
-- **What it looks like in the tree:** *the measuring device reports OK while blind.* A threshold
-  that measures a fraction of what its name implies, and passes.
-- **Instrument:** **a planted positive, re-run each pass.** Every instrument is shown finding a
-  synthetic positive of the exact shape it claims to find, and the plant is then reverted.
-  **This row is the one that makes the checklist police itself** — without it the list inherits
-  any blindness its instruments have, silently.
-- **Evidence date + source:** `<date>` — `<which instruments were plant-verified this pass>`.
-- **Retire condition:** retire only if every instrument here is replaced by a guard that is itself
-  red-proved in place inside your test suite, at which point the suite owns this row.
-
-### 6. Banner over-claiming
-
-- **What it looks like in the tree:** a retirement stamp asserting more closure than actually
-  happened — a banner that says a question is settled when a lane only stopped asking it.
-- **Instrument:** **HAND LANE — no instrument.** Judging a banner's honesty is not greppable: the
-  words are correct and the claim is not. The governing rule is
-  [`doctrine/supersession.md`](doctrine/supersession.md) § A.1 — preserve the reason, supersede
-  only the conclusion, prepend rather than replace — plus
-  [`doctrine/staleness.md`](doctrine/staleness.md) § A.2's fifth field, the **residue clause**.
-- **Evidence date + source:** `<date>` — `<how many banners were reviewed, and by whom>`.
-- **Retire condition:** retire if a guard is ever built that compares a banner's claim against the
-  artifact it claims about. None is proposed; until then this row stays in the hand lane and says
-  so.
-
-## Retired shapes
-
-*(None yet. A shape retires here under ratchet rule 2 — moved with its date and its reason, and
-naming the mechanism that took it over. It is never deleted.)*
+| Shape | What it looks like in the tree | Found by |
+|---|---|---|
+| Duplicated text | the same passage in two files | `duplication_scan.py` |
+| Orphans | a file nothing links to, though it is live | `reachability_walk.py` |
+| Cold evidence | raw output committed once and never read again | `cold_signal.py` |
+| Stale claims | "not yet measured", or a conclusion a later change overturned | `staleness_greps.py` |
+| Spent-plan decay | a closed plan whose banner still says it is live ([`doctrine/staleness.md`](doctrine/staleness.md) § B) | by hand |
+| Banner over-claiming | a stamp that says a question is settled when work on it only stopped ([`doctrine/supersession.md`](doctrine/supersession.md) § A.1) | by hand |
+| Giant files | a document too large to consult, with no index ([`doctrine/lookup-tables.md`](doctrine/lookup-tables.md)) | `wc -c` |
+| A blind instrument | it reports OK because it cannot see: plant one fault of its shape, watch it found, take it out ([`doctrine/instruments.md`](doctrine/instruments.md)) | by hand |

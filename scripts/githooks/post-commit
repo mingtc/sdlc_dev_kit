@@ -2,8 +2,8 @@
 # KIT-CLASS: KIT — records which session made a commit, for the same-agent check; never fails a commit. See process/contracts/agent-record.md.
 #
 # Runs after every commit (wired by `git config core.hooksPath scripts/githooks`, as the other githooks are). It writes refs/kit-agent-git/<sha>, one line `agent=<id> session=<id>`, taken
-# from the harness's own KIT_SESSION_ID and KIT_AGENT_ID where it exports them, and otherwise from the commit's process lineage (lib/agent-record.sh's kit_agent_lineage_key, which says `unstable`
-# where it cannot tell). It reads nothing the author types except those two variables, which a harness sets; it is not a guard and refuses nothing: whatever it could not read, the commit is made
+# from KIT_SESSION_ID and KIT_AGENT_ID where a harness exports them, else from the agent's own session variable (KIT_AGENT_TABLE), else from the commit's process lineage (lib/agent-record.sh's kit_agent_lineage_key, which says `unstable`
+# where it cannot tell). It reads nothing the author types except those variables, which a harness sets; it is not a guard and refuses nothing: whatever it could not read, the commit is made
 # and the landing's check reads that commit as unrecorded. The Claude Code hook record (refs/kit-agent/) wins where a commit has one.
 # --no-verify skips only pre-commit and commit-msg, so this hook still runs after such a commit; a commit made by `git commit-tree` and `git update-ref` runs no hook, and reads as UNRUNNABLE at the landing.
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0

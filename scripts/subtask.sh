@@ -23,7 +23,7 @@
 #   ./scripts/subtask.sh move <PARENT-ID>-<suffix> <target> [--role <R>] [--note "..."] [--unchecked "<reason>"] [--discard-dirty]
 #       → git mv within the subtask tree + append Activity + commit "[ROLE] <id> → <target>: NOTE".
 #
-#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, an option missing its value, or a required option left out.
+#   Exit status: 0 done; 1 refused (the refusal names its Next:) or too few arguments; 2 a bad option, an option missing its value, or new's --title left out (a note that is required and missing is refused with 1).
 #
 #   <R> = @ROLE_SET@
 #
@@ -68,6 +68,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _held_files="
 check-board.sh
 lib/addon-check.sh
+lib/agent-form.sh
 lib/agent-record.sh
 lib/attrib-trailer.sh
 lib/board-properties.sh
@@ -108,12 +109,34 @@ _held_off=""; _held_noref=false
 # repository holds a commit; with no commit at all, an empty repository, the bootstrap refuses it by name.
 if [ "$_held_help" = true ]; then
   :
-elif git rev-parse --verify --quiet "$_held_rem/$_held_trunk^{commit}" >/dev/null 2>&1; then
+elif _held_c="$(git rev-parse --verify --quiet "$_held_rem/$_held_trunk^{commit}" 2>/dev/null)" && [ -n "$_held_c" ]; then
+  # ONE LISTING OF ONE COMMIT JUDGES EVERY FILE, and one hash-object reads the files here as they are on disk (--no-filters: a checkout that converted line
+  # endings differs, as it does byte by byte; a mode is not compared). The four GIT_*_PATHSPECS are off for the listing,
+  # since ls-tree dies under some of them. A listing that fails names no file, so every file here is one the trunk lacks. A hash
+  # that fails or comes back short is taken again file by file, and a file still without one differs: neither can pass.
+  _held_nl=$'\n'; _held_tab=$'\t'; _held_ps=(); _held_at=(); _held_i=0
   for _f in $_held_files; do
-    if git cat-file -e "$_held_rem/$_held_trunk:scripts/$_f" 2>/dev/null; then
-      [ -e "$SCRIPT_DIR/$_f" ] && git show "$_held_rem/$_held_trunk:scripts/$_f" 2>/dev/null | cmp -s - "$SCRIPT_DIR/$_f" 2>/dev/null \
-        || _held_off="$_held_off scripts/$_f"
-    elif [ -e "$SCRIPT_DIR/$_f" ]; then   # here, and not on the trunk
+    _held_ps+=("scripts/$_f")
+    [ ! -e "$SCRIPT_DIR/$_f" ] || _held_at+=("$SCRIPT_DIR/$_f")
+  done
+  _held_ls="$(GIT_LITERAL_PATHSPECS=0 GIT_NOGLOB_PATHSPECS=0 GIT_GLOB_PATHSPECS=0 GIT_ICASE_PATHSPECS=0 git ls-tree --full-tree "$_held_c" "${_held_ps[@]}" 2>/dev/null)" || _held_ls=""
+  _held_ls="$_held_nl$_held_ls$_held_nl"
+  _held_h="$(git hash-object --no-filters ${_held_at[@]+"${_held_at[@]}"} 2>/dev/null)" || _held_h=""
+  _held_h=($_held_h)
+  if [ "${#_held_h[@]}" -ne "${#_held_at[@]}" ]; then
+    _held_h=()
+    for _f in ${_held_at[@]+"${_held_at[@]}"}; do
+      _held_id="$(git hash-object --no-filters "$_f" 2>/dev/null)" || _held_id=""
+      _held_h+=("${_held_id:-unread}")
+    done
+  fi
+  for _f in $_held_files; do
+    _held_id=""   # the trunk's, empty when it lacks the file
+    case "$_held_ls" in *"${_held_tab}scripts/$_f$_held_nl"*) _held_id="${_held_ls%%"${_held_tab}scripts/$_f$_held_nl"*}"; _held_id="${_held_id##* }" ;; esac
+    if [ "$SCRIPT_DIR/$_f" = "${_held_at[$_held_i]:-}" ]; then
+      { [ -n "$_held_id" ] && [ "${_held_h[$_held_i]}" = "$_held_id" ]; } || _held_off="$_held_off scripts/$_f"
+      _held_i=$((_held_i + 1))
+    elif [ -n "$_held_id" ]; then   # on the trunk, and not here
       _held_off="$_held_off scripts/$_f"
     fi
   done
@@ -140,8 +163,8 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
        to keep them, commit and land them through the trunk's copy, then re-run."
     fi
     _held_next="Next: bring the scripts here to the trunk's. A branch that is only behind them (it changed none of
-       them) is brought up to date in place:  git fetch ${_held_rem} && git rebase ${_held_rem}/${_held_trunk}
-       Otherwise run the trunk's copy of this command, from the main checkout on ${_held_trunk}, freshly pulled:
+       them) and not pushed is brought up to date in place:  git fetch ${_held_rem} && git rebase ${_held_rem}/${_held_trunk}
+       Otherwise (a pushed branch, rebased, owes a force push, the operator's act) run the trunk's copy of this command, from the main checkout on ${_held_trunk}, freshly pulled:
          git switch ${_held_trunk} && git pull --ff-only && ./scripts/subtask.sh <the same arguments>${_held_edit}
        If the trunk's copy cannot do this, ask the human: there is no override."
   fi
@@ -150,7 +173,7 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
   printf '%s\n%s\n' "$_held_err" "$_held_next" >&2
   exit 1   # exit-class: internal
 fi
-unset _held_files _held_help _held_rem _held_trunk _held_off _held_noref _held_rl _a _f
+unset _held_files _held_help _held_rem _held_trunk _held_off _held_noref _held_rl _held_c _held_nl _held_tab _held_ps _held_at _held_i _held_ls _held_h _held_id _a _f
 
 # shellcheck source=lib/kanban-worktree.sh
 . "$SCRIPT_DIR/lib/kanban-worktree.sh"
@@ -211,7 +234,7 @@ usage_help() {   # --help: the whole header; the path is an ARGUMENT — see lib
   # The prefix is RENDERED, never typed: a literal in the help window is a second copy of the
   # seam value. With the seam absent, name it rather than print the kit's placeholder. `:-`
   # because `set -u` would otherwise turn a usage request into an abort.
-  [ -f "$SCRIPT_DIR/config.sh" ] && . "$SCRIPT_DIR/config.sh" || true
+  ( . "$SCRIPT_DIR/config.sh" ) >/dev/null 2>&1 && . "$SCRIPT_DIR/config.sh" || true
   prd="${PRD_PREFIX:-}"
   [ -n "$prd" ] || prd='<PRD_PREFIX from scripts/config.sh>'
   # SUBSTITUTED BY POSITION, in ONE left-to-right pass: `sed` and gsub would interpret `|`, `&`
@@ -258,8 +281,8 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       so there is nothing to guess and nothing to fall back to." \
     "Next: restore it (git checkout -- scripts/config.sh) — the way back on a tree" \
     "       that HAD it. ON A FRESH REPO, initialize the kit instead (it refuses one" \
-    "       that has already lived):" \
-    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+    "       that has already lived; the operator's act: file it through ./scripts/ask.sh and carry on):" \
+    "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>"
 fi
 
 # Loaded below the usage arm: a usage request must not depend on it.

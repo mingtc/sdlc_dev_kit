@@ -260,18 +260,22 @@ case_read_verdict_branch_reads_the_table_as_the_landing_does() {
 #       --branch command it prints, run as printed, reads REFUSE;
 #   (c) the same row once the record is on the branch: expected, since the landing reads a record the branch changed there; and once it
 #       is on the trunk: ACCEPT, no note;
-#   (d) AC1 cites code the branch does not hold: the same as (b);
-#   (e) the branch is in no local or fetched ref: the note says it was not read, never "expected".
+#   (d) AC1 cites code the branch does not hold, or the branch's code is newer than the verdict: the same as (b);
+#   (e) the branch is in no local or fetched ref: the note says it was not read, never "expected";
+#   (f) (a)'s card once its squash is on the trunk, the branch kept, and (g) a card in qa_complete/ whose branch was kept: no note;
+#       (s) a slice in its parent's qa_complete/, which lands with the parent: expected, as (a);
+#   (h) a scripts/config.sh that does not parse: refused config-seam-unloadable, with a Next.
 # =============================================================================
 case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
   cf_reset
   local L="read-verdict.sh notes a REFUSE as expected only when the landing's own read of the table accepts it: a record nobody committed, and code the branch lacks, are said to be refused at the landing too, with a --branch command that shows why, and a branch that resolves nowhere is said to be unread"
   make_sandbox
   _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
-  local code="$SB_PREFIX-711" rec="$SB_PREFIX-712" gone="$SB_PREFIX-713" none="$SB_PREFIX-714" id f out cmd ptr
-  for id in "$code" "$rec" "$gone" "$none"; do
-    seed_issue dev_complete "$id" note chore "A deferred table" "feature/$id-work"
-    f="$SB_WORK/progress/dev_complete/$id-note.md"
+  local code="$SB_PREFIX-711" rec="$SB_PREFIX-712" gone="$SB_PREFIX-713" none="$SB_PREFIX-714" kept="$SB_PREFIX-710" late="$SB_PREFIX-716" slice="$SB_PREFIX-715-s1" id f out cmd ptr col rc
+  for id in "$code" "$rec" "$gone" "$none" "$kept" "$late" "$slice"; do
+    col=dev_complete; [ "$id" != "$kept" ] || col=qa_complete
+    seed_issue "$col" "$id" note chore "A deferred table" "feature/$id-work"
+    f="$SB_WORK/progress/$col/$id-note.md"
     case "$id" in
       "$rec") ptr="dev/evidence/$rec/run.txt:1 \"twelve checks ran and passed\"" ;;
       "$gone") ptr='src/other.js:3 "return value + 1"' ;;
@@ -280,20 +284,25 @@ case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
     PTR="$ptr" perl -i -pe 's/^(\| AC1 \| PASS \| test \| ).*$/$1$ENV{PTR} |/' "$f"
     grep -qF "$ptr" "$f" || _fixture_die "${FUNCNAME[0]}: the pointer was not planted in $f"
   done
+  mkdir -p "$SB_WORK/progress/subtasks/${slice%-s1}/qa_complete"; mv "$f" "$SB_WORK/progress/subtasks/${slice%-s1}/qa_complete/"
   publish_sandbox
-  for id in "$code" "$rec" "$gone"; do
+  for id in "$code" "$rec" "$gone" "$kept" "$late" "$slice"; do
     git -C "$SB_WORK" checkout -q -b "feature/$id-work" "$SB_TRUNK" >/dev/null 2>&1
     mkdir -p "$SB_WORK/src"
     printf 'function f(value) {\n  // the change\n  return value + 1\n}\n' > "$SB_WORK/src/feature.js"
-    git -C "$SB_WORK" add src >/dev/null 2>&1; sbcommit -m "[Dev] $id: the change" --quiet >/dev/null 2>&1
+    git -C "$SB_WORK" add src >/dev/null 2>&1
+    if [ "$id" = "$late" ]; then GIT_COMMITTER_DATE="$(( $(date +%s) + 60 )) +0000" sbcommit -m "[Dev] $id: the change" --quiet >/dev/null 2>&1
+    else before_the_verdict sbcommit -m "[Dev] $id: the change" --quiet >/dev/null 2>&1; fi
     git -C "$SB_WORK" push -q origin "feature/$id-work" >/dev/null 2>&1
     git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
   done
   _rvn() { out="$( cd "$SB_WORK" && ./scripts/read-verdict.sh "$1" 2>&1 )" || cf "($1) exit $?, want 0"; }
   _rvn_one() { printf '%s' "$out" | tr '\n' '|' | cut -c1-600; }
-  _rvn "$code"
-  case "$out" in *"would REFUSE"*"note: "*"expected until the landing merges"*) : ;; *) cf "(a) code on the pushed branch: the REFUSE is not called expected: $(_rvn_one)" ;; esac
-  for id in "$rec" "$gone"; do
+  for id in "$code" "$slice"; do
+    _rvn "$id"
+    case "$out" in *"would REFUSE"*"note: "*"expected until the landing merges"*) : ;; *) cf "(a/s: $id) code on the pushed branch: the REFUSE is not called expected: $(_rvn_one)" ;; esac
+  done
+  for id in "$rec" "$gone" "$late"; do
     _rvn "$id"
     case "$out" in *"would REFUSE"*) : ;; *) cf "($id) no would-REFUSE line: $(_rvn_one)" ;; esac
     case "$out" in *"expected until"*) cf "($id) a table the landing refuses too is called expected: $(_rvn_one)" ;; esac
@@ -314,6 +323,18 @@ case_read_verdict_calls_a_refuse_expected_only_when_the_landing_would_accept() {
   _rvn "$rec"
   case "$out" in *"would ACCEPT"*) : ;; *) cf "(c) the record on the trunk: not ACCEPT: $(_rvn_one)" ;; esac
   case "$out" in *"note: "*) cf "(c) an accepted table carries a note: $(_rvn_one)" ;; esac
+  printf 'landed, and moved on since\n' > "$SB_WORK/note.txt"; git -C "$SB_WORK" add note.txt >/dev/null 2>&1
+  sbcommit -m "$(bash -c '. "$1/scripts/lib/branch-rev.sh"; kit_squash_subject QA "$2" "A deferred table" "" "feature/$2-work"' _ "$SB_WORK" "$code")" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  for id in "$code" "$kept"; do
+    _rvn "$id"
+    case "$out" in *"would REFUSE"*) : ;; *) cf "(f/g: $id) no would-REFUSE line: $(_rvn_one)" ;; esac
+    case "$out" in *"note: "*) cf "(f/g: $id) a landed card whose branch was kept is told a merge is awaited: $(_rvn_one)" ;; esac
+  done
+  printf 'if then\n' >> "$SB_WORK/scripts/config.sh"
+  rc=0; out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rvn-rec" ./scripts/read-verdict.sh "$code" 2>&1 )" || rc=$?
+  { [ "$rc" -eq 1 ] && grep -q 'refusal=config-seam-unloadable' "$SB_TMP"/rvn-rec/*.tsv 2>/dev/null; } || cf "(h) a config.sh that does not parse is not refused config-seam-unloadable (exit $rc): $(_rvn_one)"
+  case "$out" in *"Next: "*) : ;; *) cf "(h) the refusal names no next step: $(_rvn_one)" ;; esac
   finish "$L"
   teardown
 }

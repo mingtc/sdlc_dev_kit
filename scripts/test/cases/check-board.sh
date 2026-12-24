@@ -53,6 +53,16 @@ _cb_g_land_day_one_work() {
   [ -e "$SB_WORK/process/LOCAL-PROCEDURES.md" ] || printf '# LOCAL-PROCEDURES.md\n' > "$SB_WORK/process/LOCAL-PROCEDURES.md"
 }
 
+# _cb_g_plant_agent_pass — a passing result in the form kit-init.sh wrote, for a case that is not about the agent's check. No form, nothing.
+_cb_g_plant_agent_pass() {
+  local _f="$SB_WORK/process/AGENT.md" _id
+  [ -f "$_f" ] && [ -f "$SB_WORK/scripts/lib/agent-form.sh" ] || return 0
+  ( . "$SB_WORK/scripts/lib/agent-form.sh"
+    printf '\n%s\n\nChecked 2026-01-02 with %s, version 1, kit 1.0.0: passed.\n\n| id | check | result | seen |\n|---|---|---|---|\n' "$KIT_AFORM_RESULT" "$(kit_aform_get "$_f" agent)"
+    for _id in $(kit_aform_owed "$_f"); do printf '| %s | planted | pass | planted |\n' "$_id"; done ) > "$_f.planted"
+  cat "$_f.planted" >> "$_f"; rm -f "$_f.planted"
+}
+
 # _cb_g_a_declaring_file — one file the sandbox still carries that declares DELETE-IF-UNUSED, for a
 # case to expect a finding to NAME. Derived from the sandbox, never a typed path: a project may have
 # removed any member. Prints nothing when none remains.
@@ -1208,7 +1218,7 @@ case_check_board_prd_surface_follows_the_prd_prefix() {
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   publish_sandbox
-  local out rc
+  local out rc sec
   out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --prd-prefix FOO 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "case_check_board_prd_surface_follows_the_prd_prefix: kit-init --prd-prefix FOO exited $rc: $out"
   grep -qxF 'PRD_PREFIX="${PRD_PREFIX:-FOO}"' "$SB_WORK/scripts/config.sh" \
@@ -1242,6 +1252,7 @@ DECISIONS_EOF
   _cb_g_discharge_delete_if_unused
   _cb_g_discharge_gitignore_env
   _cb_g_seed_landed_card qa_complete
+  _cb_g_plant_agent_pass
   publish_sandbox
 
   out="$(cb_run)"
@@ -1249,6 +1260,21 @@ DECISIONS_EOF
     || cf "(g) a FOO PRD and a card in qa_complete/ were not counted, or the line does not name requirements/FOO-*.md: $(printf '%s\n' "$out" | _cb_g_section)"
   printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
     || cf "(g) a FOO PRD and a card in qa_complete/ did not reach graduation COMPLETE: $(printf '%s\n' "$out" | _cb_g_section)"
+  # The same project with a result that proves nothing, with no result, and then with no form (a project from before there was one).
+  if [ -f "$SB_WORK/process/AGENT.md" ]; then
+    for rc in '/| planted |/d' '/^## Last check/,$d'; do
+      sed "$rc" "$SB_WORK/process/AGENT.md" > "$SB_TMP/form"; cp "$SB_TMP/form" "$SB_WORK/process/AGENT.md"; publish_sandbox
+      out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+      case "$sec" in *'graduation COMPLETE'*) cf "(g) an agent's form with no passing check ($rc) still read graduation COMPLETE" ;; *'agent check:'*) : ;; *) cf "(g) the section says nothing of the agent's check: $sec" ;; esac
+    done
+    sed '/^- day one: /d' "$SB_WORK/process/AGENT.md" > "$SB_TMP/form"; cmp -s "$SB_TMP/form" "$SB_WORK/process/AGENT.md" && cf "(g) kit-init.sh wrote a new project's form without its day one line"
+    cp "$SB_TMP/form" "$SB_WORK/process/AGENT.md"; publish_sandbox
+    out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+    case "$sec" in *'graduation COMPLETE'*) : ;; *) cf "(g) a finished project that gets an agent's form (agent-setup.sh writes no day one line) no longer reads graduation COMPLETE: $sec" ;; esac
+    rm -f "$SB_WORK/process/AGENT.md"; publish_sandbox
+    out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+    case "$sec" in *'graduation COMPLETE'*) : ;; *) cf "(g) a graduated project with no agent's form no longer reads graduation COMPLETE: $sec" ;; esac
+  fi
   printf '%s\n' "$out" | grep -F 'PRDs read (requirements/FOO-*.md): 1 file(s)' >/dev/null \
     || cf "(r) arm [r] did not read the one FOO PRD: $(printf '%s\n' "$out" | grep 'PRDs read')"
   printf '%s\n' "$out" | grep '⚠' | grep -w 'D-18' | grep -F 'requirements/FOO-*.md' >/dev/null \
@@ -1355,7 +1381,7 @@ EOF
 
 # =============================================================================
 # CASE — ARM (q): DECLARED-REGISTER ENTRY SHAPE. Red-first, per the card: a fifteen-fragment
-# entry is reported, a clean three-field entry stays clean, and a reopened-without-stamp pair is
+# entry is reported, a clean three-field entry stays clean, and an entry a Supersedes line names, unstamped, is
 # reported. Report-only: none of this may set `drift` (asserted directly, not just by omission —
 # see the dedicated assertion below), the same footing as [k]/[m]/[n]/[o].
 # =============================================================================
@@ -1400,6 +1426,7 @@ ${reg_mark}D-05 — a later entry reopening D-04 without a stamp on it
 **Ruling.** [decision: D-04] is reopened for that one output: a CSV variant with a header row.
 **Why.** Her bookkeeper asked for a header row.
 **Provenance.** PM session, later.
+**Supersedes.** D-04
 EOF
   publish_sandbox
 
@@ -1421,13 +1448,13 @@ EOF
 
   # --- must fire: D-04 is reopened by D-05 and carries no stamp ---------------
   # Anchored on the line's OWN reported id ("⚠ D-04 —"), never a substring match: the finding's
-  # own sentence legitimately names the OTHER id too ("reopened or superseded by D-05"), so a
-  # loose 'D-NN.*reopen' would match either id's line. This checks which id the finding is ABOUT.
-  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-04 —.*carries no stamp' >/dev/null \
+  # own sentence legitimately names the OTHER id too, so a loose
+  # 'D-NN.*supersed' would match either id's line. This checks which id the finding is ABOUT.
+  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-04 — D-05 says it supersedes this' >/dev/null \
     || cf "D-04, reopened by D-05 with no stamp of its own, was NOT reported: $out"
 
   # --- must NOT fire on D-05 itself (it is the reopener, not the reopened) ----
-  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-05 —.*carries no stamp' >/dev/null \
+  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-05 — .* says it supersedes this' >/dev/null \
     && cf "D-05 (the reopener) was reported as unstamped instead of D-04 (the reopened): $out"
 
   # --- REPORT-ONLY: this arm must never set drift --------------------------
@@ -1451,7 +1478,7 @@ EOF
   # Scoped to arm (q)'s OWN finding wording, never a bare 'D-03|reopen' — another arm (r,
   # declared reverse coverage) also names D-03 on this same fixture (a live id no PRD cites),
   # legitimately and independently, so a whole-report grep would cross-match its line instead.
-  printf '%s\n' "$out" | grep -E 'extra dated/bold fragment|carries no stamp of its own' >/dev/null \
+  printf '%s\n' "$out" | grep -E 'extra dated/bold fragment|says it supersedes this' >/dev/null \
     && cf "(control) a finding survived arm (q)'s ablation, so it is not attributable to this arm: $out"
 
   finish "arm (q): a stacked-amendment entry and an unstamped reopened entry are reported, a clean entry and a legal WORKING DEFAULT stay silent, the header carries 'reports only', and ablation-proven"
@@ -1459,51 +1486,76 @@ EOF
 }
 
 # =============================================================================
-# CASE — ARM (q): THE ID A SUPERSESSION CITES IS THE ONE ASKED FOR A STAMP, WHATEVER THE SENTENCE AROUND IT.
-# The arm reads no direction and no sentence: a word of supersession with an id within 60 characters on its line, before it or after, names that id.
-# A reader that tried to do more lost citations and named the wrong entry, so each row holds WHICH ids are named:
-#   <the ids reported, in order>|<the id shape>|<the prefix of the ids>|<the Ruling of entry 22>, with entries 20 and 21 before it, none stamped.
-# The rows marked KNOWN are what the arm gets wrong and must not be read as wanted: "superseded by" asks the successor, and an ordinary sentence
-# near an id is reported. A change that mends one of them changes its row and leaves every other.
+# CASE — ARM (q): AN ENTRY THAT SUPERSEDES ANOTHER SAYS SO ON A LINE OF ITS OWN, AND NO SENTENCE IS READ FOR IT.
+# `**Supersedes.** <id>, <id>`: each id must be a stamped entry or a retired id of a declared register. Without the line nothing is asked.
+# Each row: <the ids asked for, or none>~<entry>~<entry>...; an entry is `<id>=<Ruling>` or `<id>=<Ruling>#<its Supersedes line>`, and
+# `-<id>` is a row under ## Retired ids. An id asked for is a finding a landing refuses, and no row may give any other.
 # =============================================================================
-case_check_board_register_shape_names_the_id_a_supersession_cites() {
+case_check_board_register_shape_asks_the_entry_a_supersedes_line_names() {
   cf_reset
-  local want shape pre s note got n=0 lib="$REAL_SCRIPTS/lib" t i
-  t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the id a supersession cites is the one named"; return; }
-  mkdir -p "$t/requirements"
-  while IFS='~' read -r want shape pre s; do
-    [ -n "$s" ] || continue
-    n=$((n+1))
-    { for i in 20 21; do printf '### %s%s — hours\n\n**Ruling.** Open at nine.\n**Why.** Early.\n**Provenance.** The owner.\n\n' "$pre" "$i"; done
-      printf '### %s22 — new hours\n\n**Ruling.** %s\n**Why.** Late.\n**Provenance.** The owner.\n' "$pre" "$s"; } > "$t/requirements/DECISIONS.md"
-    got="$(REGISTERS="requirements/DECISIONS.md|### |$shape" bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9; KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; kit_bp_register_shape "$2"' _ "$lib" "$t" 2>&1 \
-            | sed -n -e 's/^ *⚠ \([^ ]*\) — reopened or superseded by .*/\1/p' -e 's/^ *✓ none.*/none/p' | tr '\n' ' ')"
-    [ "$got" = "$want " ] || cf "'$s' ($shape) names '${got:-nothing}', not '$want'"
+  local want spec e got n=0 t reg old row
+  t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the entry a Supersedes line names is the one asked"; return; }
+  mkdir -p "$t/requirements"; reg="$t/requirements/DECISIONS.md"
+  while IFS= read -r spec; do
+    [ -n "$spec" ] || continue
+    n=$((n+1)); want="${spec%%~*}"; old="$IFS"; IFS='~'; set -f
+    # shellcheck disable=SC2086  # split on ~, one entry a word
+    set -- ${spec#*~}
+    set +f; IFS="$old"
+    { for e in "$@"; do
+        case "$e" in -*) continue ;; esac
+        got="${e#*=}"
+        printf '### %s — hours\n\n**Ruling.** %s\n\n**Why.** Early.\n\n**Provenance.** The owner.\n\n' "${e%%=*}" "${got%%#*}"
+        case "$got" in *'#'*) printf '%s\n\n' "${got#*#}" ;; esac
+      done
+      printf '## Retired ids\n\n'
+      for e in "$@"; do case "$e" in -*) printf '`%s` — retired 2026-12-24.\n' "${e#-}" ;; esac; done; } > "$reg"
+    # The second declared register is another file with its own shape of id: an old entry may stand there.
+    printf '## DEC-4 — old hours\n\n**Ruling.** Nine.\n**Why.** Early.\n**Provenance.** The owner.\n' > "$t/old.md"
+    : > "$t/hits"
+    got="$(REGISTERS=$'requirements/DECISIONS.md|### |D[-/][0-9]+\nold.md|## |DEC-[0-9]+' bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9
+      KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; KIT_BP_HITS_FILE="$2/hits"; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$t" 2>&1 | tee "$t/out" \
+        | sed -n -e 's/^ *⚠ \(.*\) — [^ ]* says it supersedes this .*/\1/p' -e 's/^ *✓ none.*/none/p' -e '/says it supersedes this/!s/^ *⚠ /OTHER: /p' | tr '\n' ';')"
+    [ "$got" = "$want;" ] || cf "[$spec] asks '$got', not '$want;'"
+    [ "$want" = none ] || [ -s "$t/hits" ] || cf "[$spec] is reported and not recorded, so a landing would not refuse it"
   done <<'ROWS'
-D-21~D-[0-9]+~D-~Supersedes D-21.
-D-21~D-[0-9]+~D-~D-21 is superseded.
-D-20 D-21~D-[0-9]+~D-~The hours are posted. The new hours supersede the old ones. (D-20, D-21)
-D-21~D-[0-9]+~D-~The new hours supersede the old ones. (cf. D-21)
-D-21~D-[0-9]+~D-~The new form supersedes the U.S. Format chosen in D-21.
-D-21~D-[0-9]+~D-~The new text supersedes "Imports read CSV. Exports read XLSX" of D-21.
-D-21~D-[0-9]+~D-~The new hours supersede the old ones. Earlier ruling: D-21.
-D-21~D-[0-9]+~D-~Earlier ruling: D-21. The new hours supersede the old ones.
-D-21~D-[0-9]+~D-~D-21 set the hours; this supersedes it.
-D-21~D-[0-9]+~D-~D-21 is the ruling this entry supersedes.
-D-21~D-[0-9]+~D-~As D-21 no longer fits, the owner reopens it.
-D-21~D-[0-9]+~D-~D-21 set the hours. This supersedes the earlier ruling, as the owner signed under D-20.
-D-21~D-[0-9]+~D-~D-21 set the hours. This entry overturns the ruling (vote: D-20).
-DEC-21~[A-Z]+-[0-9]+~DEC-~Supersedes DEC-21.
-ADR-21~(ADR|DR)-[0-9]+~ADR-~Supersedes ADR-21.
-none~D-[0-9]+~D-~Supersedes the format PRD-21 was written against.
-none~D-[0-9]+~D-~The welcome letter replaces the phone call. Its table follows D-21.
-none~D-[0-9]+~D-~The hours follow D-21.
-D-21~D-[0-9]+~D-~KNOWN, the successor: Superseded by D-21.
-D-21~D-[0-9]+~D-~KNOWN, an ordinary sentence: The shop reopens on Monday. Its hours follow D-21.
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes.** D-21
+D-21~D-22=Ten.#**Supersedes.** D-21~D-21=Nine.
+none~D-21=Nine. **Amended 2026-12-24.** D-22 rules the Sunday hours.~D-22=Sundays at ten.#**Supersedes.** D-21
+D-21~D-21=Nine. *Superseded in part by D-22 (2026-12-19).*~D-22=Sundays at ten.#**Supersedes.** D-21
+none~D-21=WITHDRAWN 2026-12-24 — until the new hours are tried.~D-22=Ten.#**Supersedes.** D-21
+none~-D-21~D-22=Ten.#**Supersedes.** D-21
+D-21~D-22=Ten.#**Supersedes.** D-21
+D-20;D-21~D-20=Nine.~D-21=Nine.~D-22=Ten.#**Supersedes.** D-20, D-21
+D-20~D-20=Nine.~D-21=Nine. **SUPERSEDED 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes:** D-20,D-21
+D-2~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-2
+D-21 in part~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-21 in part
+(nothing)~D-21=Nine.~D-22=Ten.#**Supersedes.**
+DEC-4~D-22=Ten.#**Supersedes**: DEC-4
+none~D-11=Nine. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-12=Eight. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-29=Ten.#**Supersedes.** D-11, D-12
+none~D-11=Nine. Superseded by D-29.~D-12=Eight. Superseded by D-29.~D-29=Ten.
+none~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of D-14.
+D-14~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of D-14.#**Supersedes.** D-14
+none~D-21=Nine.~D-22=The shop reopens on Monday. Its hours follow D-21.
+none~D-21=Nine.~D-22=Supersedes D-21.
+none~-D-21~D-22=Supersedes D-21.
+none~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-21.
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes.** D-21,
+none~D-20=Eight. **Amended 2026-12-24.** See D-22.~-D-21~D-22=Ten.#**Supersedes.** `D-20`, `D-21`.
+D-21~D-21=Nine.~D/22=Ten.#**Supersedes.** D-21
+D-22~D-22=Ten. **Amended 2026-12-24.** At noon.#**Supersedes.** D-22
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes** D-21
+D-21~D-21=Nine.~D-22=Ten.#  **Supersedes.** D-21
 ROWS
-  [ "$n" -eq 20 ] || cf "(control) $n rows were read, not 20"
+  [ "$n" -eq 27 ] || cf "(control) $n rows were read, not 27"
+  # The row the last finding prints for ## Retired ids, pasted as it stands in place of the entry, answers it.
+  row="$(tr '\n' ' ' < "$t/out" | sed -n 's/.* under ## Retired ids: \(`D-21` .*[^ ]\) *$/\1/p')"
+  [ -n "$row" ] || cf "the finding prints no row to put under ## Retired ids: $(cat "$t/out")"
+  printf '### D-22 — hours\n\n**Ruling.** Ten.\n\n**Why.** Early.\n\n**Provenance.** The owner.\n\n**Supersedes.** D-21\n\n## Retired ids\n\n%s\n' "$row" > "$reg"
+  got="$(REGISTERS='requirements/DECISIONS.md|### |D-[0-9]+' bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$t" 2>&1)"
+  case "$got" in *'✓ none (1 '*) : ;; *) cf "the printed row [$row], pasted, is refused again: $got" ;; esac
   rm -rf "$t"
-  finish "arm (q): the id that stands within reach of a word of supersession is the one asked for a stamp: across an abbreviation, a quotation, a label and a full stop, before the word and after it, with another ruling cited beside it, and with an id shape that opens with any letters"
+  finish "arm (q): each id on an entry's Supersedes line is asked for a bold stamp or a row under Retired ids, wherever either entry stands and in another declared register too, an item that is no such id or is the entry's own is named, the row it prints answers it, and no sentence asks for anything"
 }
 
 # =============================================================================
@@ -2800,6 +2852,75 @@ case_check_board_graduation() {
 }
 
 # =============================================================================
+# CASE — arm [g] reads README.md for the blanks its template ships, and reports CORPUS.md's blanks and setup.sh's box.
+#
+# A template blank left in README.md holds day one open and is named, and so does the kit's page, CR line endings or not, with the line that names
+# the template; one inside a code span is an example, and a README.rst is a README. An absent README, one with no text, a blank left in CORPUS.md and
+# setup.sh's FILL ME box are reported and move no verdict: a project that finished day one must not become unfinished by upgrading.
+# =============================================================================
+case_check_board_graduation_reads_the_readme_and_reports_the_corpus_and_setup() {
+  cf_reset
+  make_sandbox
+  local tpl="process/templates/README.template.md" row want warn done_ out sec verdict v page
+  page="$(printf '<!-- KIT-DISPOSITION: REPLACE -->\n%s\n# The kit' "$KIT_SCAFFOLD_MARK")"
+  printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
+  printf '# my project\n' > "$SB_WORK/AGENTS.md"
+  printf '<!-- %s — synthetic fill sheet, FILLED. -->\n# PROJECT.md\n\nTrunk: main\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Fixture Owner`\n- **Their channel:** `dev/questions/`\n' \
+    "$KIT_FILL_DISPOSITION" > "$SB_WORK/PROJECT.md"
+  _cb_g_declare_empty_seams
+  _cb_g_discharge_delete_if_unused
+  _cb_g_discharge_gitignore_env
+  _cb_g_land_day_one_work
+  mkdir -p "$SB_WORK/process/templates" "$SB_WORK/requirements"
+  printf '<!-- KIT-CLASS: KIT — fill every <angle-bracket> -->\n# <project name>\n\n<what it is, in one line>\n\n## Use\n\n<an example, or "Nothing yet.">\n' > "$SB_WORK/$tpl"
+  printf '#!/usr/bin/env bash\n' > "$SB_WORK/setup.sh"
+  verdict=""
+  # <row>|<want the line, an ERE>|<yes: it warns>|<yes: graduation COMPLETE>
+  while IFS='|' read -r row want warn done_; do
+    printf '# Tool\n\nIt sorts files.\n\n## Use\n\n`tool <file>`, or tool <file> --all; `<project name>` is your folder\n' > "$SB_WORK/README.md"; rm -f "$SB_WORK/README.rst"
+    printf '# CORPUS.md\n\nThe corpus regenerates the tool.\n<!-- <a hint> -->\n' > "$SB_WORK/requirements/CORPUS.md"
+    printf '#!/usr/bin/env bash\n# the fenced block marked FILL ME\n' > "$SB_WORK/setup.sh"
+    case "$row" in
+      blank)   printf '# Tool\n\n<what it is, in\none line>\n<!-- <an example, or "Nothing yet."> -->\n' > "$SB_WORK/README.md" ;;
+      absent)  rm "$SB_WORK/README.md" ;;
+      empty)   printf '<!-- KIT-CLASS: KIT -->\n\n' > "$SB_WORK/README.md" ;;
+      rst)     rm "$SB_WORK/README.md"; printf 'Tool\n' > "$SB_WORK/README.rst" ;;
+      page)    printf '%s\n' "$page" > "$SB_WORK/README.md" ;;
+      crlf)    printf '%s\n' "$page" | sed "s/\$/$(printf '\r')/" > "$SB_WORK/README.md" ;;
+      old)     printf '# CORPUS.md\n\n*"`<function>` takes `<arg>`; belongs in `<doc>` § `<section>`"*\n' > "$SB_WORK/requirements/CORPUS.md" ;;
+      latin1)  printf '# Caf\351\n\nIt sorts files.\n' > "$SB_WORK/README.md" ;;
+      corpus)  printf '# CORPUS.md\n\n> **<one sentence>**\n\n| `<path>` | in `<dir>/` |\n' > "$SB_WORK/requirements/CORPUS.md" ;;
+      box)     printf '#!/usr/bin/env bash\n# │ FILL ME. Everything between the two markers is a placeholder. │\n' > "$SB_WORK/setup.sh" ;;
+    esac
+    publish_sandbox
+    out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+    v="$(printf '%s\n' "$out" | grep '^── board-drift')"; [ -n "$verdict" ] || verdict="$v"
+    [ "$v" = "$verdict" ] || cf "($row) the board verdict moved: '$verdict' became '$v'"
+    if [ "$done_" = yes ]; then printf '%s\n' "$sec" | grep 'graduation COMPLETE' >/dev/null || cf "($row) [g] is not COMPLETE: $(printf '%s\n' "$sec" | grep -E '⚠|→' | cut -c1-200)"
+    else printf '%s\n' "$sec" | grep 'day one is not finished\.' >/dev/null || cf "($row) [g] does not hold day one open: $(printf '%s\n' "$sec" | grep '→' | cut -c1-200)"; fi
+    if [ "$warn" = yes ]; then printf '%s\n' "$sec" | grep -E "$want" | grep -F '⚠' >/dev/null || cf "($row) no ⚠ line matching '$want': $(printf '%s\n' "$sec" | grep -E 'README|CORPUS|setup' | cut -c1-200)"
+    else
+      printf '%s\n' "$sec" | grep -E "$want" | grep -F '✓' >/dev/null || cf "($row) no ✓ line matching '$want': $(printf '%s\n' "$sec" | grep -E 'README|CORPUS|setup' | cut -c1-200)"
+      printf '%s\n' "$sec" | grep -E '^      (CORPUS.md|setup.sh):' >/dev/null && cf "($row) a filled CORPUS.md or setup.sh is reported: $(printf '%s\n' "$sec" | grep -E '^      (CORPUS.md|setup.sh):' | cut -c1-200)"
+    fi
+  done <<'CBG_ROWS'
+filled|FILL \(README.md\): holds none|no|yes
+blank|FILL \(README.md\): .*ships: <what it is, in one line>  |yes|no
+absent|README.md: absent|yes|yes
+empty|README.md: absent, or holds no text|yes|yes
+latin1|FILL \(README.md\): holds none|no|yes
+rst|FILL \(README.md\): none, and your README has another name|no|yes
+page|REPLACE: still scaffolding — README.md .* README.md from process/templates/README.template.md|yes|no
+crlf|REPLACE: still scaffolding — README.md .* README.md from process/templates/README.template.md|yes|no
+old|CORPUS.md: .* still holds 4 blank.*older copy's example|yes|yes
+corpus|CORPUS.md: .* still holds 2 blank|yes|yes
+box|setup.sh: still holds its FILL ME box|yes|yes
+CBG_ROWS
+  finish "check (g): a README.md blank its template ships holds day one open and is named, and so does the kit's page, CR line endings or not; a usage line and a code span are none, and a README.rst is a README; an absent or empty README, CORPUS.md's blanks and setup.sh's FILL ME box are reported and move no verdict"
+  teardown
+}
+
+# =============================================================================
 # CASE — arm [g]'s ADAPTER BLANKS line: AGENTS.md read against the adapter template the trunk holds
 #
 # A blank the template ships and AGENTS.md still holds is reported, never counted: the line warns and
@@ -3911,12 +4032,19 @@ case_check_board_reports_what_only_this_checkout_holds() {
     || _fixture_die "case_check_board_reports_what_only_this_checkout_holds: third ask.sh refused: $o3"
   q3="$(printf '%s\n' "$o3" | sed -n 's/^ask.sh: question written to //p')"; r3="dev/questions/${q3#*/dev/questions/}"
   publish_sandbox
-  git -C "$SB_WORK" checkout -q -b feat-answer >/dev/null 2>&1
+  # ... and one on the local trunk alone, unpushed, under a name git would quote: with another branch checked out only that ref holds it.
+  local r4="dev/questions/2026-10-25-$GQ_E-ask.md"
+  git -C "$SB_WORK" branch -q feat-answer >/dev/null 2>&1
+  cp "$q3" "$SB_WORK/$r4"; answer_question "$SB_WORK/$r4" "E." 2026-10-25 '<owner>'
+  git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] answer on the local trunk" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q feat-answer >/dev/null 2>&1
   answer_question "$q3" "F." 2026-10-25 '<owner>'
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] answer on a branch" --quiet >/dev/null 2>&1
   out="$(cb_run)"
   printf '%s\n' "$out" | grep -F "$r3" | grep -F "committed on a branch other than $SB_TRUNK" >/dev/null \
     || cf "4b: [t] does not name $r3 as committed on a branch other than $SB_TRUNK: $(printf '%s' "$out" | grep -F "$r3")"
+  printf '%s\n' "$out" | grep -F "$r4" | grep -F '(committed, unpushed)' >/dev/null \
+    || cf "4b: [t] does not name $r4 as committed, unpushed: $(printf '%s' "$out" | _cb_t_section)"
   printf '%s\n' "$out" | grep -F 'Land each question file listed above (uncommitted or on another branch)' >/dev/null \
     || cf "4b: the Land line does not cover a file committed on another branch: $(printf '%s' "$out" | grep -F 'Land each')"
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
@@ -5763,10 +5891,7 @@ case_prd_coverage_names_a_card_with_neither() {
 
 # =============================================================================
 # CASE — arm [g] flags a TEST_GLOBS entry that matches no file.
-#
-# The consumers (the ablation rule) match each entry with `case` against repository paths; an
-# entry nothing matches enforces nothing. One live entry and one dead one: the dead one is
-# named, the live one is not; with only the live one the line reads clean.
+# One live entry and one dead one: the dead one is named, the live one is not; with only the live one the line reads clean.
 # =============================================================================
 case_check_board_fill_arm_flags_a_test_glob_that_matches_no_file() {
   cf_reset
@@ -5796,7 +5921,7 @@ case_check_board_fill_arm_flags_a_test_glob_that_matches_no_file() {
   printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" \
     >> "$SB_WORK/scripts/config.sh"
   _cb_g_fill_glob_array CODE_GLOBS '  # DECLARED EMPTY -- fixture (CODE_GLOBS).'
-  mkdir -p "$SB_WORK/tests"; printf '# a test\n' > "$SB_WORK/tests/a.test.sh"
+  mkdir -p "$SB_WORK/tests"; printf '# a test\n' > "$SB_WORK/tests/$GQ_E.test.sh"   # a name git would quote
   _cb_g_fill_glob_array TEST_GLOBS '  "tests/*"'
   publish_sandbox
   out="$(cb_run)"
@@ -5937,6 +6062,8 @@ case_check_board_reports_a_remote_branch_left_by_a_landed_card() {
     || cf "(a) a branch for a card in qa_complete/ was not named: $sec"
   printf '%s\n' "$sec" | grep -F "feature/$SB_PREFIX-912-live" >/dev/null \
     && cf "(a) the branch of a card still open was named: $sec"
+  printf '%s\n' "$sec" | grep 'git fetch --prune origin.*git push origin --delete' >/dev/null \
+    || cf "(a) the pruning fetch, which clears a branch another clone deleted, is not named before the delete: $sec"
   printf '%s\n' "$sec" | grep -F '5 read, 4 named for a card' >/dev/null \
     || cf "(a) the population was not printed (5 branches read incl. the trunk, 4 named for a card): $sec"
   # A closed spike's branch is the record its findings cite (MANUAL.md): named as kept, never among the leftovers.
@@ -6007,8 +6134,14 @@ case_check_board_reports_a_worktree_left_by_a_landed_card() {
   [ -d "$wt/feature-$SB_PREFIX-941-gone" ] || cf "(a) the report removed a worktree"
   printf '%s\n' "$sec" | grep -F 'reports only' >/dev/null \
     || cf "(a) the section's header does not declare itself advisory (reports only): $(printf '%s\n' "$sec" | head -1)"
-  printf '%s\n' "$sec" | head -1 | grep -F 'worktrees' >/dev/null \
+  grep -F 'worktrees' <<< "${sec%%$'\n'*}" >/dev/null \
     || cf "(a) the section's header does not name the worktrees it now lists: $(printf '%s\n' "$sec" | head -1)"
+
+  # (a2) its folder gone: the line names the command that clears that registration alone, never a prune, which clears every one.
+  rm -rf "$wt/feature-$SB_PREFIX-941-gone"
+  sec="$(_sec "$(cb_run)")"
+  printf '%s\n' "$sec" | grep -F "(feature/$SB_PREFIX-941-gone; directory missing, git worktree remove clears it)" >/dev/null \
+    || cf "(a2) a landed card's worktree whose folder is gone is not named with git worktree remove: $sec"
 
   # (b) the two landed cards' worktrees removed: the line reads clean, with its population.
   git -C "$SB_WORK" worktree remove "$wt/feature-$SB_PREFIX-941-gone" >/dev/null 2>&1
@@ -6092,7 +6225,7 @@ case_check_board_graduation_reports_hooks_off() {
     || cf "with .claude/settings.json absent the arm did not print the hooks-off line: $off"
 
   # The arm reads the trunk's copy, so the file is committed and pushed as kit-init does.
-  mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
+  mkdir -p "$SB_WORK/.claude"; ( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && kit_aform_text "$SB_WORK" claude .claude/settings.json ) > "$SB_WORK/.claude/settings.json"
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
   sbcommit -m "[PM] turn the hooks on" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
@@ -6384,7 +6517,7 @@ case_check_board_declared_none_answers_one_member_one_glob_one_row() {
   fi
 
   # ── A glob marked DECLARED NONE that matches a file is a finding, not an answer. ────────────
-  mkdir -p "$SB_WORK/live"; printf 'x\n' > "$SB_WORK/live/a.test.sh"
+  mkdir -p "$SB_WORK/live"; printf 'x\n' > "$SB_WORK/live/$GQ_E.test.sh"   # a name git would quote
   _cb_g_fill_glob_array TEST_GLOBS '  "live/*"  # DECLARED NONE -- flaky, switched off.'
   publish_sandbox
   out="$(cb_run)"
@@ -6489,7 +6622,7 @@ case_check_board_report_prints_findings_first_and_folds_clean_arms() {
     '[d]'*) : ;;
     *) cf "(1) the default report opens its arms on '${first_head:-no heading}', not on arm [d], the one with the planted duplicate" ;;
   esac
-  printf '%s\n' "$def" | grep -m1 '^\[k\]' >/dev/null \
+  printf '%s\n' "$def" | grep '^\[k\]' >/dev/null \
     && cf "(1) arm [k], an advisory arm of the kit's own with no finding, still has its own heading in the default report"
 
   # (2) The clean arms are one line, which names each of them and says where the rest is.
@@ -6839,7 +6972,7 @@ case_check_board_fold_keeps_the_graduation_verdict_and_the_hooks_line() {
       END { if (h != "" && !keep && h !~ /^\[g\]/) print h }')"
   [ -z "$noisy" ] || cf "(3b) a clean graduated tree's default report still prints arm(s) that found nothing: $(printf '%s' "$noisy" | cut -c1-60 | tr '\n' '|')"
   # With hooks on, the line is absent from both and the verdict stays.
-  mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
+  mkdir -p "$SB_WORK/.claude"; ( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && kit_aform_text "$SB_WORK" claude .claude/settings.json ) > "$SB_WORK/.claude/settings.json"
   git -C "$SB_WORK" add .claude/settings.json >/dev/null 2>&1
   sbcommit -m "[PM] turn the hooks on" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
@@ -6996,7 +7129,8 @@ case_check_board_scripts_against_the_manifest_holds_for_a_packed_member() {
 #   command: a ⚠ saying to name the script in the row; (template) the template's two-span row, its first span filled: ✓;
 #   (copymiss) a copy without its rule: a ⚠ naming the rule;
 #   (mode) the script not executable: a ⚠; (named) the row names ./scripts/run-it.sh, which is absent: a ⚠; (reader) the arm's own awk
-#   exits 2: DID NOT RUN, no ✓, and a verdict that is not clean (process/contracts/drift-report.md item 7).
+#   exits 2: DID NOT RUN, no ✓, and a verdict that is not clean (process/contracts/drift-report.md item 7);
+#   (other) a form that names another agent: a skipped line that says what holds it, no ⚠.
 # =============================================================================
 _cb_w_row() {  # <Run it cell>: rewrite PROJECT.md's Run it row
   awk -v c="$1" -F'|' 'BEGIN { OFS = "|" } $2 ~ /^[ \t]*Run it[ \t]*$/ { print "| Run it | " c " |"; next } { print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
@@ -7083,6 +7217,11 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'Run it is `go run ./cmd/svc`,' >/dev/null || cf "(bold) a row whose label is bold is not read: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   awk '{ sub(/^[|] [*][*]Run it[*][*] [|]/, "| Run it |"); print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
+  # (other) the form names another agent, which reads no allow list: skipped, by its name, with no ⚠
+  mkdir -p "$SB_WORK/process"; printf '%s\n' '- agent: codex' > "$SB_WORK/process/AGENT.md"; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  case "$sec" in *⚠*) cf "(other) a run under Codex is compared with Claude Code's allow list: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)" ;; *"held by its deny list"*"is not seen"*skipped*) : ;; *) cf "(other) the arm does not say what holds a Codex run: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)" ;; esac
+  rm -f "$SB_WORK/process/AGENT.md"
   # (reader) the arm's own awk exits 2: it says DID NOT RUN, prints no ✓, and the verdict is not clean
   _cb_w_row '`go run ./cmd/svc`'; _cb_republish
   _nr_shim_awk_for "$SB_TMP/shim-w" 'Run it['
@@ -7391,13 +7530,21 @@ _cb_one_entry_register() {  # <mark> <file>
 # CASE — THE REPORT'S TIME BUDGET: REPORT_BUDGET_FILES more tracked files add at most
 # REPORT_BUDGET_SECONDS seconds to the default report (both greppable in check-board.sh). Arm [l]
 # finds citations with one pass over the tree; a reader that starts processes per file blows it.
-# Timed as the difference between two runs on one machine, so a slow host moves both; a pair over the
+# Timed as the difference between two runs on one machine, so a slow host moves both, and in processor seconds,
+# so a load that rises between the two does not read as a slower script; a pair over the
 # budget is measured once more before it counts. [l] still names a dangling citation among the files.
 # =============================================================================
+_cb_timed_report() {   # sets CB_OUT to the default report and CB_CPU to the whole processor seconds, user and system, its processes took
+  local TIMEFORMAT='%0U %0S' u s
+  { time CB_OUT="$(cb_run_default)"; } 2> "$SB_TMP/cpu"
+  read -r u s < "$SB_TMP/cpu" || true
+  case "$u:$s" in *[!0-9:]*|:*|*:) _fixture_die "_cb_timed_report: the report's processor time was not read: $(cat "$SB_TMP/cpu")" ;; esac
+  CB_CPU=$((u + s))
+}
 case_check_board_more_tracked_files_stay_within_the_time_budget() {
   cf_reset
   make_sandbox
-  local registers reg_path reg_mark files secs i t t0 t1 try out
+  local registers reg_path reg_mark files secs i t0 t1 try out CB_OUT CB_CPU
   registers="$(cb_default REGISTERS)"
   [ -n "$registers" ] || _fixture_die "${FUNCNAME[0]}: could not derive REGISTERS from the defaults block."
   reg_path="${registers%%|*}"; reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
@@ -7408,7 +7555,7 @@ case_check_board_more_tracked_files_stay_within_the_time_budget() {
   esac
   _cb_one_entry_register "$reg_mark" "$SB_WORK/$reg_path"
   publish_sandbox
-  t="$(date +%s)"; out="$(cb_run_default)"; t0=$(( $(date +%s) - t ))
+  _cb_timed_report; out="$CB_OUT"; t0="$CB_CPU"
   printf '%s\n' "$out" | grep -F '── board-drift:' >/dev/null || _fixture_die "${FUNCNAME[0]}: the base report printed no verdict: $out"
   mkdir -p "$SB_WORK/bulk"
   i=1
@@ -7417,11 +7564,11 @@ case_check_board_more_tracked_files_stay_within_the_time_budget() {
   git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -q -m "[Dev] many files" >/dev/null 2>&1
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
   for try in 1 2; do
-    t="$(date +%s)"; out="$(cb_run_default)"; t1=$(( $(date +%s) - t ))
+    _cb_timed_report; out="$CB_OUT"; t1="$CB_CPU"
     [ $((t1 - t0)) -gt "$secs" ] || break
   done
   [ $((t1 - t0)) -le "$secs" ] \
-    || cf "$files more tracked files added $((t1 - t0))s to the default report (${t0}s, then ${t1}s), over the ${secs}s budget"
+    || cf "$files more tracked files added $((t1 - t0))s of processor time to the default report (${t0}s, then ${t1}s), over the ${secs}s budget"
   printf '%s\n' "$out" | grep -F 'bulk/cites a dangling id.md cites D-99' >/dev/null \
     || cf "arm [l] no longer names the dangling citation among the many files: $(printf '%s\n' "$out" | grep -F '[l]' -A5 | cut -c1-300)"
   out="$(cb_run | _cb_l_section)"
@@ -7551,8 +7698,8 @@ case_check_board_working_tree_citations_skip_ignored_files_and_the_kanban_worktr
   printf '%s\n' "$l" | grep -F 'D-94' >/dev/null || cf "an untracked, unignored citation is not read: $l"
   printf '%s\n' "$l" | grep -F 'ignored/dep.md' >/dev/null && cf "an ignored file's citation is reported: $l"
   printf '%s\n' "$l" | grep -F '.kanban-wt/' >/dev/null && cf "the kanban worktree's citation is reported: $l"
-  # a batched read that fails reads every file one by one, so no citation is missed that way
-  _nr_shim_cmd "$SB_TMP/shim-batch" grep '-laiE'
+  # when both batched reads fail, every file is read one by one, so no citation is missed that way
+  _nr_shim_cmd "$SB_TMP/shim-batch" grep "-laiE'*|*'-aoE"
   l="$(PATH="$SB_TMP/shim-batch:$PATH"; cb_run | _cb_l_section)"
   printf '%s\n' "$l" | grep -F 'D-93' >/dev/null || cf "(fallback) with the batched read failing, a citation is not reported: $l"
   finish "check-board: from the working tree, arm [l] reads tracked and untracked files, and no ignored file or kanban worktree copy"
@@ -7785,7 +7932,7 @@ case_check_board_f2_says_it_reads_the_trunk_as_last_fetched_and_names_the_fetch(
 # for a path in a place an arm would read (the rule [f0] uses), names the rest without one, and leaves a landed card's worktree to [f4].
 #   (0) clean tree and no linked worktree: each line is there, no ⚠;  (1) a staged rename in .kanban-wt: [f5] ⚠ names the path and the refusal;
 #   reset, and it is clean again;  (2) an untracked requirements/ file in a linked worktree: [f6] ⚠ names the worktree, the path and the route;
-#   (3) only a modified tracked script: named, no ⚠;  (4) a landed card's dirty worktree is [f4]'s, not [f6]'s;  (5) the block stripped: both lines go.
+#   (3) only a modified tracked script: named, no ⚠;  (3b) a moved worktree: not read, and said, in the default report too;  (4) a landed card's dirty worktree is [f4]'s, not [f6]'s;  (5) the block stripped: both lines go.
 # =============================================================================
 case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_worktrees() {
   cf_reset
@@ -7836,6 +7983,13 @@ case_check_board_names_uncommitted_work_in_the_board_worktree_and_the_linked_wor
   git -C "$wt/live" checkout -q -- scripts/verify.sh >/dev/null 2>&1
   out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -F '[f6]')"
   case "$f6" in *"$wt/live"*) cf "(3 control) [f6] still names a worktree that holds nothing: $f6" ;; esac
+  # (3b) its folder moved, holding work: named as not read, and no tick
+  mv "$wt/live" "$wt/moved"; printf 'unsaved\n' > "$wt/moved/notes.txt"
+  out="$(cb_run)"; f6="$(printf '%s\n' "$out" | grep -A1 -F '[f6]')"
+  case "$f6" in *✓*|*"1 read"*) cf "(3b) [f6] counts a moved worktree it could not read as read: $f6" ;; esac
+  case "$f6" in *"NOT READ"*"$wt/live"*"git worktree repair"*) : ;; *) cf "(3b) [f6] does not name the worktree it could not read and the repair: $f6" ;; esac
+  out="$(cb_run_default)"; case "$out" in *"NOT READ"*"$wt/live"*) : ;; *) cf "(3b) the default report folds the line that names a moved worktree and its repair away" ;; esac
+  rm -f "$wt/moved/notes.txt"; mv "$wt/moved" "$wt/live"
   # (4) a card in done/ has its worktree named by [f4], not here
   git -C "$SB_WORK" worktree add -q -b "feature/$SB_PREFIX-953-gone" "$wt/gone" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not add the landed card's worktree"
   git -C "$SB_WORK" mv "progress/todo/$SB_PREFIX-953-gone.md" "progress/done/$SB_PREFIX-953-gone.md" >/dev/null 2>&1
@@ -8006,7 +8160,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idb-shapeb" >/dev/null && cf "(b) a branch that is gone was named for deletion: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-other" >/dev/null || cf "(f) the delete does not name the branch the squash subject names (feature/$idf-other): $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-field" >/dev/null && cf "(f) the delete names the card's branch: field, not the branch that was squashed: $sec"
-  printf '%s\n' "$sec" | grep -F "$idf" | grep -F "--landed-at $sha_f" >/dev/null || printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --landed-at $sha_f" >/dev/null || cf "(f) no landed-at route at $sha_f for $idf: $sec"
+  printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --landed-at $sha_f" >/dev/null || cf "(f) no landed-at route at $sha_f for $idf: $sec"
   printf '%s\n' "$sec" | grep -F 'still on origin as last fetched' >/dev/null || cf "(a) the branch line does not say the remote ref is read as last fetched: $sec"
   for id in "$idc" "$idd" "$ide"; do
     printf '%s\n' "$sec" | grep -F "$id" >/dev/null && cf "(d) control $id was named once two other cards landed: $sec"

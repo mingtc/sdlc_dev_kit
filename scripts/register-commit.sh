@@ -32,11 +32,10 @@
 #   <path>...   One or more paths, relative to your checkout's root, whose CURRENT ON-DISK
 #               CONTENT (tracked or not, staged or not — this reads the working tree, not the
 #               index) is what lands, with an executable bit you changed since your HEAD's
-#               merge base with the trunk (the bit `git add` would record: the index's under
-#               core.fileMode=false). A path absent from your checkout but present on the trunk
-#               is REFUSED unless the call passes --delete. Every path must be metadata: this
-#               script does not itself check the code-vs-metadata split (your adapter's own list
-#               does that); it is the route for the metadata side, not a bypass for the code side.
+#               merge base with the trunk (the file's, or one you staged with git add --chmod;
+#               the index's under core.fileMode=false). A path absent from your checkout but
+#               present on the trunk is REFUSED unless the call passes --delete. Every path must
+#               be metadata: a CODE path is refused (below).
 #
 # --delete    Takes every named path that is absent from your checkout as a deletion from the
 #              trunk, and prints a `Deleted:` line naming them. Without it such a path is refused,
@@ -58,6 +57,8 @@
 #   - It will not invent content: a path that does not exist ANYWHERE (not in your checkout, not
 #     on the trunk) is refused rather than silently skipped. Every path is checked before any is
 #     staged, so a refusal leaves the kanban worktree as it found it.
+#   - It will not land through a symbolic link (exit 1, nothing changed): a path that is one, or passes
+#     through one, in your checkout (register-path-is-link) or on the trunk (register-path-through-link).
 #   - It will not delete what you did not say to delete (exit 1, refusal register-path-absent, nothing
 #     changed): a path your checkout lacks and the trunk holds. Bring the trunk's copy into your checkout
 #     and re-apply your edit, or pass --delete if removing it is meant. A card present under another
@@ -72,7 +73,8 @@
 #     trunk): a path whose trunk copy gained a line that your file lacks, counted from the copy your
 #     file derives from (the one this checkout last landed, the merge-base's or its HEAD copy, whichever
 #     your file differs from least; where two differ equally, only a line the last landing added may be
-#     the one missing). Run it from a checkout at the trunk tip, or bring the trunk's copy in and
+#     the one missing). A template blank you filled in a card that changed column since is not such a
+#     line. Run it from a checkout at the trunk tip, or bring the trunk's copy in and
 #     re-apply your edit. It does not catch a line the trunk REMOVED that your copy keeps, or a path you
 #     delete whole with --delete; where your checkout shares no history with the trunk and has landed
 #     nothing, it says on stderr that the guard did not run.
@@ -290,7 +292,7 @@ _rc_case_clash() {   # <rel>… — the tree on stdin; prints "<rel> US <other s
 }
 _rc_tree="$(git -C "$KWT" ls-tree -r -z --name-only HEAD | tr '\0' '\n')" || kit_refuse 1 register-trunk-unreadable \
   "Error: could not read the trunk's file list from the kanban worktree ('$KWT'), so no path could be checked against it. Nothing was changed." \
-  "Next: run ./scripts/check-board.sh to see the state of the kanban worktree, repair it (or remove it and run git worktree prune, so the next run recreates it), and re-run."
+  "Next: run ./scripts/check-board.sh to see the state of the kanban worktree, repair it (or delete its folder: the next run recreates it, or refuses and names a commit nothing else holds), and re-run."
 _rc_clash="$(_rc_case_clash "${PATHS[@]}" <<<"$_rc_tree")"
 if [ -n "$_rc_clash" ]; then
   IFS=$'\037' read -r _rc_bad _rc_part _rc_fix _rc_kind <<<"$_rc_clash"
@@ -380,8 +382,20 @@ BASE=""
 LANDED_LOG="$(git -C "$CALLER_ROOT" rev-parse --git-path register-commit-landed 2>/dev/null || true)"
 case "$LANDED_LOG" in /*|"") ;; *) LANDED_LOG="$CALLER_ROOT/$LANDED_LOG" ;; esac
 STALE_LINE=""; GUARD_SKIPPED=""
+_card_at_cut() {   # $1 = a progress/ path; prints the merge-base's copy of the same card id, 1 where its tree holds none or several
+  local id p at=""
+  case "$1" in progress/*.md) ;; *) return 1 ;; esac
+  id="$(kit_card_id_of_path "$1")"; [ -n "$id" ] && [ -n "$BASE" ] || return 1
+  while IFS= read -r p; do
+    case "$p" in */"$id".md|*/"$id"-*.md) ;; *) continue ;; esac
+    [ "$(kit_card_id_of_path "$p")" = "$id" ] || continue
+    [ -z "$at" ] || return 1
+    at="$p"
+  done < <(git -C "$KWT" ls-tree -r -z --name-only "$BASE" -- progress 2>/dev/null | tr '\0' '\n')
+  [ -n "$at" ] && git -C "$KWT" show "$BASE:$at" 2>/dev/null
+}
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
-  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p b2_real=""
+  local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p b2_real="" blank
   [ -f "$CALLER_ROOT/$rel" ] && [ -f "$d" ] || return 1
   tmp="$(mktemp -d "$RC_TMP/p.XXXXXX")"
   if [ -n "$LANDED_LOG" ] && [ -f "$LANDED_LOG" ]; then
@@ -417,6 +431,21 @@ _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the
   : >"$tmp/own"
   # The index lines the file replaced (diff's change hunks), never a line it dropped or never had.
   if [ -f "$tmp/ix" ]; then { diff "$tmp/ix" "$CALLER_ROOT/$rel" || true; } | awk '/^[0-9]/ { op = ($0 ~ /c/); next } op && sub(/^< /, "")' >>"$tmp/own"; fi
+  # A card that changed column after the cut stood at its old path in the merge-base's tree. Excused: a line that stood there, holds a template blank, stands in the trunk's copy
+  # no more often than there, and is replaced in a hunk that adds at least as many lines as it takes out blanks (so a blank dropped beside a longer fill passes).
+  # The index cannot say this: `git show <ref>:<path> > <path>` leaves no copy in it.
+  if [ ! -f "$tmp/c.1" ] && [ -z "$b2_real" ] && [ ! -s "$tmp/c.3" ] && _card_at_cut "$rel" >"$tmp/cut"; then
+    { diff "$d" "$CALLER_ROOT/$rel" || true; } >"$tmp/hunks"
+    blank='<[^<>[:space:][:digit:]=!-][^<>]*>'   # lib/qa-gate.sh's KIT_TEMPLATE_TOKEN, byte for byte
+    LC_ALL=C awk -v tok="$blank" '
+      function flush(  i) { if (op && ins >= n) for (i = 1; i <= n; i++) if (tr[del[i]] <= cut[del[i]]) print del[i]; n = 0; ins = 0 }
+      FILENAME == ARGV[1] { if ($0 ~ tok) cut[$0]++; next }
+      FILENAME == ARGV[2] { tr[$0]++; next }
+      /^[0-9]/ { flush(); op = ($0 ~ /c/); next }
+      /^< / && (substr($0, 3) in cut) { del[++n] = substr($0, 3) }
+      /^> ./ && substr($0, 3) !~ /^[[:space:]]*$/ { ins++ }
+      END { flush() }' "$tmp/cut" "$d" "$tmp/hunks" >>"$tmp/own"
+  fi
   case "$ties" in
     *" "*)
       # Two bases fit equally: what the last landing of the path added (its landed blob less the trunk's copy before it), no other row, because a
@@ -478,7 +507,7 @@ for rel in "${PATHS[@]}"; do
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: run  git fetch $KWT_REMOTE  and bring the trunk's copy into your checkout with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy and your edit with it: keep the lines you changed, not the whole file), re-apply those lines on it and run the same command again; this is the route for a copy cut before the card or file reached its place, and it works from a dispatched leg's own worktree. Or, to keep your edit as it stands, read the trunk's copy with  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")  , add the lines it gained to your copy and run the same command again. If this checkout is already at the trunk tip (git rev-parse HEAD $KWT_REMOTE/$DEFAULT_BRANCH agree) and the line above is not one you meant to drop, land from a scratch worktree instead: git worktree add --detach <dir> $DEFAULT_BRANCH, copy your file into it and run the same command there.$_stale_br"
+      "Next: run  git fetch $KWT_REMOTE  and bring the trunk's copy into your checkout with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy and your edit with it: keep the lines you changed, not the whole file), re-apply those lines on it and run the same command again; this is the route for a copy cut before the card or file reached its place, and it works from a dispatched leg's own worktree. Or, to keep your edit as it stands where it rewrote no line the trunk gained, read the trunk's copy with  git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")  , add the lines it gained to your copy and run the same command again. If this checkout is already at the trunk tip (git rev-parse HEAD $KWT_REMOTE/$DEFAULT_BRANCH agree) and the line above is not one you meant to drop, land from a scratch worktree instead: git worktree add --detach <dir> $DEFAULT_BRANCH, copy your file into it and run the same command there.$_stale_br"
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \
@@ -583,15 +612,15 @@ done
 
 # A PATH WITH A SYMBOLIC LINK FOR ANY PART OF IT is refused: a copy would write through the link, to wherever it
 # leads (inside the worktree or out of it), and git refuses to stage it beyond a link.
-_rc_link_part() {   # <rel> <final-ok> — status 0 when a directory above <rel> in $KWT is a link, or <rel> itself is and <final-ok> is not 1
-  local acc="$KWT" part rest="$1"
+_rc_link_part() {   # <root> <rel> <final-ok> — status 0 when a directory above <rel> in <root> is a link, or <rel> itself is and <final-ok> is not 1
+  local acc="$1" part rest="$2"
   while [ -n "$rest" ]; do
     part="${rest%%/*}"
     if [ "$part" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
     [ -n "$part" ] || continue
     acc="$acc/$part"
     if [ -L "$acc" ]; then
-      [ -z "$rest" ] && [ "${2:-0}" = 1 ] || return 0
+      [ -z "$rest" ] && [ "${3:-0}" = 1 ] || return 0
     fi
   done
   return 1
@@ -599,7 +628,7 @@ _rc_link_part() {   # <rel> <final-ok> — status 0 when a directory above <rel>
 for rel in "${PATHS[@]}"; do
   # A path absent from the caller is a deletion (--delete), which removes a tracked link itself and follows nothing.
   _rc_fok=0; { [ -e "$CALLER_ROOT/$rel" ] || [ -L "$CALLER_ROOT/$rel" ]; } || _rc_fok=1
-  if _rc_link_part "$rel" "$_rc_fok"; then
+  if _rc_link_part "$KWT" "$rel" "$_rc_fok"; then
     kit_refuse 1 register-path-through-link \
       "Error: '$rel' is, or passes through, a symbolic link on the trunk, so landing it would write where the link leads, not at that path. Nothing was changed." \
       "Next: name the real file or directory the link points to; to delete a link itself, remove it from your checkout and name its path with --delete."
@@ -610,10 +639,10 @@ done
 # file this user cannot read, a path the trunk's .gitignore covers. Asked here, before the first copy.
 for rel in "${PATHS[@]}"; do
   src="$CALLER_ROOT/$rel"
-  if [ -L "$src" ]; then
+  if { [ -e "$src" ] || [ -L "$src" ]; } && _rc_link_part "$CALLER_ROOT" "$rel"; then
     kit_refuse 1 register-path-is-link \
-      "Error: '$rel' is a symbolic link in your checkout, and this script lands a file's bytes: the trunk would get a copy of what the link leads to in place of the link. Nothing was changed on the trunk." \
-      "Next: name the file it leads to, if that is what you changed. A link itself lands as a commit made by hand on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on)."
+      "Error: '$rel' is, or passes through, a symbolic link in your checkout, and this script lands a file's bytes: the trunk would get a copy of what the link leads to at that path. Nothing was changed on the trunk." \
+      "Next: name the file it leads to, by its own path, if that is what you changed; a file outside this checkout is copied into it first. A link itself lands as a commit made by hand on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on)."
   fi
   [ -e "$src" ] || continue
   if [ -d "$src" ]; then
@@ -660,15 +689,15 @@ _rc_mode_of() {   # <repo> <tree-ish> <rel> — the mode that tree records for <
 }
 UNBIT=()   # the paths whose executable bit this call takes off the trunk: named after the landing, never in silence
 _rc_want_mode() {   # <rel> — prints 100755 or 100644 when the caller changed the bit (or the trunk lacks the file), else nothing
-  local c h
+  local c h i
+  i="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; i="${i%% *}"
   if [ "$_rc_fm" = false ]; then
-    c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
-    [ "$c" = 100755 ] || c=100644
-  elif [ -x "$CALLER_ROOT/$1" ]; then c=100755
+    c="$i"; [ "$c" = 100755 ] || c=100644
   else
-    # A bit staged and not yet on the file (`git add --chmod=+x`, the spelling the kit's refusals print) is a bit the caller set.
-    c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
-    [ "$c" = 100755 ] && [ "$(_rc_mode_of "$CALLER_ROOT" HEAD "$1")" != 100755 ] || c=100644
+    c=100644; [ ! -x "$CALLER_ROOT/$1" ] || c=100755
+    # A bit staged and not on the file (`git add --chmod=+x`, the spelling the kit's refusals print, or -x) is a bit the caller set.
+    h="$(_rc_mode_of "$CALLER_ROOT" HEAD "$1")"
+    case "$i:$h" in 100755:100755) ;; 100755:*|100644:100755) c="$i" ;; esac
   fi
   if [ ! -e "$KWT/$1" ] && [ ! -L "$KWT/$1" ]; then printf '%s' "$c"; return 0; fi
   h="$(_rc_mode_of "$CALLER_ROOT" "${BASE:-HEAD}" "$1")"

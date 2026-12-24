@@ -10,15 +10,15 @@
 > The STATUS banner stays, in one form only: paste the **Authored form** below as the first block,
 > without its code fence, and delete the **Closed form**, this section's heading and the form labels; at close you replace it with the Closed
 > form, likewise unfenced.
-> What survives is a paste-ready prompt: a runner reads the pack, wears the Orchestrator hat, and
+> What survives is a paste-ready prompt: an Orchestrator session reads the pack and
 > executes it without asking the seat what was meant. The pack is authored by **the seat** (the
 > standing, human-partnered position — see [`process/doctrine/orchestration.md`](../../process/doctrine/orchestration.md));
-> it is **not** written by the runner that executes it, and it is never edited mid-run except to
+> it is **not** written by the session that executes it, and it is never edited mid-run except to
 > stamp it or to record a seat ruling that changed the order.
 >
 > **The one-sentence test for a finished pack:** a fresh instance with no memory of the planning
 > conversation can execute it end to end, and every judgment it is asked to make is either
-> answered here or explicitly delegated. If the runner would have to guess, the pack is not done.
+> answered here or explicitly delegated. If the Orchestrator would have to guess, the pack is not done.
 >
 > **Size discipline.** A pack is one screen per section, ~100–120 lines total. It is a
 > commissioning contract, not a manual: standing rules live in the role docs and the doctrine
@@ -57,7 +57,7 @@
 > **<PREFIX>-<a> → <PREFIX>-<b> → <PREFIX>-<c>** (<one clause per ordering decision — why this
 > one is first, why the largest is last>). <Provenance of the issues: which were already on the
 > board, which were minted for this pack and by which commit.>
-> Charter: `<dev/…-charter-or-goals-doc.md>`. Plan of record: `<dev/…/PLAN.md § N>`
+> Charter (what this run is for): `<dev/…-charter-or-goals-doc.md>`. Plan of record: `<dev/…/PLAN.md § N>`
 > (+ any ruling whose recorded reason binds a particular issue's choices).
 > Current state: `<dev/handoffs/<date>-standing-handoff.md>`. Prior run:
 > `<dev/launch/<date>-<name>-run-report.md>` (<what in it bears on this run — e.g. its dominant
@@ -78,7 +78,7 @@
 
 ## THE RUN'S STANDING FACTS — read before anything
 
-> **GUIDANCE.** The short list of facts that were *not* true last run, or that a runner would
+> **GUIDANCE.** The short list of facts that were *not* true last run, or that an Orchestrator would
 > get wrong from the repo alone. Numbered, so a report can cite "fact 3". Four to six items;
 > more than that means standing rules are leaking in from the role docs. Each fact states the
 > fact, then what it costs or forbids. Typical members of this list:
@@ -102,7 +102,7 @@
 >    See [`process/doctrine/live-resources.md`](../../process/doctrine/live-resources.md), and § Standing
 >    discipline below.
 > 6. **Which standing laws are newly binding** (a doctrine that landed since the last pack), so
->    the runner knows this run is their first field use.
+>    the Orchestrator knows this run is their first field use.
 
 1. **<fact>** — <what it costs, what it forbids, what to do if it is not true at preflight>.
 2. **<fact>** — <…>
@@ -119,14 +119,14 @@
 > for reading them. Say that **the repo files are the truth**: where the pack, the issues or the
 > plan disagree with the tree, the tree wins and the disagreement goes in the report's
 > discrepancy ledger — *report rather than improvise*. If the mint already found places where the
-> repo beat the briefs, say how many, so the runner expects more and reports them.
+> repo beat the briefs, say how many, so the Orchestrator expects more and reports them.
 
 Fresh top-level instance, **Orchestrator hat all session**
 ([`.claude/roles/orchestrator.md`](../../.claude/roles/orchestrator.md) — including its
 § Model & effort contract). Read order: `AGENTS.md` → `PROJECT.md` (the sections the role doc names) → the role doc →
 `<dev/handoffs/<date>-standing-handoff.md>` → **all <N> issue files in full** (their AC are the
 law; each issue's own rigor tier binds, wherever the pack records it — there is no § Rigor
-section in the shipped card templates, so do not send a runner looking for one). The repo files
+section in the shipped card templates, so do not send a session looking for one). The repo files
 are the truth; the mint recorded
 `<n>` places where the repo beat the briefs (each already encoded in the issues) — expect more,
 **report rather than improvise**.
@@ -140,13 +140,13 @@ summary block, **watched-red proofs are transcripts of tests actually watched fa
 
 ## Worktree discipline
 
-> **GUIDANCE.** State exactly one worktree per runner, its path, and how it is created and
+> **GUIDANCE.** State exactly one worktree per run, its path, and how it is created and
 > prepared. Then the three rules that have each cost a run: (a) branch from the **current**
 > trunk per issue and land before the next starts, so nothing stacks; (b) **never touch** another
 > run's worktrees — they are provenance until the seat sweeps them, and name them if they exist;
 > (c) the **shared-checkout law is bidirectional** — the main checkout belongs to the seat, and a
 > session's uncommitted changes there can be swept into *another* session's commit. Commit or
-> stash before yielding; runners close in their own worktree.
+> stash before yielding; a run closes in its own worktree.
 > If the run is under a blocked-push regime or a stacking order, say which branch each issue
 > branches *from* — that is the single most expensive thing to leave implicit.
 
@@ -175,7 +175,7 @@ never commit from it.
 > **The clause names the CONSEQUENCE, not just the sequence.** *"Do A before B"* is followed
 > inconsistently; *"A before B, because B first would leave the gate unable to redden for the defect
 > A fixes"* is followed, because the reader can see what breaks — and can therefore tell when the
-> constraint has stopped applying. A bare ordering gives a runner nothing to reason with the moment
+> constraint has stopped applying. A bare ordering gives a session nothing to reason with the moment
 > reality diverges from the pack, which is the moment the ordering mattered.
 > *(`process/doctrine/subagent-control.md` § A.11.)*
 
@@ -190,18 +190,17 @@ never commit from it.
 (a plain spawn of the named worker type), and which legs are **escalated** and therefore must
 travel the escalation route your harness actually has — name it, and name the fallback. Budget
 escalated dispatches **for FAIL paths too**: a FAIL costs a fix leg and a second review leg at
-the same tier, which is the forecast error every run makes.> The standing riders bind: explicit
-model on every spawn, never the ceiling tier without sign-off, **workers are leaves** (a
-dispatched worker does not spawn subagents). The doctrine is
+the same tier, which is the forecast error every run makes.> The standing riders bind: a
+model on every spawn that § B.1, point 1 of the doctrine does not exempt, never the ceiling tier without sign-off,
+**workers are leaves** (a dispatched worker does not spawn subagents). The doctrine is
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md).
 
 ---
 
-## Standing discipline (compact; prior packs' full statements bind)
+## Standing discipline (compact; the role docs and doctrine sheets bind)
 
 > **GUIDANCE.** This section is deliberately a compressed checklist — the full statements live in
-> the role docs and the doctrine sheets, and *prior packs' statements bind* so you are not
-> re-deriving them. Keep it to one paragraph of semicolon-separated clauses. The recurring
+> the role docs and the doctrine sheets. Keep it to one paragraph of semicolon-separated clauses. The recurring
 > members, each of which has been earned by a real failure:
 
 Branch per issue by type; tests-first where a guard applies; **behavior preservation is the
@@ -218,8 +217,8 @@ second fresh-eyes QA → else park with evidence and CONTINUE** (the pause law:
 Orchestrator role doc states the enforcement); `git status -sb` after any hand commit;
 `./scripts/check-board.sh` after every board move.
 
-**The belt runs between every leg** and its readings are recorded in the report — the ledger
-hash, the tree, the board, the remote, and the returned leg's own gate transcript. It exists
+**The checks between legs run after every leg** and their readings are recorded in the report — the ledger
+hash, the tree, the board, the remote, and the returned leg's own gate transcript. They exist
 because self-reports miss what a two-line instrument catches.
 
 ---
@@ -252,7 +251,7 @@ the two failure modes.**
 - [ ] Every issue in the mission list exists on the board, is unblocked (or its unblocker is
       earlier in the order), and **has a rigor line**.
 - [ ] Every load-bearing figure in the pack was **re-derived from the tree at authoring time**,
-      not copied from an audit or a previous pack. Stale baselines in a pack become a runner's
+      not copied from an audit or a previous pack. Stale baselines in a pack become the Orchestrator's
       false FAIL.
 - [ ] Every claim the pack makes about the repo is either verified or marked as *the mint's
       finding to verify, not inherit*.

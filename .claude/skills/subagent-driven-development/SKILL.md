@@ -89,18 +89,7 @@ digraph process {
 
 ## Model Selection
 
-Use the least powerful model that can handle each role to conserve cost and increase speed.
-
-**Mechanical implementation tasks** (isolated functions, clear specs, 1-2 files): use a fast, cheap model. Most implementation tasks are mechanical when the plan is well-specified.
-
-**Integration and judgment tasks** (multi-file coordination, pattern matching, debugging): use a standard model.
-
-**Architecture, design, and review tasks**: use the most capable available model.
-
-**Task complexity signals:**
-- Touches 1-2 files with a complete spec → cheap model
-- Touches multiple files with integration concerns → standard model
-- Requires design judgment or broad codebase understanding → most capable model
+Name on each spawn the model `process/MODELS.md` gives its work class (`process/doctrine/model-provisioning.md` § B.1, point 1); `process/doctrine/rigor-tiers.md` says when to go one step up. Never above the ceiling (§ B.2).
 
 ## Handling Implementer Status
 
@@ -114,7 +103,7 @@ Implementer subagents report one of four statuses. Handle each appropriately:
 
 **BLOCKED:** The implementer cannot complete the task. Assess the blocker:
 1. If it's a context problem, provide more context and re-dispatch with the same model
-2. If the task requires more reasoning, re-dispatch with a more capable model
+2. If the task requires more reasoning, re-dispatch with a more capable model, never above the ceiling
 3. If the task is too large, break it into smaller pieces
 4. If the plan itself is wrong, escalate to the human
 

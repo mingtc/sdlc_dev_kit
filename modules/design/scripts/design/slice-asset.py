@@ -17,8 +17,9 @@ usage: slice-asset.py ASSET.svg [--record PATH] [--out DIR] [--densities LIST | 
                  ios/<name>.imageset/                    the SVG and a Contents.json holding the cap insets (9-part, the centre stretched)
                  android/drawable-<dpi>/<name>.9.png     the art at that density inside the one-pixel frame of nine-patch markers
                  <name>.slice.json                       what was written from what, and whether the decoration rule was checked
-               A run replaces this asset's own files there and no others; a .9.png a run does not write is removed and named
-               (REMOVED), so no output is left beside a record that no longer covers it.
+               A run replaces the files these names give and no others: a .9.png at one of them that it does not write is removed and named
+               (REMOVED), so no output is left beside a record that no longer covers it, and any other file in the image set is kept
+               and named (KEPT), because the Contents.json a run writes refers to <name>.svg alone.
   --densities  the Android densities Chrome rasterises: mdpi (1), hdpi (1.5), xhdpi (2), xxhdpi (3), xxxhdpi (4); default all five.
   --raster     DENSITY=PNG, repeatable: a raster you supply for that density (8-bit RGB or RGBA), used instead of Chrome. The densities
                written are then those given. Its size must be the art's at that density, each side rounded half up (RASTER-SIZE).
@@ -32,7 +33,7 @@ so Android pads to the stretch span.
 THE DECORATION RULE (DECORATION-OUTSIDE-CORNERS): decoration sits only in the corner cells. On each raster, an edge cell must be the
 same along its stretch axis (the top and bottom edges along x, the left and right along y) and the centre the same throughout, to
 within 2 per channel (anti-aliasing); the one-pixel band either side of each slice line is skipped, because that is where resampling
-bleeds across it. An edge or a centre with nothing left to compare at a density (a span of two pixels, an edge one pixel thick) is named
+bleeds across it. An edge or a centre with too little left to compare at a density (a span of two or three pixels, an edge one pixel thick) is named
 as not compared there and recorded so in <name>.slice.json. The rule is read on a raster only: a run with no raster (no Chrome and no
 --raster) writes the web and iOS outputs, says the rule was not checked, records it so in <name>.slice.json, and exits 3.
 
@@ -234,7 +235,7 @@ def decoration(px, w, h, t, r, b, l):
                                        ('left', l, set(range(0, l)) - bandx, cy, h - t - b), ('right', r, set(range(w - r, w)) - bandx, cy, h - t - b)):
         if n and span > 1 and (not rest or len(along) < 2):
             bare.append(cell)
-    if len(cx) * len(cy) < 2 and (w - l - r) * (h - t - b) > 1:
+    if min(len(cx), len(cy)) < 2 and (w - l - r) * (h - t - b) > 1:      # it stretches both ways, so it is compared both ways or named
         bare.append('centre')
     for cell, rows in (('top', range(0, t)), ('bottom', range(h - b, h))):
         for y in rows:
@@ -259,6 +260,10 @@ def decoration(px, w, h, t, r, b, l):
     return [(c, a, px[a[1]][a[0]], ref, px[ref[1]][ref[0]]) for c, a, ref in found], bare
 
 
+def drawn(px):
+    return any(p[3] for row in px for p in row)
+
+
 def ninepatch(px, w, h, t, r, b, l):
     rows = [[BLACK if 1 + l <= x < 1 + w - r else CLEAR for x in range(w + 2)]]
     for y in range(h):
@@ -281,7 +286,10 @@ def chrome_raster(chrome, art, w, h, s, timeout):
         cmd = [chrome, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
                '--user-data-dir=' + os.path.join(tmp, 'profile'), '--force-device-scale-factor=%s' % s,
                '--default-background-color=00000000', '--screenshot=' + shot, '--window-size=%d,%d' % (w, h), 'file://' + page]
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as e:
+            return None, '%s cannot be run: %s. Give another with --chrome, or a raster with --raster DENSITY=PNG' % (chrome, e.strerror)
         try:
             proc.wait(timeout)
         except subprocess.TimeoutExpired:
@@ -293,7 +301,7 @@ def chrome_raster(chrome, art, w, h, s, timeout):
             got = png_read(shot)
         except Refused as e:
             return None, str(e)
-        if not any(p[3] for row in got[2] for p in row):      # onerror took a picture that did not load out of the page
+        if not drawn(got[2]):      # onerror took a picture that did not load out of the page
             return None, 'Chrome drew nothing: the SVG did not load, or it is transparent throughout'
         return got, None
     finally:
@@ -327,30 +335,29 @@ def sha(path):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
+def imageset(out, name):
+    return os.path.join(out, 'ios', name + '.imageset')
+
+
 def own_paths(out, name):
-    """This asset's files under OUT, existing or not: what a run replaces."""
-    p = [os.path.join(out, 'web', name + '.css'), os.path.join(out, 'web', name + '.svg'),
-         os.path.join(out, 'ios', name + '.imageset'), os.path.join(out, name + '.slice.json')]
+    """This asset's files under OUT, existing or not: what a run replaces. Known by name alone, so a run that was cut short leaves none unknown."""
+    p = [os.path.join(out, 'web', name + '.css'), os.path.join(out, 'web', name + '.svg'), os.path.join(imageset(out, name), name + '.svg'),
+         os.path.join(imageset(out, name), 'Contents.json'), os.path.join(out, name + '.slice.json')]
     p += [os.path.join(out, 'android', 'drawable-' + d, name + '.9.png') for d, _ in DENSITIES]
     return p
 
 
 def replaced(out, name, given):
     """The first of the GIVEN files that is one a run replaces, by the file itself: another spelling of its path, or a link to it, counts."""
-    own = []
-    for p in own_paths(out, name):
-        own += [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs] if os.path.isdir(p) and not os.path.islink(p) else [p]
-    ids = {(st.st_dev, st.st_ino) for st in (os.lstat(p) for p in own if os.path.lexists(p))}
+    ids = {(st.st_dev, st.st_ino) for st in (os.lstat(p) for p in own_paths(out, name) if os.path.lexists(p))}
     return next((g for g in given for st in (os.lstat(g), os.stat(g)) if (st.st_dev, st.st_ino) in ids), None)
 
 
 def clear_own(out, name):
     for p in own_paths(out, name):
-        if os.path.isdir(p) and not os.path.islink(p):
-            shutil.rmtree(p)
-        elif os.path.lexists(p):
+        if os.path.lexists(p):
             os.remove(p)
-    for d in [os.path.join(out, 'android', 'drawable-' + d) for d, _ in DENSITIES] + [os.path.join(out, x) for x in ('android', 'web', 'ios')]:
+    for d in [os.path.join(out, 'android', 'drawable-' + d) for d, _ in DENSITIES] + [imageset(out, name)] + [os.path.join(out, x) for x in ('android', 'web', 'ios')]:
         try:
             os.rmdir(d)
         except OSError:
@@ -473,6 +480,8 @@ def generate(a):
             rw, rh, px = png_read(supplied[d])
             if (rw, rh) != (sw, sh):
                 raise Refused('RASTER-SIZE %s: %dx%d, and the art at %s (%s) is %dx%d' % (supplied[d], rw, rh, d, SCALE[d], sw, sh))
+            if not drawn(px):
+                raise Refused('BAD-RASTER %s: every pixel is transparent. Give a raster of the art.' % supplied[d])
             rasters[d], source[d] = px, 'supplied'
     else:
         env = os.environ.get('CHROME')
@@ -521,8 +530,10 @@ def generate(a):
         raise WriteFailed('%s: %s' % (e.filename, e.strerror))
     write(os.path.join(out, 'web', name + '.css'), css(name, ins).encode('utf-8'))
     write(os.path.join(out, 'web', name + '.svg'), art)
-    write(os.path.join(out, 'ios', name + '.imageset', name + '.svg'), art)
-    write(os.path.join(out, 'ios', name + '.imageset', 'Contents.json'), contents(name, w, h, ins).encode('utf-8'))
+    write(os.path.join(imageset(out, name), name + '.svg'), art)
+    write(os.path.join(imageset(out, name), 'Contents.json'), contents(name, w, h, ins).encode('utf-8'))
+    for f in sorted(set(os.listdir(imageset(out, name))) - {name + '.svg', 'Contents.json'}):
+        print('KEPT %s (not written by this tool; the new Contents.json does not refer to it)' % os.path.join(imageset(out, name), f))
     android = {}
     for d in want:
         if d not in rasters:
@@ -548,7 +559,7 @@ def generate(a):
         print('DECORATION-OUTSIDE-CORNERS not checked: no raster. Give --raster DENSITY=PNG, or install Chrome or Chromium, and run it again.', file=sys.stderr)
         return 3
     if gaps:
-        print('Not compared (nothing left between the skipped bands): %s.' % gaps)
+        print('Not compared (too little left between the skipped bands): %s.' % gaps)
     print('Not verified here: %s.' % NOT_VERIFIED)
     if never:
         print('DECORATION-UNCHECKED: no density could compare the %s. Add a larger density, or look at it by eye.' % ', '.join(never), file=sys.stderr)
@@ -558,7 +569,7 @@ def generate(a):
 
 
 def main(argv):
-    for f in (sys.stdout, sys.stderr):
+    for f in filter(None, (sys.stdout, sys.stderr)):      # a closed stream is None
         f.reconfigure(errors='replace')      # a terminal that cannot show a character shows a '?', and the exit status stands
     ap = argparse.ArgumentParser(prog='slice-asset.py', usage=__doc__.split('\n\n')[1].replace('usage: ', '', 1),
                                  description=__doc__.split('\n\n', 2)[2], formatter_class=argparse.RawDescriptionHelpFormatter)

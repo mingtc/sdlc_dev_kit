@@ -61,11 +61,8 @@ case_finish_pr_ablation_undeclared_test_globs_does_not_run() {
 }
 
 # =============================================================================
-# CASE — A DECLARED-EMPTY TEST_GLOBS IS A DECISION, AND THE LINE SAYS SO. `# DECLARED EMPTY — <why>` inside
-# the parens is the project's own "none, on purpose" (check-board.sh [g] reads it as declared). The
-# ablation check does not run there either, but it must not tell that project it owes an action: its line
-# says the array is declared empty, and does not say "undeclared" or "adopter action required". The
-# undeclared state keeps its line (the case above); both states reach the landing, which proceeds.
+# CASE — A DECLARED-EMPTY TEST_GLOBS IS A DECISION, AND THE LINE SAYS SO: the check does not run, the project is told of
+# no action it owes, and the landing proceeds. An array with only a line the reader cannot read is not called undeclared.
 # =============================================================================
 case_finish_pr_ablation_declared_empty_test_globs_says_so() {
   cf_reset
@@ -84,14 +81,21 @@ case_finish_pr_ablation_declared_empty_test_globs_says_so() {
   git -C "$SB_WORK" push -u origin "feature/${id}-work" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
 
-  local out rc
+  local out rc line
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "declared-empty TEST_GLOBS — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
   case "$out" in *"ABLATION_CHECK: did not run"*) : ;; *) cf "no 'ABLATION_CHECK: did not run' line on stdout: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$out" in *"declared empty"*) : ;; *) cf "the line does not say TEST_GLOBS is declared empty: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$out" in *"adopter action required"*) cf "a project that declared TEST_GLOBS empty on purpose is told adopter action is required" ;; esac
-  case "$out" in *"undeclared"*) cf "a declared-empty TEST_GLOBS is called undeclared" ;; esac
+  # That line alone: another check of the landing says "undeclared or declared empty" of CODE_GLOBS.
+  line="$(printf '%s\n' "$out" | grep '^ABLATION_CHECK:')"
+  case "$line" in *"declared empty"*) : ;; *) cf "the line does not say TEST_GLOBS is declared empty: $(printf '%s' "$line" | cut -c1-300)" ;; esac
+  case "$line" in *"adopter action required"*) cf "a project that declared TEST_GLOBS empty on purpose is told adopter action is required" ;; esac
+  case "$line" in *"undeclared"*) cf "a declared-empty TEST_GLOBS is called undeclared" ;; esac
   origin_has_path "progress/qa_complete/$id-declempty.md" || cf "the card did not advance to qa_complete/"
+  # An array whose only line the reader cannot read is declared: the same call on it, its revision a commit no landing sees.
+  _array_set_body "$SB_WORK/scripts/config.sh" TEST_GLOBS '  "$TESTS_DIR/*"'
+  git -C "$SB_WORK" add scripts/config.sh; sbcommit -q -m "[Dev] ${id}: a line no reader reads" >/dev/null 2>&1
+  out="$( cd "$SB_WORK" && . scripts/lib/refuse.sh && . scripts/lib/glob-array.sh && . scripts/lib/qa-gate.sh && kit_ablation_check /dev/null "$id" "$SB_WORK" HEAD HEAD 2>&1 )"
+  case "$out" in *undeclared*) cf "a TEST_GLOBS whose only line is not read is called undeclared: $out" ;; *"ABLATION_CHECK: did not run"*"no entry this check can read"*) ;; *) cf "a TEST_GLOBS whose only line is not read: no line says the check did not run: $out" ;; esac
 
   finish "finish-pr.sh: a TEST_GLOBS declared empty on purpose makes the ablation check not run with a line that says it is declared empty, not 'undeclared ... adopter action required', and the landing proceeds"
   teardown

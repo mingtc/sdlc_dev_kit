@@ -63,6 +63,10 @@ MAN="$SRC/$MAN_REL"
 TARGET="$1"
 REUNZIP="unzip -q project-kit-vX.Y.Z.zip -d <an empty scratch folder>, then run bash <that folder>/install-kit.sh $(_q "$TARGET")"
 
+# A copy that lost scripts/ has no library to ask: the manifest check below names that.
+# shellcheck source=scripts/lib/platform.sh
+if [ -f "$SRC/scripts/lib/platform.sh" ]; then . "$SRC/scripts/lib/platform.sh"; kit_platform_check; fi
+
 [ -f "$MAN" ] || kit_refuse 1 install-no-manifest \
   "Error: $MAN_REL is not beside install-kit.sh (in $SRC), so there is no list of the kit's files to copy. Nothing was written." \
   "Next: unzip the kit again and run that copy: $REUNZIP"
@@ -136,7 +140,7 @@ fi
 if [ -d "$TARGET" ] && [ "$(cd "$TARGET" && pwd -P)" = "$SRC" ]; then
   kit_refuse 1 install-target-is-source \
     "Error: $TARGET is the folder install-kit.sh runs from: the kit is already there. Nothing was written." \
-    "Next: open that folder in your harness and run /start, or name another folder to copy the kit into."
+    "Next: open that folder in your agent and have it read AGENTS.md, or name another folder to copy the kit into."
 fi
 # Each row is absent (TODO, copied), in place (the kit's bytes already there, skipped), or in the way (TAKEN):
 # a file that differs, a link, a folder where a file belongs, or a file where one of its folders belongs.
@@ -190,4 +194,4 @@ else
   echo "Checked: every row of $MAN_REL is there and executable where it was; its sha256 was not compared (no shasum or sha256sum on PATH)."
 fi
 echo "Next: cd $(_q "$TARGET")"
-echo "Then open that folder in Claude Code (or your agent) and run /start; without a harness, read AGENTS.md."
+echo "Then open that folder in your agent and say: Read AGENTS.md and set this project up. (In Claude Code, /start does the same.)"

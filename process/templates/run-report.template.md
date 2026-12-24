@@ -9,7 +9,7 @@
 > opens `> **GUIDANCE`, the line-1 marker, the `LINKS IN THIS FILE` comment under it, this file's
 > own `# Run-report template` title, the `## The header and the independence clause` heading and the
 > `**No launch pack**` paragraph below the first block (the STATUS banner and the independence clause stay). Of the two opening blocks below keep the one that fits the run, without
-> its code fence, and delete the other. The report is written **by the runner that executed the pack**, and it
+> its code fence, and delete the other. The report is written **by the Orchestrator that executed the pack**, and it
 > is the deliverable that closes the pack: **when a launch pack commissioned the run,** the pack is
 > stamped `SPENT` **against this file, by name, in the same commit that lands it** ([`process/doctrine/staleness.md`](../../process/doctrine/staleness.md)).
 >
@@ -23,8 +23,8 @@
 > says so explicitly.
 >
 > **A short form, for a run of one or two issues with no incident.** Write § 1 (the landing table, with
-> each gate's verbatim result in its row), § 9 (decisions) and § 10 (residue), and put one line under the
-> STATUS banner naming every other section and why it is left out ("§§ 2–8 and 11 omitted: <n> issue(s),
+> each gate's verbatim result in its row), § 6 (the readings between legs), § 9 (decisions) and § 10 (residue), and put one line under the
+> STATUS banner naming every other section and why it is left out ("§§ 2–5, 7, 8 and 11 omitted: <n> issue(s),
 > no incident, gates quoted in § 1"), so each still says what it would have said; that line is also § 11's
 > "says why" for an empty misses section. The independence clause
 > and the closing checklist stand. Any incident, or a third issue, is the full report.
@@ -92,16 +92,14 @@ run files no plan, so its banner says where the plan was approved instead of lin
 > - `→ Dev blocked → park review PASS → PARKED_OK` — parking is a legitimate close.
 > - `PARKED_OK → seat-authorized round 2 → PASS → LANDED` — name the authorizing commit or message.
 > - `→ <what ended it> → <OUTCOME>` for every other outcome — e.g. `→ QA returned no verdict →
->   NO_VERDICT`, `→ Dev threw → LEG_ABORTED`. Record what the outcome leaves open: how a halting leg
->   ended (quote its `error` or its `precondition_failure`) and what the issue's branch, board
+>   NO_VERDICT`, `→ Dev was cut off → LEG_ABORTED`. Record what the outcome leaves open: how a halting leg
+>   ended (quote the error or its `precondition_failure`) and what the issue's branch, board
 >   folder and trunk show; for `LAND_READY`, the branch and its head SHA. **Unreviewed and unknown
 >   are never written as a FAIL.**
 >
-> **One row per DISPATCHED issue — count them against what the run was given.** A runner's
-> `results` shorter than the issues dispatched to it is the signature of a dropped issue, not of a
-> smaller run: name every missing id as its own row and find out what happened to it. Issues of a
-> wave the run never started — it halted before that wave — are **unrun**, not dropped: list them as
-> such (the tranche runner records them as skipped, the wave runner nothing). Either records as skipped an issue it held behind a parked one in a wave it ran.
+> **One row per issue the run was GIVEN — count them.** A missing id is a dropped issue, not a
+> smaller run: give it its own row and find out what happened to it. An issue the run halted before
+> is **unrun**, and one held behind a parked issue is **skipped**: list each as such.
 >
 > The gate column quotes the runner's **own summary line, verbatim** — never a hand-typed count.
 
@@ -162,12 +160,12 @@ an unexplained change in what a gate skips is a finding, not noise.>
 > read from the summary block rather than from a piped `$?`. Then the two comparisons that catch
 > silent regressions:
 >
-> - **the collected-test-identifier diff against the trunk** (`+n / -m`) — what your runner calls
+> - **the collected-test-identifier diff against the trunk** (`+n / -m`) — what your test runner calls
 >   its test ids; a removal is a behavior change until an AC names it;
 > - **the generated/golden artifact diff** — empty, or the consented set enumerated.
 >
 > A gate claimed by a leg and not re-run by the orchestrator is labelled **relayed** and treated
-> as unverified. Prefer to re-run: it is cheap, and the belt's whole premise is that self-reports
+> as unverified. Prefer to re-run: it is cheap, and the whole premise of the checks between legs is that self-reports
 > miss what instruments catch.
 
 | Gate | Where | Verbatim summary | Exit |
@@ -228,7 +226,7 @@ an unexplained change in what a gate skips is a finding, not noise.>
 
 ---
 
-## 6. The belt readings
+## 6. The readings between legs
 
 > **GUIDANCE.** The between-leg checks and what they read. A table, or one line per boundary —
 > whichever is shorter. The point is that the readings **exist and are dated**, so a later
@@ -345,7 +343,7 @@ matched at open: <list>.
 
 ---
 
-## Closing checklist (the runner's, before the report lands)
+## Closing checklist (the Orchestrator's, before the report lands)
 
 - [ ] Every `<slot>` filled; every blockquote that opens `> **GUIDANCE` deleted, and the line-1
       `KIT-CLASS` marker and the `LINKS IN THIS FILE` comment with them (the header states the same
@@ -355,7 +353,7 @@ matched at open: <list>.
 - [ ] Every removal of a test identifier or generated artifact is enumerated and justified.
 - [ ] Residue named, not counted. Zeros stated as claims.
 - [ ] The decision batch has a recommendation and an owner per item.
-- [ ] **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** § 9 carries the `kit-feedback:` line, and every leg's `kit-finding:` line (read from its `progress.md` entry, not only its report) is an entry in `process/KIT-FEEDBACK.md` — `process/MANUAL.md` § Kit feedback.
+- [ ] **Kit feedback:** § 9 carries its line, and every leg's `kit-finding:` line is an entry in `process/KIT-FEEDBACK.md` — `process/MANUAL.md` § Kit feedback, M4.
 - [ ] The orchestrator's own misses section is non-empty or explicitly says why.
 - [ ] If a launch pack commissioned the run, it is stamped **SPENT against this file by name, in this
       commit**; any mid-run consult document is stamped **SUPERSEDED by this file**.

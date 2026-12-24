@@ -171,7 +171,7 @@ case_a_prd_and_a_card_carry_the_design_lines_only_while_the_design_module_is_ena
   prd="$( _dm_mint prd )"; issue="$( _dm_mint issue )"
   [ "$(printf '%s\n' "$prd" | grep -cxF '**UI:** none')" = 1 ] || cf "(a) a new PRD does not carry exactly one '**UI:** none' line"
   printf '%s\n' "$prd" | grep -F 'KIT-MODULES' >/dev/null && cf "(a) a slot line survived into the minted PRD"
-  printf '%s\n' "$prd" | awk '/^##### F1-S1/ { s = 1 } s && /^\*\*UI:\*\* none$/ { f = 1 } s && /^\*\*Acceptance Criteria\*\*/ { exit } END { exit !f }' || cf "(a) the UI line is not in the first story, above its Acceptance Criteria"
+  awk '/^##### F1-S1/ { s = 1 } s && /^\*\*UI:\*\* none$/ { f = 1 } s && /^\*\*Acceptance Criteria\*\*/ { exit } END { exit !f }' <<< "$prd" || cf "(a) the UI line is not in the first story, above its Acceptance Criteria"
   printf '%s\n' "$prd" | grep -E '^(Design:|\*\*Design:\*\*|design-scope)' >/dev/null && cf "(a) a new PRD carries a design field beyond the UI line"
   fm="$( _dm_frontmatter "$issue" )"
   printf '%s\n' "$fm" | grep -x 'design: none' >/dev/null || cf "(b) a new card's frontmatter does not carry 'design: none'"
@@ -5272,6 +5272,7 @@ a shorter fence is its own|<div>\nF`\n\nF\nAC9 — (UI) x\nF\n|none|
 an example in a closed fence is none|F\nAC9 — (UI) x\nF\n|none|
 an example in a comment, above a fence never closed|<!--\nF\nAC9 — (UI) x\nF\n-->\nF\ny\n|none|
 a fence line and an AC in a comment a tag above it holds|<div>\n<!--\n\nF\nAC9 — (UI) x\n|none|
+an AC both readers have, below a fence line in a list item's comment| 1. <!--\n - >\n  -# h\n   ~~~\n> AC1 — (UI) x\n|none|
 an AC-shaped line in a fence below the table|AC1 — (UI) a\n\n## QA Verdict\n\nF\nAC7 — (UI) b\n|none|
 a fence that closes only below the table|F\nAC1 — (UI) a\n\n## QA Verdict\n\nF\n|1 AC1 2 close the fence before line 2, or, if the fence quotes that heading, quote the heading without its leading '#'s|F\nF\nAC1 — (UI) a\n\n## QA Verdict\n\nF\n
 a closed comment before the box of an AC a fence hides|F\nx\n<!-- was B3 -->AC1 — (UI) a\n|1 AC1 3 close the fence before line 3|F\nx\nF\n<!-- was B3 -->AC1 — (UI) a\n
@@ -7094,7 +7095,7 @@ case_slice_asset_writes_the_three_targets_from_one_svg_and_its_insets() {
 #   Operand: slice-asset.py over frame.svg and copies of it, with stand-in browsers (a script that copies a PNG, one that sleeps).
 case_slice_asset_keeps_its_inputs_stops_its_browser_and_says_what_it_did_not_compare() {
   cf_reset
-  local L="slice-asset.py refuses an SVG or a record that stands where it would write, an SVG with no width and height, a fractional width or no SVG namespace, and a browser picture with nothing in it, writing nothing; TERM, HUP and INT stop its browser and leave no scratch directory; an edge or a centre with nothing to compare is named and recorded as not compared, and exits 3 when no density compared it; an output it cannot write and a PNG it cannot read end in a named failure, and a terminal without the characters it prints changes no status"
+  local L="slice-asset.py refuses an input that stands where it would write, keeps and names every file in the image set that is not one of its two, refuses an SVG with no width and height, a fractional width or no SVG namespace, a raster or a browser picture with nothing in it, and a browser that cannot be run, writing nothing; TERM, HUP and INT stop its browser and leave no scratch directory; an edge or a centre with nothing to compare is named and recorded as not compared, and exits 3 when no density compared it; an output it cannot write and a PNG it cannot read end in a named failure, and a terminal without the characters it prints, or a closed stdout, changes no status"
   if ! _dm_have; then skp_lived "$L" "$(_dm_gone_reason)"; return; fi
   _dm_python || { skp "$L" "python3 3.9 or later is absent: the module's checkers and its enable need it"; return; }
   [ -f "$REAL_REPO_ROOT/modules/design/scripts/design/slice-asset.py" ] \
@@ -7114,7 +7115,13 @@ case_slice_asset_keeps_its_inputs_stops_its_browser_and_says_what_it_did_not_com
       || cf "(a) ${k%%|*} with --out ${k#*|} is not refused as INPUT-IN-OUTPUT with every file left (exit $_dm_rc): $(_dm_brief 300)"
   done
   _dm_sa "$f/frame.svg" --record "$d/ios/frame.imageset/frame.asset.json" --out "$d" --raster "mdpi=$f/m.png"
-  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "INPUT-IN-OUTPUT" && [ -f "$d/ios/frame.imageset/frame.asset.json" ]; } || cf "(a) a record inside the image set is not refused and kept (exit $_dm_rc): $(_dm_brief 300)"
+  { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "KEPT $d/ios/frame.imageset/frame.asset.json" && cmp -s "$f/frame.asset.json" "$d/ios/frame.imageset/frame.asset.json"; } || cf "(a) a record inside the image set, which no run writes, is not kept and named (exit $_dm_rc): $(_dm_brief 300)"
+  # what a person put beside the two files a run writes there stays, a run cut short in Contents.json before it included
+  k="$SB_TMP/o-a/ios/frame.imageset"; mkdir -p "$k/notes"; echo dark > "$k/frame_dark.svg"; echo why > "$k/notes/README.md"; printf '{ "images' > "$k/Contents.json"; echo old > "$k/frame.svg"
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/o-a" --raster "mdpi=$f/m.png"
+  { [ "$_dm_rc" -eq 0 ] && [ "$(cat "$k/frame_dark.svg" "$k/notes/README.md" 2>&1)" = "$(printf 'dark\nwhy')" ] && _dm_has "$_dm_out" "KEPT $k/frame_dark.svg" && _dm_has "$_dm_out" "KEPT $k/notes" \
+    && ! _dm_has "$_dm_out" "KEPT $k/frame.svg" && ! _dm_has "$_dm_out" "KEPT $k/Contents.json"; } || cf "(a) a dark variant or a note in the image set is not kept and named (exit $_dm_rc): $(_dm_brief 400)"
+  { cmp -s "$f/frame.svg" "$k/frame.svg" && cmp -s "$d/ios/frame.imageset/Contents.json" "$k/Contents.json"; } || cf "(a) the image set's own two files are not written anew beside them"
 
   # (b) an SVG a browser gives no size of its own, or another size, and one it cannot draw
   mkdir -p "$SB_TMP/b"; cp "$f/frame.asset.json" "$SB_TMP/b/"
@@ -7128,6 +7135,11 @@ case_slice_asset_keeps_its_inputs_stops_its_browser_and_says_what_it_did_not_com
   printf '#!/bin/sh\nfor a in "$@"; do case "$a" in --screenshot=*) cp "%s" "${a#--screenshot=}" ;; esac; done\n' "$SB_TMP/clear.png" > "$SB_TMP/blank-chrome"; chmod +x "$SB_TMP/blank-chrome"
   _dm_sa "$f/frame.svg" --out "$SB_TMP/o-b" --densities mdpi --chrome "$SB_TMP/blank-chrome"
   { [ "$_dm_rc" -eq 1 ] && _dm_has "$_dm_out" "RASTER-FAILED" && _dm_has "$_dm_out" "drew nothing" && [ ! -e "$SB_TMP/o-b" ]; } || cf "(b) a picture with nothing in it is taken for the art (exit $_dm_rc): $(_dm_brief 300)"
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/o-b" --raster "mdpi=$SB_TMP/clear.png"
+  { [ "$_dm_rc" -eq 2 ] && _dm_has "$_dm_out" "BAD-RASTER $SB_TMP/clear.png: every pixel is transparent" && [ ! -e "$SB_TMP/o-b" ]; } || cf "(b) a supplied raster with nothing in it is taken for the art (exit $_dm_rc): $(_dm_brief 300)"
+  echo "no program" > "$SB_TMP/no-chrome"; chmod +x "$SB_TMP/no-chrome"
+  _dm_sa "$f/frame.svg" --out "$SB_TMP/o-b" --densities mdpi --chrome "$SB_TMP/no-chrome"
+  { [ "$_dm_rc" -eq 1 ] && _dm_has "$_dm_out" "RASTER-FAILED mdpi: $SB_TMP/no-chrome cannot be run" && ! _dm_has "$_dm_out" "Traceback" && [ ! -e "$SB_TMP/o-b" ]; } || cf "(b) a browser that cannot be run is not a RASTER-FAILED naming it (exit $_dm_rc): $(_dm_brief 400)"
 
   # (c) a signal stops the browser and removes the scratch directory
   printf '#!/bin/sh\necho $$ > "%s"\nexec sleep 300\n' "$SB_TMP/browser.pid" > "$SB_TMP/slow-chrome"; chmod +x "$SB_TMP/slow-chrome"
@@ -7151,7 +7163,7 @@ case_slice_asset_keeps_its_inputs_stops_its_browser_and_says_what_it_did_not_com
   { [ "$_dm_rc" -eq 3 ] && _dm_has "$_dm_out" "DECORATION-UNCHECKED: no density could compare the top, bottom, centre." && ! _dm_has "$_dm_out" "checked at mdpi: none" \
     && grep -F '"decoration_check": "unchecked for top, bottom, centre at mdpi' "$SB_TMP/o-d/frame.slice.json" >/dev/null 2>&1; } || cf "(d) a run that compared no top, bottom or centre pixel does not say so, record it and exit 3 (exit $_dm_rc): $(_dm_brief 500)"
   _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png" --raster "xhdpi=$SB_TMP/d/x.png"
-  { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "Not compared (nothing left between the skipped bands): mdpi: top, bottom, centre." \
+  { [ "$_dm_rc" -eq 0 ] && _dm_has "$_dm_out" "Not compared (too little left between the skipped bands): mdpi: top, bottom, centre." \
     && grep -F 'not compared at mdpi: top, bottom, centre"' "$SB_TMP/o-d/frame.slice.json" >/dev/null 2>&1; } || cf "(d) with xhdpi beside it the cells mdpi could not compare are not named, or the run does not exit 0 (exit $_dm_rc): $(_dm_brief 500)"
   _dm_sa_record "$SB_TMP/d/frame.asset.json" '"licence": "CC0-1.0", ' 1 4 3 4
   _dm_sa_read make "$SB_TMP/d/m.png" 12 10 1 4 3 4 clean >/dev/null
@@ -7161,6 +7173,10 @@ case_slice_asset_keeps_its_inputs_stops_its_browser_and_says_what_it_did_not_com
   _dm_sa_read make "$SB_TMP/d/m.png" 12 10 3 5 3 6 clean >/dev/null
   _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png"
   { ! _dm_has "$_dm_out" "compare the top" && ! _dm_has "$_dm_out" "mdpi: top"; } || cf "(d) an edge that stretches one pixel, which cannot differ, is named as not compared: $(_dm_brief 500)"
+  _dm_sa_record "$SB_TMP/d/frame.asset.json" '"licence": "CC0-1.0", ' 0 4 0 5
+  _dm_sa_read make "$SB_TMP/d/m.png" 12 10 0 4 0 5 clean >/dev/null
+  _dm_sa "$SB_TMP/d/frame.svg" --out "$SB_TMP/o-d" --raster "mdpi=$SB_TMP/d/m.png"
+  { [ "$_dm_rc" -eq 3 ] && _dm_has "$_dm_out" "no density could compare the centre."; } || cf "(d) a centre three pixels wide, one column of it outside the band, is not named as unchecked (exit $_dm_rc): $(_dm_brief 500)"
 
   # (e) what cannot be written, and what cannot be read
   mkdir -p "$SB_TMP/o-e"; echo x > "$SB_TMP/o-e/android"
@@ -7180,6 +7196,8 @@ open(sys.argv[1] + "/zero.9.png", "wb").write(g + struct.pack(">I", 13) + b"IHDR
   [ "$_dm_rc" -eq 0 ] || cf "(f) with an ASCII stdout a clean run exits $_dm_rc: $(_dm_brief 300)"
   PYTHONIOENCODING=ascii _dm_sa --help
   [ "$_dm_rc" -eq 0 ] || cf "(f) with an ASCII stdout --help exits $_dm_rc: $(_dm_brief 300)"
+  _dm_rc=0; _dm_out="$( cd "$SB_TMP" && env PYTHONDONTWRITEBYTECODE=1 python3 "$REAL_REPO_ROOT/modules/design/scripts/design/slice-asset.py" "$f/frame.svg" --out "$SB_TMP/o-g" --raster "mdpi=$f/m.png" 2>&1 >&- </dev/null )" || _dm_rc=$?
+  { [ "$_dm_rc" -eq 0 ] && [ -z "$_dm_out" ] && diff -r "$SB_TMP/o-f" "$SB_TMP/o-g" >/dev/null 2>&1; } || cf "(f) with stdout closed a clean run does not write what it writes with one open (exit $_dm_rc): $(_dm_brief 300)"
   finish "$L"
   teardown
 }

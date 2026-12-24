@@ -315,7 +315,8 @@ case_ask_principal_phrase_is_normalised() {
       || cf "principal '$phrase': no refusal=ask-role-is-principal record: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
   done
   # The same seat as a person fills the line without the span: quoted, with a remark in parentheses or in a comment.
-  for phrase in '"PM"' '`"PM"`' 'PM <!-- wakes at 9 -->' '`PM` <!-- wakes at 9 -->' 'the PM (Sam)' '**PM** (Sam), see `process/MANUAL.md`' 'Sam (`PM`)' 'Sam, the `PM`'; do
+  for phrase in '"PM"' '`"PM"`' 'PM <!-- wakes at 9 -->' '`PM` <!-- wakes at 9 -->' 'the PM (Sam)' '**PM** (Sam), see `process/MANUAL.md`' 'Sam (`PM`)' 'Sam, the `PM`' \
+    'PM, Sam' 'PM - Sam' 'PM—Sam' 'Sam (PM)' 'Sam (the PM), wakes at 9' 'PM: Sam' 'Sam/PM' '“PM”'; do
     n=$((n+1))
     printf '# PROJECT.md\n\n- **`principal:`** %s\n- **Their channel:** `dev/questions/`\n' "$phrase" > "$SB_WORK/PROJECT.md"
     out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role PM "q?" --default "d" 2>&1 )"; rc=$?
@@ -331,6 +332,11 @@ case_ask_principal_phrase_is_normalised() {
   _ask_pm_section 'nobody: Dev works from the recorded default' 'dev/questions/' > "$SB_WORK/PROJECT.md"
   out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-c2" ./scripts/ask.sh --role Dev "q2?" --default "d" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(control) --role Dev against a 'nobody: …' principal exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  for phrase in 'nobody (Dev, QA and PM work from the default)' 'no one: Dev, QA work on' 'none (Dev, QA)' 'PM (not QA, Dev)'; do
+    n=$((n+1)); _ask_pm_section "$phrase" 'dev/questions/' > "$SB_WORK/PROJECT.md"
+    out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role Dev "q$n?" --default "d" 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] || cf "(control) --role Dev against principal '$phrase', which does not name Dev, exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  done
 
   finish "ask.sh reads a principal written as a phrase ('the PM role', 'The PM Seat', 'PM role.') as the PM seat and refuses --role PM, and a different asker, or a 'nobody: …' principal, still asks"
   teardown
@@ -425,6 +431,23 @@ d dev/questions|[dev/questions/](dev/questions/), one file per question
 d dev/questions|one file per question in [the questions folder](dev/questions/)
 d dev/questions|`dev/questions/`, e-mail/Slack
 d dev/questions|dev/questions/ and PRs/issues
+d dev/questions|in `dev/questions/` (not `docs/here/`)
+d dev/questions|`dev/questions/`, then `docs/here/` once answered
+d dev/questions|one file per question in `dev/questions/`, read by PM/QA
+d dev/questions|one file per question in `dev/questions/`; answers by e-mail/Slack
+d dev/questions|The `dev/questions/` directory, checked daily/weekly
+d dev/questions|in `dev/questions/`, template process/contracts/ask.md
+d dev/questions|in dev/questions/, read by PM/QA
+d dev/questions|The PM/owner reads `dev/questions/`
+d dev/questions|PM and/or Sam in `dev/questions/`
+d dev/questions|Not https://chat.example.com/room/ but `dev/questions/`
+d dev/questions|dev/questions, one file per question; answers in docs/here/
+d dev/questions|dev/questions — one per file, answers in docs/here/
+d dev/questions|in dev/questions (not docs/here/)
+d dev/questions|“dev/questions/”, one file per question
+d dev/questions|‘dev/questions/’
+d dev/questions|dev/questions/—one per file
+d new/place|new/place/
 f notes/questions.md|`notes/questions.md`
 f notes/empty-questions.md|notes/empty-questions.md
 f notes/new.md|notes/new.md
@@ -435,6 +458,27 @@ x|`docs/here`, or `dev/questions/`
 x|`dev/questions/*.md`
 x|`dev/questions/<date>-ask.md`
 x|dev/questions/{a,b}/
+x|Dev/QA questions go in `dev/questions/`
+x|Dev/QA questions: `dev/questions/`
+x|dev/QA questions are in docs/here/
+x|docs/questions to the owner/
+x|dev/questions landing in docs/here/
+x|in `dev/questions`, answered in `docs/here/`
+x|in `dev/questions/`, never `docs/here/`
+x|dev/questions/ and then docs/here/
+x|dev/questions or in docs/here/
+x|in dev/questions and docs/here/
+x|in dev/questions landing in docs/here/
+x|not docs/here/ but dev/questions/
+x|Slack/Teams
+x|github.com/x/y/issues
+x|GitHub issues (x/y)
+x|fresh/place
+x|dev/questions—one per file
+x|my notes/questions/
+x|`my notes/questions/`, one file per question
+x|in `docs/my questions/`
+x|docs/my notes/questions/
 x|`docs/my questions/`
 x|docs/my old questions/ (one file per question)
 x|`scripts/move-issue.sh`
@@ -446,7 +490,7 @@ x|n/a
 x|the team's chat room
 x|https://chat.example.com/room/
 ROWS
-  finish "ask.sh reads the channel line as PROJECT.md writes it: the directory it opens with, in backticks or not, with a trailing slash or not and any remark after it, or the one directory it holds; it refuses a line that names two directories, none, a bare name that is not here or an address, never appends to a file that holds no question, and shows the line to write"
+  finish "ask.sh reads the channel line as PROJECT.md writes it: the directory it opens with, in backticks or not, with a trailing slash or not and any remark after it, or the one directory it holds; it refuses a line that names two directories, none, one whose name holds a space, a bare name or a first folder that is not here or an address, never appends to a file that holds no question, and shows the line to write"
   teardown
 }
 
@@ -935,15 +979,15 @@ case_unattended_profile_denies_the_tool() {
   _ask_denies_ask_user_question "$f" \
     || cf "settings.unattended.json.example does not deny AskUserQuestion under permissions.deny"
 
-  # THE CONTROL: the BASE settings file must NOT deny it — the deny is opt-in, launch-time,
-  # never the default every project copies.
-  local base="$REAL_REPO_ROOT/.claude/settings.json.example"
-  if [ -f "$base" ]; then
-    ! _ask_denies_ask_user_question "$base" \
-      || cf "(control) settings.json.example ALSO denies AskUserQuestion — the deny is meant to be opt-in, not the default every project copies"
-  fi
+  # THE CONTROL: the file agent-setup.sh writes must NOT deny it — the deny is opt-in, launch-time,
+  # never the default every project gets.
+  local base; base="$(_tmp_make f kit-base-settings)"
+  ( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && kit_aform_text "$REAL_REPO_ROOT" claude .claude/settings.json ) > "$base"
+  [ -s "$base" ] || cf "(control) agent-form.sh prints no settings file for Claude Code"
+  ! _ask_denies_ask_user_question "$base" \
+    || cf "(control) the settings agent-setup.sh writes ALSO deny AskUserQuestion — the deny is meant to be opt-in, not the default every project gets"
 
-  finish "settings.unattended.json.example is brace-balanced and denies AskUserQuestion via permissions.deny (checked with floor tools only, its own instrument proven on a planted control); settings.json.example (the default every project copies) does not"
+  finish "settings.unattended.json.example is brace-balanced and denies AskUserQuestion via permissions.deny (checked with floor tools only, its own instrument proven on a planted control); the settings agent-setup.sh writes do not"
 }
 
 # =============================================================================
@@ -1737,7 +1781,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 # Edit denies of the guard files were written relative to the session's directory; the documentation's Read and Edit patterns are gitignore-style and `**/` matches at any depth, so the denies are written
 # `Edit(**/scripts/...)` and reach a linked worktree's copy (`.worktrees/<branch>/scripts/hooks/...`) too.
 #   (a) the allow list's push rules are the branch pushes and nothing else: the two spellings the skills type (`git push -u origin <kind>/*` and `git push origin <kind>/*`) for each branch kind (e), and no other
-#       allow rule, however it is spelled, covers a push to the trunk;
+#       allow rule covers a push to the trunk, asked plain and behind a git option (`-C`, `-c`);
 #   (b) each guard file's Edit deny is written twice, bare (the spelling released Verify lines name) and in the `**/` form: githooks, hooks, config.sh, lib/hat-file.sh, lib/qa-gate.sh, run-it.sh and its probe list;
 #   (c) the guard file the landing holds, lib/qa-gate.sh, has its `git mv` deny beside its Edit deny;
 #   (d) the profile no longer says a worktree copy matches none of the rules, and says what it rests on;
@@ -1775,7 +1819,9 @@ case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_mat
       'Bash(git push'*)
         n=""; for k in ${kinds:-feature fix refactor}; do case "$rule" in "Bash(git push -u origin $k/*)"|"Bash(git push origin $k/*)") n=1 ;; esac; done
         [ -n "$n" ] || cf "(a) the allow list holds a push that is no branch push: $rule" ;;
-      *) _up_match "$rule" Bash "git push origin some-trunk" && cf "(a) an allow rule covers a push to the trunk: $rule" ;;
+      *) for n in "git push" "git -C . push" "git -c a=b push"; do
+           _up_match "$rule" Bash "$n origin some-trunk" && cf "(a) an allow rule covers a push to the trunk ($n origin some-trunk): $rule"
+         done ;;
     esac
   done <<UP_PUSH_EOF
 $(_up_list "$f" allow)
@@ -1789,7 +1835,7 @@ UP_PUSH_EOF
   grep -F 'register-commit.sh' "$REAL_REPO_ROOT/.claude/roles/pm.md" | grep -F 'Definition of Ready' >/dev/null || cf "(f) pm.md's Definition-of-Ready step does not land the card(s) with register-commit.sh"
   grep -qF "matches none of them" "$f" && cf "(d) the profile still says a linked worktree's copy matches none of the deny rules"
   grep -qF "at any depth" "$f" || cf "(d) the profile does not say what the worktree reach rests on (the documented any-depth match)"
-  finish "the unattended profile allows the branch push in two spellings and no other push, writes each guard file's Edit deny as **/scripts/..., holds a git mv deny for lib/qa-gate.sh, and no longer says a worktree copy matches none of the denies"
+  finish "the unattended profile allows the branch push in two spellings, and no other allow rule covers a push to the trunk, plain or behind -C or -c; it writes each guard file's Edit deny as **/scripts/..., holds a git mv deny for lib/qa-gate.sh, and no longer says a worktree copy matches none of the denies"
 }
 
 # =============================================================================
@@ -1819,7 +1865,7 @@ UP_PUSH_EOF
 #            a deny wins over an allow; (3) the denials observed under this profile: a `Write` is refused while the bare `Edit` rule stands, so a bare `Edit` does not cover a `Write`;
 #            (4) the documentation: a `Write` is checked against `Edit(<path>)` rules, and a `Write(<path>)` rule is accepted and never matched.
 #   JOINED   a call that joins probes with `;`, `&&`, `|`, redirection or a loop is denied whole when any part is unlisted, so the skill says each probe is its own call and a file is read
-#            with the Read tool (a literal check on the "Who is watching" bullet), and an attended-only command is preceded, in its own bullet, by the words that say so.
+#            with the read tool (a literal check on the "Who is watching" bullet), and an attended-only command is preceded, in its own bullet, by the words that say so.
 #   LIMITS   the tool arm's spelling route is a co-occurrence test of the words "unattended spelling" in one bullet or paragraph, so a paragraph that says there is none passes; the setting arm reads a
 #            setting named in a one-word span, and a launch-environment setting needs a bullet that says "launch";
 #            _up_class classes any span that starts with `/` as prose, so an absolute-path command an entry-point skill gave is never classified here and the case could not go red on it;
@@ -1931,6 +1977,8 @@ _up_class() {
     './scripts/read-verdict.sh <PREFIX>-NNN'|'./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev'|'git check-ignore -q .claude/settings.local.json') echo allow ;;
     # a work branch read with no cd (the cd / git -C ban stands): three spellings the profile allows as written
     'git log <branch>'|'git diff <trunk>...<branch>'|'git show <branch>:<path>') echo allow ;;
+    # the worktree a leg that is a separate session starts in
+    'git worktree add --detach <path> <remote>/<trunk>') echo allow ;;
     # a tree read the board contract names (process/contracts/board-mover.md): read-only plumbing, allowed as a prefix
     'git ls-tree'*) echo allow ;;
     # a spelling the skill tells the reader NOT to use: the profile must not allow it, or the skill's warning is false
@@ -1938,7 +1986,7 @@ _up_class() {
     # an invocation a human types, and a span that is a name, a flag or a shape and not a command to run
     /*|'qa:'*|'--decision <D-NN>'|'{ planPath, decisionsForYou: [] }'|'would REFUSE'|'children: none | all_returned'|'kit-feedback: manual'|'── GATE: <name>') echo prose ;;
     './scripts/module.sh list') echo route ;;
-    './setup.sh --kit-only'|'cp .claude/settings.json.example .claude/settings.json'|'kit-init.sh --enable-hooks') echo human ;;
+    './setup.sh --kit-only'|'./scripts/agent-setup.sh <agent>'|'./scripts/agent-setup.sh --print claude'|'./scripts/agent-setup.sh --unattended <agent>'|'kit-init.sh --enable-hooks') echo human ;;
     *) echo new ;;
   esac
 }
@@ -1987,7 +2035,7 @@ _up_tool_route() {
 }
 case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives() {
   cf_reset
-  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" skill c k d s tools ctl entries ep en
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" skill c k d s tools ctl entries ep en words
   skill="$t/.claude/skills/start/SKILL.md"
   [ -f "$f" ] || _fixture_die "case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -f "$skill" ] || { skp "the unattended profile covers the start skill's commands" ".claude/skills/start/SKILL.md is absent from this tree"; return; }
@@ -2075,6 +2123,9 @@ EOF
     done <<EOF
 $(_up_prefix_spans "$ep")
 EOF
+    # A verdict or an outcome of process/MANUAL.md's own tables is spelled like a variable and is no setting.
+    words="$( { _verdict_tokens_manual "$REAL_REPO_ROOT/process/MANUAL.md"; _lg_outcomes_manual "$REAL_REPO_ROOT/process/MANUAL.md"; } )"
+    [ -n "$words" ] || { cf "(instrument) process/MANUAL.md's verdict and outcome tables read as empty"; words=' '; }
     # a setting named in a span of one word has an allowed route, given in a bullet that names it (the start skill's own bullet), or is the operator's launch environment and the skill says so
     while IFS= read -r c; do
       [ -n "$c" ] || continue
@@ -2094,7 +2145,7 @@ EOF
       _up_block_has "$ep" "$c" "$k" || cf "(f) no bullet of the start skill names both the setting \`$c\` and \`$k\`, the allowed command that reads it, so a session invents its own read"
       case "$k" in *"$c"*) : ;; *) _up_block_has "$ep" "$c" 'do not probe' || cf "(f) the bullet that names the setting \`$c\` does not tell the reader not to probe it: \`$k\` is not a direct read, so a session reads it its own way" ;; esac
     done <<EOF
-$(_up_settings "$ep")
+$(_up_settings "$ep" | grep -vxF -e "$words")
 EOF
     # a tool the skill tells the session to call is gated like a command
     while IFS= read -r c; do
@@ -2179,9 +2230,9 @@ EOF3
   [ -n "$s" ] || cf "(c) the start skill has no unattended branch ending at '## What this skill deliberately does not do'"
   ! printf '%s\n' "$s" | grep -F 'module.sh' >/dev/null || cf "(c) the start skill's unattended branch gives module.sh, which the profile denies"
   awk '/\*\*Optional modules\*\*/ { f = 1 } f && /^$/ { exit } f' "$skill" | grep -iF 'attended only' >/dev/null || cf "(c) the start skill's module offer does not say it is attended only"
-  # the skill says a joined call is denied whole, that each probe is its own call, and that a file is read with the Read tool
+  # the skill says a joined call is denied whole, that each probe is its own call, and that a file is read with the read tool
   s="$(awk '/\*\*Who is watching:\*\*/ { f = 1; print; next } f && /^- / { exit } f { print }' "$skill")"
-  for k in 'its own call' 'denied whole' 'Read tool'; do
+  for k in 'its own call' 'denied whole' 'read tool'; do
     printf '%s\n' "$s" | grep -F "$k" >/dev/null || cf "(g) the start skill's 'Who is watching' bullet does not say '$k': a successor joins the section's probes into one call that is denied whole"
   done
   # the hat: every tool the hat step names may write the hat file
@@ -2219,7 +2270,10 @@ EOF3
 # the parsed head of `_NOT_ALLOWED_UNATTENDED`, or covered by the operator's-act words on its line or a declaration. (4) A `set`, `fix`, `declare` or `restore` clause after a marker
 # that says `in scripts/config.sh` (an edit the profile denies) needs the same words. Out of scope: a `git checkout -- scripts/config.sh` restore (a command, read above), the board
 # report's FILL lines (no step). Stated limits, each a miss: a route printed by `printf %s`, by `$name` or through `$SCRIPT_DIR`, a path without `./`, a `./scripts/run-it.sh <positional>` read as the bare name (which the profile allows), one label covering two routes or a `;`-joined echo after it on a line, an uppercase `NOTE:`, a backticked config path, and an edit stated over a continuation line or with no marker on its line (kit_prep_hint's "set it there", labelled by hand).
-# SCOPE: the scripts the profile's allow list names, `lib/`, `githooks/` and `hooks/`. A script the allow list does not name is one an unattended session cannot run, so what it prints
+# (5) A ` # ` in a string, behind a command, is a remark an interactive zsh does not read as one: it hands the words to the command, or opens a quote at an apostrophe. It fails in every
+# shipped shell file, setup.sh, install-kit.sh and a module's own included. Not read: a remark a variable carries, one in a heredoc body, a script's header that --help prints, one on a line of its own,
+# a `#` with no space after it (` #tight`), a string written $'…', and a remark behind a command scan() does not know (`npm install   # …`).
+# SCOPE of the others: the scripts the profile's allow list names, `lib/`, `githooks/` and `hooks/`. A script the allow list does not name is one an unattended session cannot run, so what it prints
 # reaches an operator.
 # The model is proven first on planted scripts: an undeclared denied route, a declared one with and without its reason, an allowed one, a stale declaration, a deny rule over an allow, a
 # compound, an operator script, and prose that must not read as a route.
@@ -2233,19 +2287,27 @@ function strip(out) {
 }
 # lex(s) — carry the quote state over one line: a stack (stk, sd) of D "…", S '…', A $'…', C $( … ) with its depth of ( ), B ${…}; the
 # file's top is sd == 0. A backslash escapes outside '…', a # at a word's start ends the line, and a `<<WORD` queues a heredoc body,
-# which is not lexed. Known misses: a backtick substitution and a `case` pattern's `)` inside $( … ).
+# which is not lexed. Known misses: a backtick substitution and a `case` pattern's `)` inside $( … ). at[] is where each open string
+# begins on this line.
+# remark(s, i) — (5), the ` # ` at i stands in a string, behind a command: rem is the string's text up to it, and what follows.
+function remark(s, i,    t) {
+  t = substr(s, at[sd] + 1, i - at[sd] - 1)
+  if (rem == "" && t ~ / $/ && t ~ /(^|[^A-Za-z0-9_.\/$-])(git|rm|mv|cp|mkdir|rmdir|chmod|touch|ln|cd|bash|sh|python3) [^ ]|\.\/[A-Za-z0-9_\/-]+\.sh/) { rem = t substr(s, i, 60); gsub(/\t/, " ", rem) }
+}
 function lex(s,    i, n, c, c2, t, j, w) {
-  n = length(s)
+  n = length(s); rem = ""
+  for (i = 1; i <= sd; i++) at[i] = 0
   for (i = 1; i <= n; i++) {
     c = substr(s, i, 1); c2 = substr(s, i, 2); t = (sd > 0) ? stk[sd] : ""
+    if (c2 == "# " && (t == "S" || t == "D")) remark(s, i)
     if (t == "S") { if (c == "\047") sd--; continue }
     if (c == "\\") { i++; continue }
     if (t == "A") { if (c == "\047") sd--; continue }
     if (t == "D" || t == "B") {
       if (t == "D" && c == "\"") sd--
       else if (t == "B" && c == "}") sd--
-      else if (t == "B" && c == "\"") stk[++sd] = "D"
-      else if (t == "B" && c == "\047" && stk[sd - 1] != "D") stk[++sd] = "S"
+      else if (t == "B" && c == "\"") { stk[++sd] = "D"; at[sd] = i }
+      else if (t == "B" && c == "\047" && stk[sd - 1] != "D") { stk[++sd] = "S"; at[sd] = i }
       else if (c2 == "$(") { stk[++sd] = "C"; dep[sd] = 0; i++ }
       else if (c2 == "${") { stk[++sd] = "B"; i++ }
       continue
@@ -2253,8 +2315,8 @@ function lex(s,    i, n, c, c2, t, j, w) {
     if (c2 == "$(") { stk[++sd] = "C"; dep[sd] = 0; i++ }
     else if (c2 == "${") { stk[++sd] = "B"; i++ }
     else if (c2 == "$\047") { stk[++sd] = "A"; i++ }
-    else if (c == "\"") stk[++sd] = "D"
-    else if (c == "\047") stk[++sd] = "S"
+    else if (c == "\"") { stk[++sd] = "D"; at[sd] = i }
+    else if (c == "\047") { stk[++sd] = "S"; at[sd] = i }
     else if (c == "(" && t == "C") dep[sd]++
     else if (c == ")" && t == "C") { if (dep[sd] > 0) dep[sd]--; else sd-- }
     else if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t;(|&]/)) break
@@ -2336,7 +2398,7 @@ END { unclosed() }
   line = $0; pf = FILENAME
   if (buf == "") start = FNR
   if (hc > 0) { w = line; if (hdash[hc]) sub(/^\t+/, "", w); if (w == hterm[hc] && ++hc > hn) { hn = 0; hc = 0 } }
-  else { lex(line); if (hn > 0) hc = 1 }
+  else { lex(line); if (hn > 0) hc = 1; if (rem != "") print "R\t" FILENAME ":" FNR "\t" rem "\t" }
   if (line ~ /\\$/) { sub(/\\$/, " ", line); buf = buf line; next }
   if (hc == 0 && sd > 0 && stk[sd] == "D") { buf = buf line " "; next }
   L = buf line; buf = ""
@@ -2396,6 +2458,12 @@ _pr_files() {
   for f in "$d"/lib/*.sh "$d"/githooks/* "$d"/hooks/*.sh; do [ -f "$f" ] && printf '%s\n' "$f"; done
   return 0
 }
+# _pr_shipped <root> — the shell files a release ships there: the manifest's and the unpacked packs' (never a script the project added).
+_pr_shipped() {
+  local f
+  _shipped_paths "$1" | grep -E '^(setup|install-kit)\.sh$|^scripts/([^/]*|lib/.*|hooks/.*)\.sh$|^scripts/githooks/|^modules/.*\.sh$' | grep -v '^modules/.*/test/' | sort -u \
+    | while IFS= read -r f; do [ ! -f "$1/$f" ] || printf '%s\n' "$f"; done
+}
 # _pr_verdict <profile> <route> — allowed, operator (a script _NOT_ALLOWED_UNATTENDED names) or denied.
 _pr_verdict() {
   local s
@@ -2413,6 +2481,7 @@ _pr_problems() {
     case "$k" in
       S) printf 'stale\t%s\t%s\n' "$w" "$t" ;;
       U) printf 'unclosed\t%s\t%s\n' "$w" "$t" ;;
+      R) printf 'remark\t%s\t%s\n' "$w" "$t" ;;
       F) [ "$op" = 1 ] || printf 'flag\t%s\t%s\n' "$w" "$t" ;;
       D) v="$(_pr_verdict "$prof" "$t")"
          if [ -z "$r" ]; then
@@ -2437,7 +2506,7 @@ _pr_problems() {
 _pr_has() { printf '%s\n' "$out" | grep -F "$(printf '%s\t' "$1")" | grep -F "$2" >/dev/null; }
 case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_profile_or_is_the_operators_act_or_carries_its_reason() {
   cf_reset
-  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl awkf out k w t n sc="$REAL_REPO_ROOT/scripts" files
+  local prof="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ctl awkf out k w t n sc="$REAL_REPO_ROOT/scripts" files rest shipped
   [ -f "$prof" ] || _fixture_die "${FUNCNAME[0]}: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -d "$sc" ] || { skp "every printed command is allowed, the operator's act or carries its reason" "scripts/ is absent from this tree"; return; }
   ctl="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp -d failed"
@@ -2477,7 +2546,8 @@ echo "Next: (git fetch plant-compound && git rm plant-compound-denied) then re-r
 echo "Next: touch the card and git mv on a branch; the git branch name; a git said so; cd into the project"
 echo "Next: chmod u+r 'plant-chmod'"
 echo "         ./scripts/kit-init.sh --plant-script-bare <P>"
-echo "         ./scripts/kit-init.sh --plant-script-said <P>   # the operator's act: file it through ./scripts/ask.sh and carry on"
+echo "       the operator's act: file it through ./scripts/ask.sh and carry on:
+         ./scripts/kit-init.sh --plant-script-said <P>"
 echo "Next: run ./scripts/module.sh --plant-script-exempt"
 echo "Note: ./scripts/run-it.sh cannot run it here (plant-runit-prose)"
 echo "Note: ./scripts/run-it.sh --plant-runit-flag"
@@ -2499,11 +2569,13 @@ echo "Note: the unpushed commits and a pushed branch, rm --force plant-unpushed"
 echo "Note: push plant-includes-bare with --force-if-includes"
 echo "       then, by hand:"
 echo "         git -C plant-d push plant-origin plant-echo-bare"
-echo "         git -C plant-d push plant-origin plant-echo-own   # the operator's act: file it through ./scripts/ask.sh and carry on"
+echo "       the operator's act: file it through ./scripts/ask.sh and carry on:
+         git -C plant-d push plant-origin plant-echo-own"
 echo "         git -C plant-d fetch plant-origin plant-echo-fetch-not-read"
 printf '%s\n' "         git -C plant-d reset --hard plant-echo-reset-not-read"
 echo "         git -c plant.k=v push plant-origin plant-c-bare"
-echo "         git -C plant-d -c plant.k=v push plant-origin plant-c-own   # the operator's act: file it through ./scripts/ask.sh and carry on"
+echo "       the operator's act: file it through ./scripts/ask.sh and carry on:
+         git -C plant-d -c plant.k=v push plant-origin plant-c-own"
 # kit-route: git push plant-origin plant-one-a => the operator's act, named so in this Next:
 # kit-route: git push plant-origin plant-one-b => the operator's act, named so in this Next:
 kit_refuse 1 a "Error: e" "Next: the operator's act: file it through ./scripts/ask.sh, then git push plant-origin plant-one-a" "       and git push plant-origin plant-one-b"
@@ -2537,6 +2609,14 @@ a heredoc body's apostrophe and a " quote
 PLANT_HD
 # kit-route: git rm plant-lexed-heredoc => a label, not a step
 echo "Next: git rm plant-lexed-heredoc (read from: here)"
+echo "         git log plant-rem-double   # a remark"
+printf '         git -C %s log plant-rem-single  # %s\n' "$d" "$c"
+plant_rm="first, then
+        git log plant-rem-line     # a remark"
+echo "         ${z:+"        git log plant-rem-nested   # a remark"}"
+echo "a remark" ; git log plant-rem-code   # a comment of the script's own
+echo "a count: # plant-rem-prose"
+awk '{ print }   # plant-rem-awk' plant-file
 GATES=(
   "g|core|./scripts/plant-gates-elsewhere.sh --x"
 )
@@ -2580,6 +2660,8 @@ PR_PLANT_EOF
   _pr_has no-reason  "./scripts/release.sh plant-unnamed" || cf "(model) a declared route to a script the profile neither allows nor names was not refused"
   _pr_has undeclared "git rm plant-compound-denied"  || cf "(model) the denied half of a compound was not found"
   ! printf '%s\n' "$out" | grep -F 'plant-compound ' >/dev/null || cf "(model) the allowed half of a compound was refused"
+  for w in double single line nested; do _pr_has remark "plant-rem-$w" || cf "(model) a remark behind a printed command was not found: plant-rem-$w"; done
+  ! printf '%s\n' "$out" | grep "$(printf '^remark\t')" | grep -E 'plant-rem-(code|prose|awk)' >/dev/null || cf "(model) a script's own comment, a # in prose or one in an awk program was read as a remark behind a printed command"
   _pr_has undeclared "chmod u+r 'plant-chmod'"       || cf "(model) an undeclared chmod was not found"
   _pr_has undeclared "./scripts/kit-init.sh --plant-script-bare <P>" || cf "(model) a printed route to a script the profile neither allows nor names, with no marker word and no label, was not found"
   ! printf '%s\n' "$out" | grep -F 'plant-script-said' >/dev/null || cf "(model) a printed script route that says it is the operator's act was refused"
@@ -2609,11 +2691,24 @@ PR_PLANT_EOF
   n="$(printf '%s\n' "$out" | grep -c .)"
   # (the planted file holds one line of each: the exact problems are the ones asserted above; a fresh one would change this count)
   [ "$n" -ge 6 ] || cf "(model) the planted file produced $n problem line(s), fewer than the six it plants"
+  # A project's own script is not ours to judge: of a kit's and a project's, each printing a remark, the reading takes the kit's.
+  mkdir -p "$ctl/own/scripts/lib" "$ctl/own/process"
+  printf '%s\n' 'echo "         git log plant-own   # a remark"' | tee "$ctl/own/scripts/kit.sh" "$ctl/own/scripts/lib/kit.sh" "$ctl/own/scripts/lib/mine.sh" > /dev/null
+  printf '%s\n' 'ssh host "cd /srv/app && git pull  # refresh"' > "$ctl/own/scripts/deploy.sh"
+  printf 'aa  scripts/kit.sh  KIT  -\nbb  scripts/lib/kit.sh  KIT  -\n' > "$ctl/own/process/KIT-MANIFEST"
+  w="$(_pr_shipped "$ctl/own" | tr '\n' ' ')"
+  [ "$w" = "scripts/kit.sh scripts/lib/kit.sh " ] || cf "(own) the files read are [$w], want the two the manifest lists and neither of the project's own"
   # THE SUBJECT: every shipped script in scope.
-  files="$(_pr_files "$sc" "$prof" | sed "s#^$REAL_REPO_ROOT/##")"
+  shipped="$(_pr_shipped "$REAL_REPO_ROOT")"
+  files="$(_pr_files "$sc" "$prof" | sed "s#^$REAL_REPO_ROOT/##" | grep -xF -e "$shipped" || true)"
   [ -n "$files" ] || cf "(a) no script is in scope: the profile's allow list names none the tree ships"
   # shellcheck disable=SC2086
   out="$(cd "$REAL_REPO_ROOT" && _pr_problems "$prof" "$awkf" "$REAL_REPO_ROOT" $files)"
+  # (i) reads every shipped shell file, the profile's or not: a command an operator's script prints is the one a person pastes.
+  rest="$(printf '%s\n' "$shipped" | grep -vxF -e "$files" || true)"
+  # shellcheck disable=SC2086
+  [ -z "$rest" ] || out="$out
+$(cd "$REAL_REPO_ROOT" && LC_ALL=C awk -f "$awkf" $rest | awk -F'\t' '$1 == "R" { print "remark\t" $2 "\t" $3 } $1 == "U" { print "unclosed\t" $2 "\t" $3 }')"
   while IFS="$(printf '\t')" read -r k w t; do
     [ -n "$k" ] || continue
     case "$k" in
@@ -2622,6 +2717,8 @@ PR_PLANT_EOF
       push-label) cf "(e) $w declares the push \`$t\` with a reason that is not the operator's act: an allowed push goes past the gate" ;;
       no-reason)  cf "(b) $w declares \`$t\`, which the profile does not allow, with no reason after ' => '" ;;
       flag)       cf "(f) $w prints a push with \`$t\`, a flag the unattended profile denies, in text that does not say it is the operator's act (the profile names the force push as the operator's: say \"the operator's act: file it through ./scripts/ask.sh and carry on\" in that statement)" ;;
+      remark)
+        cf "(i) $w prints a command with a remark behind it, which an interactive zsh reads as arguments, or as an open quote: \`$t\`. Put the remark on a line of its own above the command" ;;
       stale)      cf "(c) $w declares \`$t\`, which the statement below it does not print" ;;
       unclosed)   cf "(h) $w opens a \"…\" string the census never sees closed, so it read nothing after it in that file (an escape or a quote it does not model)" ;;
       config-edit) cf "(g) $w tells the agent to \`$t\`, an edit of scripts/config.sh the unattended profile denies, in a statement that does not say it is the operator's act" ;;
@@ -2959,7 +3056,7 @@ case_the_unattended_profile_lets_a_dev_edit_env_example_and_denies_the_secret_fi
 #   (a) orchestrate's unattended leg paragraph (the one that bans `cd <dir>;`) names the `isolation` option and `worktree`;
 #   (b) dev.md's isolate step gives `git switch --no-track -c <branch> <remote>/<trunk>` for such a leg, and that command, blanks filled, is allowed;
 #   (c) the ban stands: `git -C <dir> add`, `cd <dir> && git add` and `git --git-dir` are not allowed;
-#   (d) the two Workflow runners the kit ships pass the option on every Dev leg and brief it to branch, commit and detach in its copy.
+#   (d) the leg brief has the Dev leg branch in its copy, and every leg free the branch at the end.
 # =============================================================================
 case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_profile_allows() {
   cf_reset
@@ -2981,20 +3078,14 @@ case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_p
   for c in 'git -C .worktrees/feature/TST-901-probe add src/a.go' 'cd .worktrees/feature/TST-901-probe && git add src/a.go' 'git --git-dir=.worktrees/x/.git add src/a.go'; do
     d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(c) the profile allows \`$c\`, a route the cd / git -C ban closes"
   done
-  # (d) the runners the kit ships do it: every Dev leg's provision passes the isolate argument, provision sets opts.isolation, and the
-  #     CODE PATH brief branches with git switch --no-track -c and ends with git switch --detach (an isolated copy keeps the branch checked out after
-  #     the leg, so QA's git switch would fail); a /tmp worktree instruction stays only inside text marked attended only.
-  local r rn
-  for r in "$t"/.claude/workflows/tranche-runner.js "$t"/.claude/workflows/wave-runner.js; do
-    rn="${r##*/}"
-    [ -f "$r" ] || { cf "(d) $rn is absent from .claude/workflows/"; continue; }
-    grep -F "opts.isolation = 'worktree'" "$r" >/dev/null || cf "(d) $rn's provision sets no opts.isolation"
-    n="$(grep -cE 'provision\(`dev' "$r" || true)"; c="$(grep -E 'provision\(`dev' "$r" | grep -cF 'DEV_SCHEMA, !issue.docsPath)' || true)"
-    { [ "$n" -gt 0 ] && [ "$n" = "$c" ]; } || cf "(d) $rn: $c of $n Dev legs' provision calls pass the isolate argument"
-    grep -F 'CODE PATH:' "$r" | grep -F 'git switch --no-track -c ${issue.branch}' | grep -F 'git switch --detach' >/dev/null || cf "(d) $rn's CODE PATH brief does not branch with git switch --no-track -c and end with git switch --detach"
-    awk '/\/tmp\/wt-/ && !seen { print; exit } /attended only/ { seen = 1 }' "$r" | grep . >/dev/null && cf "(d) $rn tells a leg to make a /tmp worktree outside text marked attended only"
-  done
-  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and both shipped runners do it with switch --no-track -c and a closing detach; dev.md's isolate step branches there with git switch --no-track -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
+  # (d) the leg brief does it: its Dev leg branches in its own copy with that spelling, and every leg frees the branch last, since a copy that
+  #     keeps it checked out makes the next leg's git switch fail
+  c="$(awk '/^## Dev leg/ { on = 1; next } on && /^## / { exit } on' "$t/process/templates/leg-brief.template.md" 2>/dev/null)"
+  printf '%s\n' "$c" | grep -F 'in your own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`' >/dev/null || cf "(d) the leg brief's Dev leg does not branch in its own working copy with git switch --no-track -c"
+  c="$(awk '/^## Every leg/ { on = 1; next } on && /^## / { exit } on' "$t/process/templates/leg-brief.template.md" 2>/dev/null | grep '^- Last, ')"
+  printf '%s\n' "$c" | grep -F '`git switch --detach`' >/dev/null || cf "(d) the leg brief's § Every leg does not end by freeing the branch with git switch --detach"
+  d="$(_up_bash "$f" 'git worktree remove .worktrees/qa')"; [ "$d" = allowed ] || cf "(d) the profile does not allow git worktree remove <path>, the brief's other way to free it ($d)"
+  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and the leg brief has it branch with switch --no-track -c and every leg free the branch at the end; dev.md's isolate step branches there with git switch --no-track -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
 }
 
 # =============================================================================

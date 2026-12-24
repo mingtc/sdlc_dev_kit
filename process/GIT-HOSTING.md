@@ -125,6 +125,22 @@ question entirely.
 - Adding a hosted remote later is a URL change, not a migration of the process — but read § 5
   first, because *adding* a second writable remote is exactly where projects get hurt.
 
+### 3.1 If your first *published* commit must be your project's own
+
+`kit-init.sh` needs a commit to exist, then makes and **pushes** its own, and more while it checks itself
+(`--skip-self-check` stops only those). So on a hosted remote the history others see begins with the kit's setup. To
+avoid that, do day one against a local bare repository and publish afterwards:
+
+1. Point `origin` at a throwaway bare repository made by the steps above, outside your project.
+2. Do day one as usual, its self-check included: that is what proves day one worked.
+3. Write your project's content and take its first work item to the end.
+4. Squash the history to one commit, point `origin` at the host and push that commit. Then run
+   `git -C .kanban-wt reset --hard origin/<trunk>`, or the next board command refuses, and set `prd_at:` on every open
+   card to the new commit, since a clone lacks the one it names.
+
+**Step 4 is yours; no flag does it.** Rewriting history is safe here only because nothing has been published, and a
+tool could not know that. Write what you ran in `process/LOCAL-PROCEDURES.md` for whoever comes next.
+
 ---
 
 ## 4. OPTIONAL — a hosted forge
@@ -161,19 +177,16 @@ that organization** as a separate act, performed by the account owner in a web U
 is registered. Symptom: authentication succeeds, the repository "does not exist".
 
 **Therefore: `ssh -T` is not the proof.** It tests that the host recognizes you, which is the
-question you did not need answered.
+question you did not need answered. `git ls-remote` is: it says this key can read this repository through this org.
 
 ```
-# NOT the proof — only says the host knows who you are:
 ssh -T git@<host>
-
-# THE PROOF — says this key can read this repository through this org:
 git ls-remote git@<host>:<org>/<repo>.git
 ```
 
 Make `ls-remote` the gate in any migration or setup checklist, and make its output — the refs it
 printed — the recorded evidence. It is also the cheapest between-leg liveness reading a run has
-(§ 6, and the between-leg belt in [`doctrine/orchestration.md`](doctrine/orchestration.md)).
+(§ 6, and the checks between legs in [`doctrine/orchestration.md`](doctrine/orchestration.md)).
 
 ### 4.3 Commit identity
 
@@ -288,16 +301,15 @@ not a work problem.**
 
 When the route reopens, land deliberately, as its own piece of work:
 
-1. **Execute the whole day locally first** — every squash-merge, in the recorded order, with the
-   quick gate per landing and the full gate at milestones. If something is wrong, you find it
-   with nothing pushed.
-2. **Then push once**, and re-verify: remote trunk equals local head, tags present, board clean.
+1. **Rehearse the whole day in a scratch clone first**: every squash-merge, in the recorded order,
+   with the quick gate per landing and the full gate at milestones, so a fault is found with
+   nothing pushed.
+2. **Then land each with `./scripts/finish-pr.sh`**, in that order (it pushes each), and re-verify: remote trunk equals local head, tags present, board clean.
 3. **Never blind-union a conflict in a source file.** A mechanical union can glue a truncated
    statement together. Rebuild the region from both sides, deliberately.
 4. **Re-derive generated artifacts after each merge, not once at the end** — and if your project
    annotates predicted sizes, note that these predictions **compose additively** across merges,
-   which makes each landing's prediction independently checkable against measurement. Confirmed
-   predictions are the cheapest evidence you will ever collect.
+   which makes each landing's prediction independently checkable against measurement.
 5. **Reconstruct what a rewrite dropped.** A branch that rewrote a shared index file may have
    dropped index entries other branches added. The guard that enforces indexing is the
    reconstruction instrument: run it, and re-insert exactly what it names.

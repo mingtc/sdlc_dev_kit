@@ -21,11 +21,11 @@ operation spans two trees.
 **IT IS FOR BOARD FILES, and it is not a spare checkout.** It is the only checkout sitting on the
 trunk while the main one is on a work branch, which makes it look like a convenient clean tree.
 **An operator may not use it as a workspace.** Do not build in it, do not materialise files in it, do not `git checkout <ref> -- .`
-into it, and do not run a blanket `git add -A` there. Its HEAD **is** the trunk and its push target
-**is** the trunk, so anything present in that directory is one ordinary commit away from `main`, with
-no branch and no landing gate in between. `git checkout <ref> -- .` is the route to know: it writes
-the **index** as well as the working tree, so a plain `git commit -m` carries the payload, and no
-guard can see a commit the operator makes by hand.
+into it, and do not run a blanket `git add -A` there. It is detached at the trunk: a commit made in
+it by hand is on no branch, and **every later board operation refuses until the operator has dealt
+with it**, as it does over an uncommitted tracked change. `git checkout <ref> -- .` is the route to
+know: it writes the **index** as well as the working tree, so a plain `git commit -m` carries the
+whole payload.
 
 ## 2. HARD INVARIANTS
 
@@ -33,6 +33,7 @@ guard can see a commit the operator makes by hand.
   temporarily, not "safely", not with a promise to switch back.
   *Why:* the interrupted case is the common case; a tool that borrows a workspace and dies
   half-way has destroyed work its user never offered it.
+  A landing alone may move a clean checkout, off the branch it deletes or to the landed commit, and says so.
 - **Board publication happens in a SEPARATE checkout of the same repository, pinned to the
   trunk.** It is machine state, excluded from the repository's own tracked content.
   *Why:* if the publication area were tracked, every board change would show up as a change to
@@ -110,6 +111,10 @@ guard can see a commit the operator makes by hand.
   checkouts), and go on; where that cannot be done and its HEAD is a commit no ref holds, refuse, naming the commit, the
   branch that keeps it and the prune that drops it, and prune nothing: which of the two is the operator's act.
   *Why:* the registration is that commit's only reference.
+- Another worktree of the repository was deleted by hand inside the project folder ⇒ drop its registration alone, so its
+  branch is free, unless no ref holds its HEAD. No other registration goes while the auxiliary checkout is sound: a renamed
+  project's can still be repaired. A landing, once it has landed, prunes every registration whose folder is gone, because a
+  worktree deleted outside the project folder would keep the landed branch.
 - The auxiliary checkout holds commits not on the published trunk ⇒ refuse, naming each with its
   author and subject. There is no opt-out: discarding a commit is a deliberate hand command. The
   `Next:` says that publishing puts every one of them on the trunk unchecked, that it is the operator's
@@ -143,7 +148,7 @@ guard can see a commit the operator makes by hand.
   `not-a-git-repository` (the caller's checkout is not a repository), `path-not-found` (a named path
   exists in neither the caller's checkout nor the trunk), `register-card-moved` (the path would
   create a second copy of a card the trunk holds elsewhere), `register-checkout-stale` (the caller's
-  copy lacks a line the trunk gained, so landing it would delete that work), `register-path-absent` (a named path is
+  copy lacks a line the trunk gained, so landing it would delete that work; a template blank the caller filled in a card that changed column since the cut is no such line), `register-path-absent` (a named path is
   absent from the caller's checkout and present on the trunk, and the call lacks `--delete`), `register-card-column-move` (a card absent
   from one `progress/` folder and present in another, in one call, with or without `--delete`), `register-code-path` (a named path matches an entry of `CODE_GLOBS` in the trunk's `scripts/config.sh`, that file itself excepted: code lands through a branch and `finish-pr.sh`; where `CODE_GLOBS` is not declared the call lands with one `NOTE:` line), `register-cites-unlanded-answer`
   (a register path's landing adds a line naming a question file whose `**Answer` is in the caller's
@@ -180,7 +185,7 @@ guard can see a commit the operator makes by hand.
 1. The operation's commit exists **on the trunk of the publication remote** — its identifier is
    printed.
 2. The operator's workspace is **byte-identical** to before, unless it was unambiguously safe to
-   bring forward, in which case the report says it was brought forward. The local trunk ref moves only
+   bring forward, in which case the report says it was brought forward, or a landing moved it (§ 2). The local trunk ref moves only
    when the remote's trunk descends from it, with its old value named: a local trunk holding commits the
    remote lacks stays where it is, and the report says so.
 3. The lock is **released**, including on failure.
@@ -227,7 +232,9 @@ other sheet carries them.
   checkout (a hand-made direct-to-trunk commit), under the same contract.
 - `scripts/lib/hold-output.sh` — KIT-CLASS: KIT. `kwt_hold_output`: keeps a script's stdout and stderr
   writable after its reader has closed the pipe (`op | head -1`), so the op is not stopped between
-  its commit and its push. Sourced by the worktree library; `scripts/release.sh` sources it too.
+  its commit and its push. Sourced by the worktree library; `scripts/release.sh` sources it too, and so do
+  the reports `check-board.sh`, `read-verdict.sh` and `pack.sh list`, which otherwise print a write error for
+  each line after the reader has gone.
 - The trunk-confirmation invariant in § 2 is a standing finding in
   [`../EXTRACTION.md`](../EXTRACTION.md) § 2: a resolution chain that ends in a hard-coded name
   can only guess (it warns, but cannot know it is right), so the **initializer** confirms the trunk up front.

@@ -1,7 +1,7 @@
 <!-- KIT-CLASS: KIT — a blank shape. Travels unedited; every angle-bracket blank is yours to fill. -->
 <!--
-  HOW TO USE THIS FILE: copy it to the repository root as AGENTS.md, replacing the bootstrap stub (a harness that reads
-  another instructions file: point that file at this one, never copy it). Fill every <angle-bracket> blank; delete every
+  HOW TO USE THIS FILE: copy it to the repository root as AGENTS.md, replacing the bootstrap stub. If your agent does not
+  read AGENTS.md by itself, give it one line in the file it does read: "Read AGENTS.md first and follow it." (in a CLAUDE.md: @AGENTS.md). Never copy this file there. Fill every <angle-bracket> blank; delete every
   HTML comment and the KIT-CLASS line (your adapter is PROJECT-class). Only check-board's [g] reads it, for a blank left
   from this file; read the rest as a stranger would. Keep it SHORT: it routes, it never restates process/MANUAL.md, and
   every line is paid by every session. Links are written for the repository root, where this file lands.
@@ -27,12 +27,12 @@ it needs, and offer to enable it; enable one only on their yes.
 ## Session start
 
 1. Read the sections of [`PROJECT.md`](PROJECT.md) your role doc names (read the section a step cites, never the whole file).
-2. Check the board: `<the command that lists the status folders>` — the folder IS the status.
+2. Check the board: `<the command that lists the status folders>` — the folder IS the status. Unless dispatched, read the newest dated file in `dev/handoffs/`, if any.
 3. Run the drift report: `<your check-board command>`, unless the session-start hook printed it whole (the hook cuts a long
    report; `./scripts/check-board.sh --full` prints all of it).
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool** (an editor, a shell command, a
    commit): write `.kit/session-role`, one line `<Role> <scope>` (create `.kit/` if absent). A commit is refused without it;
-   a dispatched leg uses its seat's. The role doc in `.claude/roles/` is your workflow. *(Form and the operator
+   a dispatched sub-agent uses its seat's. The role doc in `.claude/roles/` is your workflow. *(Form and the operator
    waiver: [`process/MANUAL.md`](process/MANUAL.md) § Session start. Rule: [`process/contracts/role-gate.md`](process/contracts/role-gate.md).)*
 5. Read `process/LOCAL-PROCEDURES.md` if it exists: **this project's resolved kit contradictions, as law**; when you resolve a new one,
    **append to it in the same session**. **Kit feedback**, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: an append that
@@ -59,10 +59,10 @@ ordered list in [`process/EXTRACTION.md`](process/EXTRACTION.md) § 2.4, and a r
 - **Trunk: `<trunk>`** — one trunk, **resolved and confirmed, never inferred**: the value the initializer stamped, equal to `<remote>/HEAD`.
 - **Work lives on per-work-item branches:** `feature/<PREFIX>-NNN-<slug>`, `fix/…`, `refactor/…`; **one branch per work item, never per role.**
 - **CODE is `scripts/config.sh`'s `CODE_GLOBS`, and a TEST PATH is its `TEST_GLOBS`** (left empty, the check does not run: fill it, or
-  declare it deliberately empty as `scripts/lib/config-lib.sh` documents). Only a code path goes through a branch (and the card's own Dev evidence, `process/MANUAL.md` § The code-vs-metadata rule); the rest is metadata and
+  declare it deliberately empty as `scripts/lib/config-lib.sh` documents). Only a code path goes through a branch (and the card's own Dev evidence); the rest is metadata and
   commits direct to `<trunk>`, and metadata may ride the code branch of the change that makes it true
-  ([`process/MANUAL.md`](process/MANUAL.md) § The code-vs-metadata rule). **A card is the trunk's, never committed on a work
-  branch:** its edits go through `register-commit.sh` and the board movers.
+  ([`process/MANUAL.md`](process/MANUAL.md) § The code-vs-metadata rule). **A card is never committed on a work
+  branch:** `register-commit.sh` and the board movers land it.
 
 <!-- GLOBS: real globs, one per entry, rooted at the repository root (`src/*`, `tests/*`, the ONE manifest or build file your
      language uses, and the lockfile). Entries are shell `case` patterns: `*` already matches across `/`, `**` is not special.
@@ -86,12 +86,12 @@ Examples: `[<Role>] <PREFIX>-001: <what changed>` · `[<Role>] <PREFIX>-001 → 
 | Kit feature | State here, and why |
 |---|---|
 | Specs / subtask trees | <on / on for feature-area work only / off> — <why> |
-| Orchestrated runs (Dev/QA subagents) | <on/off> — <why> |
+| Orchestrated runs (Dev/QA legs) | <on/off> — <why> |
 | The role gate hook | <on/off> — <why> |
 | The archive sweep threshold | `QA_COMPLETE_THRESHOLD` in `scripts/config.sh` — <why that value> |
 | The acceptance tier (a lens, never a gate) | <on/off> — <why> |
 | Retirement under a ledger (else: park only) | <on/off> — <why> |
-| Unattended launches (`.claude/settings.unattended.json.example`, an opt-in profile passed at launch) | <on/off> — <the launch route, or "not used"> |
+| Unattended launches (opt-in: `./scripts/agent-setup.sh --unattended`, with your agent's name) | <on/off> — <the launch route, or "not used"> |
 | <your own> | <…> |
 
 ## The binding gates here

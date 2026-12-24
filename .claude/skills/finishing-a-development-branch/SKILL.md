@@ -32,12 +32,7 @@ flavor, its adapter says so and names the command; absent that, do not create a 
 
 ### Step 1: Verify Tests
 
-**Before presenting options, verify tests pass:**
-
-```bash
-# Run the project's declared test/gate command — the adapter names it
-<the project's test command>
-```
+**Before presenting options, verify tests pass:** run the project's declared test/gate command (`PROJECT.md` names it).
 
 **If tests fail:**
 ```
@@ -72,12 +67,11 @@ This determines which menu to show and how cleanup works:
 ### Step 3: Confirm the Trunk
 
 The branch is landed onto the project's trunk, which the adapter names. Confirm it rather than
-guessing between `main` and `master`:
+guessing between `main` and `master`. This is the board's chain, abbreviated: `<remote>/HEAD`, then `init.defaultBranch`;
+`remote` is your publication remote. Test the value, not the exit status: a pipeline ending in sed exits 0.
 
 ```bash
-# The board's chain, abbreviated: <remote>/HEAD, then init.defaultBranch.
-# Test the value, not the exit status: a pipeline ending in sed exits 0.
-remote=origin   # your publication remote
+remote=origin
 trunk="$(git symbolic-ref --short "refs/remotes/$remote/HEAD" 2>/dev/null | sed "s|^$remote/||")"
 [ -n "$trunk" ] || trunk="$(git config --get init.defaultBranch 2>/dev/null || true)"
 [ -n "$trunk" ] || echo "Trunk unresolved — ask, or run: git remote set-head "$remote" <trunk>" >&2
@@ -88,7 +82,7 @@ You need it only to report what the work will land onto — this skill never mer
 
 ### Step 4: Present Options
 
-**Present exactly these 3 options:**
+**On a card, take Option 1 without asking** (`.claude/roles/dev.md`, step 12). Only when there is no card, or the person asks, present exactly these 3 options:
 
 ```
 Implementation complete. What would you like to do?
@@ -128,12 +122,14 @@ second authoring site, and the copy that drifts is the one without the warning.
 
 **Do NOT clean up the worktree, and do NOT delete the branch.** Both are needed after this point:
 the reviewer lands from the branch. Tear
-it down after the work has landed, not before (see the orphaned-worktree note under Common
-Mistakes).
+it down after the work has **landed**, not before: `cd` to the main repo root, then `git worktree remove <path>`.
+Nothing else does, and an empty `.worktrees/<branch>` lingers.
+
+**Never force-push without an explicit request.**
 
 **No forge PR.** The handoff is the pushed branch plus the board move. If the project's adapter
 declares the optional forge flavor, it names the command; otherwise creating a PR splits the review
-record across two places, and the one the process reads is the item's own activity log.
+record across two places, and the one the process reads is the item's `## QA Verdict` table.
 
 #### Option 2: Keep As-Is
 
@@ -155,13 +151,7 @@ Type 'discard' to confirm.
 
 Wait for exact confirmation.
 
-If confirmed:
-```bash
-MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
-cd "$MAIN_ROOT"
-```
-
-Then: Cleanup worktree (Step 6), then force-delete branch:
+If confirmed, from the branch's checkout: Cleanup worktree (Step 6; in a normal repo, `git switch <trunk>` instead), then force-delete branch (git refuses while a checkout holds it):
 ```bash
 git branch -D <feature-branch>
 ```
@@ -169,7 +159,7 @@ git branch -D <feature-branch>
 ### Step 6: Cleanup Workspace
 
 **Only runs for Option 3 (Discard).** Options 1 and 2 always preserve the worktree — option 1
-because the reviewer needs the branch checked out to land it, option 2 because the work is not
+because the reviewer needs the branch checked out to review it, option 2 because the work is not
 finished.
 
 ```bash
@@ -186,8 +176,9 @@ WORKTREE_PATH=$(git rev-parse --show-toplevel)
 MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
 cd "$MAIN_ROOT"
 git worktree remove "$WORKTREE_PATH"
-git worktree prune  # Self-healing: clean up any stale registrations
 ```
+
+The `cd` is needed: removing the worktree you stand in leaves the shell in a deleted folder, and the `git branch -D` after it fails.
 
 **Otherwise:** The host environment (harness) owns this workspace. Do NOT remove it. If your platform provides a workspace-exit tool, use it. Otherwise, leave the workspace in place.
 
@@ -200,65 +191,3 @@ git worktree prune  # Self-healing: clean up any stale registrations
 | 3. Discard | - | - | - | yes (force) |
 
 **No row merges.** Landing is the reviewer's act, through the project's landing script.
-
-## Common Mistakes
-
-**Skipping test verification**
-- **Problem:** Hand off broken code
-- **Fix:** Always verify tests before offering options
-
-**Open-ended questions**
-- **Problem:** "What should I do next?" is ambiguous
-- **Fix:** Present exactly the 3 structured options
-
-**Merging into the trunk yourself**
-- **Problem:** Bypasses the landing script, the board move and the reviewer's attribution, and the work
-  lands with no gate run.
-- **Fix:** Option 1. Push, move the item, stop.
-
-**Cleaning up the worktree after handing off**
-- **Problem:** Removes the checkout a reviewer may still gate with `--worktree`
-- **Fix:** Only cleanup for Option 3, and tear a handed-off worktree down only once the work has
-  actually landed
-
-**Deleting branch before removing worktree**
-- **Problem:** `git branch -d` fails because worktree still references the branch
-- **Fix:** Remove the worktree first, then delete the branch (Option 3's order)
-
-**Running git worktree remove from inside the worktree**
-- **Problem:** Command fails silently when CWD is inside the worktree being removed
-- **Fix:** Always `cd` to main repo root before `git worktree remove`
-
-**Cleaning up harness-owned worktrees**
-- **Problem:** Removing a worktree the harness created causes phantom state
-- **Fix:** Only clean up worktrees under `.worktrees/`, `worktrees/`, `~/.config/superpowers/worktrees/`, or the worktree directory your instructions declare
-
-**Orphaned worktree after the work lands**
-- **Problem:** Option 1 — and the project's landing script — deliberately preserve the worktree, and Step 6 cleanup only runs for Option 3. Once the work actually **lands**, nothing tears the worktree down → an empty `.worktrees/<branch>` lingers indefinitely (the lingering-worktree class).
-- **Fix:** After the work handed off via Option 1 has **landed**, return and tear it down: `cd` to the main repo root, then `git worktree remove <path>` + `git worktree prune`. (Orchestrator runs: this is the "Worktrees for merged work cleaned up" line in that role's session-end checklist.)
-
-**No confirmation for discard**
-- **Problem:** Accidentally delete work
-- **Fix:** Require typed "discard" confirmation
-
-## Red Flags
-
-**Never:**
-- Proceed with failing tests
-- Merge the branch into the trunk yourself — landing is the reviewer's act, via the project's landing script
-- Create a forge PR unless the project's adapter declares the forge flavor
-- Delete work without confirmation
-- Force-push without explicit request
-- Remove a worktree before confirming merge success
-- Clean up worktrees you didn't create (provenance check)
-- Run `git worktree remove` from inside the worktree
-
-**Always:**
-- Verify tests before offering options
-- Detect environment before presenting menu
-- Present exactly the 3 options
-- Move the work item through the board's mover when you hand off (Option 1)
-- Get typed confirmation for Option 3
-- Clean up worktree for Option 3 only
-- `cd` to main repo root before worktree removal
-- Run `git worktree prune` after removal

@@ -265,8 +265,8 @@ case_finish_pr_says_so_when_the_declared_hat_is_not_the_landing_seat() {
   rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(prereq) the dry run under a Dev hat exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -E "^Warning: .*'Dev'.*'QA'|^Warning: .*'QA'.*'Dev'" >/dev/null || cf "(a) no warning names the Dev hat and the QA landing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F 'dispatching session' >/dev/null || cf "(a2) the warning does not say that a dispatched leg's hat file is the dispatching session's, so a dispatched QA leg reads it as a refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  grep -F 'dispatched leg declares no hat' "$REAL_REPO_ROOT/process/contracts/landing-gate.md" >/dev/null || cf "(a3) process/contracts/landing-gate.md § 2 does not say that a dispatched leg declares no hat, so the hat the script reads is the dispatching session's"
+  printf '%s\n' "$out" | grep -F "A sub-agent declares no hat (its brief says so), so the hat named here is the dispatching session's" >/dev/null || cf "(a2) the warning does not say that a sub-agent's hat is the dispatching session's, so a QA sub-agent reads it as a refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -F 'sub-agent declares no hat' "$REAL_REPO_ROOT/process/contracts/landing-gate.md" >/dev/null || cf "(a3) process/contracts/landing-gate.md § 2 does not say that a sub-agent declares no hat, so the hat the script reads is the dispatching session's"
   printf 'QA\n' > "$hat"
   rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) a matching hat is warned about"
@@ -303,6 +303,188 @@ case_a_branch_that_deletes_the_gate_runner_is_told_to_restore_it_not_to_write_on
   printf '%s\n' "$out" | grep -F 'landing gate is MISSING' >/dev/null || cf "(prereq) the refusal is not the missing-gate one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   printf '%s\n' "$out" | grep -E 'write it|kit-init' >/dev/null && cf "(a) a branch that deleted the runner is told to write one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'restore' >/dev/null || cf "(b) the advice does not say to restore the runner: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A LANDING THAT WOULD LEAVE THE TRUNK WITH NO GATE RUNNER IS REFUSED, HOWEVER IT IS STARTED.
+# The trunk's copy of scripts/verify.sh judges a branch that changes it, so a branch that deleted the runner passed its own landing, and the trunk was left
+# with none: every later landing and move then had no gate. The check reads the tree that lands (the squash), so it holds from any checkout. Rows:
+#   (a) deleted, landed from the trunk's checkout; (b) deleted, landed with --worktree <a checkout that has the runner>; (c) moved to another path;
+#   (d) its executable bit taken off; (e) emptied: each refused as landing-drops-gate-runner, with nothing moved;
+#   (f) the plan (--dry-run) of such a landing says so; (g) from the branch's own checkout the missing-gate refusal offers no --worktree, which cannot land it;
+#   (h) the printed route, followed as printed, lands, where CODE_GLOBS names the runner only once QA read the new tip, as it says: with CODE_GLOBS not naming the runner the restore rides a code commit, and the operator's own commit passes the hook;
+#   (j) scripts/verify.sh made a link to a runner whose bit is off, beside an executable file of the same bytes: refused naming the file the link leads to, and the
+#       printed line sets the bit on that file, as the plain lost-bit line does on its own;
+#   (k) a parent whose slice is reviewed: the slice's code reaches the trunk on the parent's branch only, and the parent's landing is refused;
+#   (l) from the branch's own checkout, a runner staged for deletion there but held by the branch: the printed restore brings it back;
+#   (m) what _runner_state reads, on trees of its own: links by path through folders and one another, one out of the tree, a dangling one, a loop;
+#   (n) a git that cannot probe the merge: the plan says the runner check did not run;
+#   (i) CONTROLS that land: a branch that edits the runner, one that replaces its whole content as an upgrade carried on a branch does, one that keeps scripts/verify.sh as a short script that runs a moved runner, one that makes
+#       it a link to one, and a branch cut before the trunk had its present runner.
+# =============================================================================
+_gdr_make() {   # <n> <slug> <change> — a dev_complete card whose pushed branch applies <change> (shell, run on the branch in $SB_WORK)
+  id="$SB_PREFIX-$1"; br="feature/$id-$2"
+  seed_issue dev_complete "$id" "$2" chore "A branch that changes the gate runner" "$br"
+  publish_sandbox
+  seed_branch "$id" "$2" "CHANGE$1.txt"
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not check out $br"
+  ( cd "$SB_WORK" && eval "$3" ) >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not apply the change of $br"
+  before_the_verdict sbcommit -q -m "[Dev] $id: change the gate runner" >/dev/null 2>&1 && git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not publish $br"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "landing-nits.sh: could not go back to $SB_TRUNK"
+}
+_gdr_land() { rc=0; out="$( cd "$SB_WORK" && env FINISH_PR_ROLE=QA KIT_PROGRESS_DIR="$SB_TMP/rec-gdr" ./scripts/finish-pr.sh "$id" "$@" 2>&1 )" || rc=$?; }
+_gdr_tail() { printf '%s' "$out" | tail -n 14 | tr '\n' '|' | cut -c1-900; }
+case_a_landing_that_leaves_the_trunk_without_its_gate_runner_is_refused_from_every_checkout() {
+  cf_reset
+  local L="finish-pr.sh refuses a landing whose tree deletes, moves, empties or unsets the executable bit of the scripts/verify.sh the trunk holds, from the main checkout and with --worktree, says so in the plan, prints a route that lands, and still lands a branch that edits the runner or keeps it as the entry to a moved one"
+  local id br out rc row tip0 t want got rgit mv='mkdir -p tools && git mv scripts/verify.sh tools/gate.sh' nx opc globs
+  make_sandbox
+  if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ] || [ ! -f "$SB_WORK/scripts/verify.sh" ]; then skp "$L" "finish-pr.sh or verify.sh absent"; teardown; return; fi
+  teardown
+  for row in 'a|git rm -q scripts/verify.sh' 'b|git rm -q scripts/verify.sh' "c|$mv" 'd|git update-index --chmod=-x scripts/verify.sh; chmod -x scripts/verify.sh' 'e|: > scripts/verify.sh; git add scripts/verify.sh'; do
+    make_sandbox
+    _gdr_make 791 drop "${row#*|}"; row="${row%%|*}"
+    origin_fetch_or_die; tip0="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+    if [ "$row" = b ]; then
+      git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/gdr-wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the gate checkout"
+      _gdr_land --worktree "$SB_TMP/gdr-wt"
+    else _gdr_land; fi
+    [ "$rc" -eq 1 ] || cf "($row) the landing exited $rc, not 1: $(_gdr_tail)"
+    grep -q 'refusal=landing-drops-gate-runner' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null || cf "($row) no progress record carries refusal=landing-drops-gate-runner: $(_gdr_tail)"
+    origin_fetch_or_die
+    [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "($row) the trunk moved during a refused landing"
+    origin_has_path "progress/dev_complete/$id-drop.md" || cf "($row) the card left dev_complete/"
+    printf '%s\n' "$out" | grep -F -- '--worktree' >/dev/null && cf "($row) the refusal offers --worktree, which cannot land this branch: $(_gdr_tail)"
+    if [ "$row" = a ]; then
+      _gdr_land --dry-run
+      printf '%s\n' "$out" | grep -E '^Gate runner check: WARNING' >/dev/null || cf "(f) the plan does not say the landing would be refused: $(_gdr_tail)"
+      git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1
+      _gdr_land
+      printf '%s\n' "$out" | grep -F 'landing gate is MISSING' >/dev/null || cf "(g prereq) the landing from the branch's checkout is not the missing-gate refusal: $(_gdr_tail)"
+      printf '%s\n' "$out" | grep -F -- '--worktree <' >/dev/null && cf "(g) the branch deleted the runner and the refusal offers --worktree: $(_gdr_tail)"
+    fi
+    teardown
+  done
+
+  # --- (h) the printed route, by what CODE_GLOBS names
+  for globs in src scripts; do
+    make_sandbox
+    _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS "  \"$globs/*\""
+    _gdr_make 792 back 'git rm -q scripts/verify.sh'
+    _gdr_land
+    nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+    git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1; git -C "$SB_WORK" config core.hooksPath scripts/githooks
+    opc="$(printf '%s\n' "$nx" | sed -n 's/^ *\(git fetch .*\)$/\1/p' | sed -n '1p')"
+    [ -n "$opc" ] || cf "(h, $globs) the Next prints no line that restores the runner: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-700)"
+    ( cd "$SB_WORK" && eval "$opc" ) >/dev/null 2>&1 || cf "(h, $globs) the printed restore failed: $opc"
+    opc="$(printf '%s\n' "$nx" | sed -n 's/^ *\(MSG_OK=1 git commit -m .*\)$/\1/p' | sed -n '1p')"
+    if [ "$globs" = scripts ]; then
+      [ -z "$opc" ] || cf "(h, scripts) CODE_GLOBS names the runner and the Next prints the operator's bypass"
+      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $id: restore the gate runner" ) >/dev/null 2>&1 || cf "(h, scripts) the plain commit is refused by the hook"
+    else
+      printf '%s\n' "$nx" | grep -F "with the branch's next code change" >/dev/null || cf "(h, src) the Next does not say to commit the restore with a code change: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-900)"
+      ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $id: restore the gate runner" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: (h) the hook passed the restore committed alone, so this row measures nothing"
+      if [ -z "$opc" ]; then cf "(h, src) the Next prints no commit of the restore alone that passes the hook"
+      else ( cd "$SB_WORK" && eval "$opc" ) >/dev/null 2>&1 || cf "(h, src) the printed commit failed: $opc"; fi
+    fi
+    git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+    _gdr_land
+    if [ "$globs" = scripts ]; then
+      # there the restore is code the verdict was not given on: the Next's "QA reads the new tip" is a step the landing asks for
+      { [ "$rc" -eq 1 ] && grep -q 'refusal=qa-verdict-code-changed' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null; } || cf "(h, scripts) the restored runner landed, or was refused for something else, before QA read the new tip (rc=$rc): $(_gdr_tail)"
+      printf '\n%s: the runner is back\n' "$(printf '%s\n' "$out" | sed -n 's/^ *\(Re-read at [0-9a-f]*\): .*/\1/p')" > "$SB_TMP/gdr-line"
+      LC_ALL=C awk -v add="$SB_TMP/gdr-line" '{ print } /^\| shadow-check/ { while ((getline l < add) > 0) print l }' "$SB_WORK/progress/dev_complete/$id-back.md" > "$SB_TMP/gdr-card" && cat "$SB_TMP/gdr-card" > "$SB_WORK/progress/dev_complete/$id-back.md"
+      { sbcommit -q -am "[QA] $id: verdict re-read" && git -C "$SB_WORK" push -q origin "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (h) could not record the re-read"
+      _gdr_land
+    fi
+    { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-back.md"; } || cf "(h, $globs) the branch with its runner restored did not land (rc=$rc): $(_gdr_tail)"
+    teardown
+  done
+
+  # --- (j) the bit is the linked file's; followed as printed
+  make_sandbox
+  _gdr_make 795 link "$mv; cp tools/gate.sh tools/copy.sh; git add tools/copy.sh; chmod -x tools/gate.sh; git update-index --chmod=-x tools/gate.sh; ln -s ../tools/gate.sh scripts/verify.sh; git add scripts/verify.sh"
+  [ "$(git -C "$SB_WORK" ls-tree "$br" tools/gate.sh | cut -c1-6) $(git -C "$SB_WORK" ls-tree "$br" tools/copy.sh | cut -c1-6)" = "100644 100755" ] || _fixture_die "${FUNCNAME[0]}: (j) the branch does not hold a runner without its bit beside an executable copy"
+  _gdr_land
+  grep -q 'refusal=landing-drops-gate-runner' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null || cf "(j) a link to a runner without its bit was not refused (rc=$rc): $(_gdr_tail)"
+  opc="$(printf '%s\n' "$out" | sed -n 's/^ *\(git add --chmod=+x .*\)$/\1/p' | sed -n '1p')"
+  printf '%s\n' "$out" | grep -F 'git commit -a' >/dev/null || cf "(j) the lost-bit route does not say that git commit -a takes the bit off again: $(_gdr_tail)"
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1
+  ( cd "$SB_WORK" && [ -n "$opc" ] && eval "$opc" ) >/dev/null 2>&1 || cf "(j) the printed line fails: ${opc:-none printed}"
+  sbcommit -q -m "[Dev] $id: the bit" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1
+  opc="$(printf '%s\n' "$out" | sed -n 's/^ *\(git checkout HEAD -- .*[^ ]\)  sets it on the file\.$/\1/p' | sed -n '1p')"
+  ( cd "$SB_WORK" && [ -n "$opc" ] && eval "$opc" && [ -x scripts/verify.sh ] ) >/dev/null 2>&1 || cf "(j) the printed checkout does not set the bit on the file: ${opc:-none printed}"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  _gdr_land
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-link.md"; } || cf "(j) the branch with the bit set as printed did not land (rc=$rc): $(_gdr_tail)"
+  teardown
+
+  # --- (k) a parent whose slice is reviewed
+  make_sandbox
+  mkdir -p "$SB_WORK/progress/subtasks/$SB_PREFIX-796/qa_complete"
+  seed_issue "subtasks/$SB_PREFIX-796/qa_complete" "$SB_PREFIX-796-s1" part chore "A reviewed slice"
+  _gdr_make 796 parent 'git rm -q scripts/verify.sh'
+  _gdr_land
+  grep -q 'refusal=landing-drops-gate-runner' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null || cf "(k) the landing of a parent with a slice is not refused as landing-drops-gate-runner (rc=$rc): $(_gdr_tail)"
+  teardown
+
+  # --- (l) and (n): a branch that holds the runner, its checkout with the file staged for deletion; then a git that cannot probe the merge
+  make_sandbox
+  _gdr_make 797 staged 'echo more > MORE.txt; git add MORE.txt'
+  git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 && git -C "$SB_WORK" rm -q scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (l) could not stage the deletion"
+  _gdr_land
+  opc="$(printf '%s\n' "$out" | sed -n 's/^ *\(git checkout .*-- scripts\/verify\.sh\)$/\1/p' | sed -n '1p')"
+  ( cd "$SB_WORK" && [ -n "$opc" ] && eval "$opc" && [ -x scripts/verify.sh ] ) >/dev/null 2>&1 || cf "(l) the printed restore does not bring back a runner staged for deletion: ${opc:-none printed} $(_gdr_tail)"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  rgit="$(command -v git)"; mkdir -p "$SB_TMP/oldgit"
+  printf '#!/usr/bin/env bash\nfor a in "$@"; do [ "$a" != merge-tree ] || exit 129; done\nexec "%s" "$@"\n' "$rgit" > "$SB_TMP/oldgit/git"; chmod +x "$SB_TMP/oldgit/git"
+  rc=0; out="$( cd "$SB_WORK" && env PATH="$SB_TMP/oldgit:$PATH" FINISH_PR_ROLE=QA ./scripts/finish-pr.sh "$id" --dry-run 2>&1 )" || rc=$?
+  printf '%s\n' "$out" | grep -E '^Gate runner check: not run' >/dev/null || cf "(n) under a git that cannot probe the merge the plan does not say the runner check did not run (rc=$rc): $(_gdr_tail)"
+  teardown
+
+  # --- (m) the reader alone
+  make_sandbox
+  t="$SB_TMP/gdr-tree"; mkdir -p "$t" && git -C "$t" init -q . >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (m) could not make the scratch repository"
+  { sed -n '/^_runner_file()/,/^}/p;/^_runner_state()/,/^}/p' "$SB_WORK/scripts/finish-pr.sh"; printf 'KWT=%q\n_runner_state "$1"\n' "$t"; } > "$SB_TMP/gdr-read.sh"
+  for row in 'ok|mkdir scripts; cp ../x scripts/verify.sh' \
+             'ok|mkdir scripts tools; cp ../x tools/g; ln -s g tools/f; ln -s ../tools/./f scripts/verify.sh' \
+             'ok|mkdir s; cp ../x s/verify.sh; ln -s s scripts' \
+             'noexec|mkdir -p a/b s; cp ../x s/verify.sh; chmod -x s/verify.sh; ln -s ../../s a/b/l; ln -s a/b/l scripts; cp ../x copy' \
+             'empty|mkdir scripts; : > scripts/e; chmod +x scripts/e; ln -s e scripts/verify.sh' \
+             'absent|mkdir scripts; ln -s ../../x scripts/verify.sh' 'absent|mkdir scripts; ln -s /bin/sh scripts/verify.sh' \
+             'absent|mkdir scripts; ln -s none scripts/verify.sh' 'absent|mkdir scripts; ln -s verify.sh scripts/verify.sh' \
+             'absent|mkdir -p scripts/verify.sh; cp ../x scripts/verify.sh/x' 'absent|echo n > n'; do
+    printf '#!/bin/sh\nexit 0\n' > "$SB_TMP/x"; chmod +x "$SB_TMP/x"
+    git -C "$t" rm -rqf --ignore-unmatch . >/dev/null 2>&1; find "$t" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+    want="${row%%|*}"
+    ( cd "$t" && eval "${row#*|}" && git add -A ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (m) could not build: ${row#*|}"
+    got="$(bash "$SB_TMP/gdr-read.sh" "$(git -C "$t" write-tree)" 2>&1)"
+    [ "$got" = "$want" ] || cf "(m) read '$got', want '$want', of: ${row#*|}"
+  done
+  teardown
+
+  # --- (i) controls: these land
+  for row in "edit|printf '# a comment\n' >> scripts/verify.sh; git add scripts/verify.sh" \
+             "replace|printf '#!/usr/bin/env bash\necho another runner\n' > scripts/verify.sh; git add scripts/verify.sh" \
+             "entry|$mv; printf '#!/usr/bin/env bash\nexec \"\$(dirname \"\$0\")/../tools/gate.sh\" \"\$@\"\n' > scripts/verify.sh; chmod +x scripts/verify.sh; git add --chmod=+x scripts/verify.sh" \
+             "link|$mv; ln -s ../tools/gate.sh scripts/verify.sh; git add scripts/verify.sh"; do
+    make_sandbox
+    _gdr_make 793 keep "${row#*|}"; row="${row%%|*}"
+    _gdr_land
+    { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-keep.md"; } || cf "(i, $row) a branch that keeps a runner at scripts/verify.sh did not land (rc=$rc): $(_gdr_tail)"
+    teardown
+  done
+  # the branch was cut from a trunk with no usable runner and does not touch it; the trunk has one since: the squash keeps the trunk's
+  make_sandbox
+  git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh; chmod -x "$SB_WORK/scripts/verify.sh"
+  _gdr_make 794 old 'echo more > MORE.txt; git add MORE.txt'
+  [ "$(git -C "$SB_WORK" ls-tree "$br" scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: (i, old) the branch's runner is executable, so the row measures nothing"
+  chmod +x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=+x scripts/verify.sh
+  sbcommit -q -m "[PM] the runner's bit" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (i, old) could not publish the trunk's runner"
+  _gdr_land
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-old.md"; } || cf "(i, old) a branch cut before the trunk had its present runner did not land (rc=$rc): $(_gdr_tail)"
   finish "$L"
   teardown
 }
@@ -562,6 +744,304 @@ SHIM
       bash -c '. scripts/lib/push-retry.sh; git_push_with_retry "$PWD" origin "$1"' _ "$SB_TRUNK" 2>&1 )" || rc=$?
     [ "$rc" -eq 0 ] || cf "(b) a rejection worded '$phrase' was not retried to a landing (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     git -C "$SB_ORIGIN" log --format=%s -3 "$SB_TRUNK" 2>/dev/null | grep -F "work after $phrase" >/dev/null || cf "(b) the commit pushed after '$phrase' did not reach the remote"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE CODE QA'S VERDICT WAS GIVEN ON IS THE CODE THAT LANDS. finish-pr.sh read that a PASS exists, never whether the code changed after it. Every commit here carries its own
+# date, so the verdict (minute 0) is told from what came before and after it without a sleep. Rows, one card each in one sandbox:
+#   (a) a code commit after the PASS: refused, by a landing and by its plan alike, naming what the verdict was given on and the diff to read, not waived by --unchecked; (b) its printed route, followed, lands;
+#   (c) notes, evidence and card-only commits after it land; (d) a rebase over a trunk that changed a line beside the branch's, two commits made one: lands;
+#   (e) a merge of the trunk that brings another card's code: passes; (e2) the same with a code line of its own in the merge: refused;
+#   (f) an amended commit, its author date kept: refused; (g) a reviewed commit taken off the branch: refused; (h) a declared test path alone, under a verdict commit replayed later: refused;
+#   (j) git's log of the branch gone, the branch rebased: git cannot tell, refused, also under a --unchecked reason the same-agent check used, unless it names this check: then it lands, the reason in the squash body and on the card; with the log gone too: (k) a merge
+#   of the trunk only: passes; (k2) a commit after the PASS: refused, --unchecked or not; (k3) another branch's older code merged in after the PASS: refused;
+#   (l) a parent whose slice's code came after the parent's PASS: refused, and passes once the parent's verdict is stated again;
+#   (m) a verdict given before the branch had any code: refused; (n) CODE_GLOBS undeclared: a line says the check did not run.
+# =============================================================================
+_vca_at() { local m="$1" d; shift; d="$((_vca_t0 + m * 60)) +0000"; GIT_AUTHOR_DATE="$d" GIT_COMMITTER_DATE="$d" MSG_OK=1 "$@"; }   # <minute> <command…>, at the case's own clock
+_vca_git() { local m="$1"; shift; _vca_at "$m" git -C "$SB_WORK" "$@" >/dev/null 2>&1 || _fixture_die "case_finish_pr_refuses_code_that_changed_after_the_verdict: git $* failed"; }
+_vca_put() { mkdir -p "$SB_WORK/$(dirname "$1")"; printf '%s\n' "$2" >> "$SB_WORK/$1"; git -C "$SB_WORK" add "$1" >/dev/null 2>&1; }
+_vca_code() { _vca_put "$2" "$3"; _vca_git "$1" commit -q -m "[Dev] $id: ${4:-$3}"; }   # <minute> <path> <line> [<subject>]
+_vca_push() { _vca_git "$1" push -q -f origin "$br"; }
+_vca_branch() { id="$SB_PREFIX-$1"; br="feature/$id-code"; _vca_git -20 checkout -q -b "$br" "${2:-$SB_TRUNK}"; }   # <n> [<start>]
+_vca_verdict() {   # [<pointer and quote>] — the card, its PASS committed at minute 0, on the trunk
+  _vca_git 0 checkout -q "$SB_TRUNK"
+  seed_issue dev_complete "$id" code chore "Code after the verdict" "$br"
+  [ -z "${1:-}" ] || _vca_edit 's/ARCHIVE\.md:1 "[^"]*"/$ENV{NEW}/' "$1"
+  printf '\n## Ablation\n\nBroken: the rule\nRed line: not ok 1\n' >> "$SB_WORK/progress/dev_complete/$id-code.md"
+  _vca_git 0 add progress; _vca_git 0 commit -q -m "[QA] $id: verdict"; _vca_git 0 push -q origin "$SB_TRUNK"
+}
+_vca_edit() { NEW="${2:-}" perl -pi -e "$1" "$SB_WORK/progress/dev_complete/$id-code.md"; }   # <perl line> [<$ENV{NEW}>]
+_vca_restate() {   # <minute> <perl line> — QA's next commit of the card
+  _vca_edit "$2"; _vca_git "$1" commit -q -am "[QA] $id: the table"; _vca_git "$1" push -q origin "$SB_TRUNK"
+}
+_vca_land() { rm -rf "$SB_TMP/vca-rec"; rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/vca-rec" ./scripts/finish-pr.sh "$id" "$@" 2>&1 )" || rc=$?; }
+_vca_tail() { printf '%s' "$out" | grep -vE '^(ABLATION|AGENT|MUTANT)_CHECK' | tr '\n' '|' | cut -c1-600; }
+_vca_refused() {   # <row> <rule id>
+  [ "$rc" -eq 1 ] || cf "($1) the landing exited $rc, not 1: $(_vca_tail)"
+  grep -q "refusal=$2\$" "$SB_TMP/vca-rec"/*.tsv 2>/dev/null || grep -q "refusal=$2[^a-z-]" "$SB_TMP/vca-rec"/*.tsv 2>/dev/null || cf "($1) no progress record carries refusal=$2: $(_vca_tail)"
+}
+_vca_passes() { { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: PASS' >/dev/null; } || cf "($1) the verdict was not taken as standing (rc=$rc): $(_vca_tail)"; }
+_vca_landed() { { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-code.md"; } || cf "($1) the card did not land (rc=$rc): $(_vca_tail)"; }
+_vca_follow() {   # <row> — runs the command the refusal prints for a local branch that is not the one last fetched
+  local cmd; cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git switch .*\)$/\1/p')"
+  { [ -n "$cmd" ] && ( cd "$SB_WORK" && eval "$cmd" ) >/dev/null 2>&1; } || cf "($1) no printed command brings the local branch to the fetched one: ${cmd:-none printed}: $(_vca_tail)"
+}
+_vca_forget() { rm -f "$SB_WORK/.git/logs/refs/heads/$br" "$SB_WORK/.git/logs/refs/remotes/origin/$br"; [ -z "$(git -C "$SB_WORK" log -g --format=%H "refs/heads/$br" -- 2>/dev/null)" ] || _fixture_die "case_finish_pr_refuses_code_that_changed_after_the_verdict: git still has a log of $br"; }
+_vca_many() {   # prints a commit on the trunk that adds more bytes of path than ARG_MAX
+  local ix="$SB_TMP/vca-index" blob t n
+  blob="$(printf 'x\n' | git -C "$SB_WORK" hash-object -w --stdin)" && n=$(( $(getconf ARG_MAX) / 800 + 100 )) || return 1
+  GIT_INDEX_FILE="$ix" git -C "$SB_WORK" read-tree "$SB_TRUNK" || return 1
+  LC_ALL=C awk -v b="$blob" -v n="$n" 'BEGIN { d = sprintf("%800s", ""); gsub(/ /, "d", d); for (i = 1; i <= n; i++) printf "100644 %s\tsrc/%s/%d\n", b, d, i }' | GIT_INDEX_FILE="$ix" git -C "$SB_WORK" update-index --index-info || return 1
+  t="$(GIT_INDEX_FILE="$ix" git -C "$SB_WORK" write-tree)" && git -C "$SB_WORK" commit-tree -p "$SB_TRUNK" -m many "$t"
+}
+case_finish_pr_refuses_code_that_changed_after_the_verdict() {
+  cf_reset
+  local L="finish-pr.sh refuses code that changed after QA's verdict (a new commit, an amended or dropped one, a moved line, a merge with lines of its own, a slice's, all of it removed), in the plan too, prints a route that lands, lands notes, a rebase and a trunk merge with the same change, and refuses what git cannot tell unless --unchecked says why"
+  local id br out rc _vca_t0 tip0 cmd held f
+  make_sandbox
+  if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  _vca_t0=$(( $(date +%s) - 7200 ))
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'; _array_set_body "$SB_WORK/scripts/config.sh" TEST_GLOBS '  "test/*"'
+  mkdir -p "$SB_WORK/src"; printf '%s\n' one two three four five six seven eight > "$SB_WORK/src/shared.txt"
+  _vca_at -60 publish_sandbox
+
+  # (a) and (b)
+  _vca_branch 801; _vca_code -10 src/a.txt reviewed; held="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"; _vca_push -9; _vca_verdict
+  _vca_land --dry-run; _vca_passes "a control: nothing after the verdict"
+  _vca_git 10 checkout -q "$br"; _vca_code 10 src/a.txt unseen "a late change"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  origin_fetch_or_die; tip0="$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")"
+  _vca_land --dry-run; _vca_refused "a, plan" qa-verdict-code-changed
+  _vca_land --unchecked "a reason"; _vca_refused "a, --unchecked" qa-verdict-code-changed
+  _vca_land; _vca_refused a qa-verdict-code-changed
+  origin_fetch_or_die
+  { [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] && origin_has_path "progress/dev_complete/$id-code.md"; } || cf "(a) a refused landing moved the trunk or the card"
+  printf '%s\n' "$out" | grep -F "the branch was at $held and made another change" >/dev/null || cf "(a) the refusal does not say what the verdict was given on: $(_vca_tail)"
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git diff .*\)$/\1/p')"
+  ( cd "$SB_WORK" && [ -n "$cmd" ] && eval "$cmd" ) 2>/dev/null | grep -x '+unseen' >/dev/null || cf "(b) the printed diff does not show the late line: ${cmd:-none printed}"
+  printf '\n%s: the late change, AC1 walked again\n' "$(printf '%s\n' "$out" | sed -n 's/^ *\(Re-read at [0-9a-f]*\): .*/\1/p')" > "$SB_TMP/vca-line"
+  grep -E '^Re-read at [0-9a-f]{9}: the' "$SB_TMP/vca-line" >/dev/null || cf "(b) the refusal prints no line to add: $(_vca_tail)"
+  f="$SB_WORK/progress/dev_complete/$id-code.md"
+  LC_ALL=C awk -v add="$SB_TMP/vca-line" '{ print } /^\| shadow-check/ { while ((getline l < add) > 0) print l }' "$f" > "$SB_TMP/vca-card" && cat "$SB_TMP/vca-card" > "$f"
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(\.\/scripts\/register-commit\.sh .*\)$/\1/p' | sed -n '1p')"
+  ( cd "$SB_WORK" && [ -n "$cmd" ] && eval "$cmd" ) >/dev/null 2>&1 || cf "(b) the printed commit of the verdict failed: ${cmd:-none printed}"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  _vca_land; _vca_landed b
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+
+  # (c) records only
+  _vca_branch 802; _vca_code -10 src/c.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_code 10 docs/n.md "a note"; _vca_code 11 "dev/evidence/$id/x.txt" proof; _vca_push 12; _vca_git 12 checkout -q "$SB_TRUNK"
+  _vca_land; _vca_landed c
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+
+  # (d) a rebase, squashed on the way, over a trunk that changed a line two below the branch's and added one above it
+  _vca_branch 803; perl -pi -e 's/^three$/THREE/' "$SB_WORK/src/shared.txt"; _vca_git -12 commit -q -am "[Dev] $id: three"; _vca_code -10 src/d.txt reviewed; _vca_push -9; _vca_verdict
+  perl -pi -e 's/^one$/zero\none/; s/^five$/FIVE/' "$SB_WORK/src/shared.txt"; _vca_git 10 commit -q -am "[Dev] another card: five"; _vca_git 10 push -q origin "$SB_TRUNK"
+  _vca_git 11 checkout -q "$br"; _vca_git 11 rebase -q "$SB_TRUNK"; _vca_git 12 reset -q --soft HEAD~2; _vca_git 12 commit -q -m "[Dev] $id: both"; _vca_push 12; _vca_git 12 checkout -q "$SB_TRUNK"
+  [ "$(git -C "$SB_WORK" rev-list --count "$SB_TRUNK..$br")" = 1 ] || _fixture_die "${FUNCNAME[0]}: (d) the branch is not one commit past the trunk"
+  _vca_land; _vca_landed d; printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: PASS' >/dev/null || cf "(d) no line says the verdict stands: $(_vca_tail)"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+
+  # (e), (e2), (k): a merge of the trunk
+  _vca_branch 804; _vca_code -10 src/e.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_code 10 src/other.txt "another card's code"; _vca_git 10 push -q origin "$SB_TRUNK"
+  _vca_git 11 checkout -q "$br"; _vca_git 11 merge -q --no-edit "$SB_TRUNK"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_passes e
+  _vca_forget; _vca_land --dry-run; _vca_passes k
+  _vca_branch 805; _vca_code -10 src/e2.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_code 10 src/other2.txt "another card's code"; _vca_git 10 push -q origin "$SB_TRUNK"
+  _vca_git 11 checkout -q "$br"; _vca_git 11 merge -q --no-edit "$SB_TRUNK"; _vca_put src/e2.txt "a line of the merge's own"; _vca_git 11 commit -q --amend --no-edit; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused e2 qa-verdict-code-changed
+
+  # (f) an amended commit; (g) a dropped one
+  _vca_branch 806; _vca_code -10 src/f.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_put src/f.txt unseen; _vca_git 10 commit -q --amend --no-edit --date="$((_vca_t0 - 600)) +0000"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused f qa-verdict-code-changed
+  _vca_branch 807; _vca_code -12 src/g.txt first; _vca_code -10 src/g.txt "the fix"; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_git 10 reset -q --hard HEAD~1; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused g qa-verdict-code-changed
+
+  # (o) the reviewed line moved; (o2) the same after a merge of a trunk that left this file alone
+  _vca_branch 818; perl -pi -e 's/^six$/six\nguard/' "$SB_WORK/src/shared.txt"; _vca_git -10 commit -q -am "[Dev] $id: guard"; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; perl -0pi -e 's/six\nguard\nseven\n/six\nseven\nguard\n/' "$SB_WORK/src/shared.txt"; _vca_git 10 commit -q -am "[Dev] $id: the guard moved"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused o qa-verdict-code-changed
+  _vca_code 12 src/other3.txt "another card's code"; _vca_git 12 push -q origin "$SB_TRUNK"
+  _vca_git 13 checkout -q "$br"; _vca_git 13 merge -q --no-edit "$SB_TRUNK"; _vca_push 13; _vca_git 13 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused o2 qa-verdict-code-changed
+
+  # (p) a clone that last fetched the branch before Dev's final push, itself before the verdict: it cannot tell; (p2) a commit after the verdict is still refused there;
+  # (p3) as (p), the final push an amended commit
+  _vca_branch 819; _vca_code -12 src/p.txt first; _vca_push -12; held="$(git -C "$SB_WORK" rev-parse HEAD)"; _vca_code -10 src/p.txt "the fix"; _vca_push -9; _vca_verdict
+  _vca_forget; _vca_git 0 update-ref -d "refs/remotes/origin/$br"; _vca_git -11 update-ref --create-reflog -m fetch "refs/remotes/origin/$br" "$held"; _vca_git 5 fetch -q origin
+  _vca_land --dry-run; _vca_refused p qa-verdict-code-changed
+  printf '%s\n' "$out" | grep "^VERDICT_CODE_CHECK: UNRUNNABLE — this clone had the branch at ${held:0:9}" >/dev/null || cf "(p) nothing says this clone cannot tell: $(_vca_tail)"
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused "p, a reason given for the same-agent check" qa-verdict-code-changed
+  _vca_land --dry-run --unchecked "VERDICT_CODE_CHECK: a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNCHECKED — .*a reason' >/dev/null; } || cf "(p, --unchecked) the plan did not pass with the reason (rc=$rc): $(_vca_tail)"
+  _vca_git 10 checkout -q "$br"; _vca_code 10 src/p.txt unseen; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; rm -f "$SB_WORK/.git/logs/refs/heads/$br"
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused p2 qa-verdict-code-changed
+  _vca_branch 825; _vca_code -12 src/p3.txt first; held="$(git -C "$SB_WORK" rev-parse HEAD)"; _vca_put src/p3.txt "the fix"; _vca_git -10 commit -q --amend --no-edit; _vca_push -9; _vca_verdict
+  _vca_forget; _vca_git 0 update-ref -d "refs/remotes/origin/$br"; _vca_git -11 update-ref --create-reflog -m fetch "refs/remotes/origin/$br" "$held"; _vca_git 5 fetch -q origin
+  _vca_land --dry-run --unchecked "VERDICT_CODE_CHECK: a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep "^VERDICT_CODE_CHECK: UNRUNNABLE — this clone had the branch at ${held:0:9}" >/dev/null; } || cf "(p3) a late clone of an amended branch was told that the code changed (rc=$rc): $(_vca_tail)"
+
+  # (s) a local branch left at round one in the clone that fetched, and read, round two: what lands is the local one
+  _vca_branch 822; _vca_code -12 src/s.txt "round one"; _vca_push -12; _vca_git -11 checkout -q --detach; _vca_code -10 src/s.txt "round two"; _vca_git -9 push -q origin "HEAD:$br"; _vca_verdict
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused s qa-verdict-code-changed
+  _vca_follow s; _vca_land --dry-run; _vca_passes "s, after its printed command"
+  # (s2) the same where round two replaced round one: the printed command keeps the local commit, and works from the branch's own checkout; (s3) the two logs' entries in one second
+  _vca_branch 823; _vca_code -12 src/s2.txt "round one"; held="$(git -C "$SB_WORK" rev-parse HEAD)"; _vca_push -12; _vca_git -11 checkout -q --detach; _vca_git -10 commit -q --amend -m "[Dev] $id: round two"
+  _vca_put src/s2.txt "the fix"; _vca_git -10 commit -q --amend --no-edit; _vca_git -9 push -q -f origin "HEAD:$br"; _vca_verdict
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused s2 qa-verdict-code-changed
+  _vca_git 1 checkout -q "$br"; _vca_land --dry-run; _vca_follow s2; [ -n "$(git -C "$SB_WORK" branch --contains "$held")" ] || cf "(s2) the printed command left the local commit on no branch"
+  _vca_git 2 checkout -q "$SB_TRUNK"; _vca_land --dry-run; _vca_passes "s2, after its printed command"
+  _vca_branch 824; _vca_code -12 src/s3.txt "round one"; _vca_push -12; _vca_git -12 checkout -q --detach; _vca_code -12 src/s3.txt "round two"; _vca_git -12 push -q origin "HEAD:$br"; _vca_verdict
+  _vca_land --dry-run; _vca_refused s3 qa-verdict-code-changed
+
+  # (q) all the code removed, a note left; (q2) a branch of notes alone owes nothing, also where git does not know what it held
+  _vca_branch 820; _vca_code -10 src/q.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_git 10 rm -q src/q.txt; _vca_code 10 docs/q.md "a note"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused q qa-verdict-code-changed
+  _vca_branch 821; _vca_code -10 docs/q2.md "a note"; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_git 10 commit -q --amend --no-edit; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
+  _vca_land --dry-run; _vca_passes q2
+  # (q3) a git that fails while it reads the change prints the hash of nothing: that is not "no code"
+  out="$( cd "$SB_WORK" && set +eu && . scripts/config.sh && for f in scripts/lib/*.sh; do . "$f"; done >/dev/null 2>&1
+    _vcc_change() { git hash-object --stdin < /dev/null; return 1; }
+    kit_verdict_code_check "$PWD" "origin/$SB_TRUNK" "$id" "progress/dev_complete/$id-code.md" "$br" "$(git rev-parse "$br")" origin QA 2>&1 )"
+  printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNRUNNABLE' >/dev/null || cf "(q3) a failed read of the change was taken for no change: $(_vca_tail)"
+
+  # (r) more paths than one argument list holds, in a commit nothing checks out
+  held="$(_vca_many)" || _fixture_die "${FUNCNAME[0]}: (r) the commit of many paths was not made"
+  ( . "$SB_WORK/scripts/lib/qa-gate.sh"; _vcc_globs=("src/*"); _vcc_change "$SB_WORK" "$SB_TRUNK" "$held" "$held" ) >/dev/null 2>&1 || cf "(r) git could not read a change of many files"
+
+  # (h) a test path alone, under a verdict whose commit was replayed later (its committer date is minute 15, its author date minute 0)
+  _vca_branch 808; _vca_code -10 src/h.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_git 15 commit -q --amend --no-edit; _vca_git 15 push -q -f origin "$SB_TRUNK"
+  _vca_git 10 checkout -q "$br"; _vca_code 10 test/h.txt "a weaker test"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused h qa-verdict-code-changed
+
+  # (j) git's log gone, a rebase; (k2) the same and a new commit
+  _vca_branch 813; _vca_code -10 src/j.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_at 11 git -C "$SB_WORK" -c rebase.missingCommitsCheck=ignore rebase -q "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (j) the rebase failed"
+  _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
+  _vca_land; _vca_refused j qa-verdict-code-changed
+  printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNRUNNABLE' >/dev/null || cf "(j) nothing says the check could not run: $(_vca_tail)"
+  _vca_land --unchecked "QA committed from a terminal"; _vca_refused "j, a reason given for the same-agent check" qa-verdict-code-changed
+  { printf '%s\n' "$out" | grep '^AGENT_CHECK: UNCHECKED — QA committed' >/dev/null && printf '%s\n' "$out" | grep -F 'passes AGENT_CHECK too, it names VERDICT_CODE_CHECK' >/dev/null; } || cf "(j) the refusal does not say that the reason was the same-agent check's: $(_vca_tail)"
+  _vca_land --unchecked "no hooks here; VERDICT_CODE_CHECK: the old tip's diff was compared by hand"; _vca_landed "j, --unchecked"
+  git -C "$SB_ORIGIN" log -1 --format=%b --grep="] $id: .*squash-merge" "$SB_TRUNK" 2>/dev/null | grep -F "VERDICT_CODE_CHECK: UNCHECKED — no hooks here; VERDICT_CODE_CHECK: the old tip's diff was compared by hand" >/dev/null || cf "(j) the squash body does not carry the reason"
+  git -C "$SB_ORIGIN" show "$SB_TRUNK:progress/qa_complete/$id-code.md" 2>/dev/null | grep -F "VERDICT_CODE_CHECK: UNCHECKED — no hooks here; VERDICT_CODE_CHECK: the old tip's diff was compared by hand" >/dev/null || cf "(j) the card's Activity does not carry the reason"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  _vca_branch 814; _vca_code -10 src/k.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_code 10 src/k.txt unseen; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused k2 qa-verdict-code-changed
+
+  # (k3) the log gone and a slice's branch, written before the PASS, merged in after it
+  _vca_branch 817; _vca_code -10 src/k3.txt reviewed; _vca_push -9; held="$br"
+  _vca_git -9 checkout -q -b "$br-side"; _vca_code -8 src/side.txt "never read"; _vca_verdict
+  _vca_git 10 checkout -q "$held"; _vca_git 10 merge -q --no-ff --no-edit "$br-side"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_git 11 branch -q -D "$br-side"; _vca_forget
+  _vca_land --dry-run; _vca_refused k3 qa-verdict-code-changed
+
+  # (l) a parent and its slices
+  mkdir -p "$SB_WORK/progress/subtasks/$SB_PREFIX-815/qa_complete"
+  _vca_branch 815; _vca_code -10 src/s1.txt "slice one"; _vca_push -9
+  _vca_git -5 checkout -q "$SB_TRUNK"; _seed_subtask "$id" s1 qa_complete one "Slice one" "$br" >/dev/null; _seed_subtask "$id" s2 qa_complete two "Slice two" "$br" >/dev/null; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_code 10 src/s2.txt "slice two"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused l qa-verdict-code-changed
+  _vca_restate 15 's/ARCHIVE\.md:1 "condensed index/ARCHIVE.md:1 "index/'
+  _vca_land --dry-run; _vca_refused "l, re-quoted alone" qa-verdict-code-changed
+  _vca_restate 20 's/assertions removed: none/assertions removed: none, both slices read/'
+  _vca_land --dry-run; _vca_passes "l, stated again"
+
+  # (m) a PASS over an empty branch; (n) CODE_GLOBS undeclared
+  _vca_branch 816; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_code 10 src/m.txt "all of it"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused m qa-verdict-code-changed
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS; _vca_git 30 commit -q -am "[Dev] undeclare CODE_GLOBS"; _vca_git 30 push -q origin "$SB_TRUNK"
+  _vca_git 31 checkout -q "$br"; _vca_git 31 merge -q --no-edit "$SB_TRUNK"; _vca_push 31; _vca_git 31 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run
+  { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: did not run' >/dev/null; } || cf "(n) with CODE_GLOBS undeclared the plan does not say the check did not run (rc=$rc): $(_vca_tail)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A ROW RE-POINTED AFTER THE CODE CHANGED IS NO NEW VERDICT. A line added above a cited one makes the table's quote refusal come first, and the row re-pointed to answer it was read as a
+# verdict on the changed code, which then landed with nobody told. Rows, one card each in one sandbox, at the clock of the case above:
+#   (a) a line added above the cited one: the quote refusal; the row re-pointed: refused as qa-verdict-code-changed, saying why, and read-verdict.sh --branch says the same; a `Re-read at` line added: it accepts, and the card lands;
+#   (b) the cited file renamed and changed, the row's path, line and quote changed before any landing: refused; another word of the table changed: passes, with no `Re-read at` line;
+#   (c) the trunk alone moved the cited line, the branch rebased: the row re-pointed alone passes; (d) that landing, its branch held by a worktree outside the project deleted by hand: the plan keeps
+#   that registration, a deleted detached worktree's too, and the landing frees and deletes the branch;
+#   (e) the row re-pointed to two pointers with a comma, `and` or a dash between them, one with code marks and brackets, or a quote that begins with `word:12`: refused each time (one read as a verdict makes those after it red too); (f) a changed token, a changed
+#   word, a new criterion and a `Re-read at` line each state the verdict anew.
+# =============================================================================
+case_finish_pr_takes_a_re_pointed_row_for_no_new_verdict() {
+  cf_reset
+  local L="finish-pr.sh refuses changed code although QA re-pointed the rows after it (their path, line or quotation), before a landing or after the quote refusal, and lands it once the table states anything more; a row re-pointed over unchanged code lands; read-verdict.sh --branch answers as the landing does; a plan drops no worktree's registration"
+  local id br out rc _vca_t0 rv v
+  make_sandbox
+  if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  _vca_t0=$(( $(date +%s) - 7200 ))
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
+  mkdir -p "$SB_WORK/src"; printf '%s\n' "the first line" "the second line" three four five six > "$SB_WORK/src/shared.txt"
+  _vca_at -60 publish_sandbox
+  _rpv_read() { rv=0; v="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/vca-rv" ./scripts/read-verdict.sh --check --branch "$id" 2>&1 )" || rv=$?; }
+  _rpv_says() { { [ "$rv" -eq "$2" ] && printf '%s\n' "$v" | grep -F "landing gate: would $3" >/dev/null; } || cf "($1) read-verdict.sh --branch exited $rv and does not say $3: $(printf '%s' "$v" | tr '\n' '|' | cut -c1-500)"; }
+
+  # (a)
+  _vca_branch 831; _vca_code -10 src/a.txt "the reviewed line"; _vca_push -9; _vca_verdict 'src/a.txt:1 "the reviewed line"'
+  _rpv_read; _rpv_says "a control" 0 "ACCEPT this table"
+  _vca_git 10 checkout -q "$br"; printf 'unseen\nthe reviewed line\n' > "$SB_WORK/src/a.txt"; _vca_git 10 commit -q -am "[Dev] $id: a line above"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused "a, the quote" qa-verdict-quote-not-found
+  _vca_restate 20 's/a\.txt:1 /a.txt:2 /'
+  _vca_land --dry-run; _vca_refused "a, re-pointed" qa-verdict-code-changed
+  printf '%s\n' "$out" | grep -F 'a row re-pointed since (its path, line or quotation) states no new verdict' >/dev/null || cf "(a) the refusal does not say why the newest commit of the table is no verdict: $(_vca_tail)"
+  _rpv_read; _rpv_says "a, re-pointed" 3 "REFUSE this table (qa-verdict-code-changed)"
+  _vca_restate 30 's/^(\| shadow-check.*)$/$1\n\nRe-read at the tip: the line above, AC1 walked again/'
+  _rpv_read; _rpv_says "a, stated again" 0 "ACCEPT this table"
+  _vca_land; _vca_landed "a, stated again"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+
+  # (b)
+  _vca_branch 832; _vca_code -10 src/b.txt "the reviewed line"; _vca_push -9; _vca_verdict 'src/b.txt:1 "the reviewed line"'
+  _vca_git 10 checkout -q "$br"; _vca_git 10 rm -q src/b.txt; mkdir -p "$SB_WORK/src"; printf 'unseen\nthe rewritten line\n' > "$SB_WORK/src/b2.txt"; git -C "$SB_WORK" add src/b2.txt >/dev/null 2>&1
+  _vca_git 10 commit -q -m "[Dev] $id: renamed"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_restate 20 's/src\/b\.txt:1 "the reviewed line"/src\/b2.txt:2 "the rewritten line"/'
+  _vca_land --dry-run; _vca_refused b qa-verdict-code-changed
+  _vca_restate 30 's/assertions removed: none/assertions removed: none, b2.txt read whole/'
+  _vca_land --dry-run; _vca_passes "b, stated again"
+
+  # (c) and (d)
+  _vca_branch 833; perl -pi -e 's/^six$/SIX/' "$SB_WORK/src/shared.txt"; _vca_git -10 commit -q -am "[Dev] $id: six"; _vca_push -9; _vca_verdict 'src/shared.txt:2 "the second line"'
+  perl -pi -e 's/^the first line$/zero\nthe first line/' "$SB_WORK/src/shared.txt"; _vca_git 10 commit -q -am "[Dev] another card: zero"; _vca_git 10 push -q origin "$SB_TRUNK"
+  _vca_git 11 checkout -q "$br"; _vca_git 11 rebase -q "$SB_TRUNK"; _vca_push 12; _vca_git 12 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused "c, the quote" qa-verdict-quote-not-found
+  _vca_restate 20 's/shared\.txt:2 /shared.txt:3 /'
+  { git -C "$SB_WORK" worktree add -q "$SB_TMP/rpv-held" "$br" && git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/rpv-loose" && rm -rf "$SB_TMP/rpv-held" "$SB_TMP/rpv-loose"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) no deleted worktrees"
+  _vca_land --dry-run; _vca_passes c
+  [ "$(git -C "$SB_WORK" worktree list --porcelain | grep -c '/rpv-')" -eq 2 ] || cf "(d) the plan dropped a worktree's registration: $(git -C "$SB_WORK" worktree list | tr '\n' '|')"
+  _vca_land; _vca_landed c
+  git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null && cf "(d) a deleted worktree outside the project kept the landed branch: $(_vca_tail)"
+
+  # (e)
+  local was='src/e.txt:1 "the reviewed line"' to
+  _vca_branch 834; _vca_code -10 src/e.txt "the reviewed line"; _vca_push -9; _vca_verdict "$was"
+  _vca_git 10 checkout -q "$br"; printf 'unseen\nthe reviewed line\nmargin:172px at the top\n' > "$SB_WORK/src/e.txt"; _vca_git 10 commit -q -am "[Dev] $id: lines around"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  for to in 'src/e.txt:2 "the reviewed line", src/e.txt:1 "unseen"' '`src/e.txt:2` ("the reviewed line")' 'src/e.txt:2 "the reviewed line" and src/e.txt:1 "unseen"' \
+            'src/e.txt:2 "the reviewed line" — src/e.txt:1 "unseen"' 'src/e.txt:3 "margin:172px at the top"'; do
+    WAS="$was" _vca_edit 's/\Q$ENV{WAS}\E/$ENV{NEW}/' "$to"; grep -F "| $to |" "$SB_WORK/progress/dev_complete/$id-code.md" >/dev/null || _fixture_die "${FUNCNAME[0]}: (e) the row was not re-pointed to $to"
+    was="$to"; _vca_restate 20 's/^$/$&/'
+    _vca_land --dry-run; _vca_refused "e, re-pointed to $to" qa-verdict-code-changed
+  done
+
+  # (f)
+  _rpv_stated() { bash -c '. "$1/scripts/lib/refuse.sh"; . "$1/scripts/lib/qa-gate.sh"; _vcc_stated "$2"' _ "$SB_WORK" "$1"; }
+  local tbl; tbl="$(printf '%s\n' '| AC1 | PASS | file:line | src/e.txt:1 "the reviewed line" |' '| shadow-check | — | — | assertions removed: none |')"
+  for to in "${tbl/PASS/FAIL_AC}" "${tbl/none/one, kept}" "$tbl"$'\n| AC2 | PASS | file:line | src/e.txt:1 "the reviewed line" |' "$tbl"$'\n\nRe-read at the tip: the lines around'; do
+    { [ -n "$(_rpv_stated "$tbl")" ] && [ "$(_rpv_stated "$to")" != "$(_rpv_stated "$tbl")" ]; } || cf "(f) this is read as the same verdict: $(printf '%s' "$to" | tr '\n' '/')"
   done
   finish "$L"
   teardown

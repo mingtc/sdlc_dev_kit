@@ -73,8 +73,8 @@ case below them included; *the list is the list.*
   project-specific its entries become, while a feedback log you invent for your own use never had
   one.
 
-**And the settings examples carry their class as data because JSON cannot carry a comment:**
-each settings example (`.claude/settings.json.example`, `.claude/settings.unattended.json.example`) is JSON, so its classification is the `_KIT_CLASS` key beside its
+**And the settings example carries its class as data because JSON cannot carry a comment:**
+`.claude/settings.unattended.json.example` is JSON, so its classification is the `_KIT_CLASS` key beside its
 other underscore-prefixed notes. *A convention that cannot be expressed in a file's own syntax is
 expressed in that file's own terms, not abandoned.*
 
@@ -94,8 +94,8 @@ job needs. The core does not name one.
 **In this seed almost everything is `KIT`, and that is a fact about the seed, not a boast.** The
 seed *is* the kit: it holds no product. `MIXED` here means *"the frame travels, the contents are
 yours"* — the gate runner, the attribution hook, the release script, the self-test harness. As soon
-as you fill in `PROJECT.md` and `AGENTS.md`, **those two are `PROJECT`-class by nature**: they are
-the only files in the tree that never travel anywhere. **They LOSE their markers at that moment
+as you fill in `PROJECT.md` and `AGENTS.md`, **those two are `PROJECT`-class by nature**: they
+never travel. **They LOSE their markers at that moment
 rather than gaining `PROJECT` ones**, which is § The marker and graduation's act and is specified
 there. Re-mark honestly as your own files accrete. A marker that says `KIT` over a file carrying your
 product's law is worse than no marker.
@@ -170,10 +170,10 @@ and a disposition at the same time.
 
 | Disposition | Meaning | Members in this seed |
 |---|---|---|
-| **KEEP** | Travels unedited; stays visibly the kit's. **Some surfaces inside `process/**` are declared blanks and are named here rather than counted:** the *your project's instance* section that MOST doctrine sheets carry (not all — a sheet that is pure pattern has none, and **says so in its own header, which is the signal to read**: `grep -LiE '^<!-- KIT-CLASS:.*(fill-in|instance)' process/doctrine/*.md` — the header is where each sheet declares its split, so ask the header, not the prose), this manifest's § 4 debt list, the hygiene checklist's evidence column, and everything under `process/templates/`, which is hand-filled shapes throughout (see its own row below). *They are still `KEEP`, because what travels unedited is the SHEET — a bounded blank inside it is where the project's own text goes, not an edit to the kit's half. Read "travels unedited" without this and a reader leaves every one of them empty.* | `process/**`, `.claude/skills/**` |
-| **STAMP** | *Retired.* The initializer once rewrote values into kit files, and every later upgrade of them was a hand merge. It now fills only FILL files, so no file carries this class. | — (the role documents and templates keep `<PREFIX>-NNN` and `<trunk>`; the project's values are in `scripts/config.sh`, which is FILL, and `process/ROLES`) |
+| **KEEP** | Travels unedited; stays visibly the kit's. **Some surfaces inside `process/**` are declared blanks and are named here rather than counted:** the *your project's instance* section that MOST doctrine sheets carry (not all — a sheet that is pure pattern has none, and **says so in its own header, which is the signal to read**: `grep -LiE '^<!-- KIT-CLASS:.*(fill-in|instance)' process/doctrine/*.md` — the header is where each sheet declares its split, so ask the header, not the prose), this manifest's § 4 debt list, and everything under `process/templates/`, which is hand-filled shapes throughout (see its own row below). *They are still `KEEP`, because what travels unedited is the SHEET — a bounded blank inside it is where the project's own text goes, not an edit to the kit's half. Read "travels unedited" without this and a reader leaves every one of them empty.* | `process/**`, `.claude/skills/**` |
+| **STAMP** | *Retired.* The initializer once rewrote values into kit files, and every later upgrade of them was a hand merge. It no longer does, so no file carries this class. | — (the role documents and templates keep `<PREFIX>-NNN` and `<trunk>`; the project's values are in `scripts/config.sh`, which is FILL, and `process/ROLES`) |
 | **FILL** | Ships as a shape with blanks. **Not done until no blank remains.** | `PROJECT.md`, `.env.example`, `.gitignore`'s build section, `scripts/verify.sh`'s `GATES`, `scripts/release.sh`'s config block, `setup.sh`'s runtime half, `scripts/config.sh`'s `CODE_GLOBS`/`TEST_GLOBS` — **the initializer never stamps these two**, the same FILL shape as `GATES`, not done until filled or declared deliberately empty — and `process/MODELS.md`'s ladder rows |
-| **REPLACE** | Ships as **scaffolding to be thrown away and rewritten** — never edited into shape. | `AGENTS.md`, `README.md` |
+| **REPLACE** | Ships as **scaffolding to be thrown away and rewritten** — never edited into shape. | `AGENTS.md`, and `README.md`, which `kit-init.sh` replaces with the project's |
 | **SEED** | Ships empty or skeletal; accumulates this project's own content. | `progress.md`, `ARCHIVE.md`, `progress/**`, `requirements/CORPUS.md`, `requirements/DECISIONS.md`, `dev/**`, `process/ROLES` |
 | **DELETE-IF-UNUSED** | Ships as an option. An unused option reads as a promise. | `modules/` (or, for each module the project will not enable, its directory or its pack), `install-kit.sh` once the kit is in place, and the refactor route: the Refactorer with the files that exist only to serve it (`scripts/new-refactor.sh`, `.claude/roles/refactorer.md`, `.claude/agents/refactorer-worker.md`, `.claude/templates/REFACTOR.template.md`). A project removes the modules it will not enable, and the refactor route if it never restructures; one that keeps either says so. The consumer machinery and the release ritual are options too, but they ship as the `consumers` and `release` packs and carry no marker: unpacking one is the decision to use it. The Refactorer's skills (`refactor-audit`, `refactor-planning`, `safety-net-check`, `migration-planning`) and its records folder, dev/refactor/, serve it too; they carry no marker, so no check asks about them, and a project removing the role decides them by hand |
 
@@ -219,8 +219,9 @@ for the whole file, and `[g]` reads its `CODE_GLOBS` and `TEST_GLOBS` within it.
 marker DISCOVERS; for FILL it only FILTERS:** arm `[g]` checks every tracked file that declares
 REPLACE or DELETE-IF-UNUSED in its header block (the derivation below, the same for both), but
 reads FILL **by name**: `PROJECT.md`'s blanks and its `principal:` line, the `FILL ME.` sentinel in
-`.gitignore` and `.env.example`, and `scripts/config.sh`'s two glob arrays. `scripts/verify.sh` and
-`setup.sh` declare FILL and nothing reads them, so a blank left there is not checked. `process/MODELS.md`
+`.gitignore` and `.env.example`, and `scripts/config.sh`'s two glob arrays; it also reads `README.md` for the blanks its template
+ships, and reports, without a verdict, the blanks of `requirements/CORPUS.md` and `setup.sh`'s `FILL ME` box. `scripts/verify.sh`
+declares FILL and nothing reads it, so a blank left there is not checked. `process/MODELS.md`
 declares FILL and arm `[s]`, not `[g]`, counts its blank rows, as a report. **`KEEP`, `STAMP`
 and `SEED` members are unmarked**, and an unmarked file is **not** a file with no disposition — it
 is a file whose disposition is only in the table above. Derive what carries one rather than
@@ -315,16 +316,16 @@ this axis exists to make visible and finite.
 **A census number written in prose is exactly the kind of claim that rots,** and this manifest's entire job is to be true when read.
 
 **So this manifest carries no census numbers.** Run the command; its output is the only digit that
-is ever correct:
+is ever correct (the first counts every classified file, plus any that quote the marker; the contracts' includes the index):
 
 ```bash
-git grep -l "KIT-CLASS:" | wc -l                                      # every classified file, plus any that quote the marker
-find scripts -type f | wc -l                                          # scripts/
-find .claude/roles -type f | wc -l                                    # role docs
-find process -type f | wc -l                                          # process/ itself
-find process/doctrine -type f | wc -l                                 # doctrine sheets
-find process/contracts -type f | wc -l                                # contract sheets + the index
-find process/templates -type f | wc -l                                # templates
+git grep -l "KIT-CLASS:" | wc -l
+find scripts -type f | wc -l
+find .claude/roles -type f | wc -l
+find process -type f | wc -l
+find process/doctrine -type f | wc -l
+find process/contracts -type f | wc -l
+find process/templates -type f | wc -l
 ```
 
 The rule generalizes past this file, and it is doctrine:
@@ -344,6 +345,7 @@ names the guard whose job is to keep it honest.
 | `.gitattributes` | Pins every program the kit ships to LF line endings, so a checkout with `core.autocrlf=true` still runs them. `KIT`. Adopt unedited. |
 | `docs/README.md` | The `docs/` directory's purpose statement — reference material the project did not write. Travels unedited; **everything else you put in there is yours.** |
 | `dev/` | The working-records tree. Its index (`dev/README.md`) carries a discipline that travels and rows that are yours — every file you add there gets one; the folder READMEs travel unedited; `dev/downtime-queue.md` is `MIXED` — the queue's shape travels, every row is yours. Everything you add there is yours. |
+| `process/README.md` | What the kit is in a finished project: whose each file is, where to look things up, the version and its source. Adopt unedited; it names no project. |
 | `process/MANUAL.md` | The transferable operating manual. Adopt unedited. |
 | `process/SEED.md` | The you-have-nothing front door. Adopt unedited; it names no project. |
 | `process/GIT-HOSTING.md` | Local-only, bare-repo and hosted-forge options. The kit assumes **git**, not a forge. |
@@ -358,13 +360,13 @@ names the guard whose job is to keep it honest.
 | `process/KIT-RELEASE-HISTORY.md` | The Action required entries of the releases older than the newest, written at each cut. `scripts/kit-upgrade.sh` reads it with `KIT-RELEASE-NOTES.md`. Adopt unedited. |
 | `process/doctrine/` | Process doctrine. **Every sheet states its own pattern/instance split at the top; obey it** — § A (or the sections it names) travels, and the instance section is a **blank you fill**, not an example to keep. `find process/doctrine -type f` lists them, bar those in the `rituals` pack until it is unpacked; the doctrine table in `MANUAL.md` is the index, and a new sheet joins that table **in the same change** that creates it. |
 | `process/contracts/` | **The gate contracts — one sheet per gate plus an index.** Per gate: purpose, hard invariants, refusal conditions, what green means, minimal interface, and a pointer to *one* implementation. **This is the route for an adopter who takes NONE of the scripts:** you still owe every invariant in these sheets. Adopt unedited — **a sheet's § 6 is where its implementation pointer belongs, and a citation earlier is a defect to fix rather than a licence to add more.** **Two carve-outs, both deliberate and both outside § 6:** `issue-creation.md` § 3 fixes the meaning of `--dry-run` and `--apply` kit-wide, because that is a rule about the vocabulary every tool shares rather than a description of one implementation; and `config-seam.md` § 2 fixes the POSIX-shell declaration shapes (`NAME="${NAME:-value}"` / `NAME='value'`) — a seam anything must parse textually has to name the syntax it parses. Some sheets describe no script at all, and each says so in its own § 6. A sheet without a shipped implementation is not an omission: the rule still travels. |
-| `process/templates/` | Fill-in-the-blank shapes — including `KIT-FEEDBACK.skeleton.md`, the one document that flows OUTWARD, sent only when the project chooses (`doctrine/distribution.md` § A.8): copy it to `process/KIT-FEEDBACK.md` on day one, empty rather than fabricated, and write its About block by hand. **Hand-filled** — the initializer fills none of them, so they carry no prefix literal. Blanks are `<angle brackets>`. **A FILL file has no template here: it ships as its own blank instance and is filled in place.** *A template nothing stamps drifts from the instance it claims to be — every edit reaches the live sheet and none reaches the copy, and nothing in the tree compares them.* The round templates are in the `rituals` pack. |
-| `process/hygiene-checklist.md` | The shapes a hygiene pass looks for, plus two ratchet rules and the anti-pigeonhole reservation. **The cadence is advisory; the pre-cut sweep is MANDATORY when the slate came from a round.** The shapes travel with their **evidence columns blank**. |
-| `process/EXTRACTION.md` | This file. Update its § 4 as you pay the debts down, and **add the debts you discover** — that is ratchet rule 1 applied to a manifest. |
+| `process/templates/` | Fill-in-the-blank shapes — including `KIT-FEEDBACK.skeleton.md`, the one document that flows OUTWARD, sent only when the project chooses (`doctrine/distribution.md` § A.8): copy it to `process/KIT-FEEDBACK.md` on day one, empty rather than fabricated, and write its About block by hand. **Hand-filled** — the initializer fills only the README's name, so they carry no prefix literal. Blanks are `<angle brackets>`. **A FILL file has no template here: it ships as its own blank instance and is filled in place.** *A template nothing stamps drifts from the instance it claims to be — every edit reaches the live sheet and none reaches the copy, and nothing in the tree compares them.* The round templates are in the `rituals` pack. |
+| `process/templates/README.template.md` | The project's own front page. The one template `kit-init.sh` fills: it writes the page over the kit's `README.md`, with the project's name in; the rest is yours at SEED step 5. |
+| `process/hygiene-checklist.md` | The hygiene pass (four readers walk your documents), the pre-cut sweep, and the shapes the instruments look for. **The pass is advisory; the pre-cut sweep is MANDATORY when the slate came from a round.** Adopt unedited. |
+| `process/EXTRACTION.md` | This file. Update its § 4 as you pay the debts down, and **add the debts you discover**. |
 | `.claude/roles/` | The role docs. Read each one's marker rather than assuming a split: `grep -l 'KIT-CLASS: MIXED' .claude/roles/*.md` returns nothing in this seed, and § 4.2 says why the pull toward `MIXED` was real anyway. |
 | `.claude/skills/` | The named practices, one directory each, plus an index. |
 | `.claude/agents/` | Leaf-worker agent definitions — **this is where the model/effort ladder's defaults physically live** ([`doctrine/model-provisioning.md`](doctrine/model-provisioning.md) § B.1). |
-| `.claude/workflows/` | The serial and paired multi-issue runners. |
 | `.claude/templates/` | **COPY — and every file in it is marked `KIT-CLASS: KIT`, which is the authority.** The item templates travel whole; `kit-init.sh` leaves them byte-identical (they say `<PREFIX>-NNN` and `<trunk>`), and `kit-upgrade.sh` puts back a copy an older initializer stamped. |
 | **The kanban script set** — § 1.1 | The executable half of the kit. |
 | `setup.sh` | **MIXED**: the frame is the kit's, the language runtime is yours. See § 1.1. |
@@ -373,31 +375,13 @@ names the guard whose job is to keep it honest.
 | `packs/` | **Shipped files that leave the default unpack, packed.** One `.kitpack` per pack (a git bundle; `process/MODULES.md` § Packs), plus a `.gitattributes` that stops a root attribute rule rewriting a pack's bytes. Whatever the zip ships here is KIT and is read by `scripts/lib/kitpack.sh`; an adopter never edits a pack. |
 | `consumers/` | **OPTIONAL, and shipped packed** (the `consumers` pack). The thin machinery for the case where something else vendors your project, governed by [`doctrine/distribution.md`](doctrine/distribution.md). **Unpack it (`./scripts/pack.sh unpack consumers`) only if your project ships to someone**: a pack is read by nothing until it is unpacked, so an unused one promises nothing. |
 
-**THE MODEL PINS ARE PRODUCT NAMES, AND THIS IS WHERE THEY ARE DECLARED.** Every leaf-worker
-definition under `.claude/agents/` carries a `model:` in its frontmatter, and those values are a
-**vendor's product names** — the one class of fact § 4.10 otherwise keeps out of the kit. They are
-kept rather than emptied, because the orchestrator role doc calls them *"a starting
-position"* and a plain spawn being correctly provisioned with no action is load-bearing.
+**NO LEAF-WORKER DEFINITION NAMES A VENDOR'S MODEL.** Each file under `.claude/agents/` ships `model: inherit`, the
+session's own model, so a plain spawn works with no action. A model's name is a vendor's product fact, which § 4.10 keeps
+out of the kit: it goes stale when the vendor renames or retires a tier, and nothing in the kit can detect that. So the
+kit states the tier each work class needs (`doctrine/model-provisioning.md` § B.2), and the names are yours, in
+`process/MODELS.md` and in the pins `scripts/set-models.sh` writes.
 
-**A CARVE-OUT FROM § 4.10, NAMED HERE RATHER THAN LEFT AS AN EXCEPTION NOBODY WROTE DOWN**, in the
-same shape and for the same reason as the skills provenance table's `Class` column: the declaration
-lives **outside the directory it describes**, so a re-copy of `.claude/agents/` cannot erase it.
-
-Every shipped definition is pinned at the higher tier, the seed default the orchestrator's § Model & effort
-contract promises.
-
-**THE VALUES ARE NOT WRITTEN HERE, DELIBERATELY** — derive them:
-`for f in .claude/agents/*.md; do grep -m1 '^model:' "$f"; done`. Writing them here would be a second
-copy of a vendor's product names, going stale on the vendor's schedule rather than ours, in the very
-document that exists to say the copy is a debt.
-
-**THE DEBT, STATED:** these pins go stale when the vendor renames or retires a tier, and **nothing in
-the kit detects that** — no gate reads them and no reachability check can know what a model name
-means. An adopter re-provisioning is the intended cure, and `process/MODELS.md` is
-where they record what they chose.
-
-
-**`.claude/settings.json.example` is COPY** — nothing inside it is yours to fill in; what it asks is whether to activate the hooks at all, which execute shell. § 2.8.
+**No hook file ships**: `scripts/agent-setup.sh` writes your agent's. What it asks is whether to activate the hooks at all, which execute shell. § 2.8.
 
 ### 1.1 The kanban script set
 
@@ -415,6 +399,9 @@ module placed, by the sha256 `process/MODULES` records ([`MODULES.md`](MODULES.m
 
 **Manifest (KIT):** `kit-manifest.sh` — writes `process/KIT-MANIFEST` in a clone of the kit, from the committed tree, with `lib/kit-manifest.sh`, the writer the release build calls too. A release zip carries the manifest; a clone does not. It refuses in a tree that has started (the probe `kit-init.sh` uses): a project upgrades from a release zip, and a manifest written over its files would list its own as the kit's.
 
+**The agent's wiring (KIT):** `agent-setup.sh` — writes one agent's hook file and `process/AGENT.md`, run by a person; `lib/agent-form.sh` holds each
+agent's text and is the form's one reader. `agent-check.sh` proves the setup, run by the agent (`process/contracts/agent-setup.md`).
+
 **Modules (KIT):** `module.sh` — lists, enables and disables the optional modules under `modules/`; `lib/modules.sh` is its
 manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.sh` calls for an enabled module;
 `lib/pack-overlay.sh` builds the tree of module sources they read, a packed module read in place;
@@ -424,7 +411,7 @@ manifest reader, planner and record (`process/MODULES`), and what `kit-upgrade.s
 and builder, which the release build calls too. See [`MODULES.md`](MODULES.md) § Packs and [`contracts/pack.md`](contracts/pack.md).
 
 **Provisioning (KIT):** `set-models.sh` — writes a work class's `(model, effort)` pair to its
-leaf-worker pin(s), the ladder row and, for the runner default, the workflow runners together, so
+leaf-worker pin(s) and the ladder row together, so
 none of the places `doctrine/model-provisioning.md` § B.1 lists can disagree with another. It
 keeps `.claude/model-pins.record` — what it last wrote to each pin — which `check-board.sh` arm `[s]` reads.
 
@@ -435,9 +422,9 @@ route: `move-issue.sh`'s kanban-worktree machinery, generalized from a board mov
 register/PRD/`dev/` path, for a caller sitting in a linked worktree on a branch of its own. `drift-ack.sh` is the one
 writer of `progress/drift-acknowledged.tsv`, which `check-board.sh` reads (`process/contracts/drift-report.md` § 2).
 
-**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/config-lib.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/mutants.sh` · `lib/pack-overlay.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/unstamp.sh` · `lib/usage.sh` ·
-`hooks/agent-record.sh` · `hooks/require-role.sh` · `hooks/session-start.sh` · `hooks/stop-ask.sh` (wired only in the
-unattended launch profile — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
+**Machinery + hooks (KIT, MIXED where noted):** `lib/addon-check.sh` · `lib/agent-form.sh` · `lib/agent-record.sh` · `lib/attrib-trailer.sh` · `lib/board-properties.sh` · `lib/branch-rev.sh` · `lib/card-field.sh` · `lib/card-head.sh` · `lib/config-lib.sh` · `lib/decision-register.sh` · `lib/drift-window.sh` · `lib/exit-trap.sh` · `lib/glob-array.sh` · `lib/hat-file.sh` · `lib/hold-output.sh` · `lib/hook-json.sh` · `lib/kanban-worktree.sh` · `lib/kit-manifest.sh` · `lib/kitpack.sh` · `lib/lived-probe.sh` · `lib/marker-block.sh` · `lib/model-pins.sh` · `lib/modules.sh` · `lib/mutants.sh` · `lib/pack-overlay.sh` · `lib/platform.sh` · `lib/pm-field.sh` · `lib/progress-record.sh` · `lib/push-retry.sh` · `lib/qa-gate.sh` · `lib/refuse.sh` · `lib/role-set.sh` · `lib/status-folders.sh` · `lib/unstamp.sh` · `lib/usage.sh` ·
+`hooks/agent-message.sh` (hands another agent's hook message to the hooks beside it) · `hooks/agent-record.sh` · `hooks/require-role.sh` · `hooks/session-start.sh` · `hooks/stop-ask.sh` and `hooks/unattended-rules.sh` (unattended
+launches only — § 2.8) · `githooks/applypatch-msg` and `githooks/prepare-commit-msg` (each delegates to
 `githooks/commit-msg`, which is MIXED — the table below — its role line being the base every
 project's `process/ROLES` extends or narrows) · `githooks/pre-commit` (KIT — it reads the project's
 `CODE_GLOBS` out of `scripts/config.sh` rather than carrying a project part of its own) · `githooks/post-commit` (KIT — it records which session made a commit, from the harness's own variables or the commit's process lineage, and never fails a commit) · `githooks/post-merge` (KIT — it hands a merge commit this repository made to `post-commit`, which git does not run for one)
@@ -480,10 +467,10 @@ be watching without waiting on the answer. § 2.10 describes it.
 | `githooks/commit-msg` | write-time enforcement, closed set, instructive refusal — **and its second rule, the refusal of generated co-author trailers and *"Generated with"* lines, which is wholly the kit's**: nothing stamps its marker list and no project edits it | the **membership** of the role set, which you change without editing the file: the initializer writes no kit file, and your roles are lines in `process/ROLES` (§ 2.4), where `kit-init --roles` puts them — **and nothing else**. *The hook enforces two rules; only the first has a project-owned part. A reader who takes this row as describing the whole file will look for a project seam in the second rule and find none, which is the answer, not a gap.* |
 | `verify.sh` | one runner, fixed order, one summary block, the narrowed mode and its unskippable floor | the **declared gate table** and the floor's membership |
 | `release.sh` (the `release` pack) | preflight → bump → attributed commit → annotated tag → push → publish, and the refusals | which files carry the version, which documents are required, whether anything is published at all |
-| `test/run.sh` and what it sources (`test/lib/`, `test/cases/`) | the throwaway sandbox with its own publication target, three-way accounting, capability probes, the test-only marker | any case family that pins **your** facts |
-| `setup.sh` | the shape: environment → install → gate → hooks path | **everything about your language runtime** |
+| `test/run.sh` and what it sources (`test/lib/`, `test/cases/`) or reads (`test/fixtures/`, one stored hook message to a file) | the throwaway sandbox with its own publication target, four-way accounting, capability probes, the test-only marker | any case family that pins **your** facts |
+| `setup.sh` | the shape: hooks path → environment → install → gate | **everything about your language runtime** |
 | `config.sh` | none in this file: what each knob means, and the functions that read them, are `lib/config-lib.sh`, which an upgrade replaces | the values; `CODE_GLOBS` and `TEST_GLOBS` ship empty and the initializer never fills them (§ 2.1); `check-board.sh` arm `[g]` reports them unfilled |
-| `.env.example` | the kit's own entries, complete | the **project block** below them |
+| `.env.example` | the kit's own entries, complete | the **project block** above them |
 | `.gitignore` | the kit's own entries, complete | the marked **build-artifact section** |
 
 **Two `MIXED` files are deliberately NOT rows here: `progress/history/INDEX.md` and
@@ -563,8 +550,8 @@ The behaviours worth knowing before you run it — the refusal conditions are in
   ([`contracts/initializer.md`](contracts/initializer.md) § 3). *Why:* the auxiliary checkout runs
   version-control operations from a different working directory, where a relative path resolves
   somewhere else or nowhere — so the failure surfaces later, in another tool, as a missing remote.
-- **It runs a placeholder census on its own output and fails loudly on a non-zero result**
-  ([`contracts/config-seam.md`](contracts/config-seam.md) § 4.3). *Not "refuses": the census runs
+- **It checks that the role docs and card templates still match the manifest and fails loudly if one does not**
+  ([`contracts/config-seam.md`](contracts/config-seam.md) § 4.3). *Not "refuses": the check runs
   after the initializing commit, so the tree is already written when it fires — it reports the bad
   result, it does not prevent it.* The promise *"the travelling files are clean"* is measured, not asserted.
 - **A shipped path on disk but not committed refuses** — per the shipped `process/KIT-MANIFEST`,
@@ -588,7 +575,7 @@ you want to know what the initializer is doing to your repository. **A non-shell
 | **A remote exists and publishes a default branch** — `git remote add origin …`, push the trunk, then `git remote set-head origin <trunk>` (name the branch: asking the remote for its own HEAD fails against a freshly created bare repository). Do it **before** the first board move. | *guided, not automated* — the initializer's preflight refuses with [`GIT-HOSTING.md`](GIT-HOSTING.md) § 3's recipe, then **confirms the trunk** and prints it. | The trunk resolution is a fallback chain, and a chain that ends in a literal can only guess — it warns, but cannot know it is right. With no published default branch a fresh repository silently gets **somebody else's** trunk name, and you find out when the first board move pushes to a branch nobody meant. |
 | **A keep-file in every `progress/` folder.** | **the initializer's board step** — it creates one per folder and then **asserts the count**, derived from the declared folder set, never a hand-typed digit. | Version control does not track an empty directory, so a fresh clone has no board folders — and the board mover **aborts** when its target container is missing. *"Create them empty"* does not survive a clone; a keep-file does. |
 | **A `progress.md` skeleton** — a `## Log` heading, under which each session's entries sit beneath a dated `### YYYY-MM-DD [Role] <title>` boundary. | **the initializer's board step** (an existing `progress.md` without a `## Log` heading is an error, not a silent pass). It writes the archive-index stub with its exact heading in the same step. | The drift report probes for the heading before it can report the log's size; the log rotation splits the file on the dated boundaries. **One** skeleton, both consumers. |
-| **A gate runner written before your FIRST merge** — not "eventually". | **`--gate-command "<cmd>"`** declares your gate: it **fills** the shipped frame's empty `GATES` table with `<cmd>` as the first record, or writes a minimal runner if no `scripts/verify.sh` exists. Without the flag an existing, executable gate runner is a **required** precondition and its absence refuses — but the shipped frame **refuses to run while its table is empty**, so omit the flag only after declaring your gates by hand. It never overwrites a declared table. | The landing gate **refuses to land** when the gate definition is missing, not executable, not tracked, or locally modified. A hard landing precondition, not a recommendation. |
+| **A gate runner written before your FIRST merge** — not "eventually". | **`--gate-command "<cmd>"`** declares your gate: it **fills** the shipped frame's empty `GATES` table with `<cmd>` as the first record, or writes a minimal runner if no `scripts/verify.sh` exists. Without the flag an existing, executable gate runner is a **required** precondition and its absence refuses — but the shipped frame **refuses to run while its table is empty**, so if you omit the flag, declare your gates by hand before the first landing. It never overwrites a declared table. | The landing gate **refuses to land** when the gate definition is missing, not executable, not tracked, or locally modified. A hard landing precondition, not a recommendation. |
 | **The hooks path points at the kit's hooks**, and the auxiliary checkout plus the session-role file are ignored. | **the initializer's hook-wiring and ignore steps.** The self-check then **proves** the wiring by making a real prefix-less commit and requiring it to be **rejected**. | Without the wiring the role guard never fires and the audit trail erodes silently. Without the ignore entries every board move leaves the tree looking dirty — and versioned session state reaches a landing gate as a merge conflict over a fact nobody was collaborating on. |
 | **The initialized tree is COMMITTED AND PUSHED to the trunk** before the first board move. | **the initializer's commit step.** | Every kanban operation runs inside the auxiliary checkout, which is reset to the published trunk on each operation. A board that exists only in your checkout is invisible to the board mover. |
 
@@ -676,7 +663,7 @@ left to open by hand.
 | `scripts/lib/board-properties.sh` | `STATUS_FOLDERS` as the trunk's declaration holds it (`kit_bp_load_declarations`) — **and the landed columns, `done` and `qa_complete`, by name** in its `for pcol in …` loop (arm `[p]`'s landed subset) | the arm answers about the old landed set: a card in a new landed column is not counted as landed |
 | `scripts/kit-upgrade.sh` | `in_progress`, `dev_complete` and `blocked` **by name** in the loop that re-checks open cards, and `todo` for the cards it only counts | a renamed or added open column is never re-checked, and the upgrade reports the cards it did not read as fine |
 | `scripts/githooks/pre-commit` | `qa_complete` **by name**, in executing code: the staged-add pathspec `progress/qa_complete/*.md` that finds a card entering the column, and the `progress/qa_complete/*/*` case that skips a slice's tree | a renamed or added terminal column is never checked at its first commit, while the constant beside it reads correctly |
-| `scripts/read-verdict.sh` | `dev_complete` **by name**, in the comparison that adds a note when the card's branch is in no ref of this clone | the note that the branch was not read stops appearing |
+| `scripts/read-verdict.sh` | `dev_complete` **by name**, in the comparison that adds a note when the card's branch is in no ref of this clone; `progress/qa_complete` and `progress/done`, in the test that a card has landed | the note that the branch was not read stops appearing; a landed card whose branch was kept is told to wait for its landing |
 | `scripts/hygiene/staleness_greps.py` (optional, Python) | `progress/done/` as a path literal, in the test for "this card has landed" | a landed card is not recognised, and a stale claim about it goes unflagged |
 | `.claude/skills/orchestrate/SKILL.md` | the **RUNNABLE** columns, derived by exclusion: `ls progress/*/` lists every column, and the skill sets aside what it prints under `done/`, `declined/` and `history/`, the terminal ones (`progress.md`, its skeleton and `scripts/kit-init.sh` carry a listing that keeps `declined/`). The exclusion is **written in prose** beside the command (a terminal column is not runnable), so the next reader meets a decision rather than a silence | a new terminal column is LISTED as if it were runnable, and a reader is told work is waiting where none is. **The cost of the other direction:** an omission that is correct and an omission that is a miss look identical, so an exclusion here must be WRITTEN or it will be re-litigated every time |
 
@@ -694,38 +681,35 @@ row above; none is safe to ignore; and what a lifecycle change costs each one di
 - **They mention one column in a comment or an example string.** `scripts/verify.sh` names
   `dev_complete` in a comment and an echo; `scripts/githooks/commit-msg` names `qa_complete` inside
   an example subject in its refusal help; `scripts/lib/config-lib.sh` names `in_progress` in a
-  command it prints; `scripts/lib/progress-record.sh` and `scripts/register-commit.sh` name a column in a header example; `scripts/lib/agent-record.sh` names `qa_complete` in a command it prints and `scripts/lib/branch-rev.sh` in a comment; `scripts/read-verdict.sh` names both in its header comment (it also compares `dev_complete` in code — its row above). **Nothing breaks if these are missed — the text simply goes stale**, which is the cheapest
+  command it prints; `scripts/lib/progress-record.sh` and `scripts/register-commit.sh` name a column in a header example; `scripts/lib/agent-record.sh` names `qa_complete` in a command it prints and `scripts/lib/branch-rev.sh` in a comment; `scripts/read-verdict.sh` names in its header comment the columns it compares (its row above). **Nothing breaks if these are missed — the text simply goes stale**, which is the cheapest
   class here and the easiest to leave for years.
 - **THE AGENT-FACING TREE UNDER `.claude/` NAMES COLUMNS TOO, AND IT IS THE LARGEST CARRIER OF THEM.**
-  The workflow runners emit `move-issue.sh <id> <column>` invocations and describe the board in the
-  briefs they hand agents; the item templates state where a card sits at each stage; the role docs and
+  The leg brief gives `move-issue.sh <id> <column>` invocations and describes the board to
+  agents; the item templates state where a card sits at each stage; the role docs and
   worker definitions name the columns their hat moves between; the skills that walk the flow are the ones `grep -rlE 'in_progress|qa_complete' .claude/skills/` returns. **Most of them carry
-  the set MINUS `done`** — a runner brief and an issue template describe the working lifecycle, and
+  the set MINUS `done`** — a leg's brief and an issue template describe the working lifecycle, and
   nothing there closes an issue — **and none spells the mover's legal target list: `.claude/roles/pm.md`
   points at `./scripts/move-issue.sh --help`, which prints the complete set, `done` included.** Derive the carriers
   (`grep -rl in_progress .claude/`) rather than trusting the quantifier. **What a missed column costs here is a WRONG INSTRUCTION rather than a
   broken script:** the agent is told to move an issue to a column that does not exist, and the failure
   surfaces as the mover refusing mid-run, at whatever hour the run reached that step.
 
-Derive both populations, and do not trust a single-column probe:
+Derive both populations, and do not trust a single-column probe (the first finds what carries the SET, the second what names ANY column):
 
 ```sh
-grep -rlE '(todo[|, ]+in_progress|STATUS_FOLDERS)' scripts/ setup.sh .claude/   # carries the SET
-grep -rlE 'in_progress|dev_complete|qa_complete'   scripts/ setup.sh .claude/   # names ANY column
+grep -rlE '(todo[|, ]+in_progress|STATUS_FOLDERS)' scripts/ setup.sh .claude/
+grep -rlE 'in_progress|dev_complete|qa_complete'   scripts/ setup.sh .claude/
 ```
 
 Neither returns `setup.sh` (it loads the declaration) or `scripts/hygiene/staleness_greps.py` (it names `done/`
 alone), both rows above.
 
-**THE `.claude/` OPERAND IS NOT DECORATION AND MUST NOT BE DROPPED FOR BREVITY:** much of this seam
-lives under `.claude/`, and a derivation whose SPACE is hand-bound answers a smaller question than the
-one it appears to answer, and answers it confidently.
+**Never drop the `.claude/` operand:** much of this seam lives there, and without it the search answers a
+smaller question than it appears to.
 
 *The second pattern deliberately omits `todo` and `done`. `done` is a shell keyword, so it matches
 loop terminators; it is also the tail of `progress/done/`, so most of what a bare `done` finds in
-`archive.sh` is **path literals — the seam itself**. Either way a bare count answers a question about
-the language and the paths rather than about the seam, which is why the pattern uses the three column
-names that are neither.*
+`archive.sh` is **path literals — the seam itself**.*
 
 **What is left to open by hand is § 4.5.**
 
@@ -802,23 +786,23 @@ the ladder's rows still `<fill in>`, so a role with no row is not reported.
 
 **Derive the register of seams that carry the kit's role set rather than trusting this table to be current**
 — the table is the statement of intent, the recipe is the measurement, and a disagreement
-between them is a finding:
+between them is a finding (the `grep` prints the ENFORCING register):
 
 ```sh
 ROLES="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" scripts/githooks/commit-msg | head -1)"
-grep -lF -- "$ROLES" scripts/*.sh scripts/githooks/*        # the ENFORCING register
+grep -lF -- "$ROLES" scripts/*.sh scripts/githooks/*
 ```
 
 **BOTH DIRECTIONS OR NEITHER, and the second one is the one this recipe was missing.** *Does the
 correct list appear* is a different question from *does an incorrect one survive*, and only the
 first was ever asked. When the set changes (a hand edit of the hook's line, or a project an older
-initializer rewrote), the survival question is the one that matters:
+initializer rewrote), the survival question is the one that matters.
+THE NEGATIVE DIRECTION, and it is SHAPE-INSENSITIVE on purpose: find every alternation of
+role-shaped tokens anywhere in the tree, normalize the spacing away, and report the ones that
+are NOT the declared set. Not "does the old set survive" — the old set is whatever it was, and
+after a rename nobody remembers it. The question is: does anything here disagree with the hook?
 
 ```sh
-# THE NEGATIVE DIRECTION, and it is SHAPE-INSENSITIVE on purpose: find every alternation of
-# role-shaped tokens anywhere in the tree, normalize the spacing away, and report the ones that
-# are NOT the declared set. Not "does the old set survive" — the old set is whatever it was, and
-# after a rename nobody remembers it. The question is: does anything here disagree with the hook?
 grep -rnoE '[A-Z][A-Za-z]+([[:space:]]*\|[[:space:]]*[A-Z][A-Za-z]+){2,}' \
      scripts consumers setup.sh .claude 2>/dev/null \
   | awk -v ok="$ROLES" -F: '
@@ -946,7 +930,7 @@ The manual names no filenames except through these two roles:
 | Role | This kit's default | You supply |
 |---|---|---|
 | **The project doc** — what the project is, stack, quality bar, binding gates, credentials | `PROJECT.md` | Your equivalent. |
-| **The project adapter** — the project's own law and the role set | `AGENTS.md` (Claude Code and every harness that honors the `AGENTS.md` convention read this filename). **The kit ships a bootstrap stub at that path, not a default adapter** — `REPLACE`-class, see § The second axis: DISPOSITION. | Your adapter, pointing at `process/MANUAL.md` in its first paragraph. Build it from `process/templates/AGENTS-adapter.template.md` and **overwrite** the stub. |
+| **The project adapter** — the project's own law and the role set | `AGENTS.md` (an agent that does not read it by itself needs one line in the file it does read). **The kit ships a bootstrap stub at that path, not a default adapter** — `REPLACE`-class, see § The second axis: DISPOSITION. | Your adapter, pointing at `process/MANUAL.md` in its first paragraph. Build it from `process/templates/AGENTS-adapter.template.md` and **overwrite** the stub. |
 
 ### 2.6 What counts as CODE
 
@@ -959,30 +943,26 @@ session. The adapter's own CODE row (`process/templates/AGENTS-adapter.template.
 `scripts/config.sh` the same way its TEST_GLOBS row already does; its prose is documentation of
 your answer, not a second place to declare it.
 
-### 2.8 `.claude/settings.json.example` — COPY, and activating it is the decision
+### 2.8 The agent's hook file — WRITTEN, and activating it is the decision
 
-It is the opt-in harness hook wiring; the command in [`MANUAL.md` § The default path is lite](MANUAL.md) lists what it wires, so
-no second list is kept here. One of those hooks records, around every Bash call, the agent that made each commit, which
+`./scripts/agent-setup.sh <agent>` writes it, in the format of the agent you run under, with `process/AGENT.md`, the form that names it
+([`process/contracts/agent-setup.md`](contracts/agent-setup.md)); `--print` lists what it wires. One of those hooks records, around every Bash call, the agent that made each commit, which
 `finish-pr.sh` reads to refuse a QA verdict committed by the same agent, in the same session, as the code
 ([`process/contracts/agent-record.md`](contracts/agent-record.md)).
-**Copy it as it stands — and the human makes the copy.** In your own terminal, at the project root, run
-`cp .claude/settings.json.example .claude/settings.json`, then restart the session (on day one
-`kit-init.sh` makes the copy itself unless `--no-hooks` is passed); an agent is refused the write, as the example's own `_README`
-says. The decision it asks of you is *whether to activate the hooks at all* —
-they execute shell on tool use and at session start — not what to put inside it.
+**The human runs it.** In your own terminal, at the project root, run
+`./scripts/agent-setup.sh <agent>`, then restart the session (on day one
+`kit-init.sh` writes the same files itself unless `--no-hooks` is passed); inside an agent's session it refuses.
+The decision it asks of you is *whether to activate the hooks at all* —
+they execute shell on tool use and at session start — not what to put inside the file: it holds none of your values.
 
-**It is not CONFIGURE:** it holds no trunk name, code-path glob, project filename or role-prefix list
-to replace. The trunk policy lives in the adapter, and the file's own
-`_WHERE_THE_TRUNK_POLICY_ACTUALLY_LIVES` key says so.
-
-**`.claude/settings.unattended.json.example` is COPY too, and it is a SEPARATE file, not a key
-inside the one above.** It denies the harness's interactive-question tool for a launch nobody is
+**`.claude/settings.unattended.json.example` is COPY, and it is a SEPARATE file, not a key
+inside the one above.** It is Claude Code's, and denies its interactive-question tool for a launch nobody is
 watching, sets `env.KIT_UNATTENDED=1`, and wires a **Stop hook** (`scripts/hooks/stop-ask.sh`)
 that blocks a turn once when it ends on an unaddressed question, naming `scripts/ask.sh` as the
 route, and blocks a stop once per NEW harness permission denial, naming the route round it (the
 refusal covers that spelling only, a refused file excepted; run the command the skill gives, as written, one per call) —
 opt-in, passed at launch rather than copied into `.claude/settings.json` by default,
-because the same deny and the same block are wrong for an attended session. Name which profile a
+because the same deny and the same block are wrong for an attended session. Another agent's hooks read its deny list. Name which profile a
 launch uses in the adapter (`process/templates/AGENTS-adapter.template.md` § What is ON and what
 is OFF here); the mechanism it pairs with is `scripts/ask.sh` (§ 2.10 below) and, inside `/start`,
 `KIT_UNATTENDED` (`.claude/skills/start/SKILL.md` § 4). See
@@ -1015,7 +995,7 @@ declaration; it does not duplicate it. Fill it on day one alongside the rest of 
 
 | Path | Why it stays exactly there |
 |---|---|
-| `.claude/**` (roles, skills, agents, workflows, templates, the settings example) | **Harness-mandated.** The agent harness reads this path: hooks are wired from its settings file, skills and agents are discovered by directory. Moving any of it under `process/` **breaks the harness**, so the kit classifies it in place rather than by location — **with an in-file marker for the role docs, agents, workflows and templates, and by the `Class` column of `.claude/skills/README.md`'s provenance table for the skill directories** (see § The one file classification convention for why the skills differ). |
+| `.claude/**` (roles, skills, agents, templates, the settings example) | **Claude Code looks here:** it reads its settings file, `skills/` and `agents/` by these paths, so moving them **breaks it**. `roles/` and `templates/` are only read by path, by any agent, and stay for the citations. Another agent reads the skills and role docs as plain files; its hook file is its own (§ 2.8). So the kit classifies it in place rather than by location — **with an in-file marker for the role docs, agents and templates, and by the `Class` column of `.claude/skills/README.md`'s provenance table for the skill directories** (see § The one file classification convention for why the skills differ). |
 | `scripts/**` | **Reference stability.** The role docs, the skills, the manual and the scripts' own output cite `./scripts/…`, pointers whose only job is to be typeable and searchable, and the hooks path is configured relative to it in every worktree. Relocating the tree buys a tidier listing and invalidates every citation. **Do not "tidy" this.** |
 | `progress/`, `progress.md`, `ARCHIVE.md` at the repository root | The board is meant to be seen on a plain listing and rendered by a forge at the root; the scripts resolve it from the root. Root placement is the feature. |
 | `requirements/` at the repository root | The **directory** is path-pinned project content, for the same root-placement reason — but the two documents it holds define **formats that travel** (§ 1.2). Path-pinned and partly-COPY are not in tension once said in one place. |
@@ -1095,12 +1075,8 @@ the only licence a kit file has to know an installation's filenames.
 - **It drops no doctrine reason.** Each § B becomes fill-in instructions, and each rule keeps its reason:
   *the pattern and the why travel; the conclusion's instance does not.*
 - **It restructures nothing under `.claude/`.** The harness path is pinned (§ 3).
-- **ONE CLASS OF PRODUCT FACT IS DELIBERATELY KEPT: the leaf workers' `model:` pins.** They are a
-  vendor's product names, which this section otherwise excludes — kept because the orchestrator's
-  provisioning contract promises a plain spawn is correctly provisioned with no action, and a blank
-  pin breaks that. **Declared as a carve-out in § 1, beside the COPY table**, outside the directory it
-  describes so a re-copy cannot erase it, with the staleness debt named. *An exception that is not
-  written down is indistinguishable from an oversight, and this one had been both.*
+- **No leaf worker's `model:` pin names a vendor's model** (§ 1, below the COPY table). They once did, so that a plain
+  spawn was provisioned with no action; `inherit` keeps that and names nobody.
 - **A cross-reference can resolve to a real file and still make a false claim about it** — a sheet
   citing a neighbour for a constant the neighbour does not contain, a citation to a heading that
   does not exist. A manifest's link check cannot catch the shape; only reading the target does.

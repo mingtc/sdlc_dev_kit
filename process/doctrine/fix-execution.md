@@ -246,10 +246,9 @@ subject.
 ### A.5c — A second failure in the CURE'S OWN BLIND SPOT ends the item; it does not buy another round
 
 **The fix-round budget is a count, and the count is the whole rule: one bounded fix round on a QA
-FAIL, then the issue parks.** This is its one statement; the shipped runners
-(`.claude/workflows/tranche-runner.js`, `wave-runner.js`) enforce it with one fix leg and no second
-(the tranche runner gives a FAILed review of a park a fix leg of its own),
-and who may authorize another round is the adapter's ([`orchestration.md`](orchestration.md) § B,
+FAIL, then the issue parks.** This is its one statement. A FAILed review of a park gets one of its own.
+**Nothing enforces the count**: the Orchestrator keeps it, and the run report's verdict paths show it;
+who may authorize another round is the adapter's ([`orchestration.md`](orchestration.md) § B,
 item 5). Once it is spent, the item is done failing. That is right for the ordinary case and it has no way to express the
 one that matters most:
 
@@ -513,11 +512,11 @@ Serialization lessons that cost real wall-time.
   section every item writes into is a lock, and the run plan should say so **once**, rather than the
   slate discovering it as merge bounces.
 - **The coordinator must not commit to a checkout a run holds.** A metadata commit made while a work
-  branch is checked out lands **on the branch**. Route coordination commits through a dedicated
-  always-on-trunk worktree, and treat *"the run holds the checkout"* as a lock.
+  branch is checked out lands **on the branch**. Commit coordination files with
+  `./scripts/register-commit.sh`, which needs no checkout on the trunk, and treat *"the run holds the checkout"* as a lock.
 - **Board state read from a live checkout races the run** — mid-switch, folders transiently show
-  phantom historical files. Read it from the always-on-trunk worktree, or only from a quiet checkout,
-  and **know which one your tooling reads.**
+  phantom historical files. Read it with `./scripts/check-board.sh`, whose `read from:` line names the
+  tree it read.
 - **A sync check must cover every writable home.** One that verifies the staging worktree against the
   remote but never asks whether the *main checkout* is ahead or behind will report a clean board while
   a day of unpushed history sits beside it — which is exactly how the ruling in § A.2 went missing.

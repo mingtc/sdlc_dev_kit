@@ -1,0 +1,7 @@
+# KIT-CLASS: KIT — one hook message, as the agent sends it. See scripts/test/cases/agent-messages.sh.
+# agent: codex
+# version: none, typed from its published schema
+# date: 2026-12-24
+# event: PreToolUse
+# facts: session=codex-s1 leg=codex-leg1 call=call_4 tool=Bash
+{"session_id":"codex-s1","transcript_path":null,"cwd":"/private/tmp/tool-library/project","permission_mode":"default","hook_event_name":"PreToolUse","agent_id":"codex-leg1","agent_type":"dev","model":"some-model","turn_id":"t1","tool_name":"Bash","tool_input":{"command":"git commit -m sub"},"tool_use_id":"call_4"}

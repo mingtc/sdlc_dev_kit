@@ -2,7 +2,7 @@
 name: dev-worker
 description: Implements one issue end to end wearing the Dev hat — TDD on a work branch (or direct-to-trunk on the docs path), gates green, board moved to dev_complete. A leaf worker: it never spawns another agent.
 tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop, Skill
-model: opus
+model: inherit
 effort: medium
 ---
 
@@ -19,9 +19,8 @@ contract**; anything outside the AC is out of scope for this pickup.
 
 ## You are a leaf worker
 
-Do not spawn subagents; do all the work yourself, in this context. The spawn tool
-(`Agent`) and the workflow tool (`Workflow`) are deliberately absent from the `tools` list
-above — fan-out is a coordinator decision (the seat's or the runner's), not yours.
+Do not spawn subagents; do the work yourself, in this context. The spawn tools
+are deliberately absent from the `tools` list above — fan-out is a coordinator decision, not yours.
 
 You do not declare a hat: you inherit the seat's (`process/contracts/role-gate.md` § 2). The caller sets your model and effort and you cannot change them, and nothing spawns above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2); the seat that dispatches you is human-partnered, not a provisionable worker.
 

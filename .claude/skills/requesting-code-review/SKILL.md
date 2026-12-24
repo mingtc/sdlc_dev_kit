@@ -28,15 +28,15 @@ requests it.
 
 ## How to Request
 
-**1. Get git SHAs:**
+**1. Get git SHAs** (the base may be `<remote>/<trunk>`)**:**
 ```bash
-BASE_SHA=$(git rev-parse HEAD~1)  # or <remote>/<trunk>
+BASE_SHA=$(git rev-parse HEAD~1)
 HEAD_SHA=$(git rev-parse HEAD)
 ```
 
 **2. Dispatch code reviewer subagent:**
 
-Use Task tool with `general-purpose` type, fill template at `code-reviewer.md`
+Start a sub-agent, as your agent does it, with the template at `code-reviewer.md` filled
 
 **Placeholders:**
 - `{DESCRIPTION}` - Brief summary of what you built

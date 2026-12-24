@@ -160,6 +160,7 @@ case_finish_pr_post_merge_names_its_ref() {
 #   (B)  THE CONTROL: the default path, main checkout on the branch BY NAME. The landing
 #        switches that checkout to the trunk before deleting the branch, so it reads the
 #        trunk. If (B) goes red, the fixture is broken, not the script.
+#   (R)  after (B), the FAIL line's route walked: a fix branch lands on the red trunk, which then reads green.
 #
 # WHAT THIS CASE DOES NOT ASSERT: HOW the right tree is reached. The next case asserts
 # that, so this one keeps its meaning whatever the mechanism.
@@ -297,6 +298,23 @@ case_finish_pr_post_merge_reads_the_landed_trunk() {
     || _control_did_not_run "(B) put the main checkout on $FPR_PM_BR by name"
   _fpr_pm_run 944
   _fpr_pm_assert_read_the_trunk B "$tip"
+
+  # --- (R) THE ROUTE THE FAIL LINE NAMES, walked while that trunk is red: a fix branch lands, and the trunk reads green.
+  printf '%s\n' "$FPR_PM_OUT" | grep -F 'post-merge verify --quick: FAIL' | grep -F 'a Dev repairs it on a fix branch, and QA lands that' >/dev/null \
+    || cf "(R) the FAIL line does not send the repair to a fix branch: $(printf '%s\n' "$FPR_PM_OUT" | grep 'post-merge verify')"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
+  FPR_PM_BR="fix/$SB_PREFIX-948-pm"
+  seed_issue dev_complete "$SB_PREFIX-948" pm chore "Repair the red trunk" "$FPR_PM_BR"
+  git -C "$SB_WORK" add progress >/dev/null 2>&1; sbcommit -m "[QA] file the repair" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q -b "$FPR_PM_BR" >/dev/null 2>&1
+  git -C "$SB_WORK" rm -q TRUNK_BREAK.txt >/dev/null 2>&1; sbcommit -m "[Dev] $SB_PREFIX-948: remove the break" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q -u origin "$FPR_PM_BR" >/dev/null 2>&1
+  origin_has_path TRUNK_BREAK.txt || _control_did_not_run "(R) keep the trunk red until the fix lands"
+  _fpr_pm_run 948
+  [ "$FPR_PM_RC" -eq 0 ] || cf "(R) a fix branch did not land on a red trunk (exit $FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
+  origin_has_path TRUNK_BREAK.txt && cf "(R) the fix is not on the trunk"
+  printf '%s\n' "$FPR_PM_OUT" | grep -x 'POST_MERGE_GATE: PASS' >/dev/null || cf "(R) the repaired trunk does not read PASS: $(printf '%s\n' "$FPR_PM_OUT" | grep POST_MERGE_GATE)"
   teardown
 
   finish "finish-pr.sh: the post-merge check reads the trunk it landed into — a committed gate that records where it ran says FAIL on a red trunk under --worktree on the branch (A), --worktree detached (A2), a detached main checkout (C), the trunk held by another worktree (F), another branch name at the tip (G), and the by-name control (B)"
@@ -324,10 +342,10 @@ case_finish_pr_post_merge_reads_the_landed_trunk() {
 #       neither the worktree nor its directory behind. Its gate leaves a READ-ONLY
 #       directory in that tree, and the landing script must still remove it and reach
 #       its exit.
-#   (E) the landed trunk's verify.sh is NOT EXECUTABLE (the branch drops its bit; the
-#       landing gates from a checkout of the trunk, and the trunk's copy judges the
-#       squash before the merge): COULD NOT RUN, and the machine line says
-#       UNRUNNABLE — not PASS, not FAIL.
+#   (E) the landed trunk's verify.sh is NOT EXECUTABLE (the trunk had lost its bit already;
+#       the branch edits the file, so the trunk's copy judges the squash before the merge, and
+#       a branch that dropped the bit itself is refused: landing-nits.sh): COULD NOT RUN, and
+#       the machine line says UNRUNNABLE — not PASS, not FAIL.
 #   (H) an ENVIRONMENTAL red in the fresh worktree, through the REAL verify.sh: a
 #       green trunk whose one gate needs an ignored deps/ directory the fresh tree
 #       lacks. verify.sh exits 1 and its summary counts one gate that could not run
@@ -404,19 +422,21 @@ case_finish_pr_post_merge_moves_the_gate_checkout() {
 
   # --- (E) the landed trunk's gate cannot run -> COULD NOT RUN / UNRUNNABLE -----
   _fpr_pm_sandbox 953
-  # The BRANCH drops the gate's execute bit: the pre-merge gate runs the trunk's copy, which judges a
-  # branch that changes scripts/verify.sh, so it can run; the landed trunk's copy cannot.
-  git -C "$SB_WORK" checkout -q "$FPR_PM_BR" >/dev/null 2>&1
+  # The TRUNK lost the gate's execute bit after the fork and the branch edits the file: the pre-merge gate runs the trunk's copy,
+  # staged with the bit, so it can run; the landed trunk's copy keeps the trunk's mode and cannot.
   chmod -x "$SB_WORK/scripts/verify.sh"
   git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1
-  sbcommit -m "[Dev] $SB_PREFIX-953: the gate loses its execute bit" --quiet >/dev/null 2>&1
-  git -C "$SB_WORK" push -q origin "$FPR_PM_BR" >/dev/null 2>&1
-  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1   # the gate checkout: the trunk, whose gate IS executable
-  [ "$(git -C "$SB_WORK" ls-tree "origin/$FPR_PM_BR" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100644 ] \
-    && [ "$(git -C "$SB_WORK" ls-tree "origin/$SB_TRUNK" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ] \
-    && [ -x "$SB_WORK/scripts/verify.sh" ] \
-    || _control_did_not_run "(E) publish a branch whose gate lost its execute bit over a trunk whose gate has it, gating from a checkout of the trunk"
-  _fpr_pm_run 953
+  sbcommit -m "[PM] the trunk's gate loses its execute bit" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" worktree add -q "$SB_TMP/wt-e" "$FPR_PM_BR" >/dev/null 2>&1   # the gate checkout: the branch, whose gate IS executable
+  echo "# edited on the branch" >> "$SB_TMP/wt-e/scripts/verify.sh"
+  ( SB_WORK="$SB_TMP/wt-e"; git -C "$SB_WORK" add scripts/verify.sh && sbcommit -m "[Dev] $SB_PREFIX-953: edit the gate" --quiet ) >/dev/null 2>&1
+  git -C "$SB_TMP/wt-e" push -q origin "$FPR_PM_BR" >/dev/null 2>&1
+  [ "$(git -C "$SB_WORK" ls-tree "origin/$FPR_PM_BR" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ] \
+    && [ "$(git -C "$SB_WORK" ls-tree "origin/$SB_TRUNK" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100644 ] \
+    && [ -x "$SB_TMP/wt-e/scripts/verify.sh" ] \
+    || _control_did_not_run "(E) publish a branch that edits an executable gate over a trunk whose gate lost its execute bit, gating from a checkout of the branch"
+  _fpr_pm_run 953 --worktree "$SB_TMP/wt-e"
   if [ "$FPR_PM_RC" -ne 0 ]; then
     cf "(E) the landing did not complete (rc=$FPR_PM_RC) — an unrunnable POST-merge reading must not move the exit code: $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
   else
@@ -703,7 +723,7 @@ case_finish_pr_post_merge_prepares_the_fresh_worktree() {
       || _control_did_not_run "(P8) get the unprepared primary to read FAIL in place: $(printf '%s\n' "$FPR_PM_OUT" | grep -E 'POST_MERGE_GATE|post-merge verify' | tr '\n' '|')"
     case "$FPR_PM_OUT" in *"FRESH worktree"*) cf "(P8) with no prep declared and a clean primary on the trunk, the reading went to a fresh worktree, not in place" ;; esac
     case "$FPR_PM_OUT" in *"taken in place, with the gate checkout's own installed dependencies"*) : ;; *) cf "(P8) the in-place FAIL does not say it read the gate checkout's installed dependencies: $(printf '%s\n' "$FPR_PM_OUT" | grep -A3 'post-merge verify' | tr '\n' '|')" ;; esac
-    case "$FPR_PM_OUT" in *"POST_MERGE_PREP"*"scripts/config.sh"*"register-commit.sh --role"*"scripts/config.sh   # the operator's act"*) : ;; *) cf "(P8) the in-place FAIL does not point at declaring POST_MERGE_PREP in scripts/config.sh with the labelled route: $(printf '%s\n' "$FPR_PM_OUT" | grep -A6 'post-merge verify' | tr '\n' '|')" ;; esac
+    case "$FPR_PM_OUT" in *"POST_MERGE_PREP"*"scripts/config.sh"*"the operator's act"*"register-commit.sh --role"*) : ;; *) cf "(P8) the in-place FAIL does not point at declaring POST_MERGE_PREP in scripts/config.sh with the labelled route: $(printf '%s\n' "$FPR_PM_OUT" | grep -A6 'post-merge verify' | tr '\n' '|')" ;; esac
     [ ! -e "$SB_WORK/.prepared" ] || cf "(P8) something prepared the primary checkout in place"
   fi
   teardown
@@ -1333,13 +1353,13 @@ case_a_landing_left_unpublished_is_published_only_as_gated_or_dropped_with_its_r
     case "$LU_OUT" in *"among them a landing's squash ($SB_PREFIX-964)"*) : ;; *) cf "(e, $lu_v) the refusal does not name the landing among the commits" ;; esac
     case "$lu_v" in
       recorded)
-        case "$LU_OUT" in *"push origin HEAD:$SB_TRUNK   # the operator's act"*) : ;; *) cf "(e, recorded) the refusal does not offer the plain push: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
+        case "$LU_OUT" in *"The command is the operator's act"*"push origin HEAD:$SB_TRUNK"*) : ;; *) cf "(e, recorded) the refusal does not offer the plain push: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
         case "$LU_OUT" in *"A commit no record names"*) cf "(e, recorded) the refusal says a commit no record names is among them, when every one is recorded" ;; esac ;;
       hand)
         case "$LU_OUT" in *"push origin HEAD:$SB_TRUNK"*) cf "(e, hand) the refusal offers a push that would publish the hand commit no record names" ;; esac
         case "$LU_OUT" in *"A commit no record names"*"ask (./scripts/ask.sh"*) : ;; *) cf "(e, hand) the refusal does not say to ask over the commit no record names: $(printf '%s' "$LU_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac ;;
       moved)
-        case "$LU_OUT" in *"rebase --onto ${LU_SQ}^ ${LU_SQ}   # the operator's act"*"Then re-run each landing:"*"./scripts/finish-pr.sh $SB_PREFIX-964"*) : ;; *) cf "(e, moved) the refusal does not offer every drop, then every re-run: $(printf '%s' "$LU_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac ;;
+        case "$LU_OUT" in *"Each drop is the operator's act"*"rebase --onto ${LU_SQ}^ ${LU_SQ}"*"Then re-run each landing:"*"./scripts/finish-pr.sh $SB_PREFIX-964"*) : ;; *) cf "(e, moved) the refusal does not offer every drop, then every re-run: $(printf '%s' "$LU_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac ;;
     esac
     _fpr_pm_landed
     [ -z "$FPR_PM_SQUASH" ] || cf "(e, $lu_v) the squash reached the trunk"
@@ -1487,7 +1507,7 @@ case_finish_pr_refusals_name_a_route_out() {
   printf '%s\n' "$out" | grep -F "./scripts/move-issue.sh $id qa_complete --role" | grep -F -- "--landed-at" >/dev/null \
     || cf "(a) the landed-at move is not printed as ./scripts/move-issue.sh $id qa_complete --role ... --landed-at: $(printf '%s' "$out" | grep -F 'qa_complete --role' | head -1 | cut -c1-240)"
   # the branch's deletes, here and on the remote, are printed, each the operator's act
-  case "$out" in *"git branch -D '$br'   # the operator's act"*"git push origin --delete '$br'   # the operator's act"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"Deleting it here is the operator's act, and deleting it on origin is the operator's act too"*"git branch -D '$br'"*"git push origin --delete '$br'"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   teardown
 
   make_sandbox
@@ -1544,7 +1564,8 @@ case_finish_pr_refusals_name_a_route_out() {
 #       recreates it, with no "offline" warning and no "no file matching";
 #   (b) `.kanban-wt` with its .git file gone: refused as not a registered worktree, with the move that
 #       clears it, and not read as a failed fetch;
-#   (c) register-commit.sh's advice for a broken board worktree names `git worktree prune`;
+#   (c) no script and not the finishing skill sends a reader to a bare `git worktree prune`, which drops the board worktree's
+#       registration with a commit only it holds: the words stand only where the text forbids it or offers it to drop that commit;
 #   (d) local trunk both ahead of and behind the remote: the warning names the merge first;
 #       ahead only keeps the bare push.
 # =============================================================================
@@ -1573,8 +1594,14 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
     || cf "(b) the refusal does not say the directory is not a registered worktree: $(printf '%s' "$out" | tail -5 | tr '\n' '|')"
   printf '%s\n' "$out" | grep '^Next: ' >/dev/null || cf "(b) the refusal names no next step"
 
-  grep -F "git worktree prune" "$SB_WORK/scripts/register-commit.sh" >/dev/null \
-    || cf "(c) register-commit.sh's advice for a broken board worktree does not name git worktree prune"
+  local pr_all pr_bad pr_sk="$REAL_REPO_ROOT/.claude/skills/finishing-a-development-branch/SKILL.md"
+  [ -f "$pr_sk" ] || pr_sk=""
+  pr_all="$(find "$REAL_SCRIPTS" -path "$REAL_SCRIPTS/test" -prune -o -type f -name '*.sh' -exec grep -HF 'git worktree prune' {} + | grep -vE '^[^:]*:[[:space:]]*#')"
+  pr_bad="$(printf '%s\n' "$pr_all" | grep -vE 'run no git worktree prune|To drop the commit instead of keeping it' | grep . || true)"
+  [ -z "$pr_sk" ] || pr_bad="$pr_bad$(grep -F 'git worktree prune' "$pr_sk" || true)"
+  [ "$(printf '%s\n' "$pr_all" | grep -cE 'run no git worktree prune|To drop the commit instead of keeping it')" -eq 2 ] \
+    || _control_did_not_run "(c) find the two texts that name the prune with its condition: $(printf '%s' "$pr_all" | cut -c1-300)"
+  [ -z "$pr_bad" ] || cf "(c) a text sends the reader to a bare git worktree prune: $(printf '%s' "$pr_bad" | tr '\n' '|' | cut -c1-600)"
   teardown
 
   make_sandbox
@@ -1602,14 +1629,14 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
   out="$( cd "$SB_WORK" && bash -c '. scripts/lib/push-retry.sh; git_report_ahead_behind "$1" origin "$2"' _ "$SB_WORK" "$SB_TRUNK" 2>&1 )"
   printf '%s\n' "$out" | grep -F "merge origin/$SB_TRUNK" >/dev/null \
     || cf "(d) a trunk both ahead and behind is not told to merge origin/$SB_TRUNK first: $(printf '%s' "$out" | tr '\n' '|')"
-  printf '%s\n' "$out" | grep -F "Push it:" >/dev/null && cf "(d) a trunk behind the remote is sent a bare push"
+  printf '%s\n' "$out" | grep -F "Push it" >/dev/null && cf "(d) a trunk behind the remote is sent a bare push"
   git -C "$SB_WORK" merge -q --no-edit "origin/$SB_TRUNK" >/dev/null 2>&1
   out="$( cd "$SB_WORK" && bash -c '. scripts/lib/push-retry.sh; git_report_ahead_behind "$1" origin "$2"' _ "$SB_WORK" "$SB_TRUNK" 2>&1 )"
-  printf '%s\n' "$out" | grep -F "Push it:" >/dev/null || cf "(d) after the merge the trunk is only ahead and the warning lost its push: $(printf '%s' "$out" | tr '\n' '|')"
+  printf '%s\n' "$out" | grep -E "Push it \(the operator.s act[^)]*\): git push" >/dev/null || cf "(d) after the merge the trunk is only ahead and the warning lost its push: $(printf '%s' "$out" | tr '\n' '|')"
   fi
   teardown
 
-  finish "a hand-deleted .kanban-wt is pruned and recreated by the next op (a), one whose .git is gone is refused as not a registered worktree, with a next step, and not read as offline (b), register-commit.sh's advice names the prune (c), and a trunk both ahead of and behind the remote is told to merge first while an ahead-only trunk keeps its push (d)"
+  finish "a hand-deleted .kanban-wt is pruned and recreated by the next op (a), one whose .git is gone is refused as not a registered worktree, with a next step, and not read as offline (b), no script and not the finishing skill sends a reader to a bare git worktree prune (c), and a trunk both ahead of and behind the remote is told to merge first while an ahead-only trunk keeps its push (d)"
 }
 
 # =============================================================================
@@ -2100,6 +2127,7 @@ case_finish_pr_gate_revision() {
   [ "$rc" -ne 0 ] || cf "(ii) finish-pr LANDED with a locally-modified gate — the gate that ran is not the one that ships: $out"
   printf '%s\n' "$out" | grep -i 'LOCALLY MODIFIED' >/dev/null \
     || cf "(ii) the refusal does not name the modification as the cause (the gate is committed here, so only the cleanliness check can catch it): $out"
+  printf '%s\n' "$out" | grep -F 'git checkout HEAD -- scripts/verify.sh' >/dev/null || cf "(ii) the restore it prints would leave a staged edit in place: $out"
   git -C "$SB_WORK" rev-parse --verify --quiet "refs/heads/$br" >/dev/null 2>&1 \
     || cf "(ii) the local branch was deleted during a refusal"
   origin_has_path "progress/dev_complete/$SB_PREFIX-781-dirtygate.md" \
@@ -2135,6 +2163,8 @@ case_finish_pr_gate_revision() {
     || cf "(iv) finish-pr LANDED with an UNTRACKED gate — it ran a file that ships in no commit: $out"
   printf '%s\n' "$out" | grep -i 'NOT TRACKED' >/dev/null \
     || cf "(iv) the refusal does not name tracked-ness as the cause: $out"
+  printf '%s\n' "$out" | grep -F 'git checkout HEAD -- scripts/verify.sh' >/dev/null \
+    && cf "(iv) the refusal offers to restore a committed copy where HEAD has none: $out"
   # …AND NOT ITS NEIGHBOURS. The exit code and the prefix cannot tell these apart.
   printf '%s\n' "$out" | grep -i 'LOCALLY MODIFIED' >/dev/null \
     && cf "(iv) the refusal blames the MODIFICATION arm — the fixture reached a neighbour"
@@ -2309,7 +2339,7 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
   nx="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
   _grb_common b
   printf '%s\n' "$nx" | grep -E "^ *cd '" >/dev/null || cf "(b) the Next does not give the  cd '<checkout>'  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
-  printf '%s\n' "$nx" | grep -E '^ *git checkout -- scripts/verify\.sh$' >/dev/null || cf "(b) the Next does not give a bare  git checkout -- scripts/verify.sh  line: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$nx" | grep -E '^ *git checkout HEAD -- scripts/verify\.sh$' >/dev/null || cf "(b) the Next does not give a bare  git checkout HEAD -- scripts/verify.sh  line, which restores a staged loss too: $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   printf '%s\n' "$nx" | grep -F '100755' >/dev/null || cf "(b) the Next does not say HEAD records the runner executable (100755): $(printf '%s' "$nx" | tr '\n' '|' | cut -c1-500)"
   assert_landing_untouched "(b)" "$SB_PREFIX-796" noexec "$br" CHANGE796.txt
   teardown
@@ -2349,7 +2379,7 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
     br="feature/$SB_PREFIX-797-modeless"
     git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
     chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1
-    sbcommit -q -m "[Dev] $SB_PREFIX-797: the runner committed without its bit" >/dev/null 2>&1
+    before_the_verdict sbcommit -q -m "[Dev] $SB_PREFIX-797: the runner committed without its bit" >/dev/null 2>&1
     git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1
     [ "$(git -C "$SB_WORK" ls-tree "origin/$br" scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: (c2, $globs) the pushed branch does not record 100644"
     out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-797" 2>&1 )"; rc=$?
@@ -3173,6 +3203,7 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
   local rows="finish-pr.sh:finish-pr.sh,move-issue.sh move-issue.sh:move-issue.sh subtask.sh:subtask.sh" row
   for row in $rows; do
     s="${row%%:*}"; roots="${row#*:}"; roots="${roots//,/ }"
+    roots="$roots $(_held_listed "$d/scripts/$s" | grep -E '^(githooks|hooks)/' | tr '\n' ' ' || true)"   # a guard hook on the list is run too (by git or the harness), so what it sources is held as the rest is
     grep -q '^_held_files="$' "$d/scripts/$s" || cf "scripts/$s carries no _held_files list"
     miss="$(_held_missing "$d/scripts" "$s" $roots)"
     [ -z "$miss" ] || cf "$s runs files its list does not name: $(printf '%s' "$miss" | tr '\n' ' ')"
@@ -3191,6 +3222,8 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
   printf '%s\n' ':' > "$d/scripts/githooks/zz-planted-guard"
   _held_listed "$d/scripts/finish-pr.sh" | grep -Fx 'githooks/zz-planted-guard' >/dev/null && cf "(h control) a guard hook planted under scripts/githooks/ is already on the list"
   rm -f "$d/scripts/githooks/zz-planted-guard"
+  printf '%s\n' ':' > "$d/scripts/lib/zz-guard.sh"; printf '%s\n' '. "$(dirname "$0")/../lib/zz-guard.sh"' >> "$d/scripts/hooks/agent-message.sh"
+  [ "$(_held_missing "$d/scripts" finish-pr.sh finish-pr.sh move-issue.sh hooks/agent-message.sh)" = lib/zz-guard.sh ] || cf "(h control) a library only a guard hook sources was not found missing"
   # THE CONTROL: a library sourced directly by each tool, and one sourced only through another library.
   printf '%s\n' ':' > "$d/scripts/lib/zz-deep.sh"
   printf '%s\n' '. "$(dirname "${BASH_SOURCE[0]}")/zz-deep.sh" || return 1' >> "$d/scripts/lib/usage.sh"
@@ -3204,6 +3237,92 @@ case_the_held_list_names_every_file_the_landing_and_slice_tools_source() {
   done
   rm -rf "$d"
   finish "every file finish-pr.sh (with the mover it runs), move-issue.sh as a root of its own and subtask.sh source, directly or through a library, is named in that script's _held_files list, and finish-pr.sh also names every guard hook under scripts/githooks/ and scripts/hooks/; a planted new library, direct or transitive, turns the check red for each"
+}
+
+# =============================================================================
+# CASE — THE TOOL'S FILES ARE JUDGED AGAINST ONE TRUNK COMMIT BY ONE LISTING, AND WHAT GIT CANNOT ANSWER REFUSES.
+# finish-pr.sh, move-issue.sh and subtask.sh compare their own files with the trunk's before they source any. They asked git three times a file; now one ls-tree and
+# one hash-object answer for all of them. The rows run move-issue.sh in a directory with a space in its name; the block is the same text in the three.
+#   Named, and only they: a file missing here, one the trunk lacks, one byte changed, line endings converted by hand and under core.autocrlf, an unreadable file, a directory in a file's place.
+#   Not named: a changed mode, and bytes that are the trunk's though a clean filter would change them.
+#   (moved) the trunk ref moves right after the first read of it: every file is still judged against the commit read first.
+#   (git) a listing or a hash that fails, or comes back a line short, refuses.
+#   (starts) no git process a file.
+# =============================================================================
+case_the_tools_files_are_judged_by_one_listing_of_one_trunk_commit_and_a_failed_read_refuses() {
+  cf_reset
+  local s b first="" out list f="scripts/lib/usage.sh" real c2="" n k=0
+  make_sandbox "work dir"
+  publish_sandbox
+  real="$(command -v git)"
+  for s in finish-pr move-issue subtask; do   # built, not written out: case_minting_cases_probe_for_the_template takes the last name for a call
+    b="$(sed -n '/^_held_help=false$/,/^  _held_noref=true$/p' "$SB_WORK/scripts/$s.sh")"
+    [ -n "$b" ] || cf "(control) scripts/$s.sh holds no comparison block"
+    [ -n "$first" ] || first="$b"
+    [ "$b" = "$first" ] || cf "the comparison block of scripts/$s.sh is not the one of finish-pr.sh"
+  done
+  # _tl_row <label> <the files it must name, 'some', or nothing> [<directory put first on PATH>]
+  _tl_row() {
+    out="$( cd "$SB_WORK" && PATH="${3:+$3:}$PATH" TL_GIT="$real" TL_LOG="$SB_TMP/tl.log" TL_NEW="$c2" TL_REF="refs/remotes/origin/$SB_TRUNK" "$SB_WORK/scripts/move-issue.sh" "$SB_PREFIX-999" in_progress --role Dev --note x 2>&1 )"
+    list="$(printf '%s\n' "$out" | awk '/ these differ from$/ { n = NR + 2 } n && NR == n { gsub(/^ +| +$/, ""); print }')"
+    case "$2" in
+      '')   printf '%s\n' "$out" | grep -F 'lander-not-trunk-copy' >/dev/null && cf "($1) refused a tool whose files are the trunk's: $list"
+            printf '%s\n' "$out" | grep -F "$SB_PREFIX-999" >/dev/null || cf "($1, control) the run did not reach the card: $(printf '%s' "$out" | head -3 | tr '\n' '|')" ;;
+      some) [ -n "$list" ] || cf "($1) the tool ran although git had not answered: $(printf '%s' "$out" | head -3 | tr '\n' '|')" ;;
+      *)    [ "$list" = "$2" ] || cf "($1) named [$list], and [$2] was owed" ;;
+    esac
+  }
+  # _tl_aside — the file under test, or what stands in its place, moved out of the tree. _tl_back — scripts/ as committed again.
+  _tl_aside() { k=$((k + 1)); mv "$SB_WORK/$f" "$SB_TMP/aside-$k" || _fixture_die "case_the_tools_files_are_judged…: could not move $f aside."; }
+  _tl_back() { git -C "$SB_WORK" checkout -q -f -- scripts || _fixture_die "case_the_tools_files_are_judged…: could not restore scripts/."; }
+  # _tl_shim <name> <body> — a git that runs <body> first, the subcommand in $w; $TL_GIT is the real one
+  _tl_shim() { mkdir -p "$SB_TMP/$1"; printf '#!/bin/bash\nw=""; for a in "$@"; do case "$a" in ls-tree|hash-object|cat-file|show) w="$a"; break ;; esac; done\n%s\nexec "$TL_GIT" "$@"\n' "$2" > "$SB_TMP/$1/git"; chmod +x "$SB_TMP/$1/git"; }
+
+  _tl_row "clean" ""
+  _tl_aside;                                               _tl_row "missing here" "$f"; _tl_back
+  perl -0777 -i -pe 's/a/b/' "$SB_WORK/$f";                _tl_row "one byte" "$f"; _tl_back
+  perl -i -pe 's/\n/\r\n/' "$SB_WORK/$f";                  _tl_row "CRLF" "$f"
+  git -C "$SB_WORK" config core.autocrlf true;             _tl_row "CRLF under core.autocrlf" "$f"
+  git -C "$SB_WORK" config --unset core.autocrlf; _tl_back
+  chmod -x "$SB_WORK/scripts/check-board.sh"; chmod +x "$SB_WORK/$f"; _tl_row "modes" ""
+  chmod +x "$SB_WORK/scripts/check-board.sh"; chmod -x "$SB_WORK/$f"; _tl_back
+  printf '*.sh filter=up\n' > "$SB_WORK/.git/info/attributes"; git -C "$SB_WORK" config filter.up.clean 'tr a-z A-Z'
+  _tl_row "a clean filter" ""; : > "$SB_WORK/.git/info/attributes"; git -C "$SB_WORK" config --unset filter.up.clean
+  # a local `git replace` of the trunk's blob by the edited one hides nothing
+  b="$(git -C "$SB_WORK" rev-parse "HEAD:$f")"; perl -0777 -i -pe 's/a/b/' "$SB_WORK/$f"
+  git -C "$SB_WORK" replace "$b" "$(git -C "$SB_WORK" hash-object -w --no-filters "$SB_WORK/$f")" || _fixture_die "case_the_tools_files_are_judged…: could not make the replacement."
+  _tl_row "an edit under git replace" "$f"; git -C "$SB_WORK" replace -d "$b" >/dev/null; _tl_back
+  for s in LITERAL NOGLOB GLOB ICASE; do
+    export "GIT_${s}_PATHSPECS=1"; _tl_row "GIT_${s}_PATHSPECS" ""; unset "GIT_${s}_PATHSPECS"
+  done
+  _tl_aside; mkdir "$SB_WORK/$f";                          _tl_row "a directory here" "$f"; _tl_aside; _tl_back
+  chmod 000 "$SB_WORK/$f"
+  if [ ! -r "$SB_WORK/$f" ]; then _tl_row "unreadable" "$f"; fi   # root reads it all the same
+  chmod 644 "$SB_WORK/$f"; _tl_back
+
+  _tl_shim no-list '[ "$w" != ls-tree ] || exit 128';      _tl_row "git: no listing" some "$SB_TMP/no-list"
+  _tl_shim no-hash '[ "$w" != hash-object ] || exit 128';  _tl_row "git: no hash" some "$SB_TMP/no-hash"
+  _tl_shim cut-list '[ "$w" != ls-tree ] || { "$TL_GIT" "$@" | sed "\$d"; exit 0; }';     _tl_row "git: a listing one line short" some "$SB_TMP/cut-list"
+  _tl_shim cut-hash '[ "$w" != hash-object ] || { "$TL_GIT" "$@" | sed "\$d"; exit 0; }'; _tl_row "git: hashes one line short" some "$SB_TMP/cut-hash"
+
+  : > "$SB_TMP/tl.log"
+  _tl_shim count 'case "$w $*" in "ls-tree "*" scripts/"*|"hash-object "*"/scripts/"*|"cat-file "*:scripts/*|"show "*:scripts/*) echo "$w" >> "$TL_LOG" ;; esac'
+  _tl_row "starts" "" "$SB_TMP/count"; n="$(grep -c . "$SB_TMP/tl.log")"
+  { [ "$n" -ge 2 ] && [ "$n" -le 8 ]; } || cf "(starts) $n git processes read the tool's files; a listing, a hash and the few reads of the checks after them were owed"
+
+  # the trunk's next commit changes two files near the end of the list; the ref moves to it once the first read has been answered
+  ( cd "$SB_WORK" && printf '\n# x\n' >> scripts/lib/status-folders.sh && printf '\n# x\n' >> "$f" && git add scripts ) && sbcommit -q -m "[PM] the trunk moves" >/dev/null 2>&1 \
+    || _fixture_die "case_the_tools_files_are_judged…: could not make the trunk's next commit."
+  c2="$(git -C "$SB_WORK" rev-parse HEAD)"; git -C "$SB_WORK" reset -q --hard HEAD~1
+  _tl_shim moving 'case "$w" in ls-tree|cat-file) "$TL_GIT" "$@"; r=$?; [ -e "$TL_LOG.moved" ] || { : > "$TL_LOG.moved"; "$TL_GIT" update-ref "$TL_REF" "$TL_NEW"; }; exit $r ;; esac'
+  _tl_row "moved" "" "$SB_TMP/moving"
+  [ -e "$SB_TMP/tl.log.moved" ] || cf "(moved, control) the trunk ref never moved"
+
+  git -C "$SB_WORK" fetch -q origin; git -C "$SB_WORK" rm -q --cached "$f"; sbcommit -q -m "[PM] the trunk lacks a file" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  _tl_row "the trunk lacks it" "$f"
+  unset -f _tl_row _tl_aside _tl_back _tl_shim
+  finish "the lander, the mover and the slice tool judge their own files by one listing of one trunk commit: a file missing here, lacking there, changed by a byte or in its line endings, unreadable or a directory is named and nothing else is, a mode and a clean filter count for nothing, a trunk that moves meanwhile changes nothing, and a listing or a hash that fails or comes back short refuses"
+  teardown
 }
 
 # =============================================================================
@@ -3784,6 +3903,7 @@ case_finish_pr_stacked_branch_squashed_base_refuses() {
   # Either spelling is taken, so the STALE row below, not this pattern, decides where it rebases onto.
   rebase_cmd="$(printf '%s\n' "$out" | grep -oE "(git fetch origin && )?git rebase --onto [^ ]+ [0-9a-f]+ 'feature/$SB_PREFIX-821-b'" | head -1)"
   [ -n "$rebase_cmd" ] || cf "(red) refusal does not print a git rebase --onto step naming the branch: $out"
+  printf '%s\n' "$out" | grep "^Next: .*QA then reads .* commits its verdict again" >/dev/null || cf "(red) the Next does not say that QA reads the rebased branch before the landing is re-run: $out"
   origin_has_path "progress/qa_complete/$SB_PREFIX-822-bstacked.md" \
     && cf "(red) NOTHING WAS CHANGED was violated — the issue advanced anyway"
 
@@ -4434,12 +4554,12 @@ case_move_to_qa_complete_without_a_landing_runs_the_gate_on_the_trunk_tip() {
   _mvg_marker red "[QA] $ida: squash-merge by hand"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 701
-  _mvg_refused "(a) hand squash-merge, red trunk" 701 "$ida-hand.md" "FAILED" "fix the trunk"
+  _mvg_refused "(a) hand squash-merge, red trunk" 701 "$ida-hand.md" "FAILED" "(code: a fix branch that "
   # (b) a branchless card closed after a direct red commit.
   _mvg_marker red "[Dev] $idb: direct red change"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 702
-  _mvg_refused "(b) direct-to-trunk, red trunk" 702 "$idb-direct.md" "FAILED" "fix the trunk"
+  _mvg_refused "(b) direct-to-trunk, red trunk" 702 "$idb-direct.md" "FAILED" "(code: a fix branch that "
 
   # (d) a command in the seam's variable is ignored without the allow flag: the red still refuses.
   _mvg_run 704 MOVE_ISSUE_GATE_CMD=true
@@ -4482,7 +4602,7 @@ SHIM
   chmod +x "$SB_TMP/shim/git"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 704 "PATH=$SB_TMP/shim:$PATH"
-  _mvg_refused "(e6) the gate's worktree cannot be made" 704 "$idd-seam.md" "fresh worktree" "worktree list"
+  _mvg_refused "(e6) the gate's worktree cannot be made" 704 "$idd-seam.md" "fresh worktree" "free disk space"
   _mvg_run 704 MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true
   [ "$MVG_RC" -eq 0 ] || cf "(e4) the stubbed gate (true) refused the move: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-300)"
   case "$MVG_OUT" in *"STUB"*) : ;; *) cf "(e4) a stubbed gate is not marked STUB in the mover's output" ;; esac

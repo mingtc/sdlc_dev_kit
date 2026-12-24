@@ -567,12 +567,20 @@ check_dist_docs_names() {
     "Next: give each a destination other than README.md (the second field of its DIST_DOCS record), then re-run."
 }
 
+# _publish_cleanup — remove the publish step's worktree and scratch. Never a bare prune: --publish-only runs before every
+# gate, and in a renamed project the prune would drop the board worktree's registration with a commit only it holds.
+_publish_cleanup() {
+  [ -n "${_PUBLISH_WORK:-}" ] || return 0
+  git -C "$REPO_ROOT" worktree remove --force "$_PUBLISH_WORK/tag" >/dev/null 2>&1 || true
+  rm -rf "$_PUBLISH_WORK"; _PUBLISH_WORK=""
+}
+
 publish_dist() {
   local work tagtree distdir artifact rec src dst _pd_list
   publish_configured || return 1
   work="$(mktemp -d)" || { echo "release.sh: could not create a temp dir for the publish step." >&2; return 1; }
   _PUBLISH_WORK="$work"
-  trap 'rm -rf "$_PUBLISH_WORK"; _PUBLISH_WORK=""; git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1 || true' RETURN
+  trap _publish_cleanup RETURN
 
   # Build AT THE TAG, never from the working tree. A detached worktree gets the
   # tag's tree without moving the operator's checkout.
@@ -708,6 +716,7 @@ if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
 fi
 
 echo "── release.sh preflight for $TAG (trunk: $DEFAULT_BRANCH, remote: $REMOTE)"
+echo "   Not checked here: after a round of findings the PM owes the pre-cut sweep first (process/hygiene-checklist.md § Before a cut)."
 
 # ── Preflight 2 (gate a), third check: HEAD IS THE PUBLISHED TRUNK'S TIP. ────
 # (`contracts/release-ritual.md` § 2: the PUBLISHED trunk.) A clean checkout on the trunk can
@@ -1098,10 +1107,7 @@ _release_signalled() {  # <exit status>
     fi
   fi
   # An exit inside publish_dist skips its RETURN trap, so its temp worktree is removed here.
-  if [ -n "${_PUBLISH_WORK:-}" ]; then
-    rm -rf "$_PUBLISH_WORK"
-    git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1 || true
-  fi
+  _publish_cleanup
   _release_mutate_abort
   exit "$1"   # exit-class: internal
 }

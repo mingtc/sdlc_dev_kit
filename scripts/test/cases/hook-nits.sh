@@ -18,27 +18,29 @@ _hn_commit_msg() {
 # CASE — THE ATTRIBUTION REFUSAL NAMES THE SETTING THAT STOPS THE HARNESS ADDING THE TRAILER.
 # The harness's default commit trailer is what rule (2) refuses, and the refusal said "configure your harness not to
 # add it" without naming how: the shipped settings example carried no such key, so a project that adopted the kit
-# was refused on its first agent commit with nowhere to look. The example now carries the key, and the refusal names it.
-#   (a) the shipped settings example sets `attribution.commit` and `attribution.pr` to empty strings;
+# was refused on its first agent commit with nowhere to look. The file agent-setup.sh writes carries the key, and the refusal names it.
+#   (a) the settings agent-setup.sh writes for Claude Code set `attribution.commit` and `attribution.pr` to empty strings;
 #   (b) the refusal's Next: line names `attribution` and the settings file it goes in.
 # =============================================================================
 case_the_attribution_refusal_names_the_setting_that_stops_the_trailer() {
   cf_reset
-  local L="the shipped settings example turns the harness's commit and PR attribution off, and the trailer refusal names that setting in its Next: line"
+  local L="the settings agent-setup.sh writes turn the harness's commit and PR attribution off, and the trailer refusal names that setting in its Next: line"
   make_sandbox
-  local hook="$SB_WORK/scripts/githooks/commit-msg" ex="$REAL_REPO_ROOT/.claude/settings.json.example" out rc="" hn_out="" role
+  local hook="$SB_WORK/scripts/githooks/commit-msg" ex="" out rc="" hn_out="" role
   if [ ! -x "$hook" ]; then skp "$L" "scripts/githooks/commit-msg absent"; teardown; return; fi
   # THE CANONICAL EXPRESSION, byte-identical to lib/role-set.sh's _kit_role_base. FALLBACK POLICY HERE: _fixture_die (the role is
   # derived to build the message under test, so an unreadable hook leaves nothing to assert).
   role="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" "$hook" | head -1)"; role="${role%%|*}"
   [ -n "$role" ] || _fixture_die "hook-nits.sh: could not derive a role from the hook's ROLE_PREFIXES"
-  if [ ! -f "$ex" ]; then
-    cf "(a) .claude/settings.json.example is not in the shipped tree"
+  ex="$SB_TMP/settings.json"
+  ( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && kit_aform_text "$REAL_REPO_ROOT" claude .claude/settings.json ) > "$ex" 2>/dev/null
+  if [ ! -s "$ex" ]; then
+    cf "(a) scripts/lib/agent-form.sh prints no settings file for Claude Code"
   elif command -v python3 >/dev/null 2>&1; then
     python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); a=d.get("attribution"); assert isinstance(a,dict) and a.get("commit")=="" and a.get("pr")==""' "$ex" >/dev/null 2>&1 \
-      || cf "(a) the settings example does not set attribution.commit and attribution.pr to empty strings"
+      || cf "(a) the settings do not set attribution.commit and attribution.pr to empty strings"
   else
-    grep -F '"attribution"' "$ex" >/dev/null || cf "(a) the settings example has no \"attribution\" key"
+    grep -F '"attribution"' "$ex" >/dev/null || cf "(a) the settings have no \"attribution\" key"
   fi
   _hn_commit_msg "$hook" "$(printf '[%s] a subject\n\nCo-Authored-By: Claude <noreply@anthropic.com>' "$role")"
   out="$hn_out"
@@ -206,6 +208,45 @@ case_the_printed_recipes_declare_a_hat_and_every_msg_ok_offer_states_one_conditi
   grep -F 'process/MANUAL.md' "$REAL_SCRIPTS/lib/push-retry.sh" >/dev/null || cf "(c) push-retry.sh's printed MSG_OK recipe does not cite the manual's paragraph"
   grep -F 'MSG_OK=1' "$REAL_REPO_ROOT/process/MANUAL.md" >/dev/null || cf "(d) process/MANUAL.md has no paragraph on MSG_OK: the offers cite a home that does not exist"
   grep -F 'you did not write' "$REAL_REPO_ROOT/process/MANUAL.md" >/dev/null || cf "(d) the manual's MSG_OK paragraph does not say it is for a commit you did not write"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — THE DAY-ONE COMMAND BLOCKS HOLD NO REMARK.
+# A person pastes them into an interactive zsh, which reads no `#` as a comment: `git init -b main   # name it` made no
+# repository. Every sh, bash or unmarked block of the sections a person sets up from holds no word that starts with `#`.
+# A section is read from its heading to the next heading of its level or above; a section with no block is a failure of the
+# reader, except in a README.md that is no longer the kit's.
+# =============================================================================
+_day_one_blocks() {   # <file> <heading prefix> — "N<TAB>blocks" last, "R<TAB>line<TAB>text" for each remark
+  awk -v h="$2" '
+    /^ *```/ { if (!fence) { fence = 1; info = $0; sub(/^ *```/, "", info); if (on) { shell = (info ~ /^(sh|bash)?[ \t]*$/); n += shell } } else { fence = 0; shell = 0 } next }
+    !fence && /^#+ / { match($0, /^#+/); if (on && RLENGTH <= lvl) on = 0; if (index($0, h) == 1) { on = 1; lvl = RLENGTH } }
+    on && shell && /(^|[ \t])#/ { printf "R\t%d\t%s\n", FNR, $0 }
+    END { printf "N\t%d\n", n }' "$1"
+}
+case_the_day_one_command_blocks_hold_no_remark() {
+  cf_reset
+  local L="no command block a person sets a project up from (README.md, GIT-HOSTING § 3 and § 4.3, SEED step 2, MODULES § Using a module, EXTRACTION § 1.3) holds a remark, which an interactive zsh reads as arguments"
+  local f h got t='```'
+  while IFS='|' read -r f h; do
+    [ -f "$REAL_REPO_ROOT/$f" ] || { cf "$f is absent"; continue; }
+    [ "$f" != README.md ] || grep -F '## Day one, the mechanical version' "$REAL_REPO_ROOT/$f" >/dev/null || continue
+    got="$(_day_one_blocks "$REAL_REPO_ROOT/$f" "$h")"
+    case "$got" in *"N"$'\t'"0") cf "$f: no command block read under \"$h\": the heading or the block moved, so nothing here is checked" ;; esac
+    ! grep '^R' <<< "$got" >/dev/null || cf "$f holds a remark in a command block: $(grep '^R' <<< "$got" | cut -f2- | head -3 | tr '\t\n' ' |' | cut -c1-240). Put it in the prose above the block"
+  done <<'DAY_ONE_EOF'
+README.md|## Install
+README.md|## Day one, the mechanical version
+process/GIT-HOSTING.md|## 3.
+process/GIT-HOSTING.md|### 4.3
+process/SEED.md|## Step 2, in full
+process/MODULES.md|## Using a module
+process/EXTRACTION.md|### 1.3
+DAY_ONE_EOF
+  # The reader itself: it finds a remark, and passes a `#` inside a word, another kind of block, and the next section.
+  got="$(printf '%s\n' '## A' "${t}sh" 'git init   # name it' 'echo a#b' "$t" "${t}markdown" '# a title' "$t" '## B' "$t" '# later' "$t" | _day_one_blocks - '## A' | tr '\t\n' ' |')"
+  [ "$got" = "R 3 git init   # name it|N 1|" ] || cf "(instrument) the reader gave [$got] on the control page"
   finish "$L"
 }
 

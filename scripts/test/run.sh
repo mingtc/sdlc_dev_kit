@@ -100,9 +100,10 @@
 #        /^[A-Za-z_][A-Za-z0-9_]*\(\)/{fn=$1}' scripts/test/run.sh scripts/test/lib/*.sh scripts/test/cases/*.sh
 #
 # THE PIPEFAIL RULE. Under `set -o pipefail`, a reader that exits before draining its
-# input — `grep -q`, `grep -m`, `head`, `sed …q`, `read` — closes the pipe; once the
-# producer's output exceeds the 64KB pipe buffer the producer dies of SIGPIPE, and
-# pipefail makes that the pipeline's status, so a match reads as "not found". Capturing
+# input — `grep -q`, `grep -m`, `head`, `sed …q`, `awk '… exit'`, `read` — closes the pipe; a
+# producer that writes again dies of SIGPIPE, and pipefail makes that the pipeline's status,
+# so a match reads as "not found". Size is not the condition: bash's `printf` writes a text
+# of several lines line by line, so a short one can lose the race on a loaded machine. Capturing
 # the output into a variable first does not help: it only moves which process dies.
 #   • IN THIS HARNESS write no `find … | head -1` and no piped `grep -q`: every producer is a
 #     fixture a future case can enlarge. Other early readers (`head` after grep or sed,
@@ -373,16 +374,18 @@ export MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true
 # The same-agent check REFUSES where it cannot run (agent-check-unrunnable); the self-test's hundreds of landings made in sandboxes with no identity record read it as the old
 # printed UNRUNNABLE, which lib/agent-record.sh honours only behind a test-seam guard above. The cases that hold the refusal set it to 0.
 export KIT_AGENT_CHECK_LENIENT=1
-# NO SANDBOX COMMIT CARRIES THE IDENTITY OF THE SESSION THAT LAUNCHED THE RUN. The post-commit hook keys a commit by an exported KIT_SESSION_ID, else by the nearest
+# NO SANDBOX COMMIT CARRIES THE IDENTITY OF THE SESSION THAT LAUNCHED THE RUN. The post-commit hook keys a commit by an exported KIT_SESSION_ID or an agent's own session variable (the table in lib/agent-record.sh), else by the nearest
 # ancestor older than 600 s that is not a shell: in a sandbox that is the launcher, so from a session or terminal older than ten minutes every sandbox commit carried
 # one stable key, a case's Dev commit and its QA verdict read as one agent, and the landing was refused qa-verdict-same-agent on that host alone. So the variables
 # go, and the walk gets a `ps` that answers nothing: a commit a case does not attribute itself is `unstable` on every host, as it already was where no ancestor
 # is stable. THE COST: only the agent-record cases, which set their own identity, hold the same-agent check; every other landing passes it by the lenient seam.
-unset KIT_SESSION_ID KIT_AGENT_ID
+for v in $(. "$REAL_REPO_ROOT/scripts/lib/agent-record.sh" 2>/dev/null && kit_agent_session_vars); do unset "$v"; done; unset KIT_SESSION_ID KIT_AGENT_ID v
 RUN_AGENT_PS_DIR="$(_tmp_make d kit-run-agent-ps)" || { echo "run.sh: REFUSING — could not create a scratch directory for the run's identity-free ps." >&2; exit 2; }
 printf '#!/bin/sh\nexit 1\n' > "$RUN_AGENT_PS_DIR/ps" && chmod +x "$RUN_AGENT_PS_DIR/ps" \
   || { echo "run.sh: REFUSING — could not write the run's identity-free ps." >&2; exit 2; }
 export KIT_AGENT_PS="$RUN_AGENT_PS_DIR/ps"
+# Where lib/fixtures.sh keeps the neutral scripts/ it copies into each sandbox: inside a directory the trap above removes.
+KIT_SANDBOX_TPL_DIR="$RUN_AGENT_PS_DIR/sandbox-scripts"
 
 # ── THE CASE LIST. Explicit for ORDER, derived for COMPLETENESS. ─────────────
 # The array is the smoke list and the cases that must run first, ending with case_isolation. The rest of the cases
@@ -421,7 +424,7 @@ CASES=(
   case_pack_remove_keeps_an_edited_member
   case_pack_refusals_name_their_next_step
   case_pack_verify_reports_a_partly_unpacked_pack
-  case_a_killed_readers_temp_file_does_not_stop_the_prune_and_a_signal_leaves_no_part_file
+  case_a_killed_readers_temp_file_does_not_stop_the_prune_and_an_unpack_only_adds_to_its_record
   case_smoke_list_is_defined_and_alone_sufficient
   case_run_says_how_many_cases_are_in_a_pack
   case_defined_equals_listed_per_population
@@ -431,13 +434,10 @@ CASES=(
 )
 
 # THE CORE: the cases `--core` runs, a PARTIAL run like any other selection. The cases timed on 2026-11-23 as taking at most
-# two seconds, plus the cases added by hand since: the whole-tree census
-# cases (the exit and refusal classifications, the cited case names, the shipped tree's citation check, the rule copies' register), which catch
-# what a change's own cases miss, and the early-exit reader's deterministic row (a card move failed under load once, and
-# that row fails every time the defect is there). It is a snapshot: a case added later is outside it until it is listed here, and a
-# listed name this tree does not define (a removed add-on's case, or one held in a pack not unpacked) is left out of `--core` and named, and the self-test
-# holds the list to the shipped tree. The full run, which only the full list's
-# exit 0 stands for, still gates a cut.
+# two seconds, plus the cases added by hand since: the censuses of every shipped script, which catch what a change's own cases miss (a census
+# that takes half a minute or more stays out), and the early-exit reader's row. It is a snapshot: a case added later is outside it until it is
+# listed here, and a listed name this tree does not define (a removed add-on's case, or one held in a pack not unpacked) is left out of `--core`
+# and named. The self-test holds the list to the shipped tree. The full run, which only the full list's exit 0 stands for, still gates a cut.
 CORE_CASES=(
   case_move_issue
   case_board_property_i_reads_lists_through_the_one_reader
@@ -555,13 +555,7 @@ CORE_CASES=(
   case_archive_apply
   case_one_member_role_tag_refuses_before_mutating
   case_archive_index_refuses_malformed
-  case_runner_schema_required_defines
-  case_runner_schemas_agree
-  case_runner_outcome_vocabulary_agrees
-  case_runner_twin_code_is_identical
-  case_runner_goldenpaths_empty_skips
   case_minted_card_is_unmarked
-  case_shipped_runners_parse
   case_skills_carry_no_foreign_namespace
   case_skills_name_no_forge_unconditionally
   case_project_md_one_row_per_contract_sheet
@@ -593,23 +587,12 @@ CORE_CASES=(
   case_archive_progress_honest_noop
   case_archive_progress_dry_run_writes_nothing
   case_archive_progress_apply_does_not_say_would_write
-  case_settings_example_glosses_only_real_placeholders
-  case_runner_key_guards_admit_every_field_they_read
   case_downtime_queue_claim_drift
   case_check_board_arm_j_reads_the_named_source
   case_check_board_arm_j_finding_is_not_folded
-  case_workflow_briefs_compose_from_a_sparse_payload
-  case_runner_refuses_a_prose_payload_by_name
-  case_runner_no_verdict_is_not_a_failure
-  case_runner_absent_reply_is_named_not_judged
-  case_runner_throwing_leg_is_named_not_dropped
-  case_runners_park_and_continue_where_the_pause_law_says_park
-  case_runner_precondition_failure_has_a_reply
-  case_runner_returns_leg_notes_on_every_outcome
-  case_leg_report_contract_is_in_every_schema
-  case_runner_promotes_only_observed_verdicts
-  case_runner_typed_leg_keeps_its_frontmatter_pin
-  case_wave_brief_matches_the_legs_checkout
+  case_leg_report_contract_is_cited_by_every_consumer
+  case_the_leg_brief_holds_every_part_a_leg_is_owed
+  case_no_shipped_file_names_a_batch_runner
   case_archive_progress_before_must_be_a_calendar_date
   case_archive_progress_index
   case_verify_frame
@@ -677,7 +660,7 @@ CORE_CASES=(
   case_optional_model_classes_match_the_pin_files_declaring_delete_if_unused
   case_model_pins_vs_own_ladder
   case_set_models_class_rewrites_pin_and_ladder_only
-  case_set_models_all_rewrites_runners_too
+  case_set_models_all_writes_the_ladder_and_refuses_runners_by_name
   case_set_models_unknown_class_refuses
   case_set_models_and_kit_upgrade_help_name_the_surplus_argument_exit
   case_set_models_list_changes_nothing
@@ -701,6 +684,19 @@ CORE_CASES=(
   case_every_refusal_names_its_next_action
   case_every_nonzero_exit_is_classified
   case_every_library_return_is_classified
+  case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_profile_or_is_the_operators_act_or_carries_its_reason
+  case_shipped_scripts_stay_on_the_floor
+  case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression
+  case_no_script_checks_syntax_by_reading_the_text_on_stdin
+  case_no_script_writes_an_unbraced_name_against_a_non_ascii_byte
+  case_card_reads_go_through_the_two_libraries
+  case_core_names_no_packed_module
+  case_packs_dir_is_named_once
+  case_no_shipped_text_names_the_settings_example
+  case_the_day_one_command_blocks_hold_no_remark
+  case_every_harness_clone_reads_through_the_transport
+  case_the_shipped_self_test_names_no_run_audit_or_bench_of_the_maintaining_repository
+  case_every_skill_a_role_doc_names_has_a_path_to_its_file
   case_role_set_read_is_one_expression
   case_every_arm_file_seam_is_declared_in_the_contract
   case_advisory_headers_carry_the_machine_token

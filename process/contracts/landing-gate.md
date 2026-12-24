@@ -71,7 +71,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   recorded for the item's review must not be the author of its code (§ 3, [`agent-record.md`](agent-record.md)). The script reads the hat the session
   declared and **warns, before anything moves,** when it is not the role the landing signs as. The warning alone cannot become a refusal, because the declaration is session
   state a hookless or unattended run does not have ([`role-gate.md`](role-gate.md) § 5: the gate checks that a hat was declared, never that it was the right one).
-  A dispatched leg declares no hat (its brief says so), so the hat the script reads is the dispatching session's: the warning is then expected of a QA leg and is no reason to stop.
+  A sub-agent declares no hat ([`role-gate.md`](role-gate.md) § 2), so the hat the script reads is the dispatching session's: the warning is then expected of a QA sub-agent and is no reason to stop.
   **It refuses when both halves agree**: the hat is not the role *and* the verdict commit is recorded to a session's own thread (`agent=main`: this session's or another's), the seat landing a transcription ([`agent-record.md`](agent-record.md) § 3).
   *Why:* "QA lands, Dev never does" was held by a default role tag alone, and nothing said so in one place.
 
@@ -81,6 +81,10 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - The work branch named by the item does not exist ⇒ refuse rather than guessing a branch.
 - The gate definition is missing, not executable, not tracked, or
   locally modified ⇒ refuse **before** any destructive step, saying which of the four it was.
+- The tree that would land leaves the trunk with no gate runner it can run (deleted, moved, emptied, or without its executable
+  bit) while the trunk holds one ⇒ refuse, from whatever checkout the landing was started, naming the way back. The trunk's
+  definition judges the branch (§ 2), so the gate itself passes such a branch, and every later landing would have none. A
+  project that moves its runner keeps an executable file at the old path that runs the new one.
 - A gate command was supplied by the caller without the test-only marker ⇒ refuse, and say that
   the gate chooses its own executable.
 - The landing tool itself differs from the trunk's committed copy — a branch's, or a local edit ⇒
@@ -127,7 +131,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   row and, for a quote, its pointer. Every one of these the table breaks is named in **one** refusal, so the
   table is fixed in one commit: a head line lists their rule ids, each prints its own message and `Next:`, and the
   one record carries the first's rule id; one alone prints as it always has. A missing table, a second QA Verdict heading (any
-  heading whose text starts `QA Verdict`, at any level: `qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone.
+  line of one or more `#` in column 1, blanks, then `QA Verdict`: `qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone.
   A `|` line indented by up to three spaces is a row; inside a fence that is closed and holds no `|` in column 1 an indented one is tool output, not a row, unless a tag, a number, an empty bullet or a line indented less than it stands right below a table higher up: put a blank line between. The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
@@ -188,6 +192,14 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   not be the author; or that verdict commit is the session's own thread's and the session's declared hat is not the role the landing signs as (`qa-verdict-seat-hat`).
   When either side has no record, or the records cannot tell two agents of one session apart, say the
   check did not run and refuse, unless the lander names a reason to land unchecked ([`agent-record.md`](agent-record.md)).
+- The code that lands is not the code the review verdict saw ⇒ refuse (`qa-verdict-code-changed`) until the reviewing seat has read it and stated its verdict again. *Why:* a PASS is
+  of the code that was read. The comparison is one, and of content: the code change the branch makes now (its diff from where it left the trunk, lines and their places) against the one it made
+  when the item's verdict section last changed what it states: a row that only points elsewhere now (its path, line or quotation) is no new verdict, since the code that moved it may be code nobody read. So a rebase, a squash or a merge of the trunk that leaves that change equal keeps the verdict, and a decomposed item's own verdict
+  answers for every slice on its branch. Code is a path `CODE_GLOBS` or `TEST_GLOBS` names; with no `CODE_GLOBS` declared the landing says the check did not run. What the branch held then
+  is the newest entry in the landing clone's logs of it, local and last fetched, else its newest commit no younger than the verdict; where neither answers, or those logs end before other commits dated before the verdict (a clone that fetched
+  late), the check is UNRUNNABLE and refuses unless the lander names a reason to land unchecked, which names this check where the same reason passes the one above. A local branch older than the one last fetched is brought to it
+  before anything is read again, and no commit is lost. *What it does not see:* a line moved within a file that the trunk changed too, once the branch has taken
+  that trunk, because the places shift by themselves; code committed before the verdict, or before any later word added to its section, which counts as read, whether it was or not; and it trusts the committers' clocks.
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive
   step, naming each such child: the advance after the landing would refuse and leave it landed.
 - The publication of the landed commit fails ⇒ report that the merge exists locally and did not
@@ -196,7 +208,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 ## 4. WHAT GREEN MEANS
 
 1. The **pre-merge re-check ran and passed**, and its verdict is shown — not summarised as "ok";
-   the **full review gate** has its own evidence, in the item's activity log, from the review.
+   the **full review gate** has its own evidence, in the item's `## QA Verdict` table, from the review.
 2. The branch is **collapsed into exactly one trunk commit**, whose identifier is printed.
 3. The trunk commit is **published**, and the branch is retired everywhere it existed — or, where a
    delete was refused, did not stick or was withheld from a worktree holding the branch, the survivor
@@ -285,7 +297,7 @@ code-review object — the item's `## QA Verdict` table **is** the review record
   `kit_refuse` call with its own rule id; the stacking, moved-branch, squash and no-net-change
   refusals are `scripts/finish-pr.sh`'s own.
 - `scripts/read-verdict.sh` — read-only: a card's column on the trunk, its QA-verdict rows through the same
-  reader, and the § 3 check's own accept-or-refuse on that table at the trunk tip; it writes nothing.
+  reader, and the § 3 check's own accept-or-refuse on that table at the trunk tip, or, with `--branch`, the landing's own and its code check's; it writes nothing.
 - `scripts/verify.sh` — the gate this kit hands it; contracted in
   [verify-gate.md](verify-gate.md), whose sheet describes the **kit half** of that MIXED file.
 - **The two layers, named concretely in the shipped implementation (§ 2's first invariant):** the

@@ -8,7 +8,7 @@
 #   kit_bp_blocks             [i]  blocks:/blocked_by: symmetry
 #   kit_bp_citations          [l]  every cited register id resolves to a live entry, and none is retired
 #   kit_bp_corpus             [p]  CORPUS.md forward-reference integrity
-#   kit_bp_register_shape     [q]  every register entry is exactly three fields; a reopened entry is stamped
+#   kit_bp_register_shape     [q]  every register entry is exactly three fields; a superseded entry is stamped
 #   kit_bp_reverse_coverage   [r]  every live, non-exempt register entry is cited by a PRD
 # A second copy of any of them is the one that disagrees with the first, so a fix lands here once.
 #
@@ -401,21 +401,15 @@ kit_bp_ids() {
 # stray). A dangling reference is a different finding from an asymmetry and prints as one.
 # The count line separates "nothing to check" from "checked, nothing wrong".
 kit_bp_blocks() {
-  local tree="$1" i_out line f id it
+  local tree="$1" i_out line
   _bp_reset
   kit_bp_card_files "$tree"
   if [ "${#KIT_BP_CARD_FILES[@]}" -eq 0 ]; then
     echo "      – no issue file on the board  (skipped)"
     return 0
   fi
-  # One record per card (C) and per declared item (B blocks, D blocked_by), read through the one list reader.
-  i_out="$( { for f in "${KIT_BP_CARD_FILES[@]}"; do
-                id="$(kit_card_field "$f" id)"
-                [ -n "$id" ] || continue
-                printf 'C\t%s\n' "$id"
-                kit_card_list "$f" blocks     | while IFS= read -r it; do printf 'B\t%s\t%s\n' "$id" "$it"; done
-                kit_card_list "$f" blocked_by | while IFS= read -r it; do printf 'D\t%s\t%s\n' "$id" "$it"; done
-              done; } | _bp_awk -F'\t' '
+  # One record per card (C) and per declared item (B blocks, D blocked_by), read by lib/card-field.sh over all of them at once.
+  i_out="$(kit_card_deps "${KIT_BP_CARD_FILES[@]}" | _bp_awk -F'\t' '
     $1 == "C" { CARD[$2] = 1; next }
     $1 == "B" { DECL++; B[$2 "\x1f" $3] = 1; next }
     $1 == "D" { DECL++; BB[$2 "\x1f" $3] = 1; next }
@@ -449,6 +443,42 @@ _bp_grep_files() {
     | ( cd "$tree" && LC_ALL=C xargs -0 sh -c 'grep "$@" /dev/null || [ $? -eq 1 ] || exit 255' kit-bp-grep "$@" )
 }
 
+# _bp_has <id> <ids, one per line> — the list holds exactly this id.
+_bp_has() { case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }   # return-class: predicate
+
+# _bp_cited <tree> <paths, one per line> <id shapes, one per line> — `<id><TAB><path>` for every id those files cite by a
+# marker, file by file. One grep finds the markers of all the files and kit_decisions_cited_many reads them; when either
+# fails, kit_decisions_cited reads the files one by one, so the failing one is named and the arm says it did not run.
+_bp_cited() {
+  local tree="$1" files="$2" shapes="$3" open='\[[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][[:space:]]*:' hits ids cand f shp id
+  [ -n "$files" ] || return 0
+  # a hit is `./<path>:<marker>`, in the order of the paths; one that names no path of the list is a failure
+  if hits="$(set -o pipefail; _bp_grep_files "$tree" "$files" -aoE -e "${open}[^]]*\]" 2>/dev/null | LC_ALL=C tr -d '\000')" \
+     && ids="$(set -o pipefail; printf '%s\n\n%s\n' "$files" "$hits" | LC_ALL=C awk '
+          !cut { if ($0 == "") { cut = i = 1 } else p[++n] = "./" $0 ":"; next }
+          $0 == "" { next }
+          { while (i <= n && !(index($0, p[i]) == 1 && substr($0, length(p[i]) + 1, 1) == "[")) i++
+            if (i > n) exit 3
+            print i "\t" substr($0, length(p[i]) + 1) }' | kit_decisions_cited_many "$shapes")" \
+     && ids="$(set -o pipefail; [ -z "$ids" ] || printf '%s\n\n%s\n' "$files" "$ids" | LC_ALL=C awk '
+      !cut { if ($0 == "") cut = 1; else p[++n] = $0; next }
+      { i = index($0, "\t"); print substr($0, i + 1) "\t" p[substr($0, 1, i - 1) + 0] }' 2>/dev/null)"; then
+    [ -z "$ids" ] || printf '%s\n' "$ids"
+    return 0
+  fi
+  if cand="$(_bp_grep_files "$tree" "$files" -laiE -e "$open" 2>/dev/null)"; then cand="$(printf '%s\n' "$cand" | sed 's|^\./||')"; else cand="$files"; fi
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    while IFS= read -r shp; do
+      [ -n "$shp" ] || continue
+      while IFS= read -r id; do
+        [ -z "$id" ] || printf '%s\t%s\n' "$id" "$f"
+      done <<< "$(kit_decisions_cited "$tree/$f" "$shp" || true)"
+    done <<< "$shapes"
+  done <<< "$cand"
+  return 0
+}
+
 # ── [l] Declared reference integrity ─────────────────────────────────────────
 # Every register id cited ANYWHERE IN THE TREE, outside CITATION_EXCLUDE, resolves to a live entry,
 # and no RETIRED id is cited. Two findings, printed separately: a dangling id and a retired one.
@@ -460,7 +490,7 @@ _bp_grep_files() {
 kit_bp_citations() {
   local tree="$1" l_cites=0 l_files_read=0 l_live="" l_retired="" l_reg_named="" l_reg_read=0 l_shapes=""
   local lreg_path lreg_mark lreg_shape lreg_file l_live_n l_retired_n l_excl_named l_files lex lex_fixed
-  local l_bare=0 cfile l_cids lshp cid l_cand l_n only l_skip _kit_reg_what=""
+  local l_bare=0 cfile lshp cid l_n only l_skip _kit_reg_what=""
   local l_marker='\[[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][[:space:]]*:'
   _bp_reset
   while IFS='|' read -r lreg_path lreg_mark lreg_shape; do
@@ -512,39 +542,17 @@ $(kit_decision_register_retired "$lreg_file" "$lreg_shape" | { _kit_reg_run grep
     l_files="$(printf '%s\n' "$l_files" | grep -Fxf <(printf '%s\n' "$only") || true)"
   fi
   l_files_read="$(printf '%s\n' "$l_files" | grep -c . || true)"
-  # ONE PASS FINDS THE CITING FILES, so a whole-tree read starts no process per file: only a file that
-  # holds a marker's opening is read one by one. A batched read that fails reads every file that way
-  # instead, so the failing one is named and the arm says it did not run.
-  l_cand=""
-  if [ -n "$KIT_BP_ONLY" ]; then
-    l_cand="$l_files"   # a landing's touched files: few, each read one by one
-  elif [ "$l_files_read" -gt 0 ]; then
-    if l_cand="$(_bp_grep_files "$tree" "$l_files" -laiE -e "$l_marker" 2>/dev/null)"; then
-      l_cand="$(printf '%s\n' "$l_cand" | sed 's|^\./||')"
-    else
-      l_cand="$l_files"
+  # Every declared register's own id shape is read against each file — almost always one shape; each occurrence is counted
+  # once per shape it matches.
+  while IFS=$'\t' read -r cid cfile; do
+    [ -n "$cid" ] || continue
+    l_cites=$((l_cites+1))
+    if _bp_has "$cid" "$l_retired"; then
+      _bp_hit "    ⚠ $cfile cites $cid, which is RETIRED — a retired id is never reused, so this citation resolves to nothing; re-point it at the ruling that replaced it, or drop it" "l:retired:$cfile:$cid"
+    elif ! _bp_has "$cid" "$l_live"; then
+      _bp_hit "    ⚠ $cfile cites $cid, which is NOT an entry in $l_reg_named — a dangling citation; fix the id, or add the ruling it names" "l:dangling:$cfile:$cid"
     fi
-  fi
-  while IFS= read -r cfile; do
-    [ -n "$cfile" ] || continue
-    # Every declared register's own id shape is read against this file — almost always one shape,
-    # read once; each occurrence is counted once per shape it matches.
-    l_cids=""
-    while IFS= read -r lshp; do
-      [ -n "$lshp" ] || continue
-      l_cids="$l_cids
-$(kit_decisions_cited "$tree/$cfile" "$lshp" || true)"
-    done <<< "$l_shapes"
-    while IFS= read -r cid; do
-      [ -n "$cid" ] || continue
-      l_cites=$((l_cites+1))
-      if grep -qx -- "$cid" <<< "$l_retired"; then
-        _bp_hit "    ⚠ $cfile cites $cid, which is RETIRED — a retired id is never reused, so this citation resolves to nothing; re-point it at the ruling that replaced it, or drop it" "l:retired:$cfile:$cid"
-      elif ! grep -qx -- "$cid" <<< "$l_live"; then
-        _bp_hit "    ⚠ $cfile cites $cid, which is NOT an entry in $l_reg_named — a dangling citation; fix the id, or add the ruling it names" "l:dangling:$cfile:$cid"
-      fi
-    done <<< "$(printf '%s\n' "$l_cids" | _bp_awk 'NF')"
-  done <<< "$l_cand"
+  done <<< "$(_bp_cited "$tree" "$l_files" "$l_shapes")"
   # A bare id mention OUTSIDE any '[decision: ...]' bracket is never read as a citation above.
   # Counted here, over every file at once, by blanking every marker SPAN first (so an id already
   # counted as a citation is not counted twice), then matching the id shape(s) on what is left.
@@ -687,23 +695,24 @@ _bp_entry_spans() {
 # Every `D-NN` entry is exactly three things (`**Ruling.**`, `**Why.**`, `**Provenance.**`, each at
 # the start of its own line, once, in that order); no OTHER bold-labelled line appears (what
 # catches a stacked, dated amendment or a fourth field without counting them); Why is one
-# paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry cited by a LATER
-# entry with reopen/supersede wording is reported if its own body carries no stamp word.
+# paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry may have one line more,
+# `**Supersedes.** <id>, <id>`; each id on it is another entry, stamped, or a retired id. No sentence is read
+# for a supersession: which of two entries is the old one cannot be told from prose.
 # A WITHDRAWN or WORKING DEFAULT entry states its token at the head of the Ruling field, in the
 # same three fields, so a legally-shaped one reads clean.
 # REPORT-ONLY, and only where the caller names a git history (KIT_BP_HIST_*): a commit that changed
 # an existing entry's Ruling text with no stamp among the lines it added; and a numbered item that
 # restarts or collides after `## Findings`, which is how findings end up outside that section.
 # Neither is recorded for a landing.
-# CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a reopen relationship
-# in words the vocabulary does not cover; a stamp that is present but false; a Ruling change whose
+# CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a supersession told
+# in prose with no Supersedes line; a stamp that is present but false, or older than the supersession; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
 kit_bp_register_shape() {
-  local tree="$1" q_reg_read=0 q_entries=0 q_stamped="" q_reopeners=""
+  local tree="$1" q_reg_read=0 q_entries=0 q_answers="" q_claims="" q_sup q_re='^ ? ? ?[*][*]Supersedes[.:]?[*][*][.:]?'
   local qreg_path qreg_mark qreg_shape qreg_file q_spans qid qstart qend qbody
   local r_line w_line p_line r_n w_n p_n q_missing q_extra q_n_extra q_why_body q_after q_trailing qtgt
-  local q_by q_ekeys eline efrag qby_one
+  local eline efrag
   local -a qk
   _bp_reset
   while IFS='|' read -r qreg_path qreg_mark qreg_shape; do
@@ -712,11 +721,21 @@ kit_bp_register_shape() {
     [ -f "$qreg_file" ] || continue
     q_reg_read=$((q_reg_read+1))
     q_spans="$(_bp_entry_spans "$qreg_file" "$qreg_mark" "$qreg_shape")"
+    q_answers="$q_answers
+$(kit_decision_register_retired "$qreg_file" "$qreg_shape")"
 
     while read -r qid qstart qend; do
       [ -n "$qid" ] || continue
       q_entries=$((q_entries+1))
       qbody="$(sed -n "${qstart},${qend}p" "$qreg_file")"
+
+      # The Supersedes line, taken out before the three fields are read: one "<this entry>|<id>" per item.
+      q_sup="$(_bp_awk -v re="$q_re" -v q="$qid" 'sub(re,"") { sub(/[[:space:]`.,]+$/,""); n=split($0,a,","); if (!n) n=1
+        for (i=1;i<=n;i++) { gsub(/^[[:space:]`]+|[[:space:]`]+$/,"",a[i]); print q "|" a[i] } }' <<< "$qbody")"
+      if [ -n "$q_sup" ]; then
+        q_claims="$q_claims"$'\n'"$q_sup"
+        qbody="$(LC_ALL=C sed -E "/$q_re/d" <<< "$qbody")"
+      fi
 
       r_line="$(printf '%s\n' "$qbody" | grep -n '^\*\*Ruling\.\*\*' | head -1 | cut -d: -f1)"
       w_line="$(printf '%s\n' "$qbody" | grep -n '^\*\*Why\.\*\*' | head -1 | cut -d: -f1)"
@@ -772,22 +791,11 @@ kit_bp_register_shape() {
         fi
       fi
 
-      # Stamp words, for the reopened-without-stamp check below.
-      if grep -qiE -- "\*\*(${_BP_STAMP_WORDS})\b" <<< "$qbody"; then
-        q_stamped="$q_stamped
+      # A stamped entry: a stamp word in bold, or a state token at the head of its Ruling.
+      if grep -qiE -- "\*\*(${_BP_STAMP_WORDS})\b" <<< "$qbody" || _bp_added_state_head "$qbody"; then
+        q_answers="$q_answers
 $qid"
       fi
-
-      # Reopen/supersede vocabulary naming another id, either order, the id never matched inside a
-      # longer identifier (a preceding letter, as in PRD-NNN, disqualifies it).
-      while read -r qtgt; do
-        [ -n "$qtgt" ] || continue
-        [ "$qtgt" = "$qid" ] && continue
-        q_reopeners="$q_reopeners
-$qtgt $qid"
-      done < <(printf '%s\n' "$qbody" \
-                 | grep -oiE "([^A-Za-z]${qreg_shape}.{0,60}(reopen|supersed|overturn)[a-z]*|(reopen|supersed|overturn)[a-z]*.{0,60}[^A-Za-z]${qreg_shape})" \
-                 | grep -oE "$qreg_shape" || true)
     done <<< "$q_spans"
   done <<< "$(printf '%s\n' "$REGISTERS")"
 
@@ -808,24 +816,20 @@ $qtgt $qid"
     [ -n "$qreg_path" ] || continue
     [ -f "$tree/$qreg_path" ] && _bp_findings_numbering "$tree/$qreg_path" "$qreg_path"
   done <<< "$(printf '%s\n' "$REGISTERS")"
-  while read -r qtgt; do
-    [ -n "$qtgt" ] || continue
-    if ! grep -qx -- "$qtgt" <<< "$q_stamped"; then
-      q_by="$(printf '%s\n' "$q_reopeners" | _bp_awk -v t="$qtgt" '$1==t{print $2}' | sort -u | tr '\n' ' ')"
-      qk=()
-      for qby_one in $q_by; do qk+=("q:$qtgt:unstamped:$qby_one"); done
-      _bp_hit "      ⚠ $qtgt — reopened or superseded by ${q_by}but carries no stamp of its own (pm.md: \"a ruling is not done until the predecessor carries its stamp, in the same change\")" "${qk[@]}"
-    fi
-  done <<< "$(printf '%s\n' "$q_reopeners" | _bp_awk 'NF{print $1}' | sort -u)"
+  while IFS='|' read -r qid qtgt; do
+    [ -n "$qid" ] || continue
+    case "$qtgt" in ''|"$qid") : ;; *) ! grep -qxF -- "$qtgt" <<< "$q_answers" || continue ;; esac
+    _bp_hit "      ⚠ ${qtgt:-(nothing)} — $qid says it supersedes this (**Supersedes.**), and no declared register holds another entry of that id, stamped or retired. Next: if $qid's line is wrong, correct it (older ids and commas only); if this still holds in part, write **Amended <YYYY-MM-DD>.** $qid rules <what> inside its Ruling (or another bold stamp: ${_BP_STAMP_WORDS//|/, }); if nothing of it holds, delete it and put this line, with no bullet before it, under ## Retired ids: \`${qtgt:-<id>}\` — retired <YYYY-MM-DD>; now $qid." "q:$qtgt:unstamped:$qid"
+  done <<< "$(printf '%s\n' "$q_claims" | sort -u)"
 
   [ -z "$KIT_BP_HIST_NOTE" ] || [ "$KIT_BP_NHITS" -eq 0 ] || echo "      – $KIT_BP_HIST_NOTE"
   if [ "$q_entries" -eq 0 ]; then
     echo "      – 0 entr(ies) in the register(s) read  (nothing to check)"
   elif [ "$KIT_BP_NHITS" -eq 0 ]; then
     if [ "$q_hist_n" -ge 0 ]; then
-      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, no unstamped reopen, no Ruling change without a stamp in $q_hist_n commit(s) of history, Findings numbered cleanly)"
+      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, every superseded one stamped or retired, no Ruling change without a stamp in $q_hist_n commit(s) of history, Findings numbered cleanly)"
     else
-      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, no unstamped reopen; ${KIT_BP_HIST_NOTE:-no git history was named, so Ruling changes were not read})"
+      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, every superseded one stamped or retired; ${KIT_BP_HIST_NOTE:-no git history was named, so Ruling changes were not read})"
     fi
   fi
   return 0
@@ -1016,51 +1020,36 @@ $rid"
 
   # Every id any PRD cites — the SAME marker reader arm [l] uses, against every declared
   # register's own id shape.
-  while IFS= read -r rpf; do
-    [ -n "$rpf" ] || continue
-    while IFS= read -r rshp; do
-      [ -n "$rshp" ] || continue
-      while IFS= read -r rcid; do
-        [ -n "$rcid" ] || continue
-        r_cited="$r_cited
-$rcid"
-      done <<< "$(kit_decisions_cited "$tree/$rpf" "$rshp" || true)"
-    done <<< "$r_shapes"
-  done <<< "$r_prds"
-  r_cited="$(printf '%s\n' "$r_cited" | _bp_awk 'NF' | sort -u || true)"
+  r_cited="$(_bp_cited "$tree" "$r_prds" "$r_shapes" | cut -f1 | sort -u || true)"
 
   # BEGIN lite-forks anchor
   # Every id the `forks:` of a lite-path card (`prd: n/a`) names, read with the card readers the landing's forks: check
   # uses and kept only where it matches a declared register's own id shape.
   kit_bp_card_files "$tree"; kit_bp_slice_files "$tree"
-  for rcard in ${KIT_BP_CARD_FILES[@]+"${KIT_BP_CARD_FILES[@]}"} ${KIT_BP_SLICE_FILES[@]+"${KIT_BP_SLICE_FILES[@]}"}; do
-    [ "$(kit_card_field "$rcard" prd)" = "n/a" ] || continue
-    while IFS= read -r rcid; do
-      [ -n "$rcid" ] || continue
-      while IFS= read -r rshp; do
-        [ -n "$rshp" ] || continue
-        if grep -qE "^(${rshp})\$" <<< "$rcid"; then r_forked="$r_forked
-$rcid"; break; fi
-      done <<< "$r_shapes"
-    done <<< "$(kit_card_list "$rcard" forks)"
-  done
+  rcard="$(kit_card_rows 'prd forks[]' ${KIT_BP_CARD_FILES[@]+"${KIT_BP_CARD_FILES[@]}"} ${KIT_BP_SLICE_FILES[@]+"${KIT_BP_SLICE_FILES[@]}"} \
+    | LC_ALL=C sed -n "s|^n/a$KIT_BP_US||p" | LC_ALL=C tr '\036' '\n' | sort -u || true)"
+  while IFS= read -r rshp; do
+    [ -n "$rshp" ] && [ -n "$rcard" ] || continue
+    r_forked="$r_forked
+$(printf '%s\n' "$rcard" | grep -aE "^(${rshp})\$" || true)"
+  done <<< "$r_shapes"
   r_forked="$(printf '%s\n' "$r_forked" | _bp_awk 'NF' | sort -u || true)"
   # END lite-forks anchor
   r_forked_n=0
   while read -r rid; do
     [ -n "$rid" ] || continue
-    grep -qx -- "$rid" <<< "$r_exempt" && continue
-    grep -qx -- "$rid" <<< "$r_cited" && continue
-    grep -qx -- "$rid" <<< "$r_forked" && r_forked_n=$((r_forked_n+1))
+    _bp_has "$rid" "$r_exempt" && continue
+    _bp_has "$rid" "$r_cited" && continue
+    _bp_has "$rid" "$r_forked" && r_forked_n=$((r_forked_n+1))
   done <<< "$r_live"
 
   echo "      PRDs read ($PRD_SURFACE): $r_prd_n file(s) — $r_live_n live id(s), $r_exempt_n declared [cross-cutting], $r_forked_n anchored by the forks: of a card with prd: n/a; registers read: $r_reg_named"
   while read -r rid; do
     [ -n "$rid" ] || continue
-    grep -qx -- "$rid" <<< "$r_exempt" && continue
-    grep -qx -- "$rid" <<< "$r_forked" && continue
-    if ! grep -qx -- "$rid" <<< "$r_cited"; then
-      _bp_hit "      ⚠ $rid is not cited by any PRD under $PRD_SURFACE, and is not declared [cross-cutting] — if it constrains a requirement, cite it there; if it is project law no single PRD should cite, mark it [cross-cutting], its line beginning **Ruling.** [cross-cutting] <the ruling>" "r:$rid"
+    _bp_has "$rid" "$r_exempt" && continue
+    _bp_has "$rid" "$r_forked" && continue
+    if ! _bp_has "$rid" "$r_cited"; then
+      _bp_hit "      ⚠ $rid is not cited by any PRD under $PRD_SURFACE, and is not declared [cross-cutting] — if it constrains a requirement, cite it there; if a card with prd: n/a resolved it, name it in that card's forks:; if it is project law no single PRD should cite, mark it [cross-cutting], its line beginning **Ruling.** [cross-cutting] <the ruling>" "r:$rid"
       r_hits=$((r_hits+1))
     fi
   done <<< "$r_live"
@@ -1085,8 +1074,8 @@ kit_bp_ready() {
   KIT_BP_NOT_READY=""
   for f in kit_bp_ids kit_bp_blocks kit_bp_citations kit_bp_corpus kit_bp_register_shape kit_bp_reverse_coverage \
            kit_bp_registers_present kit_bp_card_files kit_bp_slice_files _bp_id_pass kit_bp_load_declarations kit_bp_tree_files _bp_grep_files \
-           kit_card_field kit_card_list kit_decision_register_live kit_decision_register_retired \
-           kit_decisions_cited _kit_reg_run kit_declared_value kit_prd_surface kit_ruling_state; do
+           kit_card_field kit_card_list kit_card_rows kit_card_deps kit_decision_register_live kit_decision_register_retired \
+           kit_decisions_cited kit_decisions_cited_many _bp_has _bp_cited _kit_reg_run kit_declared_value kit_prd_surface kit_ruling_state; do
     command -v "$f" >/dev/null 2>&1 || KIT_BP_NOT_READY="${KIT_BP_NOT_READY}${KIT_BP_NOT_READY:+ }$f"
   done
   [ -z "$KIT_BP_NOT_READY" ]   # return-class: predicate

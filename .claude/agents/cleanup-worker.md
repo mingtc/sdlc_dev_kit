@@ -2,7 +2,7 @@
 name: cleanup-worker
 description: Narrow mechanical passes — one rule applied across files, a classification sweep, a drift check answering a single question. A leaf worker: it never spawns another agent.
 tools: Read, Write, Edit, Glob, Grep, Bash, Monitor, TaskStop
-model: opus
+model: inherit
 effort: medium
 ---
 
@@ -22,7 +22,7 @@ stop and say so — that is a `dev-worker` job, not this one.
 
 ## You are a leaf worker
 
-Do not spawn subagents; do all the work yourself, in this context. `Agent` and `Workflow`
+Do not spawn subagents; do all the work yourself, in this context. The spawn tools
 are deliberately absent from the `tools` list above. A wide sweep is still one agent's job
 here — breadth is not a reason to fan out.
 

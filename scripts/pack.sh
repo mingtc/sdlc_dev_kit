@@ -81,9 +81,8 @@ read -r PACK_DIR PACK_EXT <<< "$( . "$READER" >/dev/null 2>&1; printf '%s %s' "$
 
 PK_TMP="$(mktemp -d "${TMPDIR:-/tmp}/kit-pack.XXXXXX")" || kit_refuse 1 pack-no-scratch \
   "Error: could not make a scratch directory." "Next: check the temp directory (TMPDIR), then re-run."
-PK_PART=""
-# A signal ends the program through the exit trap, so the record's half-written copy (PK_PART) goes too.
-kit_on_exit 'rm -rf "$PK_TMP"; [ -z "$PK_PART" ] || rm -f "$PK_PART"'
+# A signal ends the program through the exit trap.
+kit_on_exit 'rm -rf "$PK_TMP"'
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -208,6 +207,8 @@ paths_collide() {
 
 case "$CMD" in
   list)
+    # shellcheck source=lib/hold-output.sh
+    . "$SCRIPT_DIR/lib/hold-output.sh" && kwt_hold_output   # a reader that stops early gets its lines and no write error
     names="$(pack_names)"
     if [ -z "$names" ]; then echo "packs: none ($PACK_DIR/ holds no $PACK_EXT file)."
     else
@@ -261,7 +262,7 @@ case "$CMD" in
       wrote_packs=""
       while read -r n; do
         rc=0; pack_file "$n"
-        rec="$ROOT/$PACK_DIR/$n.wrote"
+        rec="$ROOT/$PACK_DIR/$n.wrote"   # only appended to: another unpack of the pack may be recording a member beside this one; `remove` reads a line named twice once
         REFUSAL_TAIL="nothing was written for it.${wrote_packs:+ Already written before it:$wrote_packs.}"
         reader unpack --missing --record "$rec" "$PK_FILE" "$ROOT" || rc=$?
         if [ "$rc" -ne 0 ]; then
@@ -273,12 +274,6 @@ case "$CMD" in
           case "$verb" in wrote) w=$(( w + 1 )) ;; kept) k=$(( k + 1 )) ;; cleared) c=$(( c + 1 )) ;; esac
         done <<< "$PK_OUT"
         wrote_packs="$wrote_packs $n"
-        if [ -f "$rec" ]; then
-          PK_PART="$ROOT/$PACK_DIR/$n.$$.wrote.part"   # this run's own: another unpack of the pack may be tidying the same record
-          LC_ALL=C sort -u "$rec" > "$PK_TMP/record" && cp "$PK_TMP/record" "$PK_PART" && mv "$PK_PART" "$rec" \
-            || kit_refuse 1 pack-record-failed "Error: $n was unpacked but its record of what was written could not be tidied ($PACK_DIR/$n.wrote)." "Next: check that $PACK_DIR/ is writable; the record is still usable as it is, and $(basename "$0") remove $n reads it."
-          PK_PART=""
-        fi
         if [ "$k" -eq 0 ]; then printf '%s: wrote %s member(s).\n' "$n" "$w"
         else printf '%s: wrote %s member(s); %s already on disk, left as they are.\n' "$n" "$w" "$k"; fi
         [ "$c" -eq 0 ] || printf '%s: removed %s temporary file(s) (.kitpack.*) a killed unpack had left.\n' "$n" "$c"
@@ -327,7 +322,7 @@ case "$CMD" in
       printf '%s: removed %s member(s) byte-equal to the pack'"'"'s copy; kept %s.\n' "$ARG" "$removed" "$nkept"
       [ "$nkept" -eq 0 ] || printf 'KEPT (edited, replaced or tracked by git; they are the project'"'"'s now):%s\n' "$kept"
       [ "$rec_tracked" -eq 0 ] || echo "The record $PACK_DIR/$ARG.wrote is tracked by git, so it stays."
-      echo "Nothing is committed. Next: review, then commit the removal."
+      echo "Nothing is committed, and there is no removal to commit: a file git tracks is never removed."
     fi ;;
 esac
 exit 0

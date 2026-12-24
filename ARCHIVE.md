@@ -16,11 +16,12 @@ cat progress/done/<PREFIX>-NNN-<slug>.md
 ## When to archive
 
 When `progress/qa_complete/` has grown enough to clutter the active board (the
-`check-board.sh` threshold, or after a milestone), run:
+`check-board.sh` threshold, or after a milestone), run the dry run,
+which shows what would be swept, then `--apply`:
 
 ```bash
-./scripts/archive.sh           # dry run — shows what would be swept
-./scripts/archive.sh --apply   # index here + git mv the files into progress/done/
+./scripts/archive.sh
+./scripts/archive.sh --apply
 ```
 
 `archive.sh` prepends one-line entries below the `## Archived` heading and moves

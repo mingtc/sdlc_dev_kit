@@ -46,7 +46,8 @@ conversation with the PM. One person per side; the architect is a succession of 
 - **Verification — always.** Read-only checks are the seat's core duty, not "work": running the
   gate runner, coverage, mutation meters, the project's live/binding gate, reading diffs,
   dumping payloads. An agent's "all green" is a claim; the seat independently confirms before
-  relaying anything to the PM (`verification-before-completion`).
+  relaying anything to the PM
+  ([verification-before-completion](../skills/verification-before-completion/SKILL.md)).
 - **While ANY leg is dispatched, the seat commits from a worktree of its own — never from the
   shared root** (the kanban-worktree pattern; not *confirm the branch first*, not *wait your
   turn*): the shared root's branch is not yours while something else can move it
@@ -60,9 +61,8 @@ conversation with the PM. One person per side; the architect is a succession of 
 - **Never spawn above the project's sanctioned ceiling** (`process/doctrine/model-provisioning.md` § B.2,
   which also says what binds while it is unwritten). The seat is human-partnered, not a
   provisionable worker.
-  This includes indirect leaks: workflow
-  `agent()` calls inherit the caller's model when `model` is unset — therefore every
-  spawned agent and every workflow stage gets an explicit model, always.
+  This includes indirect leaks: a spawn that names no model takes
+  the caller's. Which spawns name one: the same sheet, § B.1, point 1.
 - **Subagent ceiling:** the ladder's top model, effort up to its top *sanctioned* tier
   (`<fill in>`). An elevated harness mode may be enabled for a sub-orchestration when genuinely
   necessary, and that sub-orchestrator must be told, verbatim, that it may not spawn agents of
@@ -77,22 +77,23 @@ conversation with the PM. One person per side; the architect is a succession of 
 ## Delegation patterns
 
 > **Nesting constraint:** how deep agents nest is the harness's limit; on the harness measured
-> (2026-10-07, `.claude/skills/orchestrate/SKILL.md`) it was two spawns deep below the top-level
-> session; the harness's pages now say three layers. So plan as if agents the seat spawns cannot spawn
+> (2026-10-07) it was two spawns deep below the top-level
+> session; the harness's pages now say three layers. Plan as if agents the seat spawns cannot spawn
 > subagents of their own — one level deep — unless the seat has measured otherwise on its own
 > harness. Fresh-eyes isolation therefore comes from the seat's own level (Pattern B) or an
 > operator-launched top-level instance (Pattern C). The seat drives pattern selection by
 > complexity and states the choice (and why) in the plan it presents.
 
 - **Pattern A — direct** (simple batches; TIER-1 docs/process chores): spawn one agent to run
-  `/orchestrate`. It wears Dev/QA inline (no context isolation) — a labelled exception to the
+  `/orchestrate` (`.claude/skills/orchestrate/SKILL.md`). It wears Dev/QA inline (no context isolation) — a labelled exception to the
   orchestrator never wearing a worker's hat (MANUAL § Roles as hats), acceptable only where the
-  AC are mechanical / grep-verifiable (stated in the plan), and its run report says it ran inline. The seat reviews its run report, verifies independently,
+  AC are mechanical / grep-verifiable (stated in the plan) and the card has no branch (the landing
+  refuses an author's verdict, `qa-verdict-same-agent`), and its run report says it ran inline. The seat reviews its run report, verifies independently,
   and reports to the PM.
 - **Pattern B — architect-level workflow** (the default for code tranches):
   1. Spawn a PM-hat agent and converse until the PRD/stories are right (the human PM
      approves scope before issues are minted).
-  2. The seat runs a Workflow: per story, one Dev-hat agent and a separate, fresh-eyes
+  2. The seat dispatches, per story, one Dev-hat agent and a separate, fresh-eyes
      QA-hat agent (true context isolation, serial or bounded parallel; park on uncertainty).
   3. Route the run report back to the same PM-hat agent for independent inspection (it wrote
      the AC) when the tranche warrants it.
@@ -110,7 +111,8 @@ conversation with the PM. One person per side; the architect is a succession of 
   instance with it. Reserve this for when Pattern B's one-level nesting genuinely limits
   quality. The seat still verifies independently and inspects the run report, as for A and B.
 - Spawn instructions always point agents at this repo's roles and skills (`dev.md` +
-  `test-driven-development`, `qa.md`, `safety-net-check`, …). The kit is mandatory
+  [test-driven-development](../skills/test-driven-development/SKILL.md), `qa.md`,
+  [safety-net-check](../skills/safety-net-check/SKILL.md), …), by path. The kit is mandatory
   infrastructure for agents; this contract is never part of their instructions.
 
 ## Rules of engagement with the PM
