@@ -702,6 +702,41 @@ case_the_copied_sandbox_scripts_are_the_built_ones() {
 }
 
 # =============================================================================
+# CASE — THE TREE READERS THE KILL CASES LEAN ON TELL TREES APART. _md_state says whether two kill states are one: were it blind to a
+# difference, a rerun would be left out that had something to measure, and a copy that is not what a kill leaves would pass for it.
+# _sha_tree reads many files with one shasum: its lines are those of one reading per file.
+# =============================================================================
+case_the_kill_cases_tree_readers_tell_two_trees_apart() {
+  cf_reset
+  make_sandbox
+  local L="the self-test's tree state (_md_state) is the same for a tree and its copy, and another one after a changed byte, a changed mode, an added file, an added directory, a renamed file, another link target, a change of git's index alone and a commit; its checksum list (_sha_tree) holds the lines one reading per file gives, a name with a backslash and an unreadable file among them"
+  local a="$SB_TMP/one" b="$SB_TMP/two" g first p
+  g="git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null"
+  mkdir -p "$a/d"; printf 'x\n' > "$a/f"; printf 'y\n' > "$a/d/a b"; : > "$a/empty"; ln -s f "$a/l"
+  ( cd "$a" && git init -q . && $g add -A && $g commit -qm one ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the fixture repository was not made."
+  first="$(_md_state "$a")"
+  [ -n "$first" ] || cf "(state) nothing was printed for a tree with files"
+  for p in copy 'printf z > f' 'chmod 755 f' ': > new' 'mkdir e' 'mv f h' 'ln -sf empty l' 'git rm -q --cached f' 'git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false commit -q --allow-empty -m two'; do
+    rm -rf "$b"; cp -Rp "$a" "$b"
+    if [ "$p" = copy ]; then [ "$(_md_state "$b")" = "$first" ] || cf "(state) a copy reads as another state"; continue; fi
+    ( cd "$b" && eval "$p" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the change was not made: $p"
+    [ "$(_md_state "$b")" != "$first" ] || cf "(state) not told apart from the tree before: $p"
+  done
+  # the list, by one reading of many files and by one reading per file; then with what sends it to the second way
+  _sha_each() { ( cd "$1" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(_old_sha "$f")" "$f"; done ); }
+  if _ku_have_sha; then
+    [ "$(_sha_tree "$a" -path ./.git -prune -o | grep -c .)" = 3 ] || cf "(list) three files, and the list holds: $(_sha_tree "$a" -path ./.git -prune -o | tr '\n' '|')"
+    [ "$(_sha_tree "$a" -path ./.git -prune -o)" = "$(_sha_each "$a")" ] || cf "(list) differs from one reading per file"
+    printf 'q\n' > "$a/back\\slash"; printf 's\n' > "$a/closed"; chmod 000 "$a/closed"
+    [ "$(_sha_tree "$a" -path ./.git -prune -o)" = "$(_sha_each "$a")" ] || cf "(list) differs from one reading per file, with a backslash in a name and a file it cannot read"
+    chmod 644 "$a/closed"
+  fi
+  unset -f _sha_each
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — SHIP STATE. The control the neutralizer costs us.
 #
 # Every sandbox is reset to the KIT_NEUTRAL_* values, so no other case sees the shipped
