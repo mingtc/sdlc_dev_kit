@@ -32,8 +32,8 @@ KIT_MODEL_LADDER_REL="process/MODELS.md"   # the ladder's rows, under the projec
 
 # kit_model_class_label <class> / kit_model_class_pin <class> — one field of the class's row;
 # a class this table does not carry returns 1.
-kit_model_class_label() { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$1" '$1==c { print $2; f=1; exit } END { exit !f }'; }
-kit_model_class_pin()   { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$1" '$1==c { print $3; f=1; exit } END { exit !f }'; }
+kit_model_class_label() { awk -F: -v c="$1" '$1==c { print $2; f=1; exit } END { exit !f }' <<< "$KIT_MODEL_CLASS_MAP"; }
+kit_model_class_pin()   { awk -F: -v c="$1" '$1==c { print $3; f=1; exit } END { exit !f }' <<< "$KIT_MODEL_CLASS_MAP"; }
 # kit_model_class_optional <class> — succeeds when the class's pin file may be absent by design.
 kit_model_class_optional() { printf '%s\n' "$KIT_MODEL_CLASS_MAP" | awk -F: -v c="$1" '$1==c && $4=="optional" { f=1 } END { exit !f }'; }
 
