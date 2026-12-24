@@ -24,6 +24,7 @@ a value — see § The three documents and § Seams.
 - **hat**: the role a session wears for its work. **Seat**: the session that keeps the context and wears the hat, as against the workers it dispatches.
 - **leg**: one dispatched worker's piece of a run. **Belt**: the checks the orchestrator (the *conductor*) makes between two legs.
 - **slate, tranche**: a batch of cards. **Charter**: the page that says what a run is for.
+- **runner**: the gate runner, `scripts/verify.sh`, which runs every declared gate.
 - **arm**: one check inside a script, named by its letter, as `[g]` in `check-board.sh`.
 - **operand**: what a check reads. **Floor**: a minimum; the text beside it says of what.
 - **ring**: a group of tests that runs only when it is asked for by its marker.

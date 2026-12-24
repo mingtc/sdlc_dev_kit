@@ -8,7 +8,7 @@ not watch. Most of the weight here falls on the second, because the first is mos
 second is where runs quietly go wrong.
 
 **Why its own sheet, and where its neighbours are.**
-[`orchestration.md`](orchestration.md) governs **who dispatches** — the seat, the runner, the pack,
+[`orchestration.md`](orchestration.md) governs **who dispatches** — the seat, the Orchestrator, the pack,
 the pause law. [`model-provisioning.md`](model-provisioning.md) governs **how a worker is
 provisioned** — the ladder, the leaf clause. This sheet is the two hard parts in between: **how to
 brief**, and **what to believe**. Different moment, different reader: those two are read while
@@ -24,7 +24,7 @@ sheet, this one carries a **pointer plus its own increment** — never a second 
 ### A.1 — Three positions, and the leaf rule
 
 **The pattern is [`orchestration.md`](orchestration.md) § A.1** for the two *standing* positions (the
-seat and the runner, and why the split is worth its handoff cost), and **§ A.4** for the third — the
+seat and the Orchestrator, and why the split is worth its handoff cost), and **§ A.4** for the third — the
 worker, which does one thing and returns. The leaf clause itself — *a dispatched worker does not
 spawn subagents* — is [`model-provisioning.md`](model-provisioning.md) § A, point 3.
 

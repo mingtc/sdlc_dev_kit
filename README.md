@@ -136,7 +136,7 @@ Run in your own terminal, this wires Claude Code. For another agent add `--agent
 `--agent` and your agent's own name.
 
 No test command yet? Leave that option out and list your checks in `scripts/verify.sh` later: until that file has
-one, no code lands. Then go on from step 3 of [`process/SEED.md`](process/SEED.md). To keep these setup commits out
+one, no code lands. Then go on from the rest of step 2 of [`process/SEED.md`](process/SEED.md). To keep these setup commits out
 of what you publish, see [`process/GIT-HOSTING.md`](process/GIT-HOSTING.md) § 3.1 first.
 
 ## Status

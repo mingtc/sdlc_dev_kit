@@ -27,7 +27,7 @@ it needs, and offer to enable it; enable one only on their yes.
 ## Session start
 
 1. Read the sections of [`PROJECT.md`](PROJECT.md) your role doc names (read the section a step cites, never the whole file).
-2. Check the board: `<the command that lists the status folders>` — the folder IS the status. Unless dispatched, read the newest dated file in `dev/handoffs/`.
+2. Check the board: `<the command that lists the status folders>` — the folder IS the status. Unless dispatched, read the newest dated file in `dev/handoffs/`, if any.
 3. Run the drift report: `<your check-board command>`, unless the session-start hook printed it whole (the hook cuts a long
    report; `./scripts/check-board.sh --full` prints all of it).
 4. **Pick a hat, declare it, then say which one — before you change anything, by any tool** (an editor, a shell command, a
