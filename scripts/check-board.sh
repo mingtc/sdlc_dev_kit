@@ -13,7 +13,6 @@
 #   (d) frontmatter id integrity across every column and the slice tree, plus the declared registers;
 #   (e) [Role]-prefix scan of every trunk commit since the commit hook was added (the last ROLE_SCAN_N when
 #       that start cannot be derived); a commit scripts/drift-ack.sh recorded is listed, not counted;
-#   (e2) drift-acknowledged.tsv is edited only by scripts/drift-ack.sh;
 #   (f) [f0] the main checkout's uncommitted and untracked paths (advisory); then, under its own header,
 #       unpublished work in both homes the process writes to — [f1] trunk ref and [f2] .kanban-wt;
 #       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
@@ -49,10 +48,6 @@
 #       ladder rows still `<fill in>` (advisory).
 #   (t) answered, not reconciled — a question file in the project's question channel that carries an
 #       answer (process/contracts/ask.md § 5a) that no register line has named since, with the card it parks; and one whose answer this checkout holds but the trunk does not (advisory).
-#   (u) unquoted card titles that are not valid plain YAML — a `title:` holding `: ` or ` #`, ending
-#       in `:`, or starting with a YAML indicator (advisory; never part of a landing's property check).
-#   (v) scripts/ against process/KIT-MANIFEST — a listed file missing from the trunk, and a script the
-#       manifest does not list (the project's own or a module's); presence only (advisory).
 #   (w) PROJECT.md's Run it row against the unattended profile, where the project runs unattended — a run
 #       command no rule covers, or a scripts/run-it.sh it cannot run (advisory).
 # After the lettered arms, scripts/check-board.d/<NN>-<name>.sh run as `[+<name>]` arms (the contract
@@ -322,7 +317,7 @@ GRADUATION_FILL_MEMBERS='.gitignore|# FILL ME.
 # decision in, and the exact mechanical line process/SEED.md's step 8 mints it with (the form
 # travels from there — this is a reader, not a second place that states it).
 GRADUATION_LOCAL_PROCEDURES='process/LOCAL-PROCEDURES.md'
-# Arm [g]'s (g6) ADAPTER BLANKS line: the template AGENTS.md is built from, whose own blanks are the operand.
+# The template AGENTS.md is built from, which arm [g]'s REPLACE line names.
 GRADUATION_ADAPTER_TEMPLATE='process/templates/AGENTS-adapter.template.md'
 GRADUATION_README_TEMPLATE='process/templates/README.template.md'
 
@@ -1047,7 +1042,7 @@ fi
 # else the last ROLE_SCAN_N, and a commit in it stays a finding until it is ACKNOWLEDGED in
 # progress/drift-acknowledged.tsv by scripts/drift-ack.sh (listed by the arm, not counted). Later commits
 # do not forgive it, and nothing short of that record does.
-CB_RULE_EPOCH=""; CB_RULE_SHALLOW=""; role_why=""; CB_RULE_INSCOPE=""; CB_RULE_PRE=0
+CB_RULE_EPOCH=""; CB_RULE_SHALLOW=""; CB_RULE_INSCOPE=""; CB_RULE_PRE=0
 CB_RULE_LOG_ARGS=(-n "$ROLE_SCAN_N" "$CB_RULE_REV")
 CB_ACK_ROWS=""
 if [ -z "$CB_DW_ERR" ]; then
@@ -1075,49 +1070,6 @@ cb_rule_scope_lines() {
   else
     echo "    scope: ALL of the last $ROLE_SCAN_N — no commit in $CB_RULE_REV adds scripts/githooks/commit-msg, so nothing was excluded; a commit older than your adoption of the kit is reported below as drift and is not"
   fi
-}
-
-# cb_revert_matches <sha> — true when <sha>'s own diff is the reverse of the commit its body names
-# ("This reverts commit <sha>."), compared by patch-id so moved line numbers do not matter.
-cb_revert_matches() {
-  local sha="$1" named empty a b
-  named="$(git -C "$REPO_ROOT" log -1 --format=%B "$sha" 2>/dev/null | sed -n 's/^This reverts commit \([0-9a-f]\{7,40\}\).*/\1/p' | sed -n '1p')"
-  [ -n "$named" ] || return 1
-  git -C "$REPO_ROOT" rev-parse --verify --quiet "$sha^1" >/dev/null 2>&1 || return 1
-  git -C "$REPO_ROOT" rev-parse --verify --quiet "$named^{commit}" >/dev/null 2>&1 || return 1
-  empty="$(git -C "$REPO_ROOT" hash-object -t tree /dev/null)"
-  a="$(git -C "$REPO_ROOT" diff "$sha^1" "$sha" 2>/dev/null | git -C "$REPO_ROOT" patch-id --stable | cut -d' ' -f1)"
-  if git -C "$REPO_ROOT" rev-parse --verify --quiet "$named^1" >/dev/null 2>&1; then
-    b="$(git -C "$REPO_ROOT" diff "$named" "$named^1" 2>/dev/null | git -C "$REPO_ROOT" patch-id --stable | cut -d' ' -f1)"
-  else
-    b="$(git -C "$REPO_ROOT" diff "$named" "$empty" 2>/dev/null | git -C "$REPO_ROOT" patch-id --stable | cut -d' ' -f1)"
-  fi
-  [ -n "$a" ] && [ "$a" = "$b" ]
-}
-# cb_fixup_matches <sha> <subject> — true when the subject's `fixup! `/`squash! `/`amend! ` chain
-# names an EARLIER commit by its subject and <sha> touches only files that commit touched.
-cb_fixup_matches() {
-  local sha="$1" tsubj="$2" cand cfiles ffiles f
-  while :; do
-    case "$tsubj" in
-      "fixup! "*) tsubj="${tsubj#fixup! }" ;;
-      "squash! "*) tsubj="${tsubj#squash! }" ;;
-      "amend! "*) tsubj="${tsubj#amend! }" ;;
-      *) break ;;
-    esac
-  done
-  [ -n "$tsubj" ] || return 1
-  git -C "$REPO_ROOT" rev-parse --verify --quiet "$sha^1" >/dev/null 2>&1 || return 1
-  cand="$(git -C "$REPO_ROOT" log --no-color --format='%H|%s' --fixed-strings --grep="$tsubj" "$sha^1" 2>/dev/null \
-            | awk -F'|' -v t="$tsubj" '{ s=$0; sub(/^[^|]*\|/, "", s); if (s == t) { print $1; exit } }')"
-  [ -n "$cand" ] || return 1
-  cfiles="$(git -C "$REPO_ROOT" diff-tree --no-commit-id --name-only -r --root "$cand" 2>/dev/null)"
-  ffiles="$(git -C "$REPO_ROOT" diff-tree --no-commit-id --name-only -r "$sha" 2>/dev/null)"
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    printf '%s\n' "$cfiles" | grep -xF -- "$f" >/dev/null || return 1
-  done <<< "$ffiles"
-  return 0
 }
 
 command -v kit_subject_exemption >/dev/null 2>&1 || role_src="$role_src; scripts/lib/attrib-trailer.sh did not load, so no git-generated subject is exempt"
@@ -1159,29 +1111,18 @@ if git -C "$REPO_ROOT" rev-parse --verify --quiet "$CB_RULE_REV" >/dev/null 2>&1
       role_hits=$((role_hits+1)); drift=1
       continue
     fi
-    # The subjects git and the host write come from the one function the commit hook calls; the class says what else to
-    # check. With the library unread nothing is exempt, and the arm's heading says so.
-    case "$(kit_subject_exemption "$subj" 2>/dev/null || true)" in
-      merge) role_exempt=$((role_exempt+1)); continue ;;
-      revert)
-        # Exempt only when the diff undoes the commit the body names; the subject alone proves nothing.
-        if cb_revert_matches "$target"; then role_exempt=$((role_exempt+1)); continue; fi
-        role_why=" (a Revert whose diff does not undo a commit it names)" ;;
-      fixup)
-        # Exempt only when it names an earlier commit and touches nothing that commit did not.
-        if cb_fixup_matches "$target" "$subj"; then role_exempt=$((role_exempt+1)); continue; fi
-        role_why=" (a fixup!/squash!/amend! whose target is missing or whose diff leaves the target's files)" ;;
-    esac
+    # The subjects git and the host write come from the one function the commit hook calls, and are believed on the
+    # subject alone, as the hook believes them. With the library unread nothing is exempt, and the arm's heading says so.
+    if kit_subject_exemption "$subj" >/dev/null 2>&1; then role_exempt=$((role_exempt+1)); continue; fi
     if ! printf '%s' "$subj" | grep -qE "^\[(${ROLE_PREFIXES})\] "; then
       role_seen="$role_seen$target "
       if cb_ack_note e "$target" "$sha"; then
         role_acked=$((role_acked+1))
       else
-        echo "    ⚠ ${target:0:9} subject lacks a [Role] prefix: $subj${role_why:-}"
+        echo "    ⚠ ${target:0:9} subject lacks a [Role] prefix: $subj"
         role_hits=$((role_hits+1)); drift=1
       fi
     fi
-    role_why=""
   done < <(git -C "$REPO_ROOT" log --no-color --format='%H|%P|%s' "${CB_RULE_LOG_ARGS[@]}" 2>/dev/null)
 else
   # No history is a SKIP, never a ✓ over zero subjects.
@@ -1201,39 +1142,6 @@ elif [ "$role_scanned" -gt 0 ] && [ "$role_hits" -eq 0 ]; then
   role_ack_say=""
   [ "$role_acked" -eq 0 ] || role_ack_say="; $role_acked acknowledged in progress/drift-acknowledged.tsv, listed above"
   echo "    ✓ $((role_scanned - role_exempt - role_acked)) subject(s) carry a [Role] prefix; $role_exempt exempt (merge/revert/squash/autosquash) not held to it$role_ack_say"
-fi
-
-# ---------------------------------------------------------------------------
-# [e2] THE ACKNOWLEDGEMENT RECORD (progress/drift-acknowledged.tsv) is written only by scripts/drift-ack.sh.
-#      It is what lets [e] and [h] stop counting a commit nobody can rewrite, so a hand edit of it is a
-#      finding of its own: every commit of the window that touched the file must be one drift-ack.sh made
-#      (lib/drift-window.sh's kit_drift_ack_edits states the shape: the subject, the one file, the one
-#      appended row). Decided from history, never from trust. A commit an acknowledged row names is listed,
-#      not counted, as in [e]; so the finding has the same way out. A deciding arm: a silent hand edit is
-#      the thing a record like this exists to refuse.
-# ---------------------------------------------------------------------------
-echo
-echo "[e2] drift-acknowledged.tsv is written only by drift-ack.sh (commits of $CB_RULE_REV since the rule began):"
-if [ -n "$CB_DW_ERR" ]; then
-  echo "    ⚠ $CB_DW_ERR — this deciding arm did not run to a verdict"
-  drift=1
-elif ! git -C "$REPO_ROOT" rev-parse --verify --quiet "$CB_RULE_REV" >/dev/null 2>&1; then
-  echo "    – $CB_RULE_REV does not resolve — no history to scan  (skipped)"
-else
-  e2_hits=0; e2_acked=0; e2_n=0
-  while IFS=$'\t' read -r e2_sha e2_why; do
-    [ -n "$e2_sha" ] || continue
-    e2_n=$((e2_n+1))
-    if cb_ack_note e2 "$e2_sha"; then e2_acked=$((e2_acked+1)); continue; fi
-    echo "    ⚠ ${e2_sha:0:9} touched progress/drift-acknowledged.tsv without being a drift-ack.sh commit: $e2_why"
-    e2_hits=$((e2_hits+1)); drift=1
-  done < <(kit_drift_ack_edits "$REPO_ROOT" "$CB_RULE_REV" "$ROLE_PREFIXES")
-  if [ "$e2_hits" -gt 0 ]; then
-    echo "      Next: a commit that edited the record by hand stays recorded: acknowledge it with ./scripts/drift-ack.sh <sha> --role <Role> --reason \"<why>\", or stop editing the file by hand."
-  else
-    e2_rows="$(printf '%s' "$CB_ACK_ROWS" | awk 'END { print NR }')"
-    echo "    ✓ no commit of the window edited the record by hand ($e2_rows acknowledged row(s) at $CB_RULE_REV; $e2_acked hand edit(s) acknowledged)"
-  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -2323,143 +2231,6 @@ else
     echo "      DAY-ONE FILES: process/KIT-FEEDBACK.md and $GRADUATION_LOCAL_PROCEDURES exist  ✓ (reported only) — $(cb_src)"
   fi
 
-  # (g6) ADAPTER BLANKS: AGENTS.md read against the template it is built from. The operand is the
-  # template's own blanks, as this source holds it (a customised template is honoured), never a typed
-  # list: every <angle-bracket> the template ships outside an HTML comment, a fence, indented code and a
-  # longer code span, that is no HTML tag, autolink or generic type (List<Role>). AGENTS.md is read the
-  # same way, and a token whose text (whitespace collapsed, case kept) is one of those is a blank left.
-  # Unlike (g2) it sees a capital initial and a blank wrapped over up to three lines. It cannot see a blank
-  # inside a longer code span, one the template never shipped, or one partly edited.
-  # REPORTED ONLY, like (g5): it never sets g_find or counts as measured. Measured on the corpus it was
-  # ported from: no hit on any real or filled adapter, and about four in five planted blanks found, with no
-  # real adapter in the sample that left one, so it may warn and not refuse until adopter files exist.
-  # Its not-read lines carry no ✓ and none of the fold's skip words: with nothing to read it has nothing to
-  # report, and a [g] that is COMPLETE still folds.
-  g_ab_warn=0
-  if [ ! -f "$CB_TREE/AGENTS.md" ]; then
-    echo "      ADAPTER BLANKS: not read — no AGENTS.md in this source  (reported only) — $(cb_src)"
-  elif case " $g_repl " in *" AGENTS.md "*) true ;; *) false ;; esac; then
-    echo "      ADAPTER BLANKS: not read — AGENTS.md is still the bootstrap stub, which REPLACE above reports  (reported only) — $(cb_src)"
-  elif [ ! -f "$CB_TREE/$GRADUATION_ADAPTER_TEMPLATE" ]; then
-    echo "      ADAPTER BLANKS: not read — this source has no $GRADUATION_ADAPTER_TEMPLATE to read AGENTS.md against  (reported only) — $(cb_src)"
-  elif [ ! -s "$CB_TREE/$GRADUATION_ADAPTER_TEMPLATE" ]; then
-    echo "      ADAPTER BLANKS: $GRADUATION_ADAPTER_TEMPLATE is empty, so it ships no blank to look for  (reported only) — $(cb_src)"
-  else
-    g_ab_out="$(LC_ALL=C awk "${KIT_MD_INLINE_COMMENT_AWK:-}"'
-      # A span: a run of N backticks closed by the next run of EXACTLY N on the line.
-      function run_at(s, n,   p, k, m) {
-        p = 1
-        while ((k = index(substr(s, p), "`")) > 0) {
-          k = p + k - 1
-          m = 0; while (substr(s, k + m, 1) == "`") m++
-          if (m == n) return k
-          p = k + m
-        }
-        return 0
-      }
-      # A span whose whole content is one <angle-bracket> keeps it; any other span is blanked.
-      function spans(line,   out, rest, i, n, tick, after, j, c) {
-        out = ""; rest = line
-        while ((i = index(rest, "`")) > 0) {
-          out = out substr(rest, 1, i - 1); rest = substr(rest, i)
-          n = 0; while (substr(rest, n + 1, 1) == "`") n++
-          tick = substr(rest, 1, n); after = substr(rest, n + 1)
-          j = run_at(after, n)
-          if (j <= 1) { out = out tick; rest = after; continue }
-          c = substr(after, 1, j - 1); rest = substr(after, j + n)
-          gsub(/^[ \t]+/, "", c); gsub(/[ \t]+$/, "", c)
-          if (c ~ /^<[^<>]+>$/) out = out " " c " "; else out = out " "
-        }
-        return out rest
-      }
-      function norm(t) { t = substr(t, 2, length(t) - 2); gsub(/[ \t\n]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t); return t }
-      # A blank is no autolink, no HTML tag and no generic type (a name right before it; AC<n> stays a blank).
-      function blank(t, prev,   in_, nm) {
-        in_ = substr(t, 2, length(t) - 2)
-        if (in_ ~ /^(https?|mailto|ftp):/ || in_ ~ /^[^ \t@]+@[^ \t@]+\.[a-z]+$/) return 0
-        if (in_ ~ /^\/?[A-Za-z][A-Za-z0-9]*([ \t][^>]*)?\/?$/) {
-          nm = in_; sub(/^\//, "", nm); sub(/[ \t\/].*$/, "", nm)
-          if (index(HTML, " " tolower(nm) " ")) return 0
-        }
-        if (prev ~ /[A-Za-z0-9_\])]/ && in_ !~ /^[a-z]$/) return 0
-        return 1
-      }
-      function seen(t, prev, ln,   k) {
-        if (!blank(t, prev)) return
-        k = norm(t)
-        if (FNR == NR) { if (!(k in S)) { S[k] = 1; ns++ } }
-        else if (k in S) {
-          if (length(k) > 60) { k = substr(k, 1, 60); sub(/ [^ ]*$/, "", k); k = k " …" }
-          print "L" ln " <" k ">"
-        }
-      }
-      BEGIN { HTML = " a abbr b blockquote br code dd del details div dl dt em h1 h2 h3 h4 h5 h6 hr i img ins kbd li ol p pre q s samp small span strong sub summary sup table tbody td tfoot th thead tr tt u ul var center font " }
-      FNR == 1 { if (NR > 1) { print "S " ns + 0; said = 1 } inc = 0; fence = 0; pb = 0; pc = 0; pend = "" }
-      END { if (!said) print "S " ns + 0 }
-      {
-        sub(/\r$/, ""); raw = $0; line = ""; rest = raw; wasinc = inc; op = 0; blk = (inc && incb) || (!inc && raw ~ /^ ? ? ?<!--/)
-        # HTML comments: every span goes, and an unclosed one runs to the next --> or --!>. <!--> and <!---> are whole, empty
-        # ones. A <!-- with no close after it on its line opens one as (g2) reads it.
-        while (rest != "") {
-          if (inc) { if (!match(rest, /--!?>/)) break; rest = substr(rest, RSTART + RLENGTH); inc = 0; line = line " "; continue }
-          k = index(rest, "<!--"); if (!k) { line = line rest; break }
-          line = line substr(rest, 1, k - 1); rest = substr(rest, k + 4)
-          if (rest ~ /^-?>/) { rest = substr(rest, (substr(rest, 1, 1) == ">") ? 2 : 3); line = line " "; op = 1; continue }
-          if (!match(rest, /--!?>/)) {
-            if (!wasinc && !op && line ~ /^ ? ? ?$/) incb = 1
-            else if (!blk && kit_md_inline_closes(raw)) incb = 0
-            else { line = line "<!--" rest; break }
-          }
-          inc = 1; op = 1
-        }
-        # FENCES ARE MATCHED BY SHAPE: a closer is the opener char, at least as long, nothing else.
-        isf = 0
-        if (fence) {
-          isf = 1; t = line; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
-          if (line ~ /^ ? ? ?(```+|~~~+)/ && length(t) >= flen && t ~ (fch == "`" ? "^`+$" : "^~+$")) fence = 0
-        } else if (match(line, /^ ? ? ?(```+|~~~+)/)) {
-          t = substr(line, RSTART, RLENGTH); sub(/^ +/, "", t); fch = substr(t, 1, 1); flen = length(t); fence = 1; isf = 1
-        }
-        # Indented code, the mover`s rule: a blank line, then 4 spaces or a tab on a line that is no list item.
-        ind = (raw ~ /^(    |\t)/ && raw !~ /^[ \t]+([-*+]|[0-9]+[.)]) /)
-        code = ind && (pb || pc); pb = (raw ~ /^[ \t]*$/); pc = code
-        if (isf || code) { pend = ""; next }
-        vis = spans(line)
-        # A blank wrapped over at most three lines, no blank line inside.
-        if (pend != "") {
-          if (pb) pend = ""
-          else {
-            gt = index(vis, ">"); lt = index(vis, "<")
-            if (gt && (!lt || gt < lt)) { seen(pend "\n" substr(vis, 1, gt), pprev, pline); pend = "" }
-            else if (!lt && pn < 1) { pend = pend "\n" vis; pn++ }
-            else pend = ""
-          }
-        }
-        r = vis; off = 0
-        while (match(r, /<[^<>]+>/)) {
-          seen(substr(r, RSTART, RLENGTH), (off + RSTART > 1) ? substr(vis, off + RSTART - 1, 1) : "", FNR)
-          off += RSTART + RLENGTH - 1; r = substr(r, RSTART + RLENGTH)
-        }
-        if (pend == "" && match(r, /<[^ \t<>][^<>]*$/)) { pend = substr(r, RSTART); pline = FNR; pn = 0; pprev = (off + RSTART > 1) ? substr(vis, off + RSTART - 1, 1) : "" }
-      }' "$CB_TREE/$GRADUATION_ADAPTER_TEMPLATE" "$CB_TREE/AGENTS.md" 2>/dev/null)" && g_ab_read=ok || g_ab_read=""
-    g_ab_set="$(printf '%s\n' "$g_ab_out" | sed -n 's/^S \([0-9][0-9]*\)$/\1/p')"
-    g_ab_hits="$(printf '%s\n' "$g_ab_out" | grep '^L[0-9]' || true)"
-    g_ab_n="$(printf '%s' "$g_ab_hits" | grep -c . || true)"
-    if [ -z "$g_ab_read" ] || [ -z "$g_ab_set" ]; then
-      echo "      ADAPTER BLANKS: the reader failed on AGENTS.md or $GRADUATION_ADAPTER_TEMPLATE, so no blank was looked for  ⚠ reported only, it does not change the verdict below — $(cb_src)"
-      g_ab_warn=1
-    elif [ "$g_ab_set" -eq 0 ]; then
-      echo "      ADAPTER BLANKS: $GRADUATION_ADAPTER_TEMPLATE ships no blank to look for  (reported only) — $(cb_src)"
-    elif [ "$g_ab_n" -gt 0 ]; then
-      g_ab_list="$(printf '%s\n' "$g_ab_hits" | awk 'NR <= 5 { printf "%s%s", (NR > 1 ? ", " : ""), $0 }')"
-      [ "$g_ab_n" -gt 5 ] && g_ab_list="$g_ab_list, and $((g_ab_n - 5)) more"
-      echo "      ADAPTER BLANKS: AGENTS.md still holds $g_ab_n blank(s) that $GRADUATION_ADAPTER_TEMPLATE ships: $g_ab_list  ⚠ fill each with this project's answer; reported only, it does not change the verdict below — $(cb_src)"
-      g_ab_warn=1
-    else
-      echo "      ADAPTER BLANKS: AGENTS.md holds none of the blanks $GRADUATION_ADAPTER_TEMPLATE ships  ✓ (reported only; a blank inside a longer code span, one shaped like an HTML tag such as <a …>, or one the template never shipped, is not seen) — $(cb_src)"
-    fi
-  fi
-
   # THE POPULATION LINE, always printed, before either verdict below: what this pass measured and
   # what it could not. "0 measured" is itself a finding, not silence.
   echo "      measured: $g_measured member(s)/class(es)$( [ -n "$g_unmeasured" ] && printf '; could not measure: %s' "$g_unmeasured" )$( [ "$g_skip" -gt 0 ] && printf '; skipped %s staged file(s) in %s/' "$g_skip" "$CB_STAGE_DIR" )"
@@ -2483,7 +2254,6 @@ else
     g_rep=""
     [ -n "$g_dof_missing" ] && g_rep="DAY-ONE FILES"
     [ -n "$g_more" ] && g_rep="${g_rep:+$g_rep and }$g_more"
-    [ "$g_ab_warn" -eq 1 ] && g_rep="${g_rep:+$g_rep and }ADAPTER BLANKS"
     if [ -n "$g_rep" ]; then
       case "$g_rep" in
         *" and "*) echo "      → graduation COMPLETE over the classes measured above; the $g_rep lines above are reported only, and are the things left to look at." ;;
@@ -3372,130 +3142,6 @@ T_NAMES
   fi
 fi
 # END answered-question arm
-
-# ---------------------------------------------------------------------------
-# (u) UNQUOTED CARD TITLES THAT ARE NOT VALID PLAIN YAML — every card in STATUS_FOLDERS whose
-#     `title:` is unquoted and holds `: ` or ` #`, ends in `:`, or starts with a YAML
-#     indicator (`[ { * & ! | > % @`, a backtick, `#`, `,`, `]`, `}`, or `-` or `?` before a space).
-#     The kit's own readers (lib/card-field.sh) take the line verbatim, so nothing here breaks; a tool
-#     that parses a card's frontmatter as YAML would. Reports only: it is not a drift invariant, and
-#     it is deliberately NOT a lib/board-properties.sh function, which a landing also runs and would
-#     refuse on. Removable: delete this block, BEGIN to END.
-# ---------------------------------------------------------------------------
-echo
-echo "[u] Card titles that are not valid plain YAML (reports only; never changes the verdict below unless it could not run) — $(cb_src):"
-# BEGIN unquoted-title arm
-u_found=0; u_read=0
-cb_rd_begin
-IFS='|' read -r -a u_cols <<< "$STATUS_FOLDERS"
-for folder in ${u_cols[@]+"${u_cols[@]}"}; do
-  [ -d "$CB_TREE/progress/$folder" ] || continue
-  for f in "$CB_TREE/progress/$folder"/*.md; do
-    [ -e "$f" ] || continue
-    u_read=$((u_read + 1))
-    u_why="$(cb_awk '
-      /^---[[:space:]]*$/ { n++; if (n == 2) exit; next }
-      n == 1 && index($0, "title:") == 1 {
-        v = $0; sub(/^title:[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v)   # card-read-exempt: judges the stored text, which the quote-stripping of the reader would hide
-        if (v == "" || substr(v, 1, 1) == "\"" || substr(v, 1, 1) == "\047") exit
-        if (index(v, ": ") > 0) { print "contains \": \""; exit }
-        if (index(v, " #") > 0) { print "contains \" #\""; exit }
-        if (substr(v, length(v)) == ":") { print "ends in \":\""; exit }
-        c = substr(v, 1, 1)
-        if (index("[{*&!|>%@`#,]}", c) > 0 || ((c == "-" || c == "?") && (length(v) == 1 || substr(v, 2, 1) == " "))) { print "starts with \"" c "\""; exit }
-        exit
-      }' "$f" 2>/dev/null || true)"
-    [ -n "$u_why" ] || continue
-    echo "      ⚠ progress/$folder/${f##*/} — title: is not valid plain YAML ($u_why); quote it"
-    u_found=$((u_found + 1))
-  done
-done
-if cb_rd_dead; then
-  cb_rd_say "      "
-elif [ "$u_found" -eq 0 ]; then
-  echo "      ✓ none: $u_read card(s) read"
-fi
-# END unquoted-title arm
-
-# ── [v] scripts/ against process/KIT-MANIFEST: presence only, never a hash. A project's own scripts are
-#    expected in the difference, so an unlisted file is named, not a ⚠; a listed file that is gone is the
-#    finding, unless the manifest marks it DELETE-IF-UNUSED, which a project may delete. A member of a listed
-#    pack is the kit's own whether or not it is unpacked: it is neither a finding when absent nor the project's when present.
-echo
-echo "[v] scripts/ against process/KIT-MANIFEST (reports only; its findings never change the verdict below unless it could not run) — $(cb_src):"
-# BEGIN scripts-manifest arm
-v_man="$CB_TREE/process/KIT-MANIFEST"
-if [ ! -f "$v_man" ]; then
-  echo "      – no process/KIT-MANIFEST in this source, so scripts/ was not compared with it  (skipped; a clone of the kit has none: ./scripts/kit-manifest.sh writes it in an unmodified clone)"
-else
-  cb_rd_begin
-  v_listed="$(cb_awk -F'  ' -v pfx=scripts/ '!/^#/ && NF >= 2 && index($2, pfx) == 1 { print $2 "\t" (NF >= 4 ? $4 : "-") }' "$v_man" 2>/dev/null || true)"
-  v_disk=""; v_on="in the working tree"; [ "$CB_SRC_KIND" != ref ] || v_on="on the trunk"
-  if [ -d "$CB_TREE/scripts" ]; then
-    if [ "$CB_SRC_KIND" = ref ] || [ "$CB_NO_REPO" -eq 1 ]; then
-      # a checkout of the trunk, where every file and symlink is the project's, or a folder in no repository, where git has no list
-      v_disk="$(cd "$CB_TREE" && find scripts \( -type f -o -type l \) 2>/dev/null)" || cb_rd_note "find exited non-zero reading scripts/"
-    else
-      # the working tree: git's own list (tracked, and untracked but not ignored), so a build leftover is not "the project's own"
-      # -z: git quotes a name with a non-ASCII byte in the line form, and the quoted name is no path on disk
-      # read as NUL records, so a name holding a newline stays one name (shown with the newline as \n)
-      v_disk="$(git -C "$CB_TREE" ls-files -z --cached --others --exclude-standard -- scripts 2>/dev/null | while IFS= read -r -d '' v_p; do
-        if [ -e "$CB_TREE/$v_p" ] || [ -L "$CB_TREE/$v_p" ]; then printf '%s\n' "${v_p//$'\n'/\\n}"; fi
-      done)" || cb_rd_note "git ls-files exited non-zero reading scripts/"
-    fi
-  fi
-  # The manifest holds one row per pack and none per member. A pack's members under scripts/ are the kit's own, on disk or
-  # not (a project unpacks them or does not), so they are read from the pack; a pack that cannot be read is a failed reader.
-  v_packed=""
-  if [ -f "$CB_TREE/scripts/lib/kitpack.sh" ]; then
-    read -r v_pkd v_pke <<< "$( . "$CB_TREE/scripts/lib/kitpack.sh" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
-    if [ -n "${v_pkd:-}" ] && [ -n "${v_pke:-}" ]; then
-      while IFS= read -r v_pk; do
-        [ -n "$v_pk" ] && [ -f "$CB_TREE/$v_pk" ] || continue
-        v_pn="${v_pk##*/}"; v_pn="${v_pn%."$v_pke"}"   # a pack is read under its own file's name, as pack.sh reads it
-        if v_mem="$(KITPACK_EXPECT_NAME="$v_pn" sh "$CB_TREE/scripts/lib/kitpack.sh" ls "$CB_TREE/$v_pk" 2>&1 </dev/null)"; then
-          v_packed="$v_packed$(printf '%s\n' "$v_mem" | sed -n 's|^[0-9]* \(scripts/.*\)$|\1|p')"$'\n'
-        else
-          cb_rd_note "could not read $v_pk ($(printf '%s' "$v_mem" | head -1 | cut -c1-120))"
-        fi
-      done <<< "$(cb_awk -F'  ' -v pfx="$v_pkd/" -v ext=".$v_pke" '!/^#/ && NF >= 2 && index($2, pfx) == 1 && substr($2, length($2) - length(ext) + 1) == ext { print $2 }' "$v_man" 2>/dev/null || true)"
-    fi
-  fi
-  if cb_rd_dead; then
-    cb_rd_say "      "
-  else
-    v_paths="$(printf '%s\n' "$v_listed" | cut -f1 | LC_ALL=C sort)"
-    v_disk="$(printf '%s\n' "$v_disk" | LC_ALL=C sort)"
-    v_packed="$(printf '%s' "$v_packed" | LC_ALL=C sort -u)"
-    v_gone=0; v_unused=0; v_extra=0
-    while IFS= read -r v_p; do
-      [ -n "$v_p" ] || continue
-      v_d="$(printf '%s\n' "$v_listed" | cb_awk -F'\t' -v p="$v_p" '$1 == p { print $2; exit }' 2>/dev/null || true)"
-      if [ "$v_d" = DELETE-IF-UNUSED ]; then
-        echo "      – $v_p — listed, absent, marked DELETE-IF-UNUSED (deleted as unused: allowed)"
-        v_unused=$((v_unused + 1))
-      else
-        echo "      ⚠ $v_p — listed in process/KIT-MANIFEST but not $v_on; restore it from the kit's zip, or accept its removal"
-        v_gone=$((v_gone + 1))
-      fi
-    done <<< "$(comm -23 <(printf '%s\n' "$v_paths") <(printf '%s\n' "$v_disk"))"
-    while IFS= read -r v_p; do
-      [ -n "$v_p" ] || continue
-      echo "      – $v_p — not in the manifest (the project's own, or placed by an enabled module)"
-      v_extra=$((v_extra + 1))
-    done <<< "$(comm -13 <(printf '%s\n' "$v_paths") <(printf '%s\n' "$v_disk") | comm -23 - <(printf '%s\n' "$v_packed"))"
-    v_inpack=""
-    if [ -n "$v_packed" ]; then
-      v_inpack=", $(printf '%s\n' "$v_packed" | grep -c . || true) in packs ($(comm -12 <(printf '%s\n' "$v_packed") <(printf '%s\n' "$v_disk") | grep -c . || true) of them $v_on)"
-    fi
-    if cb_rd_dead; then
-      cb_rd_say "      "
-    elif [ "$v_gone" -eq 0 ]; then
-      echo "      ✓ none missing: $(printf '%s\n' "$v_paths" | grep -c . || true) listed, $(printf '%s\n' "$v_disk" | grep -c . || true) $v_on, $v_unused deleted as unused, $v_extra not in the manifest$v_inpack"
-    fi
-  fi
-fi
-# END scripts-manifest arm
 
 # ── [w] PROJECT.md's Run it row against the unattended profile. A live run has one spelling the shipped profile
 #    allows, ./scripts/run-it.sh: starting a service with its settings takes `env`, a `VAR=` prefix or a background

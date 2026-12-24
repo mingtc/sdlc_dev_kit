@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KIT-CLASS: KIT — writes process/KIT-MANIFEST in a clone of the kit, from the commit that was cloned. See process/EXTRACTION.md.
 # A release zip carries process/KIT-MANIFEST and a clone of the kit does not. kit-upgrade.sh (as the
-# source of an upgrade), kit-init.sh's uncommitted-kit check, check-board.sh arm [v] and the self-test
+# source of an upgrade), kit-init.sh's uncommitted-kit check and the self-test
 # all read it, and it records which files the kit shipped. This writes it with the same function the
 # release build uses (scripts/lib/kit-manifest.sh), so a clone and a zip record the same rows.
 #

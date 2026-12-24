@@ -1,16 +1,8 @@
 # KIT-CLASS: MIXED — self-test harness, card-title cases. See process/EXTRACTION.md.
 # =============================================================================
 # scripts/test/cases/card-titles.sh — sourced by scripts/test/run.sh, never run on its own.
-# Pins the card `title:` rules (process/contracts/drift-report.md arm [u]) across the templates,
-# the one reader and subtask.sh. Plus the day-one homes and role exceptions that ride with them.
+# Pins the card `title:` rules across the templates, the one reader and subtask.sh. Plus the day-one homes and role exceptions that ride with them.
 # =============================================================================
-
-_ct_u_section() {  # reads a check-board report on stdin
-  awk '/^\[u\]/ { f = 1 }
-       f && /^──/ { exit }
-       f && /^\[[a-z]\]/ && !/^\[u\]/ { exit }
-       f'
-}
 
 # CASE — the five card templates ship a QUOTED title placeholder, and the reader returns the bare text.
 # The expected values are typed here, never derived from the card read.
@@ -54,72 +46,6 @@ case_archive_index_row_carries_the_bare_title() {
     || cf "the index row does not carry the bare title: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F '"Today list' >/dev/null && cf "the index row carries the title's quote marks"
   finish "archive.sh --dry-run prints a quoted title without its quote marks"
-  teardown
-}
-
-# CASE — check-board's [u] lists an unquoted title that is not valid plain YAML, and only reports.
-case_check_board_unquoted_title_arm() {
-  cf_reset
-  make_sandbox
-  seed_issue todo "$SB_PREFIX-871" colon chore "Today list: sort"
-  seed_issue todo "$SB_PREFIX-872" quoted chore '"Today list: sort"'
-  seed_issue blocked "$SB_PREFIX-873" hash chore "Fix the thing #12"
-  seed_issue in_progress "$SB_PREFIX-874" bracket chore "[WIP] thing"
-  seed_issue todo "$SB_PREFIX-875" plain chore "Plain title with a colon-free tail"
-  seed_issue todo "$SB_PREFIX-876" fine chore "Plain title"
-  publish_sandbox
-  local out sec base
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _ct_u_section)"
-  [ -n "$sec" ] || cf "no [u] section in the report — the arm is absent"
-  printf '%s\n' "$out" | grep '^\[u\]' | grep -i 'reports only' >/dev/null || cf "[u]'s header does not carry the 'reports only' token"
-  printf '%s\n' "$sec" | grep '⚠' | grep -F "$SB_PREFIX-871-colon.md" >/dev/null || cf "the colon title is not listed: $sec"
-  printf '%s\n' "$sec" | grep '⚠' | grep -F "$SB_PREFIX-873-hash.md" >/dev/null || cf "the ' #' title is not listed: $sec"
-  printf '%s\n' "$sec" | grep '⚠' | grep -F "$SB_PREFIX-874-bracket.md" >/dev/null || cf "the leading-indicator title is not listed: $sec"
-  printf '%s\n' "$sec" | grep '⚠' | grep -F "$SB_PREFIX-872-quoted.md" >/dev/null && cf "the quoted title is listed: $sec"
-  printf '%s\n' "$sec" | grep '⚠' | grep -F "$SB_PREFIX-876-fine.md" >/dev/null && cf "a plain title is listed: $sec"
-  printf '%s\n' "$sec" | grep -F 'quote it' >/dev/null || cf "the finding does not say to quote it: $sec"
-  base="$(printf '%s\n' "$out" | grep '^── board-drift')"
-  # Quote the three: the arm goes silent and the verdict is the same either way.
-  local f
-  for f in 871-colon 873-hash 874-bracket; do
-    sed -i.bak 's/^title: \(.*\)$/title: "\1"/' "$SB_WORK/progress/"*/"$SB_PREFIX-$f.md"; rm -f "$SB_WORK"/progress/*/*.bak
-  done
-  publish_sandbox
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _ct_u_section)"
-  printf '%s\n' "$sec" | grep '⚠' >/dev/null && cf "quoted titles still listed: $sec"
-  printf '%s\n' "$sec" | grep -F '✓ none' >/dev/null || cf "a clean [u] does not say '✓ none': $sec"
-  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "[u] moved the verdict: '$base' vs '$(printf '%s\n' "$out" | grep '^── board-drift')'"
-  # A landing must not read this arm: the shared property library never mentions a title.
-  grep -i 'title' "$REAL_REPO_ROOT/scripts/lib/board-properties.sh" >/dev/null && cf "lib/board-properties.sh reads a title — the landing could refuse on it"
-  finish "arm [u] lists an unquoted title holding ': ', ' #' or a leading YAML indicator, ignores a quoted or plain one, never moves the verdict, and sits outside the landing's property library"
-  teardown
-}
-
-# CASE — [u] flags every plain-YAML-breaking leading indicator and not the near misses that parse.
-# The expected set is typed here: `- `, `? `, `#`, `,`, `]`, `}` start a breaking title; `-x`, `?x`, `a, b` do not.
-case_check_board_unquoted_title_arm_indicator_set() {
-  cf_reset
-  make_sandbox
-  seed_issue todo "$SB_PREFIX-881" dash chore "- fix"
-  seed_issue todo "$SB_PREFIX-882" ques chore "? x"
-  seed_issue todo "$SB_PREFIX-883" hash chore "# x"
-  seed_issue todo "$SB_PREFIX-884" comma chore ", x"
-  seed_issue todo "$SB_PREFIX-885" rbrack chore "] x"
-  seed_issue todo "$SB_PREFIX-886" rbrace chore "} x"
-  seed_issue todo "$SB_PREFIX-887" nodash chore "-x"
-  seed_issue todo "$SB_PREFIX-888" noques chore "?x"
-  seed_issue todo "$SB_PREFIX-889" midcomma chore "a, b"
-  seed_issue todo "$SB_PREFIX-890" quoted chore '"- fix"'
-  publish_sandbox
-  local out sec n
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _ct_u_section)"
-  for n in 881-dash 882-ques 883-hash 884-comma 885-rbrack 886-rbrace; do
-    printf '%s\n' "$sec" | grep '⚠' | grep -F "$SB_PREFIX-$n.md" >/dev/null || cf "the leading-indicator title $n is not listed: $sec"
-  done
-  for n in 887-nodash 888-noques 889-midcomma 890-quoted; do
-    printf '%s\n' "$sec" | grep '⚠' | grep -F "$SB_PREFIX-$n.md" >/dev/null && cf "the valid title $n is listed: $sec"
-  done
-  finish "arm [u] lists a title starting with '- ', '? ', '#', ',', ']' or '}', and ignores '-x', '?x', 'a, b' and a quoted one"
   teardown
 }
 

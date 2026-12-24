@@ -28,9 +28,8 @@
 # Exit 2: a usage error, a missing or second <sha> included.
 #
 # THE ROW lands on the trunk through scripts/register-commit.sh, as `[<R>] drift-ack: <12 hex>`, in a
-# commit that appends that one row to that one file. Any other commit that touches the file is itself a
-# finding of the report ([e2]), so write it with this script, never by hand. Your checkout's copy of
-# the file is restored to what it was, also when a TERM, HUP or INT ends the run.
+# commit that appends that one row to that one file. Your checkout's copy of the file is restored to what
+# it was, also when a TERM, HUP or INT ends the run.
 #
 # Example:
 #   ./scripts/drift-ack.sh 9d4d3261 --role PM --reason "branch begun before the kit was adopted; merged unrewritten"
@@ -168,7 +167,7 @@ DEST="$ROOT/$KIT_DRIFT_ACK_PATH"
 if [ -n "$(git -C "$ROOT" status --porcelain -- "$KIT_DRIFT_ACK_PATH" 2>/dev/null)" ]; then
   kit_refuse 1 drift-ack-record-dirty \
     "Error: $KIT_DRIFT_ACK_PATH has uncommitted changes in this checkout, and this script rewrites it from the trunk's copy. Nothing was changed." \
-    "Next: discard them (git checkout HEAD -- $KIT_DRIFT_ACK_PATH, or delete the file if it is untracked), then re-run; a hand edit stays a finding of the report whatever you do with the file now."
+    "Next: discard them (git checkout HEAD -- $KIT_DRIFT_ACK_PATH, or delete the file if it is untracked), then re-run."
 fi
 
 # YOUR CHECKOUT'S COPY goes back to what this checkout holds, however the run ends: the landing is on the trunk,

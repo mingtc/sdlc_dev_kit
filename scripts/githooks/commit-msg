@@ -258,9 +258,8 @@ fi
 # Auto-exempt host/git-generated subjects (never authored under a role). The list is lib/attrib-trailer.sh's
 # kit_subject_exemption, the one function this hook and check-board.sh arm [e] both call: git's quoted merge
 # shapes, a hosted merge's `#<n>`, the revert subject and the autosquash markers; git's squash template is not
-# among them, because a person is making that commit by hand. Revert and fixup subjects are accepted here on the
-# subject alone, and arm [e] diff-checks them afterwards, so a subject forged to look like one is reported there,
-# not refused here. The function is loaded by the time this runs: rule (2) above refuses when the library did not load.
+# among them, because a person is making that commit by hand. Both accept these on the subject
+# alone. The function is loaded by the time this runs: rule (2) above refuses when the library did not load.
 if kit_subject_exemption "$subject" >/dev/null; then exit 0; fi
 
 # Accept when the subject starts with a known role tag: [Role] …

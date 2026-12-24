@@ -4117,8 +4117,6 @@ case_core_names_no_packed_module() {
 # shared reader (_shipped_paths) adds each member that is on disk; the interpreter-floor census reads it. The control is a
 # module pack with a script that calls an interpreter the floor does not name, unpacked: the reader lists it, and the census's
 # own detector finds the call there. With the pack read taken away, or the pack not unpacked, the script is not listed.
-# check-board.sh arm [v] reads scripts/, and the builder refuses a module pack that holds a path outside modules/<name>/
-# (scripts/test-build-packs.sh holds that refusal), so the arm has no module member to miss.
 # =============================================================================
 case_manifest_walking_checks_see_pack_members() {
   cf_reset

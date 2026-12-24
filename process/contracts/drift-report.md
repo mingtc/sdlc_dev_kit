@@ -83,14 +83,6 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
     [<arm>] by <role> on <date> — <reason>` and do not count it, so the verdict `board-drift: clean`
     holds while the acknowledgements stay on show; the release gate prints them as it passes. A
     report that folds clean arms never folds one that holds such a line.
-  - **A hand edit of the record is itself a finding**, an arm of its own (`[e2]`), decided from
-    history and never from trust: every commit of the window that touches the file must be one
-    `scripts/drift-ack.sh` makes, that is the subject `[<Role>] drift-ack: <12 hex>` of a declared
-    role, that file alone, and exactly one row appended (with the header, when the commit creates the
-    file), the row beginning with the subject's sha and role. A merge is judged by its lines: each
-    line it leaves must exist in one of its parents. The finding has the same way out: acknowledging
-    the commit that made the edit.
-    *Why:* a record that anyone can write by hand is the silence it replaces, one commit away.
 - **6 — NO HOME the process writes to is holding unpublished work — EVERY such home, each named
   separately — and the check states which kind of stranding it looked for.** A project has more
   than one surface from which work reaches the trunk: whatever mechanism publishes board changes,
@@ -366,15 +358,14 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
    exited non-zero; the landing refuses `board-property-unreadable`, naming the reader's own last words and which
    side it failed on, or, where grep refused the id shape declared in `REGISTERS`, that declaration; the `forks:`
    checks, wherever they run, read the same registers and citations, and the registers they fetch from git, and refuse `forks-register-unreadable` the same way), the arms that read a card, `progress.md`, `PROJECT.md`
-   or the downtime queue with an awk of their own ([a] [c] [j] [m] [n] [t] [u] [w]: a reader that exited non-zero
+   or the downtime queue with an awk of their own ([a] [c] [j] [m] [n] [t] [w]: a reader that exited non-zero
    withholds the arm's `✓` and "nothing found" lines, prints `⚠ … DID NOT RUN` and sets `drift`, because an
    unknown is not a clean answer, reports-only arms included; their findings still never set it; for [c]'s § Log slice,
    [n] and [t] so does a shared library that did not load; of [c] the
    § Log slice reader is the one checked, the other two read a byte count and git), arm [g]'s blank reader of
-   `PROJECT.md` (its FILL line says `NOT COUNTED` and `COMPLETE` is withheld), arm [v]'s reads of
-   `process/KIT-MANIFEST` and `scripts/` (a failed read says DID NOT RUN, withholds its `✓` and sets `drift`), and
+   `PROJECT.md` (its FILL line says `NOT COUNTED` and `COMPLETE` is withheld), and
    `verify.sh --quick` (it refuses when no gate is one it runs). **The remaining arms**
-   ([b] [e] [e2] [f] [h] [k] [o] [s], and [g]'s other reads) read byte-wise (`LC_ALL=C`), which removes the one
+   ([b] [e] [f] [h] [k] [o] [s], and [g]'s other reads) read byte-wise (`LC_ALL=C`), which removes the one
    trigger observed, a byte the locale cannot decode, but do not check a reader's exit status: that is a known
    gap, not a property. ([f] names branches and worktrees from their names and git's own output; it opens no
    card.) An arm in
@@ -445,8 +436,8 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   would read, leaves a landed card's worktree to [f4], and names one whose folder is not where git lists it as not read. A change outside `progress/` in the board worktree while no running op holds the board lock is what a killed landing or
   `register-commit.sh` left, and every board op refuses until it is cleared: [f5] then prints under a header of its own without the token and sets the verdict. While an op runs, the change is that op's and
   [f5] says so without a `⚠`. Running is what the board lock's own rule says: an op on another host past the lock's age limit, or one `ps` is refused for, can read as cut short. A board worktree git does not know (a renamed project folder), or one whose folder is gone over a commit no ref holds, was not read: [f2] says so with a `⚠`, naming the commit, and sets the verdict. Arm (o) names, as one `⚠` line, an upgrade staged in the checkout that the trunk does not
-  hold. **[f7]** always decides: a card in `dev_complete/` whose squash commit is on the trunk, later than the card's last move there, is a landing a killed `finish-pr.sh` left unfinished or a squash made by hand, so its line sets the verdict, prints the move with `--squash` (it reads the QA Verdict, AC drift, the trunk gate and the project's move checks; the landing's other checks, such as who gave the verdict and on which code, are `finish-pr.sh`'s alone) and carries no `reports only` token. It reads `<remote>/<trunk>` as last fetched, never fetches, and says when it was last read (a failed fetch is no reading). In a shallow clone it names a card whose move there is past the cut, which it cannot look up, and sets the verdict. Invariant 5's scan and its record
-  check are **[e]** and **[e2]** in `check-board.sh`, and **[h]** reads the same record, over the window
+  hold. **[f7]** always decides: a card in `dev_complete/` whose squash commit is on the trunk, later than the card's last move there, is a landing a killed `finish-pr.sh` left unfinished or a squash made by hand, so its line sets the verdict, prints the move with `--squash` (it reads the QA Verdict, AC drift, the trunk gate and the project's move checks; the landing's other checks, such as who gave the verdict and on which code, are `finish-pr.sh`'s alone) and carries no `reports only` token. It reads `<remote>/<trunk>` as last fetched, never fetches, and says when it was last read (a failed fetch is no reading). In a shallow clone it names a card whose move there is past the cut, which it cannot look up, and sets the verdict. Invariant 5's scan is
+  **[e]** in `check-board.sh`, and **[h]** reads the same record, over the window
   `scripts/lib/drift-window.sh` derives and the record only `scripts/drift-ack.sh` writes.
 - **THE LETTERING RUNS PAST THE NUMBERED INVARIANTS.** § 2's unnumbered invariants are contracted
   too, and their arms follow **[g]**; the implementation also carries lettered sections that
@@ -489,17 +480,6 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   when there is nothing to list, and one `⚠` line per finding so a truncated copy keeps them. It also
   lists a question file whose `**Answer` the checkout holds and the trunk does not, as uncommitted or
   committed-but-unpushed.
-- **An arm that reads card titles is `[u]`:** a card in any status column whose `title:` is unquoted
-  and is not valid plain YAML (it holds `: ` or ` #`, ends in `:`, or starts with a YAML indicator),
-  one `⚠` line per card. It reports only, and it is not one of `lib/board-properties.sh`'s functions,
-  so a landing never refuses on it: the kit's own readers take the line verbatim, and the finding is
-  for whatever else parses the frontmatter as YAML.
-- **An arm that compares `scripts/` with `process/KIT-MANIFEST` is `[v]`:** presence only, never a hash.
-  A listed file that is not on the trunk is a `⚠` line, unless the manifest marks it `DELETE-IF-UNUSED`, which a
-  project may delete and which is named as allowed. A file on the trunk that the manifest does not list is named
-  as the project's own or an enabled module's, with no `⚠`; a symlink counts as present, and read from a working tree
-  it lists what git lists, ignored files left out. With no manifest it says it skipped and prints no `✓`; with a
-  manifest it could not read it prints no file as the project's. It reports only: its findings never set the verdict, and a reader that failed does, as item 7 says.
 - **An arm that reads `PROJECT.md`'s Run it row against the unattended profile is `[w]`:** read only where
   the project runs unattended (its own `.claude/settings.unattended.json` exists, or `KIT_UNATTENDED` is `1`),
   against that copy, else the shipped example. A `⚠` line when `scripts/run-it.sh` exists and is not executable

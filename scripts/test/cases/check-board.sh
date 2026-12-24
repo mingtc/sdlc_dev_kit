@@ -2921,180 +2921,6 @@ CBG_ROWS
 }
 
 # =============================================================================
-# CASE — arm [g]'s ADAPTER BLANKS line: AGENTS.md read against the adapter template the trunk holds
-#
-# A blank the template ships and AGENTS.md still holds is reported, never counted: the line warns and
-# moves neither [g]'s verdict nor the board's. The operand is the template in the tree, so the synthetic
-# one here is honoured as a customised one would be; state (c) copies the shipped template verbatim,
-# the unfilled adapter.
-# =============================================================================
-_cb_g_ab_line() { _cb_g_section | grep 'ADAPTER BLANKS:'; }   # reads a check-board report on stdin
-case_check_board_graduation_reports_the_adapter_blanks_the_template_ships() {
-  cf_reset
-  make_sandbox
-  local tpl="process/templates/AGENTS-adapter.template.md" out ab verdict want
-  # A graduated sandbox, as case_check_board_graduation's state (d) builds it.
-  printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
-  printf '# my project\n' > "$SB_WORK/README.md"
-  printf '<!-- %s — synthetic fill sheet, FILLED. -->\n# PROJECT.md\n\nTrunk: main\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Fixture Owner`\n- **Their channel:** `dev/questions/`\n' \
-    "$KIT_FILL_DISPOSITION" > "$SB_WORK/PROJECT.md"
-  _cb_g_declare_empty_seams
-  _cb_g_discharge_delete_if_unused
-  _cb_g_discharge_gitignore_env
-  _cb_g_land_day_one_work
-  mkdir -p "$SB_WORK/process/templates"
-  # The template: a blank in prose, in a whole code span, with a capital initial and wrapped over two
-  # lines; and three that are not blanks: one in a longer code span (usage), one in a comment, one in a fence.
-  # The wrapped blank's first word is no HTML tag name: `<a duty …>` reads as an <a> tag, the ✓ line's blind spot.
-  cat > "$SB_WORK/$tpl" <<'TPL'
-<!-- KIT-CLASS: KIT — a synthetic adapter template. Fill every blank, e.g. <comment only>. -->
-# AGENTS.md — <project name> operating manual
-
-- **Owner:** `<owner handle>`
-- **Run it:** `make <target>` from the root.
-- **Active hat:** <Role>, whose duty is <one duty that wraps
-  over two lines>.
-
-```
-deploy <fence only>
-```
-TPL
-
-  # ── (a) THE NEGATIVES: every blank filled; a template blank kept only in a longer code span, a comment
-  #    or a fence; and angle text the template never shipped as a blank. ──
-  cat > "$SB_WORK/AGENTS.md" <<'ADP'
-# AGENTS.md — Acme operating manual
-
-- **Owner:** `pat`
-- **Run it:** `make <target>` from the root, or `make <project name>` for the docs.
-- **Active hat:** Dev, whose duty is to ship. <!-- not yet: <owner handle> -->
-- **Unlisted:** <TBD>, a `List<Role>` type, a List<Role> in prose, and a <br> tag.
-
-```
-deploy <project name>
-```
-ADP
-  publish_sandbox
-  out="$(cb_run)"
-  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
-  [ -n "$ab" ] || cf "(a) [g] printed no ADAPTER BLANKS line over an AGENTS.md and a template in the tree: $(printf '%s\n' "$out" | _cb_g_section)"
-  { printf '%s\n' "$ab" | grep -F '✓' >/dev/null && ! printf '%s\n' "$ab" | grep -F '⚠' >/dev/null; } \
-    || cf "(a) a filled adapter, holding a template blank only in a longer code span, a comment or a fence, and angle text the template never shipped, was not read clear: $ab"
-  printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
-    || cf "(a) the graduated sandbox did not read COMPLETE, so the rows below test nothing: $(printf '%s\n' "$out" | _cb_g_section | grep -v '✓')"
-  verdict="$(printf '%s\n' "$out" | grep '^── board-drift')"
-
-  # ── (b) THE POSITIVES: a blank in prose, in a whole code span, with a capital initial, and wrapped. ──
-  cat > "$SB_WORK/AGENTS.md" <<'ADP'
-# AGENTS.md — <project name> operating manual
-
-- **Owner:** `<owner handle>`
-- **Run it:** `make test` from the root.
-- **Active hat:** <Role>, whose duty is <one duty that wraps
-  over two lines>.
-ADP
-  publish_sandbox
-  out="$(cb_run)"
-  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
-  printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 4 blank' >/dev/null \
-    || cf "(b) four template blanks left in AGENTS.md were not reported as four, with a warning: $ab"
-  for want in 'L1 <project name>' 'L3 <owner handle>' 'L5 <Role>' 'L5 <one duty that wraps over two lines>'; do
-    printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b) the warning did not name $want: $ab"
-  done
-  printf '%s\n' "$out" | _cb_g_section | grep 'graduation COMPLETE' >/dev/null \
-    || cf "(b) the ADAPTER BLANKS warning moved [g]'s verdict, which it only reports: $(printf '%s\n' "$out" | _cb_g_section)"
-  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$verdict" ] \
-    || cf "(b) the ADAPTER BLANKS warning changed the board verdict: $(printf '%s\n' "$out" | grep '^── board-drift')"
-
-  # ── (b2) AN EMPTY COMMENT HIDES NOTHING: '<!-->' and '<!--->' close where they open, so the blanks after them are read. ──
-  cat > "$SB_WORK/AGENTS.md" <<'ADP'
-# AGENTS.md — Acme operating manual
-<!-->
-- **Owner:** `<owner handle>`, <!---> and <Role> -->
-ADP
-  publish_sandbox
-  out="$(cb_run)"
-  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
-  printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 2 blank' >/dev/null \
-    || cf "(b2) the two blanks after an empty comment were not reported as two: $ab"
-  for want in 'L3 <owner handle>' 'L3 <Role>'; do
-    printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b2) the warning did not name $want: $ab"
-  done
-
-  # ── (b3) A COMMENT CLOSED BY '--!>', as a browser closes one, hides nothing after it. ──
-  cat > "$SB_WORK/AGENTS.md" <<'ADP'
-# AGENTS.md — Acme operating manual
-<!-- a note --!>
-- **Owner:** `<owner handle>`, and <Role>
-ADP
-  publish_sandbox
-  out="$(cb_run)"
-  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
-  printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 2 blank' >/dev/null \
-    || cf "(b3) the two blanks after a comment closed by '--!>' were not reported as two: $ab"
-
-  # ── (b4) A '<!--' WITH NO CLOSE OPENS A COMMENT ONLY AT ITS LINE'S START (up to 3 spaces), where CommonMark opens an
-  #    HTML block; anywhere else CommonMark shows it as text, so the blanks after it are read. ──
-  cat > "$SB_WORK/AGENTS.md" <<'ADP'
-# AGENTS.md — Acme operating manual
-- **Owner:** `<owner handle>`, see the note <!-- never closed
-- **Hat:** <Role>, after <!-- a --> <!-- b <project name>
-   <!-- opens at the line's start
-- **Duty:** <one duty that wraps over two lines>
-ADP
-  publish_sandbox
-  out="$(cb_run)"
-  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
-  printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 3 blank' >/dev/null \
-    || cf "(b4) the three blanks after a mid-line '<!--' with no close were not reported as three (and the one after a line-start opener hidden): $ab"
-  for want in 'L2 <owner handle>' 'L3 <Role>' 'L3 <project name>'; do
-    printf '%s\n' "$ab" | grep -F "$want" >/dev/null || cf "(b4) the warning did not name $want: $ab"
-  done
-
-  # ── (b5) A MID-LINE '<!--' CLOSED ON A LATER LINE OF ITS PARAGRAPH is an inline comment: what it holds is hidden. ──
-  cat > "$SB_WORK/AGENTS.md" <<'ADP'
-# AGENTS.md — Acme operating manual
-- **Owner:** see the note <!-- about
-  the `<owner handle>` slot --> done
-- **Hat:** <Role>
-ADP
-  publish_sandbox
-  out="$(cb_run)"
-  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
-  { printf '%s\n' "$ab" | grep -F '⚠' | grep 'AGENTS.md still holds 1 blank' >/dev/null && printf '%s\n' "$ab" | grep -F 'L4 <Role>' >/dev/null; } \
-    || cf "(b5) a blank inside an inline comment closed on the next line of its paragraph was reported, or <Role> after it was not: $ab"
-
-  # ── (c) THE SHIPPED TEMPLATE, COPIED VERBATIM AS AGENTS.md, is reported. ──
-  if [ -f "$REAL_REPO_ROOT/$tpl" ]; then
-    cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/$tpl" && cp "$REAL_REPO_ROOT/$tpl" "$SB_WORK/AGENTS.md" \
-      || _fixture_die "${FUNCNAME[0]}: could not copy the shipped adapter template"
-    publish_sandbox
-    out="$(cb_run)"
-    printf '%s\n' "$out" | _cb_g_ab_line | grep -F '⚠' | grep 'AGENTS.md still holds [1-9][0-9]* blank' >/dev/null \
-      || cf "(c) an AGENTS.md copied verbatim from the shipped adapter template was not reported: $(printf '%s\n' "$out" | _cb_g_ab_line)"
-  fi
-
-  # ── (d) NO TEMPLATE IN THE TREE: nothing to read against, said so, with no warning. ──
-  git -C "$SB_WORK" rm -q "$tpl" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not remove $tpl"
-  publish_sandbox
-  out="$(cb_run)"
-  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
-  { printf '%s\n' "$ab" | grep "not read.*no $tpl" >/dev/null && ! printf '%s\n' "$ab" | grep -F '⚠' >/dev/null; } \
-    || cf "(d) with no adapter template in the tree the line did not say it read nothing, or warned: $ab"
-
-  # ── (e) AGENTS.md STILL THE BOOTSTRAP STUB: REPLACE reports it, and this line does not read it as clear. ──
-  seed_scaffolding_tree --no-project
-  publish_sandbox
-  out="$(cb_run)"
-  ab="$(printf '%s\n' "$out" | _cb_g_ab_line)"
-  { printf '%s\n' "$ab" | grep 'not read.*bootstrap stub' >/dev/null && ! printf '%s\n' "$ab" | grep -F '✓' >/dev/null; } \
-    || cf "(e) an AGENTS.md that is still the bootstrap stub was read for adapter blanks: $ab"
-
-  finish "check (g): ADAPTER BLANKS reports the blanks the tree's adapter template ships that AGENTS.md still holds (in prose, a whole code span, a capital initial, wrapped), not one in a longer code span, a comment or a fence, nor angle text the template never shipped; reads past an empty comment ('<!-->', '<!--->'), a '--!>' close and a '<!--' with no close that neither opens its line nor closes within its paragraph, and hides one that does; reports the shipped template copied verbatim; says when there is no template or AGENTS.md is still the stub; and moves neither [g]'s verdict nor the board's"
-  teardown
-}
-
-# =============================================================================
 # CASE — arm [g]'s ENABLING DIRECTION: a lived signal with NO receipt
 #
 # Arm [g] reads several lived signals and the receipt is only one; every other case builds the
@@ -5612,65 +5438,31 @@ case_check_board_arm_e_reads_every_commit_since_the_epoch() {
 }
 
 # =============================================================================
-# CASE — arm [e] exempts a Revert, or a fixup!/squash!/amend!, ONLY when its diff matches.
-#
-# Six commits, one verdict each. The exempt ones are real git output (`git revert`,
-# `git commit --fixup`); the others carry the same subject shape over a diff that is neither.
+# CASE — arm [e] believes the subject of a Revert, a Reapply and a fixup!/squash!/amend!, as the commit
+# hook does, whatever the diff; the same words without git's shape are reported.
 # =============================================================================
-case_check_board_arm_e_exempts_revert_and_fixup_only_when_the_diff_matches() {
+case_check_board_arm_e_exempts_revert_and_fixup_subjects() {
   cf_reset
   make_sandbox
   [ -f "$SB_WORK/scripts/githooks/commit-msg" ] \
-    || _fixture_die "case_check_board_arm_e_exempts_revert_and_fixup_only_when_the_diff_matches: the sandbox ships no commit-msg hook, so there is no epoch."
+    || _fixture_die "case_check_board_arm_e_exempts_revert_and_fixup_subjects: the sandbox ships no commit-msg hook, so there is no epoch."
   git -C "$SB_WORK" add -A >/dev/null 2>&1
   sbcommit -q -m "init" >/dev/null 2>&1
-  local sha_feat sha_real_revert sha_fake_revert sha_wrong_revert sha_real_fixup sha_fake_fixup sha_far_fixup
-
-  # A real revert: a commit, then git's own `git revert` of it.
-  printf 'a\n' > "$SB_WORK/a.txt"; git -C "$SB_WORK" add a.txt; sbcommit -q -m "[Dev] add a" >/dev/null 2>&1
-  MSG_OK=1 git -C "$SB_WORK" revert --no-edit HEAD >/dev/null 2>&1 \
-    || _fixture_die "case_check_board_arm_e_exempts_revert_and_fixup_only_when_the_diff_matches: git revert failed in the sandbox."
-  sha_real_revert="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
-  case "$(git -C "$SB_WORK" log -1 --format=%s)" in 'Revert "'*) : ;; *) _fixture_die "case_check_board_arm_e_exempts_revert_and_fixup_only_when_the_diff_matches: git revert did not write a Revert subject." ;; esac
-
-  # A fake revert: the subject shape over an unrelated change, naming nothing.
-  printf 'wholesale\n' > "$SB_WORK/allocate.js"; git -C "$SB_WORK" add allocate.js
-  sbcommit -q -m 'Revert "nothing"; rewrote allocate.js wholesale' >/dev/null 2>&1
-  sha_fake_revert="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
-
-  # A revert that names a real commit but whose diff is not its inverse.
+  local out subj
+  # A revert whose conflict was resolved by hand: its diff is not the inverse of the commit it names.
   printf 'b\n' > "$SB_WORK/b.txt"; git -C "$SB_WORK" add b.txt; sbcommit -q -m "[Dev] add b" >/dev/null 2>&1
-  sha_feat="$(git -C "$SB_WORK" rev-parse HEAD)"
   printf 'c\n' > "$SB_WORK/c.txt"; git -C "$SB_WORK" add c.txt
-  sbcommit -q -m "$(printf 'Revert "[Dev] add b"\n\nThis reverts commit %s.' "$sha_feat")" >/dev/null 2>&1
-  sha_wrong_revert="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
-
-  # A real fixup of an earlier commit, touching only that commit's file.
-  printf 'b2\n' >> "$SB_WORK/b.txt"; git -C "$SB_WORK" add b.txt
-  MSG_OK=1 git -C "$SB_WORK" commit -q --fixup="$sha_feat" >/dev/null 2>&1 \
-    || _fixture_die "case_check_board_arm_e_exempts_revert_and_fixup_only_when_the_diff_matches: git commit --fixup failed."
-  sha_real_fixup="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
-
-  # A fixup! naming nothing, and one naming a real commit but touching another file.
-  printf 'g\n' > "$SB_WORK/g.txt"; git -C "$SB_WORK" add g.txt
-  sbcommit -q -m "fixup! anything at all" >/dev/null 2>&1
-  sha_fake_fixup="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
-  printf 'z\n' > "$SB_WORK/z.txt"; git -C "$SB_WORK" add z.txt
-  sbcommit -q -m "fixup! [Dev] add b" >/dev/null 2>&1
-  sha_far_fixup="$(git -C "$SB_WORK" rev-parse --short=9 HEAD)"
+  sbcommit -q -m "$(printf 'Revert "[Dev] add b"\n\nThis reverts commit %s.' "$(git -C "$SB_WORK" rev-parse HEAD)")" >/dev/null 2>&1
+  for subj in 'Reapply "[Dev] add b"' 'fixup! [Dev] add b' 'squash! [Dev] add b' 'amend! [Dev] add b' 'Revert the b file' 'fixup the b file'; do
+    sbcommit -q --allow-empty -m "$subj" >/dev/null 2>&1
+  done
   publish_sandbox
-
-  local out hits
   out="$(cb_run)"
-  hits="$(printf '%s\n' "$out" | grep 'lacks a \[Role\] prefix' || true)"
-  printf '%s\n' "$hits" | grep "$sha_fake_revert" >/dev/null || cf "a Revert naming no commit ($sha_fake_revert) was exempted: $hits"
-  printf '%s\n' "$hits" | grep "$sha_wrong_revert" >/dev/null || cf "a Revert whose diff is not its named commit's inverse ($sha_wrong_revert) was exempted: $hits"
-  printf '%s\n' "$hits" | grep "$sha_fake_fixup" >/dev/null || cf "a fixup! naming no commit ($sha_fake_fixup) was exempted: $hits"
-  printf '%s\n' "$hits" | grep "$sha_far_fixup" >/dev/null || cf "a fixup! touching a file its target did not ($sha_far_fixup) was exempted: $hits"
-  printf '%s\n' "$hits" | grep "$sha_real_revert" >/dev/null && cf "git's own revert ($sha_real_revert) was reported — the exemption over-narrowed: $hits"
-  printf '%s\n' "$hits" | grep "$sha_real_fixup" >/dev/null && cf "git's own fixup ($sha_real_fixup) was reported — the exemption over-narrowed: $hits"
-
-  finish "check-board arm [e]: a Revert is exempt only when its diff inverts the commit its body names, a fixup! only when it names an earlier commit and touches nothing that commit did not — git's own revert and --fixup stay exempt, the same subjects over any other diff are reported"
+  [ "$(printf '%s\n' "$out" | grep -c 'lacks a \[Role\] prefix')" = 2 ] || cf "not exactly the two subjects without git's shape are reported: $(printf '%s\n' "$out" | grep 'lacks a \[Role\] prefix' | tr '\n' '|')"
+  for subj in 'Revert the b file' 'fixup the b file'; do
+    printf '%s\n' "$out" | grep -F "lacks a [Role] prefix: $subj" >/dev/null || cf "'$subj' was exempted: only the shape git writes is"
+  done
+  finish "check-board arm [e]: git's Revert, Reapply, fixup!, squash! and amend! subjects are exempt on the subject alone, and the same words without git's shape are reported"
   teardown
 }
 
@@ -6990,132 +6782,10 @@ case_check_board_fold_keeps_the_graduation_verdict_and_the_hooks_line() {
   teardown
 }
 
-# =============================================================================
-# CASE — check-board's [v] compares scripts/ with process/KIT-MANIFEST, presence only, and only reports.
-# The fixture manifest is written from the sandbox's own scripts/, so the control is clean on any tree.
-# (control) every manifest row is on disk: ✓. (unlisted) a script the manifest does not list is named as the
-# project's, not as a ⚠. (gone) a listed file that is absent is a ⚠. (optional) the same marked
-# DELETE-IF-UNUSED is named as allowed, not a ⚠. (nomanifest) no manifest: a skipped line and no ✓. In each
-# the verdict and the exit status are the control's.
-# =============================================================================
-_cb_seed_manifest() {  # [<extra manifest row>…]
-  ( cd "$SB_WORK" && mkdir -p process \
-    && { printf '# KIT-CLASS: KIT — the fixture manifest\n'; find scripts -type f | LC_ALL=C sort | while IFS= read -r p; do printf '%064d  %s  -  -\n' 0 "$p"; done; } > process/KIT-MANIFEST )
-  local row
-  for row in "$@"; do printf '%s\n' "$row" >> "$SB_WORK/process/KIT-MANIFEST"; done
-}
 _cb_republish() {
   git -C "$SB_WORK" add -A >/dev/null 2>&1
   sbcommit -m "[PM] fixture change" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
-}
-case_check_board_scripts_against_the_manifest() {
-  cf_reset
-  make_sandbox
-  _cb_seed_manifest
-  publish_sandbox
-  local out sec base rc head
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  [ -n "$sec" ] || cf "no [v] section in the report — the arm is absent"
-  head="$(printf '%s\n' "$out" | grep '^\[v\]' | head -1)"
-  printf '%s\n' "$head" | grep -F 'reports only' >/dev/null || cf "[v]'s header does not carry the 'reports only' token: $head"
-  printf '%s\n' "$head" | grep -F 'unless it could not run' >/dev/null || cf "[v]'s header does not say it can change the verdict when it could not run: $head"
-  printf '%s\n' "$sec" | grep -F '✓ none missing' >/dev/null || cf "(control) a manifest that matches scripts/ is not a ✓: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(control) a matching manifest holds a ⚠"
-  base="$(printf '%s\n' "$out" | grep '^── board-drift')"
-  printf '%s\n' "$base" | grep -F 'clean' >/dev/null || cf "(control) the fixture board does not read clean: $base"
-
-  # (unlisted)
-  printf '#!/bin/sh\necho mine\n' > "$SB_WORK/scripts/my-own.sh"
-  _cb_republish
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F 'scripts/my-own.sh' | grep -F "not in the manifest (the project's own, or placed by an enabled module)" >/dev/null || cf "(unlisted) a script the manifest lacks is not named as the project's: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'my-own.sh' | grep -F '⚠' >/dev/null && cf "(unlisted) a project's own script is a ⚠"
-  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(unlisted) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
-  rm -f "$SB_WORK/scripts/my-own.sh"
-
-  # (gone) and (optional): two listed files that are not on disk
-  _cb_seed_manifest "$(printf '%064d  %s  -  -' 0 scripts/gone.sh)" "$(printf '%064d  %s  -  DELETE-IF-UNUSED' 0 scripts/optional.sh)"
-  _cb_republish
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F 'scripts/gone.sh' | grep -F '⚠' | grep -F 'not on the trunk' >/dev/null || cf "(gone) a listed file that is absent is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'scripts/optional.sh' | grep -F 'deleted as unused: allowed' >/dev/null || cf "(optional) an absent DELETE-IF-UNUSED file is not named as allowed: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'scripts/optional.sh' | grep -F '⚠' >/dev/null && cf "(optional) an absent DELETE-IF-UNUSED file is a ⚠"
-  printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(gone) a ✓ line under a missing file"
-  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(gone) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
-  ( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh --full >/dev/null 2>&1 ); rc=$?
-  [ "$rc" -eq 0 ] || cf "(gone) check-board.sh exited $rc over a finding in a reports-only arm"
-  ( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh >/dev/null 2>&1 ); rc=$?
-  [ "$rc" -eq 0 ] || cf "(gone, default report) check-board.sh exited $rc over a finding in a reports-only arm"
-
-  # (nomanifest)
-  rm -f "$SB_WORK/process/KIT-MANIFEST"
-  _cb_republish
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F 'skipped' >/dev/null || cf "(nomanifest) no skipped line: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'skipped' | grep -F './scripts/kit-manifest.sh' >/dev/null || cf "(nomanifest) the skipped line does not name the clone's command, ./scripts/kit-manifest.sh: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(nomanifest) a ✓ although nothing was compared"
-  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(nomanifest) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
-  finish "arm [v] names a script the manifest does not list as the project's, a listed absent file as a ⚠ unless it is DELETE-IF-UNUSED, skips with no ✓ when there is no manifest, and never moves the verdict or the exit status"
-  teardown
-}
-
-# =============================================================================
-# CASE — arm [v] HOLDS FOR A PACK'S MEMBERS, BEFORE AN UNPACK, AFTER IT AND AFTER A REMOVE.
-# The manifest lists a pack by one row and its members by none. A member under scripts/ is the kit's own: not a
-# finding when it is absent (the project did not unpack it), not "the project's own" when it is present. Rows:
-# (packed) the members are absent: ✓, no line for them. (unpacked) both are on disk: ✓, no "not in the manifest"
-# line for them, one for the project's own script beside them, and the count says how many are in packs.
-# (removed) absent again: as (packed). (damaged) a pack the reader cannot read: the arm says it did not run, and
-# prints no ✓. In each the verdict is the control's, except the damaged pack's.
-# =============================================================================
-case_check_board_scripts_against_the_manifest_holds_for_a_packed_member() {
-  cf_reset
-  make_sandbox
-  local names dir ext out sec base src="$SB_TMP/pk-src" kp="$REAL_SCRIPTS/lib/kitpack.sh"
-  names="$(_pkc_names)"; dir="${names%% *}"; ext="${names#* }"; ext="${ext%% *}"
-  mkdir -p "$src/scripts/zz" "$src/docs" "$SB_WORK/$dir"
-  printf '#!/bin/sh\necho packed\n' > "$src/scripts/zz/a.sh"; chmod 755 "$src/scripts/zz/a.sh"
-  printf 'packed\n' > "$src/scripts/zz/b.txt"; printf 'packed\n' > "$src/docs/zz.md"
-  sh "$kp" build "$src" "$SB_WORK/$dir/fx.$ext" fx 1700000000 >/dev/null 2>&1 || _fixture_die "case_check_board_scripts_against_the_manifest_holds_for_a_packed_member: the fixture pack was not built"
-  _cb_seed_manifest "$(printf '%064d  %s  KIT  -' 0 "$dir/fx.$ext")"
-  publish_sandbox
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"; base="$(printf '%s\n' "$out" | grep '^── board-drift')"
-  printf '%s\n' "$sec" | grep -F '✓ none missing' >/dev/null || cf "(packed) members absent from disk are not a ✓: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'zz/' >/dev/null && cf "(packed) a line names a member of the pack: $(printf '%s' "$sec" | grep -F 'zz/' | head -1 | cut -c1-200)"
-  printf '%s\n' "$sec" | grep -F '2 in packs (0 of them' >/dev/null || cf "(packed) the ✓ line does not say 2 members are in packs and none are on disk: $(printf '%s' "$sec" | grep -F '✓' | cut -c1-300)"
-  printf '%s\n' "$base" | grep -F 'clean' >/dev/null || cf "(packed) the fixture board does not read clean: $base"
-
-  ( cd "$SB_WORK" && sh "$kp" unpack "$SB_WORK/$dir/fx.$ext" "$SB_WORK" >/dev/null 2>&1 ) || _fixture_die "case_check_board_scripts_against_the_manifest_holds_for_a_packed_member: the pack was not unpacked"
-  printf '#!/bin/sh\necho mine\n' > "$SB_WORK/scripts/my-own.sh"
-  _cb_republish
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F '✓ none missing' >/dev/null || cf "(unpacked) members on disk are not a ✓: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'scripts/zz/' | grep -F 'not in the manifest' >/dev/null && cf "(unpacked) a member of the pack is named as the project's own: $(printf '%s' "$sec" | grep -F 'scripts/zz/' | head -1 | cut -c1-200)"
-  printf '%s\n' "$sec" | grep -F 'scripts/my-own.sh' | grep -F "not in the manifest" >/dev/null || cf "(unpacked) the project's own script beside the members is no longer named: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F '2 in packs (2 of them' >/dev/null || cf "(unpacked) the ✓ line does not say 2 members are in packs and both are on disk: $(printf '%s' "$sec" | grep -F '✓' | cut -c1-300)"
-  [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(unpacked) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
-
-  rm -rf "$SB_WORK/scripts/zz" "$SB_WORK/scripts/my-own.sh"
-  _cb_republish
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F '2 in packs (0 of them' >/dev/null || cf "(removed) the ✓ line does not say 2 members are in packs and none are on disk: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(removed) a ⚠ after the members were taken back out"
-
-  # (misnamed) a pack whose own ref names another pack is read as unreadable, as pack.sh reads it: the file is fx, the ref says other
-  rm -f "$SB_WORK/$dir/fx.$ext"
-  sh "$kp" build "$src" "$SB_WORK/$dir/fx.$ext" other 1700000000 >/dev/null 2>&1 || _fixture_die "case_check_board_scripts_against_the_manifest_holds_for_a_packed_member: the mis-named pack was not built"
-  _cb_republish
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F 'DID NOT RUN' | grep -F "$dir/fx.$ext" >/dev/null || cf "(misnamed) a pack whose ref names another pack was read as fx, not refused: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-
-  head -c 200 "$SB_WORK/$dir/fx.$ext" > "$SB_WORK/$dir/fx.part"; mv "$SB_WORK/$dir/fx.part" "$SB_WORK/$dir/fx.$ext"
-  _cb_republish
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F 'DID NOT RUN' | grep -F "$dir/fx.$ext" >/dev/null || cf "(damaged) a pack the reader cannot read is not named in a DID NOT RUN line: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(damaged) a ✓ although a pack could not be read"
-  finish "arm [v] reads a listed pack's members, so a member under scripts/ is no finding when it is absent and is not named as the project's own when it is on disk, before an unpack, after it and after a remove, while a script of the project's beside them is still named; a pack it cannot read is a DID NOT RUN line naming it, with no ✓"
-  teardown
 }
 
 # =============================================================================
@@ -7230,61 +6900,6 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(reader) arm [w] printed a ✓ although its reader exited 2"
   printf '%s\n' "$out" | grep -F 'board-drift: clean' >/dev/null && cf "(reader) a reader of arm [w] exited 2 — the verdict reads clean"
   finish "arm [w] reads PROJECT.md's Run it row against the unattended profile only where the project runs unattended (its own copy, or KIT_UNATTENDED=1), flags a run command no rule covers, a run-it script the profile cannot run or that is missing, passes an allowed one, and never moves the verdict"
-  teardown
-}
-
-# =============================================================================
-# CASE — arm [v] AT ITS EDGES: A FAILED MANIFEST READ, A SYMLINK, AND WORKING-TREE MODE.
-# (unreadable) when the manifest read fails the arm says DID NOT RUN and prints no "not in the
-# manifest" line, which would attribute every script to the project from a list it never read.
-# (symlink) a listed file that is a symlink is present, and an unlisted one is named like any other.
-# (worktree) with no trunk ref the arm reads the working tree, where a gitignored file is not part of
-# the project's scripts and is not named; an untracked one still is.
-# =============================================================================
-case_check_board_arm_v_edges() {
-  cf_reset
-  make_sandbox
-  ln -s ask.sh "$SB_WORK/scripts/linked.sh"
-  ln -s ask.sh "$SB_WORK/scripts/other-link.sh"
-  _cb_seed_manifest "$(printf '%064d  %s  -  -' 0 scripts/linked.sh)"
-  publish_sandbox
-  local out sec oldp="$PATH" shimd="$SB_TMP/shim-av"
-  # (symlink)
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F 'scripts/linked.sh' | grep -F '⚠' >/dev/null && cf "(symlink) a listed file that is a symlink reads as absent: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'scripts/other-link.sh' | grep -F "not in the manifest" >/dev/null || cf "(symlink) an unlisted symlink is not named: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F '✓ none missing' >/dev/null || cf "(symlink) a manifest whose rows are all present is not a ✓: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  # (unreadable)
-  _nr_shim_cmd "$shimd" awk 'pfx=scripts/'
-  PATH="$shimd:$oldp"
-  out="$(cb_run)"
-  PATH="$oldp"
-  sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$sec" | grep -F 'DID NOT RUN' >/dev/null || cf "(unreadable) no DID NOT RUN over a manifest read that failed: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'not in the manifest' >/dev/null && cf "(unreadable) the arm attributes scripts to the project from a manifest it could not read: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-200)"
-  teardown
-
-  # (worktree): no remote, so the report reads the working tree
-  make_sandbox
-  printf 'scripts/ignored.sh\n' >> "$SB_WORK/.gitignore"
-  _cb_seed_manifest
-  git -C "$SB_WORK" add -A >/dev/null 2>&1
-  sbcommit -m "[PM] seed sandbox board" --quiet >/dev/null 2>&1
-  printf '#!/bin/sh\n' > "$SB_WORK/scripts/ignored.sh"
-  printf '#!/bin/sh\n' > "$SB_WORK/scripts/untracked.sh"
-  printf '#!/bin/sh\n' > "$SB_WORK/scripts/$(printf 'caf\303\251').sh"
-  printf '#!/bin/sh\n' > "$SB_WORK/scripts/$(printf 'new\nline').sh"
-  rm -f "$SB_WORK/scripts/archive.sh"
-  out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _nr_arm_section v)"
-  printf '%s\n' "$out" | grep -F 'WORKING TREE' >/dev/null || cf "(worktree) the fixture did not read the working tree: $(printf '%s' "$out" | grep '^\[v\]' | cut -c1-200)"
-  printf '%s\n' "$sec" | grep -F 'scripts/ignored.sh' >/dev/null && cf "(worktree) a gitignored file is named: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'scripts/untracked.sh' | grep -F 'not in the manifest' >/dev/null || cf "(worktree) an untracked script is not named: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'scripts/archive.sh' | grep -F '⚠' >/dev/null || cf "(worktree) a tracked file deleted from the working tree is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'scripts/archive.sh' | grep -F 'not in the working tree' >/dev/null || cf "(worktree) the ⚠ for a file missing from the working tree does not say so: $(printf '%s' "$sec" | grep -F 'archive.sh' | cut -c1-200)"
-  printf '%s\n' "$sec" | grep -F 'not on the trunk' >/dev/null && cf "(worktree) a working-tree read says 'not on the trunk': $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'new\nline.sh' | grep -F 'not in the manifest' >/dev/null || cf "(worktree) a script whose name holds a newline is not kept as one name: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$sec" | grep -F 'caf' | grep -F 'not in the manifest' >/dev/null || cf "(worktree) a script whose name git quotes (non-ASCII) is not named: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
-  finish "arm [v] prints DID NOT RUN and no 'not in the manifest' line when the manifest read fails, counts a symlink as present, and in working-tree mode leaves a gitignored file out"
   teardown
 }
 
@@ -7466,57 +7081,6 @@ case_drift_ack_clears_a_generated_trailer_commit() {
   printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null \
     || cf "(3) the verdict is not clean: $(printf '%s' "$out" | grep -E '⚠|board-drift' | cut -c1-300)"
   finish "arm [h] lists an acknowledged generated-trailer commit with its role, date and reason and does not count it"
-  teardown
-}
-
-# CASE — a hand edit of the record is itself a finding ([e2]), decided from history: a commit that
-# touches the file under another subject, or appends two rows, or touches another file with it, is not
-# the command's. The command's own commit is not flagged; the finding has the same way out.
-case_drift_ack_record_hand_edit_is_a_finding() {
-  cf_reset
-  make_sandbox
-  _da_scene case_drift_ack_record_hand_edit_is_a_finding
-  local short out rc=0 f="$SB_WORK/progress/drift-acknowledged.tsv" h1 h2 today
-  short="${DA_SHA:0:9}"; today="$(date +%Y-%m-%d)"
-  out="$(_da_ack "$short" --role PM --reason "bypassed the hook once")" || rc=$?
-  [ "$rc" -eq 0 ] || { cf "(0) drift-ack.sh refused a commit in the window (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; finish "[e2] hand edit"; teardown; return; }
-  _da_pull
-  out="$(cb_run)"
-  printf '%s\n' "$out" | grep -F '[e2]' >/dev/null || cf "(0) no [e2] arm in the report"
-  printf '%s\n' "$out" | grep -F 'touched progress/drift-acknowledged.tsv' >/dev/null \
-    && cf "(1) the command's own commit is flagged as a hand edit: $(printf '%s' "$out" | grep -F 'touched progress' | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null || cf "(1) the verdict is not clean after the command's own commit"
-
-  # (2) a hand edit under an ordinary subject
-  printf '%s\t%s\t%s\t%s\n' "$DA_PRE" PM "$today" "hand-written" >> "$f"
-  git -C "$SB_WORK" add "$f" >/dev/null 2>&1
-  sbcommit -q -m "[PM] tidy the acknowledgements" >/dev/null 2>&1
-  h1="$(git -C "$SB_WORK" rev-parse HEAD)"
-  # (3) the command's subject, forged, over two rows
-  printf 'aaaaaaaaaaaa1\tPM\t%s\tone\n' "$today" >> "$f"
-  printf 'bbbbbbbbbbbb2\tPM\t%s\ttwo\n' "$today" >> "$f"
-  git -C "$SB_WORK" add "$f" >/dev/null 2>&1
-  sbcommit -q -m "[PM] drift-ack: aaaaaaaaaaaa" >/dev/null 2>&1
-  h2="$(git -C "$SB_WORK" rev-parse HEAD)"
-  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
-  out="$(cb_run)"
-  printf '%s\n' "$out" | grep "${h1:0:9}" | grep -F 'touched progress/drift-acknowledged.tsv' >/dev/null \
-    || cf "(2) a hand edit under another subject is not named: $(printf '%s' "$out" | grep -F '[e2]' -A6 | cut -c1-300)"
-  printf '%s\n' "$out" | grep "${h2:0:9}" | grep -F 'exactly one row' >/dev/null \
-    || cf "(3) a forged drift-ack subject over two rows is not named: $(printf '%s' "$out" | grep -F '[e2]' -A6 | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null \
-    && cf "(4) the verdict reads clean over a hand-edited record"
-
-  # (5) the way out: acknowledge each hand edit through the command; [e2] lists them and the verdict clears
-  out="$(_da_ack "${h1:0:9}" --role PM --reason "a hand edit, recorded")" || cf "(5) drift-ack.sh refused the hand-edit commit: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  out="$(_da_ack "${h2:0:9}" --role PM --reason "a forged row, recorded")" || cf "(5) drift-ack.sh refused the second hand-edit commit: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  _da_pull
-  out="$(cb_run)"
-  printf '%s\n' "$out" | grep -E "^ +drift-acknowledged: ${h1:0:9} \[e2\] by PM" >/dev/null \
-    || cf "(5) [e2] does not list the acknowledged hand edit: $(printf '%s' "$out" | grep -F '[e2]' -A6 | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null \
-    || cf "(6) the verdict does not clear once each hand edit is acknowledged: $(printf '%s' "$out" | grep -E '⚠|board-drift' | cut -c1-300)"
-  finish "[e2]: a commit that touches progress/drift-acknowledged.tsv without being drift-ack.sh's (another subject, a forged subject over two rows) is a finding that holds the verdict, the command's own commit is not, and acknowledging the hand edit clears it"
   teardown
 }
 
@@ -7839,18 +7403,18 @@ case_check_board_reports_a_merged_unprefixed_commit_once() {
 }
 
 # =============================================================================
-# CASE — the header's arm list and the print order hold the same arms, in the same order, [e2]
-# included: the two derivations the header names.
+# CASE — the header's arm list and the print order hold the same arms, in the same order: the
+# two derivations the header names.
 # =============================================================================
 case_check_board_header_arm_list_matches_the_print_order() {
   cf_reset
   local s="$REAL_SCRIPTS/check-board.sh" printed listed
   printed="$(grep -oE '^[[:space:]]*echo "\[[a-z][0-9]*\]' "$s" | grep -oE '\[[a-z][0-9]*\]' | uniq | tr '\n' ' ')"
   listed="$(grep -E '^#   \([a-z][0-9]*\)' "$s" | sed -E 's/^#   \(([a-z][0-9]*)\).*/[\1]/' | tr '\n' ' ')"
-  case "$printed" in *'[e2]'*) : ;; *) cf "(control) the print order holds no [e2]: $printed" ;; esac
+  case "$printed" in '[a] '*'[w] ') : ;; *) cf "(control) the print order does not run from [a] to [w]: $printed" ;; esac
   [ "$printed" = "$listed" ] || cf "the header lists '$listed' and the script prints '$printed'"
   grep -F "grep -oE '^[[:space:]]*echo \"\\[[a-z][0-9]*\\]'" "$s" >/dev/null || cf "the header's own derivation does not see a numbered arm"
-  finish "check-board.sh's header lists every arm it prints, [e2] included, in print order"
+  finish "check-board.sh's header lists every arm it prints, in print order"
 }
 
 # =============================================================================

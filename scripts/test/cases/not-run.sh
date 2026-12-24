@@ -479,7 +479,6 @@ case_check_board_other_arms_say_did_not_run_when_their_reader_failed() {
   printf '| Item | Origin | Size | Why deferred | Wake condition | Status |\n|---|---|---|---|---|---|\n| **Live** | audit | S | — | now | open (claimed by %s) |\n' "$id" > "$SB_WORK/dev/downtime-queue.md"
   printf '# a question\n\n**Parks card:** %s\n\n**To answer:** add a block below.\n\n**Answer (2026-01-02, Sam):** Yes.\n' "$id" > "$SB_WORK/dev/questions/2026-01-01-q-ask.md"
   printf '# another question\n\n**Parks card:** %s\n\n**To answer:** add a block below.\n\n**Answer (2026-01-02, Sam):** No.\n' "$SB_PREFIX-952" > "$SB_WORK/dev/questions/2026-01-02-r-ask.md"
-  _cb_seed_manifest
   publish_sandbox
 
   local out sec oldp="$PATH" row letter frag clean ctl why
@@ -488,7 +487,7 @@ case_check_board_other_arms_say_did_not_run_when_their_reader_failed() {
   printf '%s\n' "$out" | grep -F 'DID NOT RUN to its end' >/dev/null && cf "(control) an arm says DID NOT RUN to its end on a healthy board: $(printf '%s' "$out" | grep -F 'DID NOT RUN' | head -3 | tr '\n' '|' | cut -c1-300)"
 
   # a reports-only arm that can set the verdict says so in its header
-  for letter in j m n t u w; do
+  for letter in j m n t w; do
     printf '%s\n' "$out" | grep -E "^\[$letter\] " | head -1 | grep -F 'unless it could not run' >/dev/null || cf "(header) arm [$letter]'s header does not say it can change the verdict when it could not run: $(printf '%s' "$out" | grep -E "^\[$letter\] " | head -1 | cut -c1-200)"
   done
 
@@ -516,8 +515,6 @@ nproject|n|kit-feedback[|newest entry|1
 nlog|n|have = 1|newest entry|1
 tchannel|t|marker|does not cite it since the answer|1
 tcard|t|Parks card|no card named|0
-u|u|index($0, "title:") == 1|✓ none:|1
-v|v|pfx=scripts/|✓ none missing|1
 NR_ROWS
 
   # (cleanup) a run leaves none of its own temp files behind, in either presentation. An mktemp shim records
@@ -559,7 +556,7 @@ NR_ROWS
   printf '%s\n' "$sec" | grep -F '2026-01-02-r-ask.md' | grep -F "card: $SB_PREFIX-952" >/dev/null || cf "(tlabel) the other question lost its own card: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   printf '%s\n' "$sec" | grep -F 'dispatches the PM-hat leg' >/dev/null && cf "(tlabel) a dispatch line follows a list a dead reader made unreliable"
 
-  finish "check-board.sh arms [a] [c] [j] [m] [n] [t] [u] [v] each say DID NOT RUN, print none of their clean-reading text and leave the verdict not clean when their own reader exits non-zero, while the control reads clean with the real awk"
+  finish "check-board.sh arms [a] [c] [j] [m] [n] [t] each say DID NOT RUN, print none of their clean-reading text and leave the verdict not clean when their own reader exits non-zero, while the control reads clean with the real awk"
   teardown
 }
 

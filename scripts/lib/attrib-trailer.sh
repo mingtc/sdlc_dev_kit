@@ -42,21 +42,19 @@ kit_normalize_hyphens() {
 
 # kit_subject_exemption <subject>
 #   THE ONE LIST of the subjects git and the host write, which the role-tag rule does not apply to.
-#   Echoes the class and returns 0: `merge` (git quotes the branch, the tag, the remote-tracking ref and the
+#   Returns 0 for a merge (git quotes the branch, the tag, the remote-tracking ref and the
 #   commit: `Merge branch '…'`, `Merge remote-tracking branch '…'`, `Merge tag '…'`, `Merge commit '…'`; a hosted
-#   merge names its number: `Merge pull request #<n> …`), `revert` (`Revert "…"`, `Revert '…'`, and `Reapply "…"`, git's revert of a revert) or `fixup` (the
-#   autosquash markers `fixup! `, `squash! `, `amend! `). Returns 1 for every other subject. Without the quote or
+#   merge names its number: `Merge pull request #<n> …`), a revert (`Revert "…"`, `Revert '…'`, and `Reapply "…"`, git's revert of a revert) or an autosquash
+#   marker (`fixup! `, `squash! `, `amend! `), and 1 for every other subject. Without the quote or
 #   the number a glob also matches an ordinary subject a person wrote ("Merge commit messages into one doc"), which git
 #   never generated. git's squash template ("Squashed commit of the following:") is NOT listed: it is the prefill of
-#   a commit somebody is making by hand, and that commit takes a role tag like any other. The class is the caller's
-#   to use: the hook accepts all three on the subject alone, and check-board.sh arm [e] still checks a revert's and a
-#   fixup's diff before it lets one go.
+#   a commit somebody is making by hand, and that commit takes a role tag like any other. The subject is believed: neither caller reads the diff.
 kit_subject_exemption() {
   case "$1" in
-    "Merge branch '"*|"Merge remote-tracking branch '"*|"Merge tag '"*|"Merge commit '"*) printf 'merge\n'; return 0 ;;
-    "Merge pull request #"[0-9]*) printf 'merge\n'; return 0 ;;
-    "Revert \""*|"Revert '"*|"Reapply \""*) printf 'revert\n'; return 0 ;;
-    "fixup! "*|"squash! "*|"amend! "*) printf 'fixup\n'; return 0 ;;
+    "Merge branch '"*|"Merge remote-tracking branch '"*|"Merge tag '"*|"Merge commit '"*) return 0 ;;
+    "Merge pull request #"[0-9]*) return 0 ;;
+    "Revert \""*|"Revert '"*|"Reapply \""*) return 0 ;;
+    "fixup! "*|"squash! "*|"amend! "*) return 0 ;;
   esac
   return 1   # return-class: predicate
 }

@@ -828,8 +828,8 @@ _kit_mod_reader_blockers() {
   return 0
 }
 
-# _kit_mod_deleted_option <path> — status 0 when the path is absent and process/KIT-MANIFEST marks it DELETE-IF-UNUSED, the
-# mark check-board.sh's [v] reads. With no manifest nothing is known to be an option.
+# _kit_mod_deleted_option <path> — status 0 when the path is absent and process/KIT-MANIFEST marks it DELETE-IF-UNUSED.
+# With no manifest nothing is known to be an option.
 _kit_mod_deleted_option() {
   [ ! -e "$KIT_MOD_ROOT/$1" ] && [ -f "$KIT_MOD_ROOT/process/KIT-MANIFEST" ] || return 1   # return-class: predicate
   awk -F'  ' -v p="$1" '!/^#/ && $2 == p && $4 == "DELETE-IF-UNUSED" { f = 1 } END { exit !f }' "$KIT_MOD_ROOT/process/KIT-MANIFEST"

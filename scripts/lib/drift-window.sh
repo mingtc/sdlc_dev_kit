@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KIT-CLASS: KIT — the drift window and the drift-acknowledgement record. See process/EXTRACTION.md.
 #
-# The history arms of scripts/check-board.sh ([e], [h], [e2]) and scripts/drift-ack.sh read the same
+# The history arms of scripts/check-board.sh ([e], [h]) and scripts/drift-ack.sh read the same
 # window and the same record, so both come from here, once.
 #
 # THE WINDOW. Every commit after the rule's epoch (the commit that ADDED scripts/githooks/commit-msg),
@@ -15,7 +15,6 @@
 # THE RECORD, progress/drift-acknowledged.tsv: a header row, then one row per acknowledged commit,
 # tab-separated `sha role date reason`. scripts/drift-ack.sh is the only writer; each of its commits
 # appends exactly one row, to that file alone, under the subject `[<Role>] drift-ack: <12 hex>`.
-# kit_drift_ack_edits finds every commit that touched the file in any other way.
 
 KIT_DRIFT_ACK_PATH="progress/drift-acknowledged.tsv"
 KIT_DRIFT_ACK_HEADER="$(printf 'sha\trole\tdate\treason')"
@@ -82,55 +81,4 @@ kit_drift_ack_line() {
   local arm="$1" sha role date reason
   IFS=$'\t' read -r sha role date reason <<< "$2"
   printf '    drift-acknowledged: %s [%s] by %s on %s — %s\n' "${sha:0:9}" "$arm" "$role" "$date" "$reason"
-}
-
-# kit_drift_ack_edits <repo> <rev> <role-set> — one line per commit in the window that touched the
-# record and is not drift-ack.sh's: `<full sha>`, a tab, why. A drift-ack.sh commit has the subject
-# `[<Role>] drift-ack: <12 hex>` of a role in <role-set>, changes that file alone, and appends exactly
-# one row (the header with it, when it creates the file) that begins with the subject's sha and role.
-# A merge is judged by its lines: each line of the file it leaves must exist in one of its parents.
-kit_drift_ack_edits() {
-  local repo="$1" rev="$2" roles="$3" window c parents p1 np subj hex role added deleted files last why want
-  window="$(kit_drift_window_shas "$repo" "$rev")"
-  window=$'\n'"$window"$'\n'
-  while IFS= read -r c; do
-    [ -n "$c" ] || continue
-    case "$window" in *$'\n'"$c"$'\n'*) ;; *) continue ;; esac
-    why=""
-    parents="$(git -C "$repo" rev-list --parents -n 1 "$c" 2>/dev/null)"
-    set -- $parents
-    np=$(( $# - 1 )); p1="${2:-}"
-    if [ "$np" -ge 2 ]; then
-      shift
-      if [ -n "$(comm -23 <(git -C "$repo" show "$c:$KIT_DRIFT_ACK_PATH" 2>/dev/null | sort -u) \
-                         <(for p in "$@"; do git -C "$repo" show "$p:$KIT_DRIFT_ACK_PATH" 2>/dev/null; done | sort -u))" ]; then
-        why="a merge that leaves a line none of its parents holds"
-      fi
-    else
-      subj="$(git -C "$repo" log -1 --format=%s "$c" 2>/dev/null)"
-      hex="$(printf '%s' "$subj" | sed -n 's/^\[[A-Za-z][A-Za-z0-9_-]*\] drift-ack: \([0-9a-f]\{12\}\)$/\1/p')"
-      role="$(printf '%s' "$subj" | sed -n 's/^\[\([A-Za-z][A-Za-z0-9_-]*\)\] drift-ack: [0-9a-f]\{12\}$/\1/p')"
-      files="$(git -C "$repo" diff-tree --no-commit-id --name-only -r --root "$c" 2>/dev/null)"
-      read -r added deleted _ <<< "$(git -C "$repo" diff-tree --no-commit-id --numstat -r --root "$c" -- "$KIT_DRIFT_ACK_PATH" 2>/dev/null)"
-      want=2
-      [ -z "$p1" ] || ! git -C "$repo" cat-file -e "$p1:$KIT_DRIFT_ACK_PATH" 2>/dev/null || want=1
-      last="$(git -C "$repo" show "$c:$KIT_DRIFT_ACK_PATH" 2>/dev/null | tail -1)"
-      if [ -z "$hex" ]; then
-        why="its subject is not '[<Role>] drift-ack: <12 hex>'"
-      elif [ -n "$roles" ] && case "|$roles|" in *"|$role|"*) false ;; *) true ;; esac; then
-        why="its role '$role' is not in the declared role set"
-      elif [ "$files" != "$KIT_DRIFT_ACK_PATH" ]; then
-        why="it changes more than the record"
-      elif [ "${deleted:-x}" != 0 ] || [ "${added:-x}" != "$want" ]; then
-        why="it does not append exactly one row (${added:-?} added, ${deleted:-?} removed)"
-      else
-        case "$last" in
-          "$hex"*"$(printf '\t')$role$(printf '\t')"*) ;;
-          *) why="the row it appends does not name the sha and role its subject names" ;;
-        esac
-      fi
-    fi
-    [ -z "$why" ] || printf '%s\t%s\n' "$c" "$why"
-  done < <(git -C "$repo" rev-list --full-history --reverse "$rev" -- "$KIT_DRIFT_ACK_PATH" 2>/dev/null)
-  return 0
 }

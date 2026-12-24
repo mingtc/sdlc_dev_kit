@@ -144,7 +144,7 @@ kit_decision_register_live() {
 }
 
 # KIT_MD_INLINE_COMMENT_AWK — awk functions shared by the comment readers that strip a '<!--' span: check-board.sh's
-#   (g2) and (g6), and kit_decision_register_retired below. kit_md_inline_closes(<line>) says whether a '<!--' with
+#   (g2), and kit_decision_register_retired below. kit_md_inline_closes(<line>) says whether a '<!--' with
 #   no close after it on <line>, the current record of FILENAME, opens an inline comment. CommonMark lets one run over
 #   the lines of its paragraph, so it does when a '-->' or '--!>' comes on a later line before the paragraph ends: a
 #   blank line, or a line that starts a block able to interrupt a paragraph (an ATX heading, a fence, a thematic break

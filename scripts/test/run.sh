@@ -636,7 +636,6 @@ CORE_CASES=(
   case_check_board_graduation_refuses_complete_over_nothing_measured
   case_card_title_templates_quote_and_the_reader_strips
   case_archive_index_row_carries_the_bare_title
-  case_check_board_unquoted_title_arm
   case_subtask_new_quotes_a_colon_title
   case_day_one_homes_and_role_exception_wordings
   case_session_start_hook_output_stays_within_the_delivery_budget
