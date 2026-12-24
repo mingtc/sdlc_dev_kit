@@ -68,8 +68,8 @@ Follow this priority order. Explicit user preference always beats observed files
 
 2. **Check for an existing project-local worktree directory:**
    ```bash
-   ls -d .worktrees 2>/dev/null     # Preferred (hidden)
-   ls -d worktrees 2>/dev/null      # Alternative
+   ls -d .worktrees 2>/dev/null
+   ls -d worktrees 2>/dev/null
    ```
    If found, use it. If both exist, `.worktrees` wins.
 

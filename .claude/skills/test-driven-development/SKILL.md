@@ -119,9 +119,7 @@ Vague name, tests mock not code
 
 **MANDATORY. Never skip.**
 
-```bash
-<the project's single-file test command>   # e.g. the runner plus this test's path
-```
+Run the project's single-file test command (the runner plus this test's path).
 
 Confirm:
 - Test fails (not errors)
@@ -174,9 +172,7 @@ Don't add features, refactor other code, or "improve" beyond the test.
 
 **MANDATORY.**
 
-```bash
-<the project's single-file test command>   # e.g. the runner plus this test's path
-```
+Run the project's single-file test command (the runner plus this test's path).
 
 Confirm:
 - Test passes

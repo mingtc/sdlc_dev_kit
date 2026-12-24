@@ -28,9 +28,9 @@ requests it.
 
 ## How to Request
 
-**1. Get git SHAs:**
+**1. Get git SHAs** (the base may be `<remote>/<trunk>`)**:**
 ```bash
-BASE_SHA=$(git rev-parse HEAD~1)  # or <remote>/<trunk>
+BASE_SHA=$(git rev-parse HEAD~1)
 HEAD_SHA=$(git rev-parse HEAD)
 ```
 

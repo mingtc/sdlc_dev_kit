@@ -9,9 +9,12 @@ reaches it only when the Designer pulls it, shows the diff and commits it.
 It is **off until enabled** ([`process/MODULES.md`](../../process/MODULES.md)).
 
 ```sh
-./scripts/module.sh enable design     # or, on day one: ./scripts/kit-init.sh … --with design. Commit what it prints, and push
-./scripts/module.sh disable design    # takes back every file and block still as enable wrote it; keeps and names an edited one
+./scripts/module.sh enable design
+./scripts/module.sh disable design
 ```
+
+Enable (or, on day one, `./scripts/kit-init.sh … --with design`), then commit what it prints, and push. Disable
+takes back every file and block still as enable wrote it; it keeps and names an edited one.
 
 Push the enabling commit before expecting `[Designer]` to be known to `check-board.sh`, which reads the trunk.
 

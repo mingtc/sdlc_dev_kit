@@ -92,11 +92,11 @@ Per-spawn effort on the spawn tool may or may not exist in the harness you are r
 **Do not take this sheet's word for it either way — check the spawn tool's own parameter list, and
 write what you find into `process/MODELS.md` with the date you checked.**
 
-5. **Every place a model is actually set, derived rather than counted:**
+5. **Every place a model is actually set, derived rather than counted** (the pins, the ladder rows, the runners' fallback)**:**
    ```sh
-   grep -n '^model:\|^effort:' .claude/agents/*.md                           # the pins
-   grep '^| \*\*' process/MODELS.md                                       # the ladder rows
-   grep -n 'defaultModel\|defaultEffort' .claude/workflows/*.js              # the runners' fallback
+   grep -n '^model:\|^effort:' .claude/agents/*.md
+   grep '^| \*\*' process/MODELS.md
+   grep -n 'defaultModel\|defaultEffort' .claude/workflows/*.js
    ```
    **`scripts/set-models.sh` is the one way to change them**: `--all` writes every class's `(model, effort)`
    pair to its pin(s) and its ladder row and to both runners' fallback together, so the three agree.
