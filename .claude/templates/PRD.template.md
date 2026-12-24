@@ -13,6 +13,7 @@ id: PRD-NNN
 #title note: write a " or \ inside the quotes as \" or \\
 title: "<feature area name>"
 status: draft           # draft | approved | completed | superseded
+                        #   approved = the human said yes to this text, what you added to it included
                         #   completed = every story delivered (each reached
                         #   progress/qa_complete/); the PM sets it when the last one lands
                         #   (role doc § Session end checklist).
