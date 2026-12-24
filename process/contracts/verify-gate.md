@@ -189,10 +189,11 @@ there is one runner, one order and one summary* is the contract.
 `finish-pr.sh` refuses a landing whose gate checkout holds no committed, unmodified, executable `scripts/verify.sh`
 (`landing-gate-unusable`), and one that would leave the trunk without a runner (`premerge-gate-runner-absent`). Never write a new
 runner over one that is there: its gates go with it. The gate checkout is the one the refusal names, the main one or `--worktree`'s.
-What its commit holds decides the row; run there (for `premerge-gate-runner-absent`, in a checkout of the card's branch):
+What its commit holds decides the row; run there (for `premerge-gate-runner-absent`, in a checkout of the card's branch).
+It prints the mode, the type, the id and the size:
 
 ```sh
-git ls-tree -l HEAD -- scripts/verify.sh   # mode, type, id, size
+git ls-tree -l HEAD -- scripts/verify.sh
 ```
 
 | It prints | Do this |
