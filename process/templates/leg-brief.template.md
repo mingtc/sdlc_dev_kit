@@ -22,7 +22,7 @@ Also: <none | live-resource rules, the spellings an unattended profile allows>
 
 - You are a leaf worker: start no subagent and no session.
 - Read AGENTS.md first, then your role doc and the card; of PROJECT.md the sections your role doc says.
-- Targeted reads. Read no image (unless the card or the message names it) and no binary, and take no screenshot: verify an artifact by hash, size or listing. Run no suite or build beyond the named gates.
+- Targeted reads. Read no image and no binary, and take no screenshot: verify an artifact by hash, size or listing. Run no suite or build beyond the named gates.
 - Hat: a sub-agent declares none, the seat's covers it; a separate session declares its own, in its own worktree.
 - Every commit subject carries your role's prefix; no AI co-author trailer, no secrets file. The board moves only by `./scripts/move-issue.sh`.
 - The project's pinned output (goldens, snapshots, fixtures) does not move unless the card consents: a diff there is a bug in your change.
@@ -42,7 +42,7 @@ Fields: `status` (`dev_complete` or `blocked`), `branch`, `summary` (what was bu
 
 ## QA leg
 
-Judge the AC and the gates, by `qa.md`'s workflow; fix no code. The message's values bind it so:
+Judge the AC and the gates by `qa.md`; fix no code. Read an image only if the card or the message names it. The message's values bind:
 
 1. Docs path: no branch; pull the trunk and review the commits the card cites. `./scripts/verify.sh` runs on either path.
 2. A named binding gate is run: a green suite alone is no PASS.

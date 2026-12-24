@@ -2,8 +2,7 @@
 # KIT-CLASS: KIT — progress.md rotation into progress/history/. See process/EXTRACTION.md.
 # Rotate older entries out of progress.md into progress/history/<name>.md.
 #
-# progress.md is loaded into every session's context (read at session
-# start by every role). Without rotation it grows unboundedly. This script
+# Most sessions read progress.md at their start. Without rotation it grows unboundedly. This script
 # slices off pre-cutoff entries into dated chunks under progress/history/.
 #
 # Milestones are user-discretionary: you pick a name + a date

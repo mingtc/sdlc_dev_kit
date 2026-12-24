@@ -32,7 +32,7 @@ Three intake shapes:
 - **PRD-first** (a feature area spanning multiple issues):
   1. Frame the ask in one sentence (what problem, whose); if you cannot, run product-brainstorming first, and log a strategic decision that forecloses alternatives in `progress.md` until this PRD can cite its register entry.
   2. Check the roadmap: is it in the current build layer (PROJECT.md)? Pulling something in means pushing something out.
-  3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any P0 open question that blocks Dev, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
+  3. Write or extend the PRD: `./scripts/new-prd.sh <slug>` creates `requirements/PRD-NNN-<slug>.md`; write-spec fills it. Answer or demote any blocking open question, and commit the PRD before minting: a card's `prd_at:` pins the PRD as committed.
   4. Split into issues: each maps to one or more stories; size `S` (≤1 session) or `M` (2–4); `L` means split.
   5. On the trunk, `git pull --ff-only`, then per issue `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories PRD-NNN-F1-S1,…` (re-run `next-id.sh` before each issue; an empty board's first card is `<PREFIX>-001`). Fill `title`, `size`, `created_by: PM`, and the body's Problem / AC (copied from the stories) / Out-of-scope / Dependencies. Pre-mint no file under `dev/evidence/<card>/` (the AC names what it must hold), or one under a name Dev never edits: Dev's completed copy is a new file on its branch.
   6. Confirm Definition of Ready, then land the card(s) with `./scripts/register-commit.sh`; if anything is missing, leave its fields `TODO` and do not commit. Then take the hat off and build them with [`/orchestrate`](../skills/orchestrate/SKILL.md), here or later; by hand: a Dev session per card.
@@ -75,7 +75,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 - [ ] Out of scope: an explicit list; a line that removes part of an AC's population rewrites that AC, in the same change, while the card is still in `todo/` (a story whose cards are done is never edited: a change to it arrives as a new story)
 - [ ] Dependencies: code (`blocked_by: [<PREFIX>-NNN]`) and resource (infrastructure, fixtures, external services)
 - [ ] `branch:` — `feature/<PREFIX>-NNN-<slug>` (features/spikes/chores) or `fix/<PREFIX>-NNN-<slug>` (bugs)
-- [ ] No P0 open question remaining; a success metric named when applicable
+- [ ] No blocking open question remaining; a success metric named when applicable
 - [ ] Activity seeded: `YYYY-MM-DD [PM] Created in todo/. PRD-NNN § ...` (lite: `... Created in todo/. No PRD (lite path).`)
 - [ ] Notes deliverable named as an AC of its own, or the card states it has none
 - [ ] Every illustrative example in an AC cites its source or is labelled *illustrative, unverified*; an example is read as the contract ([qa.md § PASS-with-AC-correction](qa.md#pass-with-ac-correction) is the PM note on a wrong one)

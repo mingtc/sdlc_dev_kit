@@ -6,7 +6,7 @@
 # Run the NEW release's copy, from outside the tree it upgrades:
 #   unzip -q project-kit-v<X.Y.Z>.zip -d <scratch>
 #   <scratch>/scripts/kit-upgrade.sh --into <your project>
-#   ...work through process/UPGRADE-CHECKLIST.md, marking each item "- [x]"...
+#   ...work through process/UPGRADE-CHECKLIST.md, marking each item "- [x]" ("- [k]": a merge file kept as it is)...
 #   <your project>/scripts/kit-upgrade.sh --finish --into <your project>
 #
 # To see what the first run would do, run it with --dry-run: it classifies every path as the first run does,

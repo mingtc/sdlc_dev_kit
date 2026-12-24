@@ -56,7 +56,7 @@ gets the Orchestrator's look (`.claude/roles/orchestrator.md` § QA fresh-eyes r
 
 ## Mutants — what QA writes so the landing can run the boundary
 
-A **mutant** is a one-line-sized change to the code that the project's tests should notice. QA writes one for each boundary a PASS row's AC names, commits it **on the trunk**
+A **mutant** is a small change to the code that the project's tests should notice. QA writes one for each boundary a PASS row's AC names, commits it **on the trunk**
 (`./scripts/register-commit.sh --role QA --message "<message>" <paths>`), and `finish-pr.sh` runs it; a mutant the tests do not notice refuses the landing. **This is the one home
 of the format.** The gate reads every mutant, the declaration and the card from the trunk's tip, never from the branch, so a branch can neither delete a mutant nor soften what it is judged by.
 

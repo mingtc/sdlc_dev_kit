@@ -37,7 +37,7 @@ Ask the user for the following. Be conversational — do not dump all questions 
 ### 3. Generate the PRD
 
 Write into the file `./scripts/new-prd.sh <slug>` creates from `.claude/templates/PRD.template.md`,
-keeping its sections and its `F<n>` / `F<n>-S<m>` ids — issues cite stories by those ids. The list
+keeping its sections and its `F<n>` / `F<n>-S<m>` ids — issues cite a story as `PRD-NNN-F<n>-S<m>`. The list
 below is content guidance for those sections.
 
 Where each item lands in the template: **Problem Statement** → Context; **User Stories** and **Requirements** → each feature's `F<n>-S<m>` story table (its Priority column carries P0/P1/P2) and AC blocks, grouped by feature rather than persona; **Timeline Considerations** → Context or Open Questions; the rest keep their names. **PRD Structure** below has detail on all but **Success Metrics**.
@@ -48,7 +48,7 @@ Where each item lands in the template: **Problem Statement** → Context; **User
 - **User Stories**: Standard format ("As a [user type], I want [capability] so that [benefit]")
 - **Requirements**: Categorized as Must-Have (P0), Nice-to-Have (P1), and Future Considerations (P2), each with acceptance criteria
 - **Success Metrics**: Leading indicators (change quickly) and lagging indicators (change over time), with specific targets
-- **Open Questions**: Unresolved questions tagged with who needs to answer (engineering, design, legal, data)
+- **Open Questions**: Unresolved questions tagged with who needs to answer (PM, Dev, stakeholder)
 - **Timeline Considerations**: Hard deadlines, dependencies, and phasing
 
 ### 4. Review and Iterate
@@ -110,7 +110,7 @@ For each requirement:
 
 ### Open Questions
 - Questions that need answers before or during implementation
-- Tag each with who should answer (engineering, design, legal, data, stakeholder)
+- Tag each with who should answer (PM, Dev, stakeholder)
 - Distinguish between blocking questions (must answer before starting) and non-blocking (can resolve during implementation)
 
 ### Timeline Considerations

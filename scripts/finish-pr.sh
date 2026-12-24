@@ -1686,7 +1686,7 @@ elif [ "$_pm_rc" -eq 0 ]; then
     echo "POST_MERGE_GATE: PASS"
   fi
 else
-  echo "  post-merge verify --quick: FAIL on ${DEFAULT_BRANCH} at ${PM_READ:-?} (in ${PM_TREE} — ${PM_HOW}) — ${DEFAULT_BRANCH} may be red; fix it ON ${DEFAULT_BRANCH}, do not park it." >&2
+  echo "  post-merge verify --quick: FAIL on ${DEFAULT_BRANCH} at ${PM_READ:-?} (in ${PM_TREE} — ${PM_HOW}) — ${DEFAULT_BRANCH} may be red; do not park it: a Dev repairs it on a fix branch, and QA lands that." >&2
   if [ -n "$PM_FRESH_DIR" ] && [ -z "$_pm_sum" ]; then
     echo "  That reading was taken in a FRESH worktree ${_pm_without}, and the gate's" >&2
     echo "  output carried no summary that could separate a failure from a gate that could not run: re-run" >&2

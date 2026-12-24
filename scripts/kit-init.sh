@@ -494,7 +494,7 @@ fi
 
 # --- git repo, born HEAD, identity ---
 if ! git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  pft "$ROOT is not a git repository — run 'git init' first."
+  pft "$ROOT is not a git repository — run 'git init -b ${TRUNK:-<your-trunk>}' first."
 elif ! git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
   pft "this repository has no commits yet — make the first commit on '${TRUNK:-<your-trunk>}' and push it (see the recipe below)."
 else

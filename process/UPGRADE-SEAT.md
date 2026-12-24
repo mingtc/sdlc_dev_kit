@@ -70,7 +70,7 @@ tree and checklist (step 2), the marked checklist (step 3), the archive (step 6)
    `unzip -q <zip> -d <scratch outside the project> && <scratch>/scripts/kit-upgrade.sh --into <the worktree>`.
    It takes what the project never changed, stages the rest, writes `process/UPGRADE-CHECKLIST.md` and
    commits nothing. Land its output. (A run whose only work is a module's record stops after writing it: no checklist, so skip steps 3 and 4's `--finish`, and step 6's archive; [`contracts/kit-upgrade.md`](contracts/kit-upgrade.md) § 2.)
-3. **Work the checklist item by item**, mark each `- [x]` as it is done, and land the marks once every
+3. **Work the checklist item by item**, mark each `- [x]` as it is done (`- [k]`: a merge file you keep unchanged), and land the marks once every
    item is marked, or when you stop short, so the next session reads them. An item that tells you to
    rename or replace a file that governs you is covered by the authority above.
    Mark an **Action required** item only when its work is done, never to get past its `Verify:` line
@@ -78,7 +78,7 @@ tree and checklist (step 2), the marked checklist (step 3), the archive (step 6)
    `process/KIT-FEEDBACK.md` (kit feedback is off if `PROJECT.md` says so); an item blocked on the
    project's own decision is a card on its board.
 4. **Verify the kit's side, in the worktree:** `./scripts/test/run.sh`, which runs the install smoke alone unless
-   `./scripts/pack.sh unpack selftest` ran first (then `./scripts/pack.sh remove selftest` before the landing, so what that
+   `./scripts/pack.sh unpack --all` ran first (then `./scripts/pack.sh remove <name>` before the landing for each pack you do not keep, so what that
    unpack wrote is not committed; `remove` keeps a member the project already committed). The full run is longer than one tool call:
    run it in the background and wait for it to finish inside the same turn. Never end the turn on a
    statement while it runs, since a headless session's exit stops its background work. Put its tally in

@@ -160,6 +160,7 @@ case_finish_pr_post_merge_names_its_ref() {
 #   (B)  THE CONTROL: the default path, main checkout on the branch BY NAME. The landing
 #        switches that checkout to the trunk before deleting the branch, so it reads the
 #        trunk. If (B) goes red, the fixture is broken, not the script.
+#   (R)  after (B), the FAIL line's route walked: a fix branch lands on the red trunk, which then reads green.
 #
 # WHAT THIS CASE DOES NOT ASSERT: HOW the right tree is reached. The next case asserts
 # that, so this one keeps its meaning whatever the mechanism.
@@ -297,6 +298,23 @@ case_finish_pr_post_merge_reads_the_landed_trunk() {
     || _control_did_not_run "(B) put the main checkout on $FPR_PM_BR by name"
   _fpr_pm_run 944
   _fpr_pm_assert_read_the_trunk B "$tip"
+
+  # --- (R) THE ROUTE THE FAIL LINE NAMES, walked while that trunk is red: a fix branch lands, and the trunk reads green.
+  printf '%s\n' "$FPR_PM_OUT" | grep -F 'post-merge verify --quick: FAIL' | grep -F 'a Dev repairs it on a fix branch, and QA lands that' >/dev/null \
+    || cf "(R) the FAIL line does not send the repair to a fix branch: $(printf '%s\n' "$FPR_PM_OUT" | grep 'post-merge verify')"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
+  FPR_PM_BR="fix/$SB_PREFIX-948-pm"
+  seed_issue dev_complete "$SB_PREFIX-948" pm chore "Repair the red trunk" "$FPR_PM_BR"
+  git -C "$SB_WORK" add progress >/dev/null 2>&1; sbcommit -m "[QA] file the repair" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q -b "$FPR_PM_BR" >/dev/null 2>&1
+  git -C "$SB_WORK" rm -q TRUNK_BREAK.txt >/dev/null 2>&1; sbcommit -m "[Dev] $SB_PREFIX-948: remove the break" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q -u origin "$FPR_PM_BR" >/dev/null 2>&1
+  origin_has_path TRUNK_BREAK.txt || _control_did_not_run "(R) keep the trunk red until the fix lands"
+  _fpr_pm_run 948
+  [ "$FPR_PM_RC" -eq 0 ] || cf "(R) a fix branch did not land on a red trunk (exit $FPR_PM_RC): $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
+  origin_has_path TRUNK_BREAK.txt && cf "(R) the fix is not on the trunk"
+  printf '%s\n' "$FPR_PM_OUT" | grep -x 'POST_MERGE_GATE: PASS' >/dev/null || cf "(R) the repaired trunk does not read PASS: $(printf '%s\n' "$FPR_PM_OUT" | grep POST_MERGE_GATE)"
   teardown
 
   finish "finish-pr.sh: the post-merge check reads the trunk it landed into — a committed gate that records where it ran says FAIL on a red trunk under --worktree on the branch (A), --worktree detached (A2), a detached main checkout (C), the trunk held by another worktree (F), another branch name at the tip (G), and the by-name control (B)"
@@ -4450,12 +4468,12 @@ case_move_to_qa_complete_without_a_landing_runs_the_gate_on_the_trunk_tip() {
   _mvg_marker red "[QA] $ida: squash-merge by hand"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 701
-  _mvg_refused "(a) hand squash-merge, red trunk" 701 "$ida-hand.md" "FAILED" "fix the trunk"
+  _mvg_refused "(a) hand squash-merge, red trunk" 701 "$ida-hand.md" "FAILED" "a fix branch that ./scripts/finish-pr.sh lands"
   # (b) a branchless card closed after a direct red commit.
   _mvg_marker red "[Dev] $idb: direct red change"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 702
-  _mvg_refused "(b) direct-to-trunk, red trunk" 702 "$idb-direct.md" "FAILED" "fix the trunk"
+  _mvg_refused "(b) direct-to-trunk, red trunk" 702 "$idb-direct.md" "FAILED" "a fix branch that ./scripts/finish-pr.sh lands"
 
   # (d) a command in the seam's variable is ignored without the allow flag: the red still refuses.
   _mvg_run 704 MOVE_ISSUE_GATE_CMD=true
