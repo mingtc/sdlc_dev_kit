@@ -924,7 +924,7 @@ case_kit_init_puts_the_projects_readme_in_place_of_the_kits_and_touches_no_other
       kits|crlf|none)
         [ "$rc" -eq 0 ] || cf "($row) kit-init exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•|rror' | head -3 | tr '\n' '|' | cut -c1-300)"
         [ "$(cat "$SB_WORK/README.md" 2>/dev/null)" = "$want" ] || cf "($row) README.md is not the template with the name in: $(diff <(printf '%s\n' "$want") "$SB_WORK/README.md" 2>&1 | head -4 | tr '\n' '|' | cut -c1-300)"
-        [ -z "$(git -C "$SB_WORK" status --porcelain -- README.md)" ] && git -C "$SB_WORK" show --name-only --format=%s HEAD | grep -x 'README.md' >/dev/null || cf "($row) README.md is not in the initialization commit"
+        [ -z "$(git -C "$SB_WORK" status --porcelain -- README.md)" ] && git -C "$SB_WORK" log -1 --format=%s -- README.md | grep 'initialize the kit' >/dev/null || cf "($row) README.md is not in the initialization commit"
         printf '%s\n' "$out" | grep -E '^  README.md: .*[1-9][0-9]* blank\(s\) to fill$' >/dev/null || cf "($row) the run does not say what it did with README.md"
         printf '%s\n' "$out" | grep "^  Next: .*README.md's blanks" >/dev/null || [ -n "$skip" ] || cf "($row) the closing Next: does not name README.md's blanks" ;;
       no-template)
