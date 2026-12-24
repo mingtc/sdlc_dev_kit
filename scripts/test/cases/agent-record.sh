@@ -876,7 +876,7 @@ case_the_landing_reads_the_git_record_where_the_claude_hooks_wrote_none() {
   teardown
   id="$SB_PREFIX-874"
   _gr_landing "$id" - -
-  case "$GR_OUT" in *"UNRUNNABLE"*) : ;; *) cf "(c) two commits with no session named UNRUNNABLE nowhere: $(printf '%s' "$GR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$GR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(c) two commits with no session printed no AGENT_CHECK: UNRUNNABLE: $(printf '%s' "$GR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
   finish "the landing compares the post-commit record's sessions where the Claude hooks wrote none: one session for code and verdict is refused qa-verdict-same-agent, two sessions land without an UNRUNNABLE line, and a commit recorded with no usable session still names UNRUNNABLE"
 }
