@@ -145,7 +145,7 @@ whole payload.
   `not-a-git-repository` (the caller's checkout is not a repository), `path-not-found` (a named path
   exists in neither the caller's checkout nor the trunk), `register-card-moved` (the path would
   create a second copy of a card the trunk holds elsewhere), `register-checkout-stale` (the caller's
-  copy lacks a line the trunk gained, so landing it would delete that work), `register-path-absent` (a named path is
+  copy lacks a line the trunk gained, so landing it would delete that work; a template blank the caller filled in a card that changed column since the cut is no such line), `register-path-absent` (a named path is
   absent from the caller's checkout and present on the trunk, and the call lacks `--delete`), `register-card-column-move` (a card absent
   from one `progress/` folder and present in another, in one call, with or without `--delete`), `register-code-path` (a named path matches an entry of `CODE_GLOBS` in the trunk's `scripts/config.sh`, that file itself excepted: code lands through a branch and `finish-pr.sh`; where `CODE_GLOBS` is not declared the call lands with one `NOTE:` line), `register-cites-unlanded-answer`
   (a register path's landing adds a line naming a question file whose `**Answer` is in the caller's
