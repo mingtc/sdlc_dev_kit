@@ -661,6 +661,82 @@ case_role_reset_takes_a_narrowed_set() {
 }
 
 # =============================================================================
+# CASE — THE SCRIPTS A SANDBOX COPIES FROM THE RUN'S KEPT TREE ARE THE ONES IT WOULD HAVE BUILT.
+# _sandbox_scripts (lib/fixtures.sh) neutralizes the scripts once and copies the result into every later sandbox, so a stale or altered kept tree would be under
+# every case. Each tree is read whole: names, kinds, modes, link targets and bytes.
+#   (a) built with nothing kept, built and kept, and copied from what was kept: the same tree;
+#   (b) one byte of the source changed, its executable bit alone changed, and a neutral value changed: each gives the tree a build from the start gives, not the kept one;
+#   (c) the kept tree is really what is copied (altered by hand, the next sandbox shows it), so (a) compared a copy and not a second build;
+#   (d) what a case does to its sandbox does not reach the kept tree.
+# =============================================================================
+_sst_read() { ( cd "$1" && { find . -exec ls -ld {} + | awk '{ $2 = $3 = $4 = $5 = $6 = $7 = $8 = ""; $1 = substr($1, 1, 10); print }'; find . -type f -exec cksum {} +; } | LC_ALL=C sort ); }
+_sst_make() { SB_WORK="$t/$1"; mkdir "$SB_WORK" && _sandbox_scripts && _sst_read "$SB_WORK/scripts" > "$t/$1.txt"; }
+_sst_same() { cmp -s "$t/$2.txt" "$t/$3.txt" || cf "($1) $(diff "$t/$2.txt" "$t/$3.txt" | grep '^[<>]' | head -3 | tr '\n' '|' | cut -c1-300)"; }
+case_the_copied_sandbox_scripts_are_the_built_ones() {
+  cf_reset
+  local t keep="$SB_WORK" k f
+  t="$(_tmp_make d kit-sandbox-tpl)" || _fixture_die "${FUNCNAME[0]}: mktemp -d failed"
+  _scratch_register "$t"
+  cp -R "$REAL_SCRIPTS" "$t/src"; rm -rf "$t/src/test"
+  local REAL_SCRIPTS="$t/src" KIT_SANDBOX_TPL_DIR=""
+  _sst_make built0
+  [ "$(grep -c . "$t/built0.txt")" -ge 20 ] || _fixture_die "${FUNCNAME[0]}: the reader found almost nothing in the built tree"
+  KIT_SANDBOX_TPL_DIR="$t/kept"; _sst_make first; _sst_make copied
+  _sst_same "a, kept" built0 first; _sst_same "a, copied" built0 copied
+  k="$(find "$t/kept" -mindepth 1 -maxdepth 1)"
+  [ -d "$k" ] || cf "(a) not exactly one tree is kept: $(printf '%s' "$k" | tr '\n' ' ')"
+  echo '# a case wrote this' >> "$t/copied/scripts/config.sh"; _sst_make after; _sst_same d built0 after
+  if [ -d "$k" ]; then echo '# altered' >> "$k/config.sh"; _sst_make altered; grep -qx '# altered' "$t/altered/scripts/config.sh" || cf "(c) the kept tree is not what a sandbox copies"; fi
+  for f in byte bit value; do
+    case "$f" in
+      byte) echo '# one more line' >> "$t/src/next-id.sh" ;;
+      bit)  chmod -x "$t/src/next-id.sh" ;;
+      value) local KIT_NEUTRAL_PROJECT_NAME="<another name>" ;;
+    esac
+    KIT_SANDBOX_TPL_DIR=""; _sst_make "want-$f"; KIT_SANDBOX_TPL_DIR="$t/kept"; _sst_make "got-$f"
+    cmp -s "$t/built0.txt" "$t/want-$f.txt" && _fixture_die "${FUNCNAME[0]}: the $f change does not show in a built tree"
+    _sst_same "b, $f" "want-$f" "got-$f"
+  done
+  SB_WORK="$keep"; rm -rf "$t"
+  finish "the scripts a sandbox copies from the run's kept tree are the ones a build from the start gives, and a changed source byte, mode or neutral value gets a tree of its own"
+}
+
+# =============================================================================
+# CASE — THE TREE READERS THE KILL CASES LEAN ON TELL TREES APART. _md_state says whether two kill states are one: were it blind to a
+# difference, a rerun would be left out that had something to measure, and a copy that is not what a kill leaves would pass for it.
+# _sha_tree reads many files with one shasum: its lines are those of one reading per file.
+# =============================================================================
+case_the_kill_cases_tree_readers_tell_two_trees_apart() {
+  cf_reset
+  make_sandbox
+  local L="the self-test's tree state (_md_state) is the same for a tree and its copy, and another one after a changed byte, a changed mode, an added file, an added directory, a renamed file, another link target, a change of git's index alone and a commit; its checksum list (_sha_tree) holds the lines one reading per file gives, a name with a backslash and an unreadable file among them"
+  local a="$SB_TMP/one" b="$SB_TMP/two" g first p
+  g="git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null"
+  mkdir -p "$a/d"; printf 'x\n' > "$a/f"; printf 'y\n' > "$a/d/a b"; : > "$a/empty"; ln -s f "$a/l"
+  ( cd "$a" && git init -q . && $g add -A && $g commit -qm one ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the fixture repository was not made."
+  first="$(_md_state "$a")"
+  [ -n "$first" ] || cf "(state) nothing was printed for a tree with files"
+  for p in copy 'printf z > f' 'chmod 755 f' ': > new' 'mkdir e' 'mv f h' 'ln -sf empty l' 'git rm -q --cached f' 'git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false commit -q --allow-empty -m two'; do
+    rm -rf "$b"; cp -Rp "$a" "$b"
+    if [ "$p" = copy ]; then [ "$(_md_state "$b")" = "$first" ] || cf "(state) a copy reads as another state"; continue; fi
+    ( cd "$b" && eval "$p" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the change was not made: $p"
+    [ "$(_md_state "$b")" != "$first" ] || cf "(state) not told apart from the tree before: $p"
+  done
+  # the list, by one reading of many files and by one reading per file; then with what sends it to the second way
+  _sha_each() { ( cd "$1" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(_old_sha "$f")" "$f"; done ); }
+  if _ku_have_sha; then
+    [ "$(_sha_tree "$a" -path ./.git -prune -o | grep -c .)" = 3 ] || cf "(list) three files, and the list holds: $(_sha_tree "$a" -path ./.git -prune -o | tr '\n' '|')"
+    [ "$(_sha_tree "$a" -path ./.git -prune -o)" = "$(_sha_each "$a")" ] || cf "(list) differs from one reading per file"
+    printf 'q\n' > "$a/back\\slash"; printf 's\n' > "$a/closed"; chmod 000 "$a/closed"
+    [ "$(_sha_tree "$a" -path ./.git -prune -o)" = "$(_sha_each "$a")" ] || cf "(list) differs from one reading per file, with a backslash in a name and a file it cannot read"
+    chmod 644 "$a/closed"
+  fi
+  unset -f _sha_each
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — SHIP STATE. The control the neutralizer costs us.
 #
 # Every sandbox is reset to the KIT_NEUTRAL_* values, so no other case sees the shipped

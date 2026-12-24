@@ -282,6 +282,41 @@ zombie_stop() {
   return 0
 }
 
+# _sandbox_scripts — $SB_WORK/scripts: a copy of the scripts-under-test (never a symlink — the sandbox must own them so they resolve the sandbox as
+# their root), without the harness and the add-ons' files, every config seam reset.
+# THE TREE IS MADE ONCE PER RUN AND COPIED: the reset takes some twenty processes and gives the same tree each time, and nearly every case calls this. The copy
+# is kept in $KIT_SANDBOX_TPL_DIR (run.sh; empty or unset = always built here) under a fingerprint of everything the reset reads: the source tree's bytes,
+# modes and names, and the neutral values. A case that changes one of them therefore gets a tree of its own. case_the_copied_sandbox_scripts_are_the_built_ones holds it.
+_sandbox_scripts() {
+  local key="" tpl="" new
+  if [ -n "${KIT_SANDBOX_TPL_DIR:-}" ]; then
+    # nothing is kept where the fingerprint could not be read: an empty archive has a checksum too
+    key="$( set -o pipefail; { printf '%s\n' "$REAL_SCRIPTS" "$KIT_NEUTRAL_PREFIX" "$KIT_NEUTRAL_PRD_PREFIX" "$KIT_NEUTRAL_PROJECT_NAME" "$KIT_NEUTRAL_ROLE_PREFIXES" "$KIT_STAMP_MARK"
+             tar -C "$REAL_SCRIPTS" --exclude ./test -cf - . 2>/dev/null; } | cksum | tr ' ' '-' )" || key=""
+    [ -z "$key" ] || tpl="$KIT_SANDBOX_TPL_DIR/$key"
+    if [ -n "$tpl" ] && [ -d "$tpl" ]; then cp -R "$tpl" "$SB_WORK/scripts"; return; fi
+  fi
+  cp -R "$REAL_SCRIPTS" "$SB_WORK/scripts"
+  # scripts/test/ is REMOVED, deliberately: a nested harness run would build and tear down
+  # sandboxes inside this one while its case_isolation measured a tree the outer run is
+  # rewriting. So nothing here executes run.sh, and case_cli_shape_across_the_shipped_set
+  # lists it as unreached on every run.
+  rm -rf "$SB_WORK/scripts/test"
+  # ...and so is whatever an enabled module placed where add-ons extend the board scripts (the real tree
+  # carries it because a module is enabled there): a sandbox is the neutral baseline, and a case that wants
+  # an arm or a check plants it. Only the files go; the directory's README stays.
+  rm -f "$SB_WORK"/scripts/check-board.d/[0-9][0-9]-*.sh
+  rm -rf "$SB_WORK/scripts/move-check.d" "$SB_WORK/scripts/qa-cell.d"
+  # ...and reset every config-block seam `cp` just carried in (see _kit_neutral_config).
+  # PLACEMENT IS LOAD-BEARING: it must run BEFORE _declare_sandbox_gate, which declares the
+  # sandbox's gate into the emptied GATES table. case_kit_init_gate_and_remote_refusals(a)
+  # needs that declared table, and would pass without its premise if this ran last.
+  _kit_neutral_config
+  # Kept whole or not at all: a copy made beside it and renamed.
+  if [ -n "$tpl" ] && [ ! -e "$tpl" ] && mkdir -p "$KIT_SANDBOX_TPL_DIR" && new="$(mktemp -d "$KIT_SANDBOX_TPL_DIR/new.XXXXXX")" \
+     && cp -R "$SB_WORK/scripts" "$new/scripts"; then mv "$new/scripts" "$tpl"; rmdir "$new"; fi
+}
+
 # make_sandbox [work_subdir]
 # The optional arg names the work-repo subdirectory under the temp root (default
 # "work"). Pass a name CONTAINING A SPACE (e.g. "work dir") to reproduce a repo
@@ -308,33 +343,16 @@ make_sandbox() {
   # progress records a refusal writes: the shipped .gitignore lists their directory.
   printf '%s\n' '.kanban-wt/' '.kanban-wt.lock/' '.kanban-wt.lock.reap/' '.progress-records/' >> "$SB_WORK/.git/info/exclude"
 
-  # Copy the scripts-under-test in (never symlink — the sandbox must own them so
-  # they resolve the sandbox as their root).
-  cp -R "$REAL_SCRIPTS" "$SB_WORK/scripts"
+  # The scripts-under-test, neutral (below).
+  _sandbox_scripts
 
-  # ...and the rest of the shipped executable surface, so a case can execute consumers/ and
+  # The rest of the shipped executable surface, so a case can execute consumers/ and
   # setup.sh. Guarded: an adopter may have deleted either, and the population accounting in
   # case_cli_shape_across_the_shipped_set reports a shipped program gone missing.
   # NOT COPIED: .claude/, process/, docs/ and the root documents. Cases needing .claude/ build
   # it (kit_init_sandbox), and cases reading process/ read the REAL tree on purpose.
   [ -d "$REAL_REPO_ROOT/consumers" ] && cp -R "$REAL_REPO_ROOT/consumers" "$SB_WORK/consumers"
   [ -f "$REAL_REPO_ROOT/setup.sh" ]  && cp "$REAL_REPO_ROOT/setup.sh" "$SB_WORK/setup.sh"
-
-  # scripts/test/ is REMOVED, deliberately: a nested harness run would build and tear down
-  # sandboxes inside this one while its case_isolation measured a tree the outer run is
-  # rewriting. So nothing here executes run.sh, and case_cli_shape_across_the_shipped_set
-  # lists it as unreached on every run.
-  rm -rf "$SB_WORK/scripts/test"
-  # ...and so is whatever an enabled module placed where add-ons extend the board scripts (the real tree
-  # carries it because a module is enabled there): a sandbox is the neutral baseline, and a case that wants
-  # an arm or a check plants it. Only the files go; the directory's README stays.
-  rm -f "$SB_WORK"/scripts/check-board.d/[0-9][0-9]-*.sh
-  rm -rf "$SB_WORK/scripts/move-check.d" "$SB_WORK/scripts/qa-cell.d"
-  # ...and reset every config-block seam `cp` just carried in (see _kit_neutral_config).
-  # PLACEMENT IS LOAD-BEARING: it must run BEFORE _declare_sandbox_gate, which declares the
-  # sandbox's gate into the emptied GATES table. case_kit_init_gate_and_remote_refusals(a)
-  # needs that declared table, and would pass without its premise if this ran last.
-  _kit_neutral_config
 
   mkdir -p "$SB_WORK/progress/todo" "$SB_WORK/progress/in_progress" \
            "$SB_WORK/progress/dev_complete" "$SB_WORK/progress/qa_complete" \

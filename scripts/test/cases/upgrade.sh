@@ -1059,7 +1059,7 @@ case_kit_upgrade_dry_run_prints_the_plan_and_writes_nothing() {
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   _ku_pair 0.1.0 0.2.0
   local before after rc
-  _ku_snap() { ( cd "$1" && find . \( -path ./.git \) -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(_old_sha "$f")" "$f"; done; git status --porcelain --untracked-files=all; git rev-parse HEAD ); }
+  _ku_snap() { _sha_tree "$1" -path ./.git -prune -o; ( cd "$1" && git status --porcelain --untracked-files=all; git rev-parse HEAD ); }
   before="$(_ku_snap "$KU_T")"
   _ku_run dry --dry-run --into "$KU_T"
   [ "$(_ku_rc dry)" = 0 ] || cf "(plan) --dry-run exited $(_ku_rc dry): $(_ku_out dry)"
@@ -1886,29 +1886,44 @@ case_a_killed_core_upgrade_rerun_writes_the_checklist_an_uninterrupted_run_write
   command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the kill stand-ins cannot walk the process tree"; teardown; return; }
   _ku_pair 0.1.0 0.3.0
   _md_make_count_shim
-  local run="$SB_TMP/run" clean="$SB_TMP/clean" n=1 total=0 rootp rc cl_rel="process/UPGRADE-CHECKLIST.md"
+  local run="$SB_TMP/run" clean="$SB_TMP/clean" img="$SB_TMP/images" n=1 total=0 rootp rc cl_rel="process/UPGRADE-CHECKLIST.md"
   cp -R "$KU_T" "$clean"
   _ku_run clean --into "$clean"
   [ "$(_ku_rc clean)" = 0 ] || { cf "(control) the uninterrupted upgrade exited $(_ku_rc clean): $(_ku_out clean)"; finish "$L"; teardown; return; }
   [ -f "$clean/$cl_rel" ] || _fixture_die "${FUNCNAME[0]}: the uninterrupted run wrote no checklist, so nothing below measures it."
-  while [ "$n" -le 200 ]; do
+  _ccu_run() {   # <env for the stand-ins>… — the upgrade of a fresh copy of the project in $run, killed or copied by them; status in rc
     rm -rf "$run"; cp -R "$KU_T" "$run"
     rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
     rc=0
     # TMPDIR in the sandbox (_md_kill_tmp): a SIGKILL runs no exit trap, so the killed run's scratch is teardown's to remove.
-    ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR TMPDIR="$(_md_kill_tmp)" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" \
-        KILL_COUNT="$SB_TMP/count" KILL_PID_FILE="$SB_TMP/kill-pid" \
+    ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR TMPDIR="$(_md_kill_tmp)" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" \
+        KILL_COUNT="$SB_TMP/count" KILL_PID_FILE="$SB_TMP/kill-pid" "$@" \
         bash -c 'echo $$ > "$KILL_PID_FILE"; exec "$@"' _ "$KU_NEW/scripts/kit-upgrade.sh" --into "$run" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
-    if [ "$rc" -eq 0 ]; then total=$((n - 1)); break; fi
-    if [ "$rc" -ne 137 ]; then cf "(write $n) exit $rc, want the kill's 137: $(tr '\n' '|' < "$SB_TMP/killed.out" | cut -c1-300)"; n=$((n + 1)); continue; fi
+  }
+  # one run, the project copied before each of its writes; the kills themselves at the first, the middle and the last, which must leave the copied state
+  mkdir "$img"
+  _ccu_run KILL_NTH=999999999 KILL_IMAGES="$img" KILL_CP="$(command -v cp)"
+  [ "$rc" -eq 0 ] || cf "(control) the copied upgrade exited $rc: $(tr '\n' '|' < "$SB_TMP/killed.out" | cut -c1-300)"
+  total="$(cat "$SB_TMP/count")"
+  [ "$total" -ge 5 ] || cf "(control) the kill stand-ins counted only $total write(s) in the upgrade, so the enumeration did not reach the core writes"
+  for n in $(_md_real_kills $(seq 1 "$total")); do
+    _ccu_run KILL_NTH="$n"
+    if [ "$rc" -ne 137 ]; then cf "(write $n) exit $rc, want the kill's 137: $(tr '\n' '|' < "$SB_TMP/killed.out" | cut -c1-300)"; continue; fi
+    _md_same_state "write $n" "$run" "$img/$n"
+  done
+  n=1; _MD_STATES=" "; _MD_SAME=0
+  while [ "$n" -le "$total" ]; do
+    [ -d "$img/$n" ] || { cf "(write $n) no state was copied before it"; n=$((n + 1)); continue; }
+    if _md_seen_state "$img/$n"; then n=$((n + 1)); continue; fi
+    _md_take_state "$img/$n" "$run"
     _ku_run again --into "$run"
     if [ "$(_ku_rc again)" != 0 ]; then cf "(write $n) running the killed upgrade again exited $(_ku_rc again): $(_ku_out again)"; n=$((n + 1)); continue; fi
     cmp -s "$clean/$cl_rel" "$run/$cl_rel" \
       || cf "(write $n) the checklist after the rerun differs from an uninterrupted run's: $(diff "$clean/$cl_rel" "$run/$cl_rel" 2>&1 | tr '\n' '|' | cut -c1-300)"
     n=$((n + 1))
   done
-  [ "$total" -ge 5 ] || cf "(control) the kill stand-ins counted only $total write(s) in the upgrade, so the enumeration did not reach the core writes"
-  echo "      (the upgrade makes $total write(s) into the project; each was a kill point)"
+  unset -f _ccu_run
+  echo "      (the upgrade makes $total write(s) into the project; each was a kill point, $_MD_SAME left a state equal to an earlier one's)"
   finish "$L"
   teardown
 }

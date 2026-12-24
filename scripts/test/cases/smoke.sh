@@ -283,15 +283,9 @@ _ku_sha() {
 
 # _ku_manifest <dir> — write <dir>/process/KIT-MANIFEST over every file in <dir>, as the build does.
 _ku_manifest() {
-  local d="$1" rel
+  local d="$1"
   printf '# KIT-CLASS: KIT — the shipped manifest (a test fixture).\n' > "$d/process/KIT-MANIFEST"
-  while IFS= read -r rel; do
-    [ -n "$rel" ] || continue
-    [ "$rel" = process/KIT-MANIFEST ] && continue
-    printf '%s  %s  %s\n' "$(_ku_sha "$d/$rel")" "$rel" "-" >> "$d/process/KIT-MANIFEST"
-  done <<KU_MAN_EOF
-$(cd "$d" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
-KU_MAN_EOF
+  ( cd "$d" && _sha_tree . ) | awk '{ h = $1; r = substr($0, 69); if (r != "process/KIT-MANIFEST") print h "  " r "  -" }' >> "$d/process/KIT-MANIFEST"
 }
 
 # The notes both kits carry. [0.1.0]'s item must never be listed from a 0.1.0 tree; [Unreleased]'s

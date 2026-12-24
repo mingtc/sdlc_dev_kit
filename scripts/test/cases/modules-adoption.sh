@@ -904,16 +904,23 @@ case_a_killed_kit_upgrade_is_finished_by_running_it_again() {
   [ -s "$SB_TMP/clean.snap" ] || _fixture_die "${FUNCNAME[0]}: the snapshot of the uninterrupted run is empty."
 
   # the writes of an uninterrupted run, counted and traced, are the kill points to choose from
-  rm -rf "$run"; cp -R "$SB_WORK" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"
-  _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace"
+  rm -rf "$run"; cp -R "$SB_WORK" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"; rm -rf "$SB_TMP/images"; mkdir "$SB_TMP/images"
+  _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace" KILL_IMAGES="$SB_TMP/images" KILL_CP="$(command -v cp)"
   [ "$_mu_rc" -eq 0 ] || { cf "(control) the counted upgrade exited $_mu_rc: $(_mu_flat)"; finish "$L"; teardown; return; }
   total="$(cat "$SB_TMP/count")"
   pts="$(_md_kill_points "$SB_TMP/trace" "$rootp" 'PROJECT\.md|\.gitignore|process/MODULES|UPGRADE-CHECKLIST|module-records|KIT-VERSION')"
-  for n in $pts; do
+  for n in $(_md_real_kills $pts); do   # the kills themselves, at three of the points: the copies the loop below reads are what they leave
     rm -rf "$run"; cp -R "$SB_WORK" "$run"
     rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
     _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" KILL_COUNT="$SB_TMP/count"
     if [ "$_mu_rc" -ne 137 ]; then cf "(write $n) exit $_mu_rc, want the kill's 137: $(_mu_flat)"; continue; fi
+    _md_same_state "write $n" "$run" "$SB_TMP/images/$n"
+  done
+  _MD_STATES=" "; _MD_SAME=0
+  for n in $pts; do
+    [ -d "$SB_TMP/images/$n" ] || { cf "(write $n) no state was copied before it"; continue; }
+    if _md_seen_state "$SB_TMP/images/$n"; then continue; fi
+    _md_take_state "$SB_TMP/images/$n" "$run"
     # (1) disable, straight after the kill
     rm -rf "$run2"; cp -R "$run" "$run2"
     kept="$( cd "$run2" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec2" ./scripts/module.sh disable example 2>&1 </dev/null )"
@@ -936,7 +943,7 @@ case_a_killed_kit_upgrade_is_finished_by_running_it_again() {
     [ -z "$strays" ] || cf "(write $n) a temporary file survived the rerun: $(printf '%s' "$strays" | tr '\n' ' ')"
   done
   [ "$total" -ge 10 ] || cf "(control) the kill stand-ins counted only $total write(s) in the upgrade, so the enumeration did not reach them"
-  echo "      (the upgrade makes $total write(s) into the project; $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them were kill points)"
+  echo "      (the upgrade makes $total write(s) into the project; $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them were kill points, $_MD_SAME of those in a state equal to an earlier one's)"
 
   # (3) --finish finishes a record the checklist outlived: kill at the first write after the checklist, mark, commit, finish
   G=(git -c user.email=s@k.invalid -c user.name=s -c commit.gpgsign=false -c core.hooksPath=/dev/null)
@@ -1269,16 +1276,23 @@ case_a_killed_kit_upgrade_over_modules_sharing_a_block_host_is_finished_by_runni
     _mu_snap_body "$clean" > "$SB_TMP/clean.snap"; _mu_module_items "$clean" > "$SB_TMP/clean.items"
     dirtied=0; edited=0
     # the writes of an uninterrupted run, counted and traced, are the kill points to choose from
-    rm -rf "$run"; cp -R "$SB_WORK" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"
-    _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace"
+    rm -rf "$run"; cp -R "$SB_WORK" "$run"; rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rm -f "$SB_TMP/trace"; rm -rf "$SB_TMP/images"; mkdir "$SB_TMP/images"
+    _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH=999999999 KILL_COUNT="$SB_TMP/count" KILL_TRACE="$SB_TMP/trace" KILL_IMAGES="$SB_TMP/images" KILL_CP="$(command -v cp)"
     [ "$_mu_rc" -eq 0 ] || { cf "($order, control) the counted upgrade exited $_mu_rc: $(_mu_flat)"; teardown; continue; }
     total="$(cat "$SB_TMP/count")"
     pts="$(_md_kill_points "$SB_TMP/trace" "$rootp" 'PROJECT\.md|\.gitignore|process/MODULES|UPGRADE-CHECKLIST|module-records')"
-    for n in $pts; do
+    for n in $(_md_real_kills $pts); do   # the kills themselves, at three of the points: the copies the loop below reads are what they leave
       rm -rf "$run"; cp -R "$SB_WORK" "$run"
       rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
       _mu_up "$run" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" KILL_COUNT="$SB_TMP/count"
       [ "$_mu_rc" -eq 137 ] || { cf "($order, write $n) exit $_mu_rc, want the kill's 137: $(_mu_flat)"; continue; }
+      _md_same_state "$order, write $n" "$run" "$SB_TMP/images/$n"
+    done
+    _MD_STATES=" "; _MD_SAME=0
+    for n in $pts; do
+      [ -d "$SB_TMP/images/$n" ] || { cf "($order, write $n) no state was copied before it"; continue; }
+      if _md_seen_state "$SB_TMP/images/$n"; then continue; fi
+      _md_take_state "$SB_TMP/images/$n" "$run"
       # the project's own edit, in a state the kill left PROJECT.md short of what a finished upgrade leaves (a rerun still
       # writes a block there, so an edit of the project's is in its way): refused, whatever the kill had written
       if ! cmp -s "$run/PROJECT.md" "$clean/PROJECT.md"; then
@@ -1324,7 +1338,7 @@ case_a_killed_kit_upgrade_over_modules_sharing_a_block_host_is_finished_by_runni
     [ "$total" -ge 10 ] || cf "($order, control) the kill stand-ins counted only $total write(s) in the upgrade"
     [ "$dirtied" -ge 3 ] || cf "($order, control) only $dirtied kill point(s) left PROJECT.md changed, so the project's-edit rows were barely exercised"
     [ "$edited" -ge 3 ] || cf "($order, control) only $edited kill point(s) held a written block to edit, so the edited-block row was barely exercised"
-    echo "      ($order: $total write(s), $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them kill points; PROJECT.md changed at $dirtied of them)"
+    echo "      ($order: $total write(s), $(printf '%s\n' "$pts" | wc -l | tr -d ' ') of them kill points, $_MD_SAME of those in a state equal to an earlier one's; PROJECT.md changed at $dirtied of them)"
     teardown
   done
   finish "$L"
