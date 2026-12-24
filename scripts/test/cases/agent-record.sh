@@ -893,14 +893,14 @@ case_finish_pr_refuses_on_unrunnable_by_cause_and_unchecked_is_the_one_named_rou
   CLAUDE_CODE_SESSION_ID=ar-c1 _ar_landing "$id" none none
   [ "$AR_RC" -eq 1 ] || cf "(a) no records: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AR_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(a) the Error line does not print the rule id (agent-check-unrunnable): $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$AR_OUT" in *"settings.json.example"*) : ;; *) cf "(a) in a Claude session with no settings file the Next does not say to wire the hooks" ;; esac
+  case "$AR_OUT" in *"run ./scripts/agent-setup.sh claude"*) : ;; *) cf "(a) in a Claude session with no settings file the Next does not say to wire the hooks" ;; esac
   case "$AR_OUT" in *"--unchecked"*) : ;; *) cf "(a) the Next does not name --unchecked" ;; esac
   teardown
   id="$SB_PREFIX-892"
   AR_SETTINGS=1 _ar_landing "$id" none none
   [ "$AR_RC" -eq 1 ] || cf "(b) a wired project, no records: finish-pr exited $AR_RC, want 1"
   case "$AR_OUT" in *"outside a recorded call"*) : ;; *) cf "(b) a wired project's Next does not say the commit was made outside a recorded call: $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$AR_OUT" in *"copy .claude/settings.json.example"*) cf "(b) a wired project is told to copy the settings file again" ;; esac
+  case "$AR_OUT" in *"agent-setup.sh"*) cf "(b) a wired project is told to wire the hooks again" ;; esac
   teardown
   id="$SB_PREFIX-893"
   AR_ARGS=(--unchecked "legacy card"); _ar_landing "$id" none none; AR_ARGS=()
@@ -1162,9 +1162,9 @@ case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_ways_of_nam
   _tv_card 920 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land k5 cannot; _mk_says k5 "whose session id code commit"; teardown
   _tv_card 921 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land k6 cannot; teardown
   _tv_card 909 "" nops - "" nops -; _mk_land g cannot; _mk_says g "KIT_SESSION_ID"
-  case "$MK_OUT" in *"ten minutes"*|*settings.json*) cf "(g) with no ps and no Claude session the Next advises ten minutes or Claude's settings: $(printf '%s' "$MK_OUT" | grep '^Next' | cut -c1-300)" ;; esac
+  case "$MK_OUT" in *"ten minutes"*|*agent-setup.sh*) cf "(g) with no ps and no Claude session the Next advises ten minutes or Claude's settings: $(printf '%s' "$MK_OUT" | grep '^Next' | cut -c1-300)" ;; esac
   KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$A" _mk_land g2 cannot; _mk_says g2 "ten minutes"
-  CLAUDE_CODE_SESSION_ID=c9 _mk_land g3 cannot; _mk_says g3 "settings.json.example"; teardown
+  CLAUDE_CODE_SESSION_ID=c9 _mk_land g3 cannot; _mk_says g3 "agent-setup.sh claude"; teardown
   finish "a commit is recorded by the agent's own session variable, with its leg where the agent names one and every agent's where several are set, KIT_SESSION_ID first; one id on code and verdict is refused and two land with no ps; an overlapping session does not claim it; a session named two ways is compared by process; and the refusal's Next offers only what can help there"
 }
 
@@ -1245,7 +1245,7 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
   [ "$AG_RC" -eq 1 ] || cf "(iii) one session behind a code commit and a verdict with git records alone: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"Claude hooks are wired here"*"carry no Claude record: "*"${code:0:9}"*) : ;;
     *) cf "(iii) a wired project's git-record Next does not say so and name the code commit with no Claude record: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
-  case "$AG_OUT" in *"copy .claude/settings.json.example"*) cf "(iii) a wired project is told to wire the Claude hooks" ;; esac
+  case "$AG_OUT" in *"agent-setup.sh"*) cf "(iii) a wired project is told to wire the Claude hooks" ;; esac
   teardown
   finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants and every commit it claimed, and a wired project's git-record refusal names the commit with no Claude record instead of telling it to wire the hooks"
 }

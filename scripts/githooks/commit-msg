@@ -225,7 +225,7 @@ if [ -n "$offender" ]; then
   msg1="✗ Commit-message guard: no generated-attribution line (a tool trailer, a \"Generated with/by …\" or \"Written with/by …\" line)."
   msg2="  Offending line: $offender"
   msg3="  process/doctrine/commit-hygiene.md § A.1 — attribution here is by ROLE (the subject prefix, rule 1 of this hook). A tool trailer adds a second, unqueryable axis, makes a provenance claim that ages badly, and taxes every git log a human reads, forever."
-  msg4="Next: delete the line, or configure your harness not to add it (set  \"attribution\": {\"commit\": \"\", \"pr\": \"\"}  in .claude/settings.json; .claude/settings.json.example carries it), and commit again."
+  msg4="Next: delete the line, or configure your harness not to add it (set  \"attribution\": {\"commit\": \"\", \"pr\": \"\"}  in .claude/settings.json; ./scripts/agent-setup.sh --print claude shows it), and commit again."
   [ -z "$(_replay_op)" ] || msg4="$(_replay_next)"
   msg5="  A Co-Authored-By naming a HUMAN is fine; the tool markers rejected are: $(printf '%s' "$TOOL_TRAILER_MARKERS" | tr '|' ' ')"
   msg6="  Importing or replaying a commit you did not write?  MSG_OK=1 git commit …  (process/MANUAL.md, § Role-attribution commit prefixes)"

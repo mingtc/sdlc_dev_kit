@@ -15,8 +15,7 @@
 #
 # THE CONVENTION EXEMPTIONS, NAMED BY NAME. These are found BY POSITION — a router selects them
 # by bare name, or an installer enumerates the directory on purpose — so unreferenced-ness is a
-# WORTHLESS signal for them. NOTE THAT ONE OF THEM IS A FILE, not a directory: do not "tidy" this
-# list into directory prefixes, because that silently drops the file and its reason with it.
+# WORTHLESS signal for them.
 #
 # THE STARTER ROOTS ARE DATA, DECLARED BELOW, AND THEY ARE THIS PROJECT'S INSTANCE, NOT THE
 # PATTERN. The pattern is "walk from what a fresh agent actually opens"; WHICH files those are is
@@ -71,13 +70,12 @@ STARTER_ROOTS = [
     "dev/README.md",
 ]
 
-# ── PARAMETER: the convention exemptions. Directories whose members are found BY POSITION, plus
-#    ONE FILE. Keep the file in the list — see the header.
+# ── PARAMETER: the convention exemptions. Directories whose members are found BY POSITION — see
+#    the header.
 CONVENTION_EXEMPTIONS = [
     ".claude/agents/",
     ".claude/skills/",
     ".claude/workflows/",
-    ".claude/settings.json.example",  # A FILE, not a directory. Keep it in this list.
     "consumers/skills/",
     "consumers/hooks/",
     "consumers/ci/",

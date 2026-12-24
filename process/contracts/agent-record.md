@@ -157,8 +157,8 @@ into `refs/kit-agent-remote/`, which is read together with the local record. The
 
 > One implementation, not the definition.
 
-- `scripts/hooks/agent-record.sh` — KIT-CLASS: KIT. Wired in
-  [`.claude/settings.json.example`](../../.claude/settings.json.example) as PreToolUse(Bash)
+- `scripts/hooks/agent-record.sh` — KIT-CLASS: KIT. Wired by
+  `scripts/agent-setup.sh` ([agent-setup.md](agent-setup.md)); for Claude Code as PreToolUse(Bash)
   `agent-record.sh pre` and as PostToolUse(Bash) and PostToolUseFailure(Bash)
   `agent-record.sh post`. `pre` snapshots every branch and remote-tracking tip and every worktree's
   HEAD under the git directory, keyed by the call's id; `post` diffs against it.

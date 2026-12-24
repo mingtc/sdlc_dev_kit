@@ -2506,58 +2506,6 @@ ROWS
   finish "each runner leg's brief gives one way to its branch: the Dev creates it with 'git switch -c' once and ends detached, QA switches to it or, in worktree mode, adds its own worktree; run as printed, the Dev's new branch tracks nothing and QA gets it only after the Dev detaches; dev.md's seated pair creates a branch that tracks nothing and checks out one that exists; each check is ablation-proven ($n runner(s), nothing dispatched)"
 }
 
-# CASE — settings.json.example never glosses a placeholder it does not contain.
-#
-# Bidirectional: every glossed <token> appears in the file (a gloss must not outlive its
-# subject), and every <token> in the file is glossed (a fix must not delete a gloss while the
-# token stays).
-case_settings_example_glosses_only_real_placeholders() {
-  cf_reset
-  # $REAL_REPO_ROOT, not a sandbox: this file is a kit deliverable for the operator to copy,
-  # and an initialized project is not given it.
-  local f="$REAL_REPO_ROOT/.claude/settings.json.example" declared present tok
-  [ -f "$f" ] || _fixture_die "case_settings_example_glosses_only_real_placeholders: no .claude/settings.json.example in the published kit at $REAL_REPO_ROOT"
-
-  python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" \
-    || cf "settings.json.example is not valid JSON"
-
-  # Tokens the file GLOSSES (keys of _PLACEHOLDERS, if that key exists at all) ...
-  declared="$(python3 -c '
-import json,sys
-d=json.load(open(sys.argv[1]))
-print("\n".join(k for k in d.get("_PLACEHOLDERS",{}) if k.startswith("<")))' "$f")"
-
-  # ... versus tokens the file actually CONTAINS, everywhere but that map.
-  present="$(python3 -c '
-import json,re,sys
-d=json.load(open(sys.argv[1]))
-# Underscore keys are this file COMMENTING ON ITSELF - the carve-out that exists
-# because JSON has no comment syntax. A token QUOTED in that commentary (including
-# the note recording which tokens were REMOVED) is not a token to replace, and
-# counting it is the self-scanning census defect: the explanation of an absence
-# reads as a presence.
-body=json.dumps({k:v for k,v in d.items() if not k.startswith("_")})
-print("\n".join(sorted(set(re.findall(r"<[A-Za-z][A-Za-z-]*>", body)))))' "$f")"
-
-  while IFS= read -r tok; do
-    [ -n "$tok" ] || continue
-    printf '%s\n' "$present" | grep -xF "$tok" >/dev/null \
-      || cf "_PLACEHOLDERS glosses $tok, which appears NOWHERE else in the file — the adopter is told to replace text that is not there"
-  done <<EOF
-$declared
-EOF
-
-  while IFS= read -r tok; do
-    [ -n "$tok" ] || continue
-    printf '%s\n' "$declared" | grep -xF "$tok" >/dev/null \
-      || cf "$tok appears in the file but no _PLACEHOLDERS entry says what to put there"
-  done <<EOF
-$present
-EOF
-
-  finish "settings.json.example: every <token> it glosses appears in it, and every <token> in it is glossed (both directions)"
-}
-
 # =============================================================================
 # CASE — EVERY LEAF-WORKER DEFINITION CARRIES THE SECTIONS ITS SIBLINGS CARRY.
 #
