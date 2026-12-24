@@ -2358,7 +2358,7 @@ case_finish_pr_gate_runner_without_its_bit_names_the_restore_not_a_new_runner() 
     br="feature/$SB_PREFIX-797-modeless"
     git -C "$SB_WORK" checkout "$br" --quiet >/dev/null 2>&1
     chmod -x "$SB_WORK/scripts/verify.sh"; git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1
-    sbcommit -q -m "[Dev] $SB_PREFIX-797: the runner committed without its bit" >/dev/null 2>&1
+    before_the_verdict sbcommit -q -m "[Dev] $SB_PREFIX-797: the runner committed without its bit" >/dev/null 2>&1
     git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1
     [ "$(git -C "$SB_WORK" ls-tree "origin/$br" scripts/verify.sh | cut -c1-6)" = 100644 ] || _fixture_die "${FUNCNAME[0]}: (c2, $globs) the pushed branch does not record 100644"
     out="$( cd "$SB_WORK" && "$SB_WORK/scripts/finish-pr.sh" "$SB_PREFIX-797" 2>&1 )"; rc=$?

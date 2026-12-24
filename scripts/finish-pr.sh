@@ -83,10 +83,9 @@
 #   LANDED COMMIT, where the post-merge check reads the trunk; if it has uncommitted tracked
 #   changes it is not moved, and a fresh worktree is read instead (prepared by POST_MERGE_PREP when config.sh declares one).
 # --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
-# --unchecked "<reason>": land although the same-agent check, or the check that the code is the code the verdict was given on, could not run (AGENT_CHECK: or VERDICT_CODE_CHECK: UNRUNNABLE refuses
-#   otherwise, agent-check-unrunnable and qa-verdict-code-unreadable). It needs a reason (exit 2 without one), writes `<check>: UNCHECKED — <reason>` into the squash body and the card's Activity line
-#   for each check it let through, so the ledger separates checked from unchecked landings, applies to UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or changed code
-#   (qa-verdict-code-changed), and is a flag, never an environment variable.
+# --unchecked "<reason>": land although the same-agent check (AGENT_CHECK), or the check that the verdict saw this code (VERDICT_CODE_CHECK), could not run: each prints UNRUNNABLE and refuses otherwise. It needs
+#   a reason (exit 2 without one), writes `<check>: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to
+#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
 #   the worktree is shared between lanes (single operator only).
@@ -762,8 +761,7 @@ if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}."
 fi
 
-#    The code the verdict was given on is the code that lands (contracts/landing-gate.md § 3): the change the branch makes to the code now, against the one it made when
-#    the verdict was committed. After the same-agent check, whose refusal asks for a new verdict too: one re-read then answers both.
+#    The code that lands is the code the verdict saw (contracts/landing-gate.md § 3). After the same-agent check, whose refusal asks for a new verdict too: one re-read answers both.
 kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$UNCHECKED_REASON"
 if [ "${KIT_VERDICT_CODE_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject="${_unchecked_subject:-$'\n'}"$'\n'"VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
@@ -864,8 +862,7 @@ _runner_back_next() {
   The Dev, in a checkout of '${BRANCH}':
         ${_rb_do}
   ${_rb_commit}${_rb_bit}
-  Then the card goes to dev_complete again, ${ROLE} reads the new tip and, where the code changed, states its verdict again on the card,
-  and ./scripts/finish-pr.sh ${ISSUE_ID} is re-run.
+  Then the card goes to dev_complete again, ${ROLE} reads the new tip, and ./scripts/finish-pr.sh ${ISSUE_ID} is re-run.
   A branch that MOVES or REPLACES the runner keeps scripts/verify.sh as an executable file that runs the new one, because the landing, move-issue.sh and
   release.sh all run that path. After its #!/usr/bin/env bash line it needs one more:
         exec \"\$(dirname \"\$0\")/../<path of the new runner>\" \"\$@\""
@@ -1122,7 +1119,7 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
     "         ${ROLE}:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role ${ROLE} --note \"squash conflict: rebase '${BRANCH}' on ${DEFAULT_BRANCH}\"" \
     "         Dev:  rebase it with the line below and resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh --card ${ISSUE_ID}, park ${ISSUE_ID} (./scripts/move-issue.sh ${ISSUE_ID} blocked --role Dev --note \"Blocked: <the question's path>\") and carry on with other work; once the push has landed, move ${ISSUE_ID} to dev_complete:" \
     "               git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'" \
-    "         ${ROLE}, which reads the new tip and, where resolving changed the code, states its verdict again on the card first:  ./scripts/finish-pr.sh ${ISSUE_ID}"
+    "         ${ROLE}, which reads the new tip:  ./scripts/finish-pr.sh ${ISSUE_ID}"
 fi
 
 # ── Empty merge: the branch has no net change vs the trunk. Abort non-zero WITHOUT deleting the

@@ -1000,6 +1000,12 @@ origin_log_has_subject() {  # <pattern>
   subjects="$(git -C "$SB_WORK" log "origin/$SB_TRUNK" --format='%s' 2>/dev/null)"
   printf '%s\n' "$subjects" | grep "$1" >/dev/null
 }
+# before_the_verdict <command…> — run it with git's dates at the sandbox board's first commit, the one that holds the cards seeded with a PASS: a branch cut after it then
+# reads as work the PASS covers, as it is in a project. finish-pr.sh refuses code newer than the verdict wherever CODE_GLOBS is declared.
+before_the_verdict() {
+  local d; d="$(git -C "$SB_WORK" log --format=%at --grep='seed sandbox board' "$SB_TRUNK" 2>/dev/null | sed -n '$p') +0000"
+  GIT_AUTHOR_DATE="$d" GIT_COMMITTER_DATE="$d" "$@"
+}
 # A real branch with a real net change, pushed. <id> <slug> <marker-file>
 seed_branch() {
   local id="$1" slug="$2" marker="$3"
