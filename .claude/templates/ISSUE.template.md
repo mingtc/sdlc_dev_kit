@@ -99,8 +99,8 @@ What this issue does **not** touch — derived from the PRD's Non-Goals plus any
 
 Filled in by Dev. Empty when PM hands off. The card is the trunk's: land this section's edit with `./scripts/register-commit.sh`, never on a work branch.
 
-- Engineering design (from [brainstorming](../../.claude/skills/brainstorming/)): `dev/specs/<date>-<topic>-design.md`
-- Plan (from [writing-plans](../../.claude/skills/writing-plans/)): `dev/plans/YYYY-MM-DD-<PREFIX>-NNN-<slug>.md`
+- Engineering design (from [brainstorming](../../.claude/skills/brainstorming/SKILL.md)): `dev/specs/<date>-<topic>-design.md`
+- Plan (from [writing-plans](../../.claude/skills/writing-plans/SKILL.md)): `dev/plans/YYYY-MM-DD-<PREFIX>-NNN-<slug>.md`
 
 ## Activity
 

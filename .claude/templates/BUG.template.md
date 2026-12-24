@@ -106,7 +106,7 @@ Filled by QA at review time ([qa.md § Workflow: review pass / fail](../../.clau
   - `<path/to/test>:<line>` — <reason>
 - Related PRD: PRD-NNN, story <story ids>
 - Related issue: <PREFIX>-NNN (the issue whose QA review surfaced this bug)
-- Root-cause hypothesis: <one paragraph — Dev may overturn it after [systematic-debugging](../../.claude/skills/systematic-debugging/) Phase 1>
+- Root-cause hypothesis: <one paragraph — Dev may overturn it after [systematic-debugging](../../.claude/skills/systematic-debugging/SKILL.md) Phase 1>
 - Suggested fix direction: <one sentence — Dev decides>
 
 > **Worked example.** A filled RIDER body for a real bug — one that names an exact

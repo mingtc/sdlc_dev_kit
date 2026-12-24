@@ -4165,18 +4165,19 @@ case_manifest_walking_checks_see_pack_members() {
 #   S2  a path into skills/<name>/ names no file: the folder alone, or a skill or file that is not there
 # A NAME counts when it stands in backticks or brackets or behind a slash (`x`, [x], /x), and for a name with a
 # hyphen also as a bare word. `start`, `orchestrate` and `brainstorming` are ordinary words too, so they are not read bare.
-# A module's role docs are read where the module stores them, against the core's skills and its own.
+# A module's role docs are read where the module stores them, against the core's skills and its own. Of a card template the paths are read (S2).
 # N/A once day one has begun: the project's role docs are its own from then on.
 # =============================================================================
 # _skp_check <root> — findings, one line each; then `READ <files> <mentions>`.
 _skp_check() {
   local root="$1" f d m names n files=0 seen=0 p t
-  for f in "$root"/.claude/roles/*.md "$root"/.claude/roles/*/*.md "$root"/modules/*/_claude/roles/*.md; do
+  for f in "$root"/.claude/roles/*.md "$root"/.claude/roles/*/*.md "$root"/modules/*/_claude/roles/*.md "$root"/.claude/templates/*.md; do
     [ -f "$f" ] || continue
     files=$((files + 1)); m=""
     case "$f" in "$root"/modules/*) m="${f%/_claude/roles/*}/_claude" ;; esac
     names="$(for d in "$root"/.claude/skills/*/SKILL.md ${m:+"$m"/skills/*/SKILL.md}; do
       [ -f "$d" ] || continue; d="${d%/SKILL.md}"; printf '%s\n' "${d##*/}"; done)"
+    case "$f" in "$root"/.claude/templates/*) names="" ;; esac   # a template also names a skill as the source of a section: its paths alone are read
     while IFS= read -r n; do
       [ -n "$n" ] || continue
       SKN="$n" awk '
@@ -4197,10 +4198,11 @@ SKP_NAMES_EOF
       p="${t#*skills/}"
       { [ -f "$root/.claude/skills/$p" ] || { [ -n "$m" ] && [ -f "$m/skills/$p" ]; }; } \
         || { printf 'S2 %s holds the path %s, which names no file\n' "${f#"$root"/}" "$t"; continue; }
-      # A climbing path is a link: from the folder the file sits in, it has to arrive at .claude/skills/.
+      # A climbing path is a link: from the folder the file sits in, it has to arrive at .claude/skills/; from progress/<state>/ for a
+      # template, whose links are the card's.
       case "$t" in
-        ../*) d=.claude/roles; case "$f" in "$root"/.claude/roles/*/*) d="$d/x" ;; esac
-              case "$d:${t%%skills/*}" in .claude/roles:../|.claude/roles/x:../../) ;;
+        ../*) d=.claude/roles; case "$f" in "$root"/.claude/roles/*/*) d="$d/x" ;; "$root"/.claude/templates/*) d=card ;; esac
+              case "$d:${t%%skills/*}" in .claude/roles:../|.claude/roles/x:../../|card:../../.claude/) ;;
                 *) printf 'S2 %s holds the link %s, which climbs to the wrong folder\n' "${f#"$root"/}" "$t" ;; esac ;;
       esac
     done <<SKP_PATHS_EOF
@@ -4212,7 +4214,7 @@ SKP_PATHS_EOF
 
 case_every_skill_a_role_doc_names_has_a_path_to_its_file() {
   cf_reset
-  local L="every skill a role doc names is given by a path to its SKILL.md, and every such path resolves" out fx f want
+  local L="every skill a role doc names is given by a path to its SKILL.md, and every such path in a role doc or a card template resolves" out fx f want
   if _rd_started "$REAL_REPO_ROOT"; then
     skp_lived "$L" "day one has begun here, so the role docs are this project's own"
     return
@@ -4225,7 +4227,7 @@ case_every_skill_a_role_doc_names_has_a_path_to_its_file() {
   # Each fixture plants one fault in a copy of the role docs and must draw its own finding, and only the first none.
   fx="$(mktemp -d)"; _scratch_register "$fx"
   while IFS='|' read -r f want; do
-    rm -rf "$fx/t"; mkdir -p "$fx/t/.claude/roles/on-demand" "$fx/t/.claude/skills/write-spec" "$fx/t/.claude/skills/start"
+    rm -rf "$fx/t"; mkdir -p "$fx/t/.claude/templates" "$fx/t/.claude/roles/on-demand" "$fx/t/.claude/skills/write-spec" "$fx/t/.claude/skills/start"
     printf 'x\n' > "$fx/t/.claude/skills/write-spec/SKILL.md"; printf 'x\n' > "$fx/t/.claude/skills/start/SKILL.md"
     printf 'To start, use [write-spec](../skills/write-spec/SKILL.md).\n' > "$fx/t/.claude/roles/a.md"
     case "$f" in
@@ -4236,6 +4238,9 @@ case_every_skill_a_role_doc_names_has_a_path_to_its_file() {
       folder) printf 'Use [write-spec](../skills/write-spec/).\n' >> "$fx/t/.claude/roles/a.md" ;;
       gone)   printf 'Use [x](../skills/no-such-skill/SKILL.md).\n' >> "$fx/t/.claude/roles/a.md" ;;
       climb)  printf 'Use [write-spec](../skills/write-spec/SKILL.md).\n' > "$fx/t/.claude/roles/on-demand/b.md" ;;
+      card)   printf -- '- Plan (from [write-spec](../../.claude/skills/write-spec/SKILL.md))\n' > "$fx/t/.claude/templates/c.md" ;;
+      cardfolder) printf -- '- Plan (from [write-spec](../../.claude/skills/write-spec/))\n' > "$fx/t/.claude/templates/c.md" ;;
+      cardclimb) printf -- '- Plan (from [write-spec](../skills/write-spec/SKILL.md))\n' > "$fx/t/.claude/templates/c.md" ;;
     esac
     out="$(_skp_check "$fx/t" | awk '/^S/')"
     if [ -z "$want" ]; then [ -z "$out" ] || cf "fixture $f: a sound file drew: $out"
@@ -4248,6 +4253,9 @@ slash|S1 .claude/roles/a.md names the skill start
 folder|S2 .claude/roles/a.md holds the path ../skills/write-spec/,
 gone|S2 .claude/roles/a.md holds the path ../skills/no-such-skill/SKILL.md
 climb|S2 .claude/roles/on-demand/b.md holds the link ../skills/write-spec/SKILL.md, which climbs
+card|
+cardfolder|S2 .claude/templates/c.md holds the path ../../.claude/skills/write-spec/,
+cardclimb|S2 .claude/templates/c.md holds the link ../skills/write-spec/SKILL.md, which climbs
 SKP_FIXTURES_EOF
   finish "$L"
 }
