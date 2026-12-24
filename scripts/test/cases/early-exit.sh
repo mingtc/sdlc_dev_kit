@@ -63,6 +63,8 @@ case_a_report_whose_reader_has_gone_prints_no_write_error() {
   publish_sandbox
   # shellcheck disable=SC2086  # the words of $s are the command's
   _er_run() { ( cd "$SB_WORK" && exec env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/records" LC_ALL=C ./scripts/$s </dev/null ); }
+  # two runs a second apart differ in check-board.sh's clock and in its minutes since a fetch; only those figures are blanked
+  _er_no_clock() { sed -e 's/ @ [0-9-]*T[0-9:]*$/ @ <time>/' -e 's/[0-9][0-9]* minute(s) ago/<n> minute(s) ago/'; }
   for s in "read-verdict.sh $id" "check-board.sh --full" "pack.sh list"; do
     if [ ! -f "$SB_WORK/scripts/${s%% *}" ]; then cf "scripts/${s%% *} is absent from the tree under test"; continue; fi
     want=0; _er_run > "$SB_TMP/er.file" 2> "$SB_TMP/er.file-err" || want=$?
@@ -76,10 +78,11 @@ case_a_report_whose_reader_has_gone_prints_no_write_error() {
       cmp -s "$SB_TMP/er.file-err" "$SB_TMP/er.err" || cf "($s, gone, $mode) stderr after the reader had gone: $(tr '\n' '|' < "$SB_TMP/er.err" | cut -c1-200)"
       [ "$rc" = "$want" ] || cf "($s, gone, $mode) exit $rc, and $want into a file"
     done
-    _er_run 2> "$SB_TMP/er.err" | cat > "$SB_TMP/er.pipe"
-    cmp -s "$SB_TMP/er.file" "$SB_TMP/er.pipe" || cf "($s, whole) a reader that stays did not get what a file gets: $(diff "$SB_TMP/er.file" "$SB_TMP/er.pipe" | head -3 | tr '\n' '|' | cut -c1-200)"
+    _er_run 2> "$SB_TMP/er.err" | _er_no_clock > "$SB_TMP/er.pipe"
+    _er_no_clock < "$SB_TMP/er.file" > "$SB_TMP/er.want"
+    cmp -s "$SB_TMP/er.want" "$SB_TMP/er.pipe" || cf "($s, whole) a reader that stays did not get what a file gets: $(diff "$SB_TMP/er.want" "$SB_TMP/er.pipe" | head -3 | tr '\n' '|' | cut -c1-200)"
   done
-  unset -f _er_run
+  unset -f _er_run _er_no_clock
   [ "$n" -eq 3 ] || cf "(control) $n of 3 reports were run"
   finish "$L"
   teardown
