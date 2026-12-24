@@ -361,7 +361,9 @@ _kit_agent_unrunnable() {
     unchecked="the self-test's lenient seam (nothing was checked)"
   fi
   if [ -n "$unchecked" ]; then KIT_AGENT_CHECK_UNCHECKED_USED=1; KIT_AGENT_CHECK_UNCHECKED_REASON="$unchecked"; echo "AGENT_CHECK: UNCHECKED — $unchecked"; return 0; fi
-  [ -n "$next" ] || next="Next: where an agent or session that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --unchecked \"<reason>\"); the squash body and the card's Activity line keep it. Where none did, have one re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk first."
+  if [ -z "$next" ]; then
+    next="Next: where an agent or session that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --unchecked \"<reason>\"); the squash body and the card's Activity line keep it. Where none did, have one re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk first."
+  fi
   kit_refuse 1 agent-check-unrunnable \
     "Error: AGENT_CHECK: UNRUNNABLE — $why (agent-check-unrunnable)" \
     "       The same-agent check could not run, and a landing it cannot judge is refused. Why, and what lets it run for the next card: process/contracts/agent-record.md § 3." \
