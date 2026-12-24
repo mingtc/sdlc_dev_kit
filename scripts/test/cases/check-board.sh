@@ -8122,7 +8122,7 @@ case_check_board_names_an_upgrade_staged_in_this_checkout_and_not_on_the_trunk()
 #   A landing is two trunk commits, the squash and then the move to qa_complete/. A finish-pr.sh killed between them leaves the squash on the trunk and the card in
 #   dev_complete/ (the branch still on the remote, or deleted), and every arm read that as clean: no successor re-ran the script that would have printed the route.
 #   The line is [f7], under a header with no `reports only`, because it sets the verdict.
-#   (a) the squash on the trunk, the branch still on the remote (shape A): named, with the `move-issue.sh <ID> qa_complete --role QA --landed-at <sha>` route and the branch delete
+#   (a) the squash on the trunk, the branch still on the remote (shape A): named, with the `move-issue.sh <ID> qa_complete --role QA --squash <sha>` route and the branch delete
 #       as the operator's act, and the verdict is not clean;
 #   (b) the squash on the trunk, the branch deleted in both places (shape B): named, with the move and with no branch delete;
 #   (c) the route as printed, run, lands the card: the line is gone and the verdict is what it was before the landings;
@@ -8142,7 +8142,7 @@ _f7_land() {  # <id> <slug> <leave-branch-on-remote: 1|0> — squash the card's 
 }
 case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   cf_reset
-  local L="check-board arm [f7] names a card in dev_complete/ whose squash is on the trunk later than its move there, with the landed-at move and the branch delete where the branch is still on the remote, sets the verdict, says when the remote ref was last read, and stays silent for a QA-verdict commit, a re-cut card and another branch's squash that quotes the id"
+  local L="check-board arm [f7] names a card in dev_complete/ whose squash is on the trunk later than its move there, with the --squash move and the branch delete where the branch is still on the remote, sets the verdict, says when the remote ref was last read, and stays silent for a QA-verdict commit, a re-cut card and another branch's squash that quotes the id"
   make_sandbox
   local ida="$SB_PREFIX-951" idb="$SB_PREFIX-952" idc="$SB_PREFIX-953" idd="$SB_PREFIX-954" ide="$SB_PREFIX-955" idf="$SB_PREFIX-957"
   local out sec v1 v2 v3 sha_a sha_b sha_f cmd rc id n kd fh
@@ -8179,13 +8179,13 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   out="$(cb_run)"; sec="$(_sec "$out")"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   printf '%s\n' "$sec" | grep -F "$ida" | grep -F '⚠' >/dev/null || cf "(a) shape A ($ida: squash on the trunk, branch on the remote) was not named with a ⚠: ${sec:-no section}"
   printf '%s\n' "$sec" | grep -F "$idb" | grep -F '⚠' >/dev/null || cf "(b) shape B ($idb: squash on the trunk, branch deleted) was not named with a ⚠: ${sec:-no section}"
-  printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $ida qa_complete --role QA --landed-at $sha_a" >/dev/null || cf "(a) the route for $ida is not the landed-at move at $sha_a: $sec"
-  printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $idb qa_complete --role QA --landed-at $sha_b" >/dev/null || cf "(b) the route for $idb is not the landed-at move at $sha_b: $sec"
+  printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $ida qa_complete --role QA --squash $sha_a" >/dev/null || cf "(a) the route for $ida is not the --squash move at $sha_a: $sec"
+  printf '%s\n' "$sec" | grep -F "./scripts/move-issue.sh $idb qa_complete --role QA --squash $sha_b" >/dev/null || cf "(b) the route for $idb is not the --squash move at $sha_b: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$ida-shapea" >/dev/null || cf "(a) the branch still on the remote is not named for deletion as the operator's act: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idb-shapeb" >/dev/null && cf "(b) a branch that is gone was named for deletion: $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-other" >/dev/null || cf "(f) the delete does not name the branch the squash subject names (feature/$idf-other): $sec"
   printf '%s\n' "$sec" | grep -F "git push origin --delete feature/$idf-field" >/dev/null && cf "(f) the delete names the card's branch: field, not the branch that was squashed: $sec"
-  printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --landed-at $sha_f" >/dev/null || cf "(f) no landed-at route at $sha_f for $idf: $sec"
+  printf '%s\n' "$sec" | grep -F "move-issue.sh $idf qa_complete --role QA --squash $sha_f" >/dev/null || cf "(f) no --squash route at $sha_f for $idf: $sec"
   printf '%s\n' "$sec" | grep -F 'still on origin as last fetched' >/dev/null || cf "(a) the branch line does not say the remote ref is read as last fetched: $sec"
   for id in "$idc" "$idd" "$ide"; do
     printf '%s\n' "$sec" | grep -F "$id" >/dev/null && cf "(d) control $id was named once two other cards landed: $sec"

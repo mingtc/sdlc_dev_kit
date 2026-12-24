@@ -2972,11 +2972,11 @@ case_kit_manifest_script_writes_a_clones_manifest() {
     rel="$(printf '%s' "$row" | awk -F'  ' '{print $2}')"; want_sha="$(printf '%s' "$row" | awk -F'  ' '{print $1}')"
     [ "$rel" != "process/KIT-MANIFEST" ] || continue
     if [ ! -f "$REAL_REPO_ROOT/$rel" ]; then
-      skp_lived "$L" "process/KIT-MANIFEST lists $rel, which this tree no longer holds, so its rows are not the shipped tree's"; teardown; return
+      skp_lived "$L" "process/KIT-MANIFEST (written by scripts/kit-manifest.sh) lists $rel, which this tree no longer holds, so its rows are not the shipped tree's"; teardown; return
     fi
     if command -v shasum >/dev/null 2>&1; then got_sha="$(shasum -a 256 "$REAL_REPO_ROOT/$rel" | awk '{print $1}')"; else got_sha="$(sha256sum "$REAL_REPO_ROOT/$rel" | awk '{print $1}')"; fi
     if [ "$got_sha" != "$want_sha" ]; then
-      skp_lived "$L" "$rel differs from its row in process/KIT-MANIFEST, so this tree is not the shipped one the manifest was written from"; teardown; return
+      skp_lived "$L" "$rel differs from its row in process/KIT-MANIFEST (written by scripts/kit-manifest.sh), so this tree is not the shipped one the manifest was written from"; teardown; return
     fi
     mkdir -p "$c/$(dirname "$rel")" && cp -p "$REAL_REPO_ROOT/$rel" "$c/$rel" || _fixture_die "could not copy $rel into the clone fixture"
     n=$((n + 1))

@@ -1479,7 +1479,7 @@ V
 # CASE — A REFUSAL'S PRINTED ROUTE LEADS OUT (finish-pr.sh).
 #   (a) a branch whose whole diff is already a squash commit on the trunk (a landing cut short
 #       after the push) is refused as ALREADY LANDED, naming the move that records it
-#       (--landed-at <sha>), and not as stacked with a rebase to run;
+#       (--squash <sha>, so the verdict is read), and not as stacked with a rebase to run;
 #   (b) a card with no branch anywhere: the fetch is not offered, the refusal says the card has
 #       no code and names the move back to in_progress;
 #   (c) the control: a branch only on the remote still gets the fetch;
@@ -1499,13 +1499,13 @@ case_finish_pr_refusals_name_a_route_out() {
   git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(a) a branch already squash-landed was landed again (rc=0)"
-  printf '%s\n' "$out" | grep -F -- "--landed-at" >/dev/null \
-    || cf "(a) the refusal does not name the --landed-at move that records the landing: $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
+  printf '%s\n' "$out" | grep -F -- "--squash $(git -C "$SB_WORK" rev-parse HEAD)" >/dev/null \
+    || cf "(a) the refusal does not name the --squash move that records the landing: $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
   printf '%s\n' "$out" | grep -F "git rebase --onto" >/dev/null \
     && cf "(a) the refusal sends a landed branch to a rebase: $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
   # THE SPELLING the unattended profile's allow rules match: `./scripts/move-issue.sh`, never a path to the script's directory.
-  printf '%s\n' "$out" | grep -F "./scripts/move-issue.sh $id qa_complete --role" | grep -F -- "--landed-at" >/dev/null \
-    || cf "(a) the landed-at move is not printed as ./scripts/move-issue.sh $id qa_complete --role ... --landed-at: $(printf '%s' "$out" | grep -F 'qa_complete --role' | head -1 | cut -c1-240)"
+  printf '%s\n' "$out" | grep -F "./scripts/move-issue.sh $id qa_complete --role" | grep -F -- "--squash" >/dev/null \
+    || cf "(a) the move is not printed as ./scripts/move-issue.sh $id qa_complete --role ... --squash: $(printf '%s' "$out" | grep -F 'qa_complete --role' | head -1 | cut -c1-240)"
   # the branch's deletes, here and on the remote, are printed, each the operator's act
   case "$out" in *"Deleting it here is the operator's act, and deleting it on origin is the operator's act too"*"git branch -D '$br'"*"git push origin --delete '$br'"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   teardown
@@ -1554,7 +1554,7 @@ case_finish_pr_refusals_name_a_route_out() {
   case "$out" in *"git fetch origin"*) cf "(d) the refusal offers a fetch from a remote the repository does not have" ;; esac
   teardown
 
-  finish "finish-pr.sh: a branch already squash-landed is refused as landed with the --landed-at move and the branch's two deletes, not a rebase (a); a card with no branch anywhere is not sent to a fetch that fails and is told to move back to in_progress (b); a branch on the remote still gets its fetch (c); a repository with no remote is told it cannot land, not to fetch (d)"
+  finish "finish-pr.sh: a branch already squash-landed is refused as landed with the --squash move and the branch's two deletes, not a rebase (a); a card with no branch anywhere is not sent to a fetch that fails and is told to move back to in_progress (b); a branch on the remote still gets its fetch (c); a repository with no remote is told it cannot land, not to fetch (d)"
 }
 
 # =============================================================================
