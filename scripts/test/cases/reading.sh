@@ -503,7 +503,7 @@ case_the_unattended_reply_wait_rule_is_in_the_adapter_and_the_bootstrap_skill_is
   cf_reset
   local L="the using-skills skill directory and its README row are gone, and the adapter template's Session start holds the KIT_UNATTENDED reply-wait rule (ask.sh, the working default)"
   local sk="$REAL_REPO_ROOT/.claude/skills" ad="$REAL_REPO_ROOT/$_RD_ADAPTER" ss
-  if [ ! -d "$sk" ] || [ ! -f "$ad" ]; then skp_lived "$L" ".claude/skills or the adapter template is absent from this tree"; return; fi
+  if [ ! -d "$sk" ] || [ ! -f "$ad" ]; then skp_lived "$L" ".claude/skills or process/templates/AGENTS-adapter.template.md is absent from this tree"; return; fi
   [ ! -e "$sk/using-skills" ] || cf "(a) .claude/skills/using-skills is still shipped"
   grep -F 'using-skills' "$sk/README.md" >/dev/null && cf "(a) the skills README still names using-skills"
   ss="$(awk '/^## Session start/ { f = 1; next } f && /^## / { exit } f' "$ad")"

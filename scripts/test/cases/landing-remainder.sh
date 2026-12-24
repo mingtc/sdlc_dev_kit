@@ -1488,10 +1488,10 @@ case_a_template_line_whose_angle_bracket_is_prose_is_not_a_placeholder() {
   local L="a customised template's fixed title or criterion whose < is prose is not a placeholder line: a card carrying it moves, a real placeholder is still refused, a change to the fixed criterion is a changed ruling, and the notes' Verify line agrees"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" vline
-  [ -f "$notes" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
-  vline="$(awk '/^  Verify: .*cards still carrying a template/ { sub(/^  Verify: /, ""); print; exit }' "$notes")"
-  [ -n "$vline" ] || { cf "the notes carry no Verify line that lists the cards still carrying a template's own text"; finish "$L"; return; }
+  local vline
+  [ -n "$(notes_files)" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
+  vline="$(notes_verify_line '- **Replace any template text left in the title')" || vline=""
+  case "$vline" in *"cards still carrying a template"*) : ;; *) cf "neither the notes nor the history carries a Verify line that lists the cards still carrying a template's own text"; finish "$L"; return ;; esac
   kit_init_sandbox
   local fac='- [ ] AC4 — p95 latency < 200ms on the search page' fti='title: "Search stays under p95 < 200ms"'
   local it="$SB_WORK/.claude/templates/ISSUE.template.md" bt="$SB_WORK/.claude/templates/BUG.template.md"

@@ -4218,7 +4218,7 @@ case_every_skill_a_role_doc_names_has_a_path_to_its_file() {
   cf_reset
   local L="every skill a role doc names is given by a path to its SKILL.md, and every such path in a role doc or a card template resolves" out fx f want
   if _rd_started "$REAL_REPO_ROOT"; then
-    skp_lived "$L" "day one has begun here, so the role docs are this project's own"
+    skp_lived "$L" "day one has begun here (kit-init stamped scripts/config.sh, or AGENTS.md is no longer the stub), so the role docs are this project's own"
     return
   fi
   out="$(_skp_check "$REAL_REPO_ROOT")"
