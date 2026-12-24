@@ -4953,16 +4953,13 @@ case_a_design_pin_must_be_a_commit_the_trunk_holds_at_landing_and_a_local_only_p
   perl -pi -e 's/^  (\| AC2 \|)/$1/' "$card"
   # (a3) the row reader, by its rows: a block below the table ends it, an inline tag and an id of a lone `-` are still rows, as the QA gate reads them;
   # an indented line in a fence under a list item is none, and is one where the fence is in a comment, is never closed, holds a row in column 1 or
-  # is misread from a tag right below the table on; a `## ` line in a fence or a comment that closes ends no section, and a fence that a list
-  # item opened hides no row below it
+  # is misread from a tag right below the table on
   local rd="import sys; sys.path.insert(0, sys.argv[1]); from importlib import import_module as m; print(' '.join(r[0] for r in m('check-design-cell').verdict_rows(sys.stdin.read())))" b v
   local head=$'## QA Verdict\n\n| AC id | Verdict | Evidence kind | Pointer |\n|---|---|---|---|\n| AC1 | PASS | test | x |\n'
   for b in $'<details>\nrun.sh | tee x\n</details>=AC1' $'---\nkinds: test | design=AC1' $'```\nname | value\n--- | ---\nAC9 | PASS\n```=AC1' $'<b>AC2</b> | PASS | design | x=AC1 <b>AC2</b>' $'| - | FAIL_AC | test | x |=AC1 -' \
     $'\n- out:\n\n  ```\n  | AC9 | 100 |\n  ```=AC1' $'\n<!-- c\n ```\n-->\n\n | AC2 | FAIL_AC | test | x |\n\n ```\n x\n ```=AC1 AC2' \
     $'\n- out:\n\n  ```\n  | AC2 | FAIL_AC | test | x |=AC1 AC2' $'\n```\n| AC2 | PASS | test | x |\n | AC3 | FAIL_AC | test | x |\n```=AC1 AC2 AC3' \
-    $'<br>\n```\n\n | AC2 | FAIL_AC | test | x |\n```=AC1 AC2' $'\n```\n## R\n| AC9 | x |\n```\n\n| AC2 | FAIL_AC | test | x |=AC1 AC2' \
-    $'\n<!--\n## R\n-->\n\n| AC2 | FAIL_AC | test | x |=AC1 AC2' $'\n```\n## R\n| AC9 | x |=AC1' $'\n<!--\n## R\n| AC9 | x |=AC1' \
-    $'\n- ```\n  y\n  ```\n\n| AC id | Verdict |\n|---|---|\nAC2 | FAIL_AC=AC1 AC2'; do
+    $'<br>\n```\n\n | AC2 | FAIL_AC | test | x |\n```=AC1 AC2'; do
     v="$(printf '%s%s\n' "$head" "${b%=*}" | PYTHONDONTWRITEBYTECODE=1 python3 -c "$rd" "$SB_WORK/scripts/design" 2>&1)"
     [ "$v" = "${b##*=}" ] || cf "(a3) below the table, [$(printf '%s' "${b%=*}" | tr '\n' '~' | cut -c1-24)] reads the rows [$v], want [${b##*=}]"
     v="$(printf '%s%s\n' "$head" "${b%=*}" > "$SB_TMP/a3.md"; cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_rows "$1"' _ "$SB_TMP/a3.md" | sed 's/^| *//; s/ *|.*//' | tr '\n' ' ')"

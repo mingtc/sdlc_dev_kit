@@ -3,35 +3,32 @@
 # Print where a card sits on <remote>/<trunk> and what its '## QA Verdict' table says — each row's
 # AC id and verdict — and whether the landing gate would accept that table. READ-ONLY.
 #
-# The verdict is what the trunk's committed table says, not what a leg's reply says: run this before
-# promoting any QA reply to a board move, direct-to-trunk cards included. A landed PASS sits in
-# 'qa_complete/' with no FAIL row; a deferred landing sits in 'dev_complete/'.
+# The verdict is what the trunk's committed table says, not what a leg's reply says: run this before promoting any QA
+# reply to a board move, direct-to-trunk cards included. A landed PASS sits in 'qa_complete/' with no FAIL row; a
+# deferred landing sits in 'dev_complete/'.
 #
-# It reads the trunk ref as last fetched (never fetches; `git fetch <remote> <trunk>` first for
-# the live tip). The rows come from lib/qa-gate.sh's own reader, then comes
-# kit_qa_verdict_check's own verdict on that card at that tip — the verdict half of what a move to
-# qa_complete/ runs (the move then also runs the AC-drift check, which this does not): one
-# 'landing gate:' line, and on a REFUSE up to three lines of the gate's message; each HUMAN_NEEDED row adds a
-# 'waiting on a human:' line naming the question it cites, since that REFUSE is a wait, not a defect. A card
-# whose REFUSE is an evidence pointer or quote that does not resolve on the trunk, and whose `branch:` resolves
+# It reads the trunk ref as last fetched (never fetches; `git fetch <remote> <trunk>` first for the live tip). The rows
+# come from lib/qa-gate.sh's own reader, then comes kit_qa_verdict_check's own verdict on that card at that tip — the
+# verdict half of what a move to qa_complete/ runs (the move then also runs the AC-drift check, which this does not):
+# one 'landing gate:' line, and on a REFUSE up to three lines of the gate's message; each HUMAN_NEEDED row adds a
+# 'waiting on a human:' line naming the question it cites, since that REFUSE is a wait, not a defect. A card whose
+# REFUSE is an evidence pointer or quote that does not resolve on the trunk, and whose `branch:` resolves
 # (lib/branch-rev.sh) and is not merged into the trunk tip, also gets a note. The table is read a second time as the
-# landing reads it (lib/qa-gate.sh _qav_ptr_rev): accepted there, the REFUSE is expected until the landing
-# merges; refused there too, the note says so and names --branch. A merged branch, or none, gets no note, nor does
-# a landed card whose branch was kept (in qa_complete/ or done/, or its squash is on the trunk); a card in 'dev_complete/' whose
+# landing reads it (lib/qa-gate.sh _qav_ptr_rev): accepted there, the REFUSE is expected until the landing merges;
+# refused there too, the note says so and names --branch. A merged branch, or none, gets no note, nor does a landed card
+# whose branch was kept (in qa_complete/ or done/, or its squash is on the trunk); a card in 'dev_complete/' whose
 # branch does not resolve here gets one that says it could not be read.
-# It writes no board change, in either mode. The gate's would-REFUSE writes no record, with or without
-# --check; the script's own refusals (exit 1) leave the usual refusal record.
+# It writes no board change, in either mode. The gate's would-REFUSE writes no record, with or without --check; the
+# script's own refusals (exit 1) leave the usual refusal record.
 #
-# Exit 0 when it printed, whatever the gate said: a caller that parses the output reads ACCEPT from
-# REFUSE there. It refuses (exit 1) when it cannot read: the card is on no trunk
-# column, more than one file claims the id, the card has no '## QA Verdict' table, the trunk's
-# files cannot be read (`trunk-unreadable`), or scripts/config.sh does not load (`config-seam-unloadable`). A usage error (no id, a surplus argument, an unknown
-# option) exits 2 (finish-pr.sh exits 1 for a missing or surplus id).
+# Exit 0 when it printed, whatever the gate said: a caller that parses the output reads ACCEPT from REFUSE there. It
+# refuses (exit 1) when it cannot read: the card is on no trunk column, more than one file claims the id, the card has
+# no '## QA Verdict' table, the trunk's files cannot be read (`trunk-unreadable`), or scripts/config.sh does not load
+# (`config-seam-unloadable`). A usage error exits 2 (finish-pr.sh: 1 for a missing or surplus id).
 #
-# --check is for a caller that reads the status. It prints exactly what it prints without it, and
-# then exits 3 when the gate would REFUSE the table (a status answer, not a refusal: one stderr line
-# names the rule and nothing is recorded); an ACCEPT still exits 0, and every other status above is unchanged.
-# A deferred landing's expected REFUSE exits 3 too: the note above says why.
+# --check is for a caller that reads the status. It prints exactly what it prints without it, and then exits 3 when the
+# gate would REFUSE the table (a status answer, not a refusal: one stderr line names the rule and nothing is recorded);
+# an ACCEPT still exits 0, and every other status above is unchanged. A deferred landing's expected REFUSE exits 3 too.
 #
 # --branch [<ref>] reads the table as the landing will: code at the branch tip, records at the trunk tip (or the branch's own change)
 # (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev). With no <ref> it is the card's `branch:` as a LOCAL
@@ -104,7 +101,7 @@ fi
 
 kit_config_loads "$ROOT/scripts/config.sh"
 # shellcheck source=config.sh
-. "$ROOT/scripts/config.sh" || { echo "read-verdict: scripts/config.sh would not source." >&2; exit 1; }   # exit-class: internal (an absent file)
+. "$ROOT/scripts/config.sh" || { echo "read-verdict: scripts/config.sh would not source." >&2; exit 1; }   # exit-class: internal
 # shellcheck source=lib/qa-gate.sh
 . "$ROOT/scripts/lib/qa-gate.sh"
 # shellcheck source=lib/branch-rev.sh
@@ -234,8 +231,7 @@ else
     _rv_branch="$(kit_card_field "$CARD" branch)"
     if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_branch" "${TRUNK_REF%%/*}")"; then
       if git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null \
-         || [ "$COLUMN" = qa_complete ] || [ "$COLUMN" = done ] \
-         || kit_landed_squash "$ROOT" "$TIP" "$ID" "$CARD_PATH" "$_rv_branch" >/dev/null; then
+         || [ "$COLUMN" = qa_complete ] || [ "$COLUMN" = done ] || kit_landed_squash "$ROOT" "$TIP" "$ID" "$CARD_PATH" "$_rv_branch" >/dev/null; then
         :   # merged (or no commit of its own), or landed by a squash and the branch kept: nothing is waiting, the REFUSE is real
       elif ( KIT_PROGRESS_DIR="$SCRATCH/rec-landing" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$(git -C "$ROOT" rev-parse "${_rv_ref}^{commit}")" "$TIP" ) >/dev/null 2>&1; then
         echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. What its rows cite is on its branch, and read as the landing reads it the table is accepted, so this REFUSE is expected until the landing merges."

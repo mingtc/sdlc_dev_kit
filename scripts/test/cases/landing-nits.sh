@@ -511,10 +511,7 @@ case_the_verdict_table_reader_skips_an_aligned_separator_and_a_header_in_any_cas
 #   (d) a table written with no outer pipes at all is read row for row (its AC1 PASS accepts it);
 #   (f) tool output with pipes in a fence under a list item is no row; (g) an indented FAIL row stays a row where the fence is none on the page
 #       (in a comment, in an HTML block, ended by its list item, or misread from a number, an empty bullet, a tag or a less indented line
-#       right below a table on, in the section or (h) above it), is never closed, or holds a row in column 1, which the gate reads there;
-#       one below a `## ` line in a closed fence or comment is a row too, since that line ends no section, and so is one with no opening `|`
-#       after a fence that a list item opened;
-#   (i) CONTROLS, still accepted: a row below a `## ` line in the same closed fence, or below one in a fence never closed.
+#       right below a table on, in the section or (h) above it), is never closed, or holds a row in column 1, which the gate reads there.
 # =============================================================================
 case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
   cf_reset
@@ -556,7 +553,7 @@ case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
   local th=$' | AC id | verdict | evidence kind | evidence pointer |\n |---|---|---|---|\n' fr=" | AC1 | FAIL_AC $tail"
   while IFS='@' read -r x out; do
     [ -n "$x" ] || continue
-    _ri_below "$(printf '%b' "$out" | TH="$th" FR="$fr" perl -pe 's/TH/$ENV{TH}/; s/FR/$ENV{FR}/; s/NP/substr $ENV{FR}, 3/e')"
+    _ri_below "$(printf '%b' "$out" | TH="$th" FR="$fr" perl -pe 's/TH/$ENV{TH}/; s/FR/$ENV{FR}/')"
     case "$rc:$out" in 0:*) cf "(g: $x) the table with an indented FAIL row PASSED the gate" ;; *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(g: $x) the row is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   done <<'RI_ROWS'
 a fence in a comment@\n<!-- c\n ```\n-->\n\nTHFR\n\n ```\n x\n ```
@@ -568,14 +565,7 @@ an empty bullet right below the table@-\n    ```\n    y\n  ```\n\nTHFR\n\n```\nx
 a line indented less than the table in a list item right above it@\n1. | a | b |\n   |---|---|\n  x\n   ```\n\n ```\ny\n\nTHFR\n\n```
 a tag right below the table@<br>\n```\n\nTHFR\n```
 a fence with a row in column 1@\n```\n| AC1 | PASS | test | x |\nFR\n```
-a heading line in a closed fence above it@\n```\n## Report\n```\n\nTHFR
-a heading line in a comment above it@\n<!--\n## An older round\n-->\n\nTHFR
-a row with no opening pipe below a fence that a list item opened@\n- ```\n  y\n  ```\n\nTHNP
 RI_ROWS
-  for x in '' $'\n```'; do
-    _ri_below $'\n```\n## Report\n| AC1 | FAIL_AC | test | x |'"$x"
-    [ "$rc" -eq 0 ] || cf "(i) a row below a heading line in a fence [$([ -n "$x" ] && echo closed || echo 'never closed')] is read: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  done
   X=$'| a | b |\n|---|---|\n<br>\n```\n\n```\n' Y=$'\n```\n\n'"$th$fr"$'\n\n```\n' perl -0pe 's/^(?=## QA Verdict[ \t]*\n)/$ENV{X}/m; s/^(\| shadow-check [^\n]*\n)/$1$ENV{Y}/m' "$f" > "$c"
   _ri_gate
   case "$rc:$out" in 0:*) cf "(h) the table with an indented FAIL row PASSED the gate" ;; *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(h) the row is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac

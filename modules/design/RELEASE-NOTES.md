@@ -13,7 +13,6 @@ any other heading are not read. Nothing here is read while the module is disable
 - **`slice-asset.py` no longer passes a centre it compared one way only.** A centre three pixels wide or high at a density is named as not compared there, and the run exits 3 when no density compared it. A `--raster` with every pixel transparent is refused (`BAD-RASTER`), a `--chrome` that cannot be run is reported as `RASTER-FAILED`, and a closed stdout no longer stops the run.
 - **A card is no longer refused as `FENCE` for an AC the checks read.** This took a fence line in a comment whose list item had ended.
 - **The catalogue and the README say that an agent draws on the canvas only in Claude Code signed in to claude.ai,** and what works with any other agent; `SETUP.md` step 5 and the `claude-code` requirement name the need too. Nothing to do.
-- **The design-rows check reads the verdict table as the QA gate now does:** past a `## ` line in a closed fence or comment, and a row with no opening `|` below a fence that a list item opened.
 
 ## [0.9.0]
 

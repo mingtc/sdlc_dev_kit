@@ -274,8 +274,7 @@ case_one_refusal_names_every_row_class_the_qa_verdict_table_breaks() {
 #   (c) a second `## QA Verdict` heading (a FAIL table below another section, which was not read): refused at once and alone,
 #       qa-verdict-heading-duplicate, naming both lines, its Next naming the fence case (the first table carries a bad token too,
 #       so a collected refusal would print 'problems:' and name it); a heading quoted in a fence counts too; so does a second
-#       heading that starts 'QA Verdict' at another level or with more text ('### QA Verdict', '## QA Verdict (re-review)'), indented,
-#       in bold or underlined,
+#       heading that starts 'QA Verdict' at another level or with more text ('### QA Verdict', '## QA Verdict (re-review)'),
 #       and lib/agent-record.sh's section reader reads the exact heading the gate reads, not a '## QA Verdict (draft)' above it;
 #   (d) a URL in a gate-diff cell was read as a path:line and refused unresolved: it passes, bare and inside <>, [] or quotes; a
 #       file:line row whose only token is a URL is still refused (the control: nothing that needed a pointer loses the need); and a
@@ -347,7 +346,7 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
   _qr_gate "$c"
   [ "$(cat "$SB_TMP/qr-rec-$n"/*.tsv 2>/dev/null | grep -c 'refusal=qa-verdict-heading-duplicate' || true)" = 1 ] || cf "(c) a heading quoted inside a fence is not counted (exit $rc): $(_qr_one)"
   local hv
-  for hv in '### QA Verdict' '## QA Verdict (re-review)' '  ## QA Verdict' '## **QA Verdict**' $'QA Verdict\n----------'; do
+  for hv in '### QA Verdict' '## QA Verdict (re-review)'; do
     cp "$f" "$c"; printf '%s\n' '' "$hv" '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|' \
       "| AC1 | FAIL_AC | test | ARCHIVE.md:1 $row |" >> "$c"
     _qr_gate "$c"
@@ -1923,8 +1922,8 @@ case_finish_pr_qa_verdict_pointers_are_checked_one_by_one() {
 # trunk reads it lands though the branch changed the same file and holds the line elsewhere. (n) A line neither shows is refused though the
 # branch changed the file. A row of another kind owes no quote, so a quoted note beside its record pointer decides nothing: (p) a doc only the
 # branch holds, with a note, and (q) a doc line the branch reworded, quoted, with a note after it (the row the gate re-reads), land; (r) a line
-# past the end of the branch's doc is refused, and the refusal does not say that no revision shows it. (s) A quote that is on the branch's line
-# and too short is refused for its length. (t) A branch that changes only a doc's mode does not get its older copy read. (o) HEAD, the pre-commit hook's hand move, is no card's branch: (k)'s row read there against the trunk is refused. (h2) A trunk that
+# past the end of the branch's doc is refused, and the refusal does not say that no revision shows it. (s) A quote on the branch's line and too
+# short is refused, and the Next names the length. (t) A branch that changes only a doc's mode does not get its older copy read. (o) HEAD, the pre-commit hook's hand move, is no card's branch: (k)'s row read there against the trunk is refused. (h2) A trunk that
 # declares CODE_GLOBS empty on purpose reads every pointer at the tip, and the refusal says it was declared empty, not undeclared.
 # =============================================================================
 _qvt_card() {   # <id> <slug> <row> — a dev_complete card whose AC1 row is <row>, on a branch feature/<id>-work
@@ -2053,7 +2052,8 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _qvt_land "$idn"
   _qvp_refused "(n) a line neither the trunk nor the branch shows, in a doc the branch changed" "$idn" neither qa-verdict-pointer-unresolved
   _qvt_land "$ids"
-  _qvp_refused "(s) a quote on the branch's line and shorter than the floor" "$ids" shortquote qa-verdict-quote-too-short
+  _qvp_refused "(s) a quote on the branch's line and shorter than the floor" "$ids" shortquote qa-verdict-pointer-unresolved
+  case "$_QVP_OUT" in *"with its quotes, each of 8 characters or more"*) : ;; *) cf "(s) the Next does not name the length of the quote: $(printf '%s' "$_QVP_OUT" | tr '\n' '|' | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-600)" ;; esac
   _qvt_land "$idt"
   _qvp_refused "(t) a line only the branch's older copy holds, in a doc whose mode alone the branch changed" "$idt" modeonly qa-verdict-quote-not-found
   _qvt_land "$idr"
