@@ -168,7 +168,7 @@ git init -b main
 git add -A && KIT_COMMIT_HAT=PM git commit -m '[PM] init'
 ```
 
-A LOCAL bare remote? Create it now, so that the bare side's HEAD names the trunk ([§ 3](process/GIT-HOSTING.md)):
+A LOCAL bare remote? Create it now, so that the HEAD of the bare side names the trunk ([§ 3](process/GIT-HOSTING.md)):
 
 ```sh
 git init --bare /abs/path/to/<project>.git

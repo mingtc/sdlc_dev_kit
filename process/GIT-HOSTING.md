@@ -63,7 +63,7 @@ initializer has no business making for you, so it refuses and prints the recipe.
 A local bare repository satisfies every requirement above. There is no reason to sign up for
 anything to start using this kit. In your repository, run all four steps.
 
-**Step 1**, the offline case, after which the bare side's HEAD names the trunk:
+**Step 1**, the offline case, after which the HEAD of the bare side names the trunk:
 
 ```
 git init --bare /path/to/<repo>.git
@@ -107,7 +107,7 @@ needed for your local record of it, and is all you can do when you do not contro
 
 The kit initializer prints this same recipe when it refuses.
 <!-- RULE-COPIES:BEGIN — deliberate copies of this recipe; the self-test holds them.
-key: the bare side's HEAD names the trunk
+key: the HEAD of the bare side names the trunk
 copies: README.md scripts/kit-init.sh
 RULE-COPIES:END -->
 
