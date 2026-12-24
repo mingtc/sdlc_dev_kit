@@ -3671,7 +3671,7 @@ case_the_recipe_a_kit_init_refusal_prints_commits_no_progress_record() {
   local T="the recipe a kit-init refusal prints, walked as printed in a project with its own .gitignore, commits no .progress-records/ and ends in an adopted project; a project that already tracks the folder is refused with the command that untracks it"
   if ! has_kit_init; then skp "$T" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$T" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local out rc row bare rec step n0 hat="" set_=""
+  local out rc row bare rec step text n0 hat="" set_=""
   _rk_run() { out="$( cd "$SB_WORK" && env -u KIT_PROGRESS_DIR ${hat:+"KIT_INIT_ROLE=$hat"} ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --gate-command '/bin/echo green' ${set_:+--roles "$set_"} 2>&1 </dev/null)" && rc=0 || rc=$?; }
   for row in "inside git" "before git"; do
     kit_init_sandbox
@@ -3685,8 +3685,14 @@ case_the_recipe_a_kit_init_refusal_prints_commits_no_progress_record() {
     ls "$SB_WORK/.progress-records/"*.tsv >/dev/null 2>&1 || cf "($row) (premise) the refusal left no record, so there is nothing to commit"
     # The printed steps, in order, with the one path a reader fills in.
     bare="$SB_TMP/rk-$(printf '%s' "$row" | tr ' ' '-').git"
-    rec="$(printf '%s\n' "$out" | awk '/^  The remote \+ trunk recipe/ { on = 1 } /^  Step 4 names/ { on = 0 } on && /^ *([1-4]\.  )?git / { sub(/^ *([1-4]\.  )?/, ""); print }' | sed "s|/path/to/[^ ]*|$bare|")"
+    rec="$(printf '%s\n' "$out" | awk '/^  The remote \+ trunk recipe/ { on = 1 } /^  Step 4 names/ { on = 0 } on && /^ *git / { sub(/^ */, ""); print }' | sed "s|/path/to/[^ ]*|$bare|")"
     [ "$(printf '%s\n' "$rec" | grep -c .)" -eq 7 ] || cf "($row) (instrument) read $(printf '%s\n' "$rec" | grep -c .) step(s) of the printed recipe, want 7: $(printf '%s' "$rec" | tr '\n' '|' | cut -c1-300)"
+    # A person drags over the whole recipe, prose included, into an interactive zsh, which reads no # as a comment: outside a command no quote,
+    # bracket, `;` or other character a shell acts on, and behind a command no remark.
+    text="$(printf '%s\n' "$out" | awk '/^  The remote \+ trunk recipe/ { on = 1 } on')"
+    [ -n "$text" ] || cf "($row) (instrument) no recipe in the refusal"
+    ! printf '%s\n' "$text" | grep '#' >/dev/null || cf "($row) the recipe holds a #: $(printf '%s\n' "$text" | grep '#' | head -2 | tr '\n' '|' | cut -c1-240)"
+    ! printf '%s\n' "$text" | grep -v '^ *git ' | grep "[]['\"\`\$\\;&|<>(){}*?!~]" >/dev/null || cf "($row) the recipe's prose holds a character a shell acts on: $(printf '%s\n' "$text" | grep -v '^ *git ' | grep "[]['\"\`\$\\;&|<>(){}*?!~]" | head -2 | tr '\n' '|' | cut -c1-240)"
     while IFS= read -r step; do
       [ -n "$step" ] || continue
       case "$step" in "git switch -c"*) [ "$(git -C "$SB_WORK" symbolic-ref --short HEAD 2>/dev/null)" != "$SB_TRUNK" ] || continue ;; esac   # "if the trunk does not exist yet"
