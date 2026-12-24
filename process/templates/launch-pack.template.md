@@ -190,9 +190,9 @@ never commit from it.
 (a plain spawn of the named worker type), and which legs are **escalated** and therefore must
 travel the escalation route your harness actually has — name it, and name the fallback. Budget
 escalated dispatches **for FAIL paths too**: a FAIL costs a fix leg and a second review leg at
-the same tier, which is the forecast error every run makes.> The standing riders bind: explicit
-model on every spawn, never the ceiling tier without sign-off, **workers are leaves** (a
-dispatched worker does not spawn subagents). The doctrine is
+the same tier, which is the forecast error every run makes.> The standing riders bind: a
+model on every spawn that § B.1, point 1 of the doctrine does not exempt, never the ceiling tier without sign-off,
+**workers are leaves** (a dispatched worker does not spawn subagents). The doctrine is
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md).
 
 ---

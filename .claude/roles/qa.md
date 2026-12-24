@@ -61,7 +61,7 @@ Action on PASS:
 - Run `./scripts/finish-pr.sh <PREFIX>-NNN` (with `--worktree`, per step 2). **It is the one landing route:** it squash-merges the work branch into `<trunk>` and pushes, then advances the card `dev_complete/ → qa_complete/` via `move-issue.sh`, and it gates the branch first, which a hand squash-merge skips. If it cannot run, stop and hand off with the reason it printed. `--worktree <path>` names a worktree of this repo for it to gate: you pass a location, never a gate command, because a wrapper the caller writes can lie about the gate it ran. The worktree may end detached at the landed commit, so check a branch out before you work in it again.
 - Read [on-demand/qa-variations.md](on-demand/qa-variations.md) § Landing refusals when a rebase has changed the branch since your review, when the issue is decomposed (it has `progress/subtasks/<id>/`: its slices have their own tables, so read it before you commit the parent's), when you land with `--worktree` (the branch is held by a worktree, or the primary checkout is another leg's), when a landing prints `AGENT_CHECK: UNRUNNABLE` (the record could not answer), or when a refusal's own `Next:` does not settle it (`qa-verdict-same-agent`, a `board-*` property).
 - A landing installs nothing in the main checkout: when the diff changed the dependencies, your report names the install command to run there.
-- Append `progress.md`: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: PASS — landed.`
+- Append to `progress.md`, under this session's `### YYYY-MM-DD` heading: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: PASS — landed.`
 
 > The verdict vocabulary is authored in [`process/MANUAL.md`](../../process/MANUAL.md) § The Dev → QA handoff, step 6; step 4 lists its five tokens, and a separate field says whether the change reached the trunk: `landed`, `deferred` or `not_applicable`. Where this section and that list disagree, that list wins and this one is the defect.
 >
@@ -78,12 +78,12 @@ FAIL means any of: an AC bullet unmet; a `Blocker` or `Critical` bug found; a te
 FAIL on AC unmet:
 - `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role QA --note "Review — FAIL on AC. AC unmet: <which>."`
 - The verdict and per-AC evidence go in the `## QA Verdict` table, the review record (there is no PR to comment on); `--note` is the Activity line.
-- Append `progress.md`: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: FAIL — AC unmet.`
+- `progress.md`, likewise: `… FAIL — AC unmet.`
 
 FAIL on regression (a previously-green test broke, a red gate, at any severity; or a `Blocker` or `Critical` bug in behavior the suite does not cover, whether or not the AC is met):
 - File each bug from the trunk (`next-id.sh` reads it only as last fetched): in the primary checkout, `git switch <trunk> && git pull --ff-only`, then `./scripts/new-bug.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ... --discovered-in <PREFIX>-NNN (or <PREFIX>-NNN-sM for a slice) --severity <its severity>`, then commit and push the card with `./scripts/register-commit.sh --role QA --message "<PREFIX>-NNN: mint" progress/todo/<PREFIX>-NNN-<slug>.md` before citing its id.
 - `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role QA --note "Review — FAIL_REGRESSION. Bugs filed: <PREFIX>-NNN."` Do not merge.
-- Append `progress.md`: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: FAIL — bugs <PREFIX>-NNN, <PREFIX>-NNN filed.`
+- `progress.md`, likewise: `… FAIL — bugs <PREFIX>-NNN, <PREFIX>-NNN filed.`
 
 `Major` and `Minor` bugs in behavior the suite does not cover do not fail the review. File them the same way with `--severity <Major|Minor>` and land as in Action on PASS: `./scripts/finish-pr.sh <PREFIX>-NNN --note "Review — PASS. Bugs filed: <PREFIX>-NNN."`, plus `--worktree <the checkout you reviewed in>` per step 2; the PM decides defer-or-fix.
 

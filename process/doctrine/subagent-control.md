@@ -28,24 +28,14 @@ seat and the runner, and why the split is worth its handoff cost), and **§ A.4*
 worker, which does one thing and returns. The leaf clause itself — *a dispatched worker does not
 spawn subagents* — is [`model-provisioning.md`](model-provisioning.md) § A, point 3.
 
-**What this sheet adds: why the leaf clause is a mechanism rather than advice, and what the seat's
-own time is for.**
+**What this sheet adds: why the leaf clause is a mechanism rather than advice.**
 
 - **State the leaf clause in every dispatch, verbatim.** Capable models reach for subagents freely,
   and an uncapped worker multiplies cost **invisibly** — because **its own accounting absorbs its
   children's.** That is the reason the clause cannot be left to good sense: the party best placed to
   notice the spend is the one whose report hides it.
-- **The seat's context is the scarcest resource in the system,** and it runs on the most expensive
-  configuration available. So **where a task is mechanical, repetitive, or large, dispatch it** —
-  and there are no exceptions for *"it's faster if I just do it."*
-
-  **Read that against `orchestration.md` § A.1's own tail, which it does not contradict.** That
-  section says the lighter delegation patterns — including the seat doing the work itself — are
-  *"usually correct"*, and that *"the failure mode here is using the heavy pattern by default."* Both
-  are true, because they answer different questions: § A.1 is about **which delegation pattern to
-  reach for**, and this rule is about **what the seat's own context gets spent on**. The qualifier —
-  *mechanical, repetitive, or large* — is what keeps them apart. Dropped, this becomes an absolute
-  standing beside a permission with nothing to resolve them, which is § A.5's defect one level up.
+- **What the seat's own time is for** is [`orchestration.md`](orchestration.md) § A.1's: where a task is
+  mechanical, repetitive, or large, dispatch it.
 
 ### A.2 — Provision every dispatch explicitly; inheritance is a leak
 
@@ -53,12 +43,8 @@ own time is for.**
 standing riders — with the per-issue rigor line in
 [`templates/launch-pack.template.md`](../templates/launch-pack.template.md).
 
-**What this sheet adds:** name the model and the effort on **every** spawn, because **an unset knob
-is not a default, it is an inheritance.** Dispatch machinery commonly inherits the *caller's*
-configuration when a value is unset, so the coordinator's expensive tier silently becomes every
-worker's — or a configuration that must never be used for workers becomes the one they all get. And
-write the intended tier next to each work item **before** the run, so the report can grade against
-it: *a tier decided at dispatch time is a tier decided under pressure.*
+**What this sheet adds is when:** which spawns name a model is that sheet's § B.1, point 1, and why an
+unset one is a leak is its § A.7; the brief carries the intended tier next to each work item **before** the run.
 
 ### A.3 — An adversarial brief outperforms a confirmatory one, and it is not close
 
@@ -176,12 +162,6 @@ state first or retire the affected legs. Otherwise the run is contaminated, and 
 **The pattern is [`orchestration.md`](orchestration.md) § A.5** — the pause law: a closed list of
 events that may stop a run, everything else parked and passed, and a silent stop treated as a
 failure equal to improvising.
-
-**Worth recording, because it is evidence about the rule rather than a restatement of it:** the
-originating project's independently-written version of this rule arrived at **the same four halting events, in the
-same order**, and at the same silent-stop corollary in near-identical words. Two authors, no contact,
-same closed list. A rule two parties derive separately from their own incidents is not a convention;
-it is a finding.
 
 ### A.10 — Name a deferred decision INSIDE the work item that touches it
 
@@ -323,19 +303,9 @@ default and never doctrine.** State your own in § B; the numbered obligations b
 > received it and **evaporates at the next restart**, because the successor inherits the queue, the
 > repository and the board, and does not inherit the prompt.
 >
-> *Why it fails silently:* a successor that is neither idle nor failing simply never knew it owed anyone
-> a note, and **nothing in the repository told it** — only the spawner's clock covers a lapsed contract.
->
 > **So the cadence obligation is written into the project's own working agreement** —
 > `process/LOCAL-PROCEDURES.md`, minted on day one ([`../SEED.md`](../SEED.md) step 8) — as a line
 > the session-start read order surfaces. The kit ships that line; § B names where yours went.
-> *This is the kit's own law about rulings applied to obligations:* a conversation may not be its
-> own evidence, which is why `DECISIONS.md` exists rather than a memory of what was agreed.
->
-> **What would falsify this:** a project whose workers reliably keep the cadence across restarts
-> **without** the working-agreement line — which would mean the prompt was never the only carrier
-> and the line is ceremony. The cheap test: restart a worker mid-queue, hand it nothing, and read the
-> log for a note it owed.
 
 **An environment note, from one harness (background agent sessions) — a setting to check on
 yours, not a rule** ([`generality.md`](generality.md) § A.1: one environment is not independence):

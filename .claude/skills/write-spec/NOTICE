@@ -5,5 +5,6 @@ NOTICE
 licensed under the Apache License 2.0 (`LICENSE`, beside this file).
 
 **This kit changed it:** the `description`; removed the connectors note and the step that pulls context from connected tools; the PRD is written into the file `scripts/new-prd.sh` creates from the kit's PRD template,
-keeping its sections and story ids, with where each item lands in that template; and each acceptance-criteria line carries an
+keeping its sections and story ids, with where each item lands in that template; stories are grouped by feature and ranked by
+P0/P1/P2 alone, so the persona grouping and the MoSCoW section are gone; and each acceptance-criteria line carries an
 `AC<n>` id, with the reason.

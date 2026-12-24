@@ -213,7 +213,7 @@ version control by the initializer, not left for each actor to discover
   `./scripts/archive-progress.sh --milestone <name> --keep-last <N> --apply` (without `--apply` it previews; `--help` has the other knife):
   whoever's close sees it over does it. The hygiene pass
   ([`hygiene-checklist.md`](hygiene-checklist.md)) is the PM's, at the pre-cut sweep's cadence.
-- **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** answer the session-close questions and end your `progress.md` entry with `kit-feedback: none` or `kit-feedback: K-NN[, K-NN…]` — as a dispatched leg, instead put one `kit-finding: <what; kit file:line or "silent">` line per finding in your entry, and the orchestrator writes the entries — § Kit feedback.
+- **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** answer § Kit feedback's session-close questions (M2) and end your `progress.md` entry with the line it gives; a dispatched leg puts its `kit-finding:` lines there instead (M1).
 
 ## Kanban rules
 
@@ -338,15 +338,10 @@ is the Dev's act.
    pre-existing → **FAIL outright**, Dev fixes first. **If the branch changes the gate runner, the
    trunk's copy is the gate**, as it is at landing; `.claude/roles/qa.md` step 3 has the command.
 
-   **QA reads and gates on the branch, and WRITES on the trunk.** The issue file is metadata by
-   § The code-vs-metadata rule, and `move-issue.sh` has already edited that same card on the trunk
-   — a coordinator writing the trunk while a worker holds a branch being *expected, not a race*
-   (§ The kanban worktree). Append review evidence to the card from the trunk, never from the
-   branch you just switched to: **where the branch was cut BEFORE the board move** — the ordinary
-   case, since the move to `dev_complete` happens at step 1 and the branch predates it — the branch
-   carries the card's pre-move text, so two edits to one card in two lanes collide at the
-   squash-merge and `finish-pr.sh` refuses the landing. (A branch rebased onto the trunk after the
-   move merges the card cleanly; that is the exception, not something to rely on.)
+   **QA reads and gates on the branch, and WRITES on the trunk** (§ The code-vs-metadata rule).
+   `move-issue.sh` has already edited that same card there, and a branch cut before the move, the ordinary
+   case, carries its old text: review evidence added on the branch collides at the squash-merge and
+   `finish-pr.sh` refuses the landing.
 
    **Name the lane the run was in — and where the change's operands straddle the lanes, quote the
    SET.** A gate run is a reading of **one** commit lane, and an exit code does not say which one.
@@ -401,24 +396,18 @@ is the Dev's act.
    **And `landing` is its OWN field, not a verdict and not a boolean:**
    `landed` · `deferred` · `not_applicable`.
 
-   **And `premise_refuted` is a THIRD axis, optional, orthogonal to both.** An issue can be
-   implemented exactly as written, land green, and have **its own stated premise refuted by the
-   measurement it produced.** That is not a failure — it is often the most valuable thing a run
-   produces — and it is not a verdict, because the work was correct, and not a landing, because it
-   landed. **Given no field of its own it has nowhere to go but a commit subject**, where nothing
-   aggregates it and no report can ask for it.
+   **And `premise_refuted` is a THIRD axis, optional, orthogonal to both:** the issue was implemented as
+   written and landed, and the measurement it produced refuted **its own stated premise**. With no field of
+   its own that finding goes into a commit subject, where no report can ask for it; as one more outcome token
+   it would conflate *what happened to the issue* with *what the run learned*.
    *When present it carries three things:* what the issue assumed · what was measured instead ·
    where that measurement is recorded. *Absent means the premise stood.* **Absent, not empty** — an
    empty string asserts that something was refuted and then names nothing.
-   *Why a third axis rather than one more outcome token:* an outcome token would conflate *what
-   happened to the issue* with *what the run learned*, which is exactly the conflation this step
-   avoided when it split verdict from landing. The same argument, one axis further out.
 
    **Why the two are separate.** *Did the review pass* and *did the change reach the trunk* are two
-   different facts; a schema carrying `verdict: PASS|FAIL` plus `landed: boolean` **cannot represent a
-   green review whose landing was correctly deferred**, and reads it as a failure that halts a run that
-   succeeded. `not_applicable` is the third value because a docs-path issue has no landing script to
-   complete: a boolean forces that case to lie in one direction or the other.
+   different facts; a schema carrying `verdict: PASS|FAIL` plus `landed: boolean` reads a green review whose
+   landing was correctly deferred as a failure, and halts a run that succeeded. `not_applicable` is there
+   because a docs-path issue has no landing script to complete.
 
    **A gate that could not RUN produces no verdict at all.** If the gate runner reports that a gate
    never executed, there is no evidence about the implementation, so there is nothing for any of the
@@ -461,8 +450,8 @@ is the Dev's act.
      A.2); fill it before this step, not after the refusal. Its other refusals (a board-property
      finding the branch introduces, a `## QA Verdict` committed by the same agent and session as the
      code) are listed in [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3, and
-     `.claude/roles/qa.md` § Definition of Pass vs Fail says what to do on each. Append `progress.md`:
-     `YYYY-MM-DD [QA] review of <ID>: PASS — landed.`
+     `.claude/roles/qa.md` § Definition of Pass vs Fail says what to do on each. Append to `progress.md`,
+     under this session's heading: `YYYY-MM-DD [QA] review of <ID>: PASS — landed.`
    - **FAIL on AC** — one or more AC bullets unmet. Move the issue back to `in_progress` with a
      note listing the unmet AC; Dev resumes on the same branch.
    - **FAIL on regression** — a previously-green **test** broke, at any severity (a red suite), or
@@ -740,8 +729,8 @@ operating as designed. **What is protected is the shared working tree, not the t
 **The coordinator's own by-hand writes are the part that needs discipline**, because they do not go
 through that worktree: while any leg is dispatched, land a metadata edit with `register-commit.sh`
 (it writes through that worktree from wherever you sit), or make the write from **a worktree of
-your own** rather than a `git switch` in the shared root, and keep the multi-session habits — `pull --rebase`, and
-`progress.md` append-only so two sessions' entries merge instead of colliding.
+your own** rather than a `git switch` in the shared root, and keep the multi-session habits: `pull --rebase`, and
+a fresh copy of `progress.md` before each entry, since two appends at its end conflict.
 
 **And know what your detector cannot see.** A commit dropped by somebody's rebase is reachable from
 no ref, which is **outside the span `check-board.sh` prints** — `check-board.sh --full` says so on every
@@ -802,34 +791,12 @@ git log --grep='→ qa_complete' --oneline
 
 ## Progress records (optional) — where a phase goes after the scrollback
 
-Several shipped scripts announce their phases to stdout. The progress record keeps them where a reader
-can open them after the terminal has scrolled: *which phase, how long, what is left*.
-
-`scripts/lib/progress-record.sh` appends one line per event to `.progress-records/` (gitignored,
-one file per UTC day). **Four required fields — timestamp, actor, class, description — and
-everything else is an OPTIONAL FIELD rather than a different payload**, so a reader that
-understands only those four reads every record. `bash scripts/lib/progress-record.sh tail [n]` prints the recent ones.
-
-**Three properties, and each is load-bearing rather than decorative:**
-
-- **Transient by construction.** Records expire on a short TTL, swept as a side effect of writing.
-  *Nobody should ever have to dig through old logs for anything* — durable insight stays in
-  reports and the card's Activity log. Wanting to keep one means wanting a card.
-- **Never a gate, and never a dependency.** No gate's verdict, no script's exit status and no
-  output changes because a record was or was not written. Delete the library and every converted
-  script behaves identically.
-- **Converged narrowly on purpose.** The contract's invariants are written against `verify.sh` and
-  `move-issue.sh`; the rest of the population is deliberately unconverted until a run has
-  exercised the format. **The full list of converted producers is derived, not stated — the
-  contract sheet's § 5a has the command; do not restate the count here or anywhere else.**
-  **Refusals are the one deliberate widening:** a mechanism that refuses through `kit_refuse`
-  (`scripts/lib/refuse.sh`) leaves one `error` record carrying `refusal=<rule-id>`, so its
-  refusals can be counted after the terminal has gone.
-
-**No role gains a reporting obligation.** The role-side record is written by the board mover,
-which was already given the hat and the id as arguments — so attribution is assigned by the
-caller rather than reported by the agent, which is the only version an agent cannot get wrong.
-Contract: [`contracts/progress-record.md`](contracts/progress-record.md).
+`scripts/lib/progress-record.sh` appends one line per event (a phase, a refusal) to `.progress-records/` (gitignored,
+one file per UTC day), so that *which phase, how long, what is left* can be read after the terminal has
+scrolled. `bash scripts/lib/progress-record.sh tail [n]` prints the recent ones. Records expire on a short
+TTL (wanting to keep one means wanting a card), no gate, exit status or output depends on one, and **no role
+owes one**. The format, its reasons and which scripts write it:
+[`contracts/progress-record.md`](contracts/progress-record.md).
 
 ## Kit feedback — on by default, switchable, never sent automatically
 

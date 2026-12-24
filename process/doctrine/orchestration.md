@@ -43,13 +43,9 @@ on the most expensive configuration available and **its context is the scarcest 
 system**. So where a task is **mechanical, repetitive, or large**, dispatch it — and there are no
 exceptions for *"it's faster if I just do it."*
 
-That does not contradict the paragraph above it, and the qualifier is what keeps the two apart: the
-paragraph above chooses **which delegation pattern to reach for** (and the light ones usually win);
-this one governs **what the seat's own context is spent on** once a pattern is chosen. Doing the work
-itself is a legitimate pattern; doing *bulk* work itself is how a seat runs out of the one thing it
-cannot refill. *(Stated with the qualifier deliberately: unqualified, it would be an absolute
-standing beside this section's own permission with nothing to resolve them —
-[`subagent-control.md`](subagent-control.md) § A.5's defect, in the sheet that warns about it.)*
+This governs what the seat's own context is spent on, not which delegation pattern to reach for: doing the
+work itself is a legitimate pattern; doing *bulk* work itself is how a seat runs out of the one thing it
+cannot refill.
 
 ### A.2 — The pack is a commissioning contract, and the report grades against it
 
@@ -95,11 +91,9 @@ re-checked between issues.
   half-landed residue. "Parked" and "parked and verified" are different states, and only the
   second is a close. A park nobody could verify halts the run — it is the one state where you
   cannot tell whether work is finished or abandoned.
-- **A dispatched worker does not spawn subagents.** Fan-out is the seat's and the runner's job;
-  an unbounded tree is where a budget surprise comes from. See
-  [`model-provisioning.md`](model-provisioning.md).
-- **Every leg is explicitly provisioned** — never left to a default nobody chose — including the
-  fix round and the second review pass, which are the call sites that get forgotten. Budget the
+- **A dispatched worker does not spawn subagents**: [`model-provisioning.md`](model-provisioning.md) § A, point 3.
+- **Every leg's provisioning is chosen**, never left to a default nobody chose
+  ([`model-provisioning.md`](model-provisioning.md) § B.1, point 1) — including the fix round and the second review pass, which are the call sites that get forgotten. Budget the
   FAIL path: a FAIL costs a fix leg *and* a second review leg at the same tier, and forecasts
   routinely miss by half for exactly this reason.
 - **Never relay a leg's self-report as a measurement.** A returned leg's claim without its own
@@ -158,12 +152,9 @@ human**. Dispatching first ends the turn on a tool call *by construction* rather
 to: belt → **dispatch** → status, never belt → status → dispatch. The gap between status and dispatch
 is where every measured instance lived.
 
-*Why an ordering and not a prohibition:* the rule was written after a run paused twice on things
-that were not stop events and once wrote "resuming" in a turn that then ended — and the prohibition
-alone did not hold, because **describing the transition discharged the urge to make it**. The
-instances were paid by coordinators who had the rule in front of them, including the party that
-wrote the brief forbidding it: **care was not the cure.** What earns a mechanism is that the failure
-is **silent** — an idle session is indistinguishable from a working one — which is the second half of
+*Why an ordering and not a prohibition:* **describing the transition discharges the urge to make it**, so
+the prohibition alone did not hold, even for coordinators who had the rule in front of them. The failure is
+**silent** — an idle session is indistinguishable from a working one — which is the second half of
 [`fix-execution.md`](fix-execution.md) § A.5b's test.
 
 **Unattended, the session's last turn waits for its legs, and each leg is on record from its dispatch.** A session's end
@@ -172,9 +163,7 @@ refusal the leg meets after the session's last Stop reaches no Stop hook (`scrip
 it cannot see). So the resume pointer names each leg in flight from its dispatch (its label), the last turn comes only after
 every leg has returned, and a leg the session stops itself is named in the run report. *Why both:* waiting alone leaves no
 record when a turn or budget cap ends the session first, and a record alone keeps every harm above. A wait spends no turns
-until a leg's result arrives, and the launch's caps still bound it. *Not established:* what ends a leg that is still
-running: in the measured run that showed it, the session ended ten minutes after its last allowed Stop with its Workflow
-killed, and the records do not say whether a cap or the harness ended it.
+until a leg's result arrives, and the launch's caps still bound it.
 
 ### A.6 — Decisions are batched between runs, never negotiated during them
 

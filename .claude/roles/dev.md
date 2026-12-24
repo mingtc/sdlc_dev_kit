@@ -26,7 +26,7 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 3. Design check. The PRD defines WHAT; an engineering design (`dev/specs/YYYY-MM-DD-<topic>-design.md`, from [brainstorming](../skills/brainstorming/SKILL.md)) defines HOW. Skip brainstorming only when the PRD and existing patterns constrain the HOW fully; with architectural forks or cross-cutting changes its HARD-GATE applies: commit the spec first.
 4. Plan (TIER 2/3): `dev/plans/YYYY-MM-DD-<PREFIX>-NNN-<slug>.md`, with [writing-plans](../skills/writing-plans/SKILL.md) for several tasks. Link both in the issue's "Spec / Plan" section, landing that edit per § Where a file lands.
 5. Isolate. As the brief says; seated: `git worktree add --no-track -b <branch> .worktrees/<branch> <remote>/<trunk>` (an existing branch: `git worktree add .worktrees/<branch> <branch>`), the branch from the issue's frontmatter ([using-git-worktrees](../skills/using-git-worktrees/SKILL.md)); in it run the declared `POST_MERGE_PREP`; never symlink the main checkout's dependencies. Unattended, a leg branches in its own copy: `git switch --no-track -c <branch> <remote>/<trunk>`. Baseline tests must be green first, bar the first card (`process/SEED.md` § Day one is done when).
-6. Execute the plan task by task. Seated: [subagent-driven-development](../skills/subagent-driven-development/SKILL.md) (preferred) or [executing-plans](../skills/executing-plans/SKILL.md). A dispatched worker is a leaf: it does the tasks itself.
+6. Execute the plan task by task. Seated: [subagent-driven-development](../skills/subagent-driven-development/SKILL.md) (preferred) or [executing-plans](../skills/executing-plans/SKILL.md). Dispatched: do the tasks yourself.
 7. TDD for code. A diff touching a path CODE_GLOBS or TEST_GLOBS declares is code. Red → verify red → green → verify green → refactor → commit, per [test-driven-development](../skills/test-driven-development/SKILL.md): no production code without a failing test first. Where TDD does not fit (manual/live verification, hard-to-test integrations), use characterization tests and manual verification, and record the deviation in `progress.md` for QA. A docs-only diff has no TDD cycle, and each AC still needs its own evidence pointer.
 
    Red/green iteration needs no whole suite: use `./scripts/verify.sh --scope <item…>`, given a `select` gate. It runs what you name plus the declared drift-guard floor (only as complete as its declaration), so it is never the full-gate claim; a name matched to nothing may run nothing and read green, so check the count. **Selective-run is for the TDD inner loop only: the full suite stays mandatory at `dev_complete`, at QA and at release.** A cross-cutting guard you add or rename rides the same change as its enrolment in the runner's always-on set: split, the branch's gate misses the guard and the trunk's what it guards ([`commit-hygiene.md`](../../process/doctrine/commit-hygiene.md) § A.5).
@@ -45,7 +45,7 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 | Your evidence | the work branch, `dev/evidence/<PREFIX>-NNN/`, its own commit | `git commit` |
 | Docs the code makes true, written after it commits | that commit while HEAD and unpushed; else the next code commit; none coming: the trunk | `git commit --amend`; `register-commit.sh`, the card noting its docs lead the code (MANUAL § The code-vs-metadata rule) |
 | A file a QA `artifact` row will cite | the trunk first, one path per file | `register-commit.sh` |
-| Plan, spec, PRD, decision, the card's Handoff to QA and Ablation | the trunk (what the code makes true rides its commit) | `register-commit.sh` |
+| Plan, spec, PRD, decision, `progress.md` (from a fresh copy), the card's Handoff to QA and Ablation | the trunk (what the code makes true rides its commit) | `register-commit.sh` |
 | The card's move and Activity | the trunk | `move-issue.sh` |
 | Spike findings, captures | the trunk, `dev/<slug>/` | `register-commit.sh` |
 
@@ -129,7 +129,7 @@ Land this section and `## Ablation` per that table (the mover never reads your c
 <2-4 bullets — the why, not a file-by-file diff>
 
 ### How to review locally
-1. `git switch <branch>`   (the issue's `branch:`)
+1. Branch `<branch>`, worktree `<path, or none>`
 2. <project's setup / run command — see PROJECT.md>
 3. <steps QA can follow>
 

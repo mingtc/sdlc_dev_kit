@@ -42,22 +42,6 @@ git pull --ff-only
 
 If anything is red — even unrelated to your target — STOP. The refactor pass cannot start with a red baseline. Triage the red tests first (fix or revert), then return.
 
-Tag a baseline commit:
-
-```
-git tag "refactor-baseline-$(date -u +%Y%m%dT%H%M%SZ)"
-```
-
-**The timestamp is not decoration.** A date-only tag collides the second time anyone runs this on
-the same day — `git tag` refuses, and the run continues without a revert point, so **the case with
-no safety net is exactly the case where two refactors are in flight at once.** UTC deliberately — this is an instant,
-not a calendar day, and a local clock crossing a DST boundary can hand out the same second twice.
-
-**Record the tag you actually created** in the assessment output; with a timestamp in the name you
-can no longer reconstruct it from the date.
-
-This makes reverting an off-the-rails refactor one command: `git reset --hard refactor-baseline-<UTC instant>`.
-
 ## Phase 2: Test Inventory for the Target
 
 List every test that exercises the target's code.
@@ -141,9 +125,26 @@ For each gap on Option A:
    matching the role tag, and a message like `[Refactorer] <PREFIX>-NNN: characterization test for <behavior>`,
    where `<PREFIX>-NNN` is that chore card.
 
-These tests land *before* the refactor branch is created. They protect the upcoming work.
-
 > **Why land them first, rather than inside the refactor branch?** The characterization tests are part of the safety net, not the refactor itself. If the refactor is abandoned, the characterization tests stay — they're free behavior documentation. They also need to exist before Dev creates the refactor branch so that Dev can see green-on-baseline.
+
+**Then tag the baseline.** Do it last, when every test above is on the trunk; with no gap to fill, do it now. If the run is red, stop as in Phase 1:
+
+```
+git switch <trunk>
+git pull --ff-only
+<project's full test command>
+git tag "refactor-baseline-$(date -u +%Y%m%dT%H%M%SZ)"
+```
+
+This makes reverting an off-the-rails refactor one command: `git reset --hard refactor-baseline-<UTC instant>`. **A tag set before the tests land deletes them with the bad moves.**
+
+**The timestamp is not decoration.** A date-only tag collides the second time anyone runs this on
+the same day — `git tag` refuses, and the run continues without a revert point, so **the case with
+no safety net is exactly the case where two refactors are in flight at once.** UTC deliberately — this is an instant,
+not a calendar day, and a local clock crossing a DST boundary can hand out the same second twice.
+
+**Record the tag you actually created** in the assessment output; with a timestamp in the name you
+can no longer reconstruct it from the date.
 
 ## Phase 5: Optional Escalation — Mutation Testing
 
@@ -199,10 +200,10 @@ If you catch yourself:
 
 | Phase | Activity | Output |
 | --- | --- | --- |
-| 1. Baseline | Run suite green, tag commit | Baseline tag |
+| 1. Baseline | Run the suite on the trunk | Green suite |
 | 2. Inventory | List tests covering target | Test list |
 | 3. Gap analysis | Compare planned moves to test coverage | Gap list with decisions (A/B/C) |
-| 4. Add chars tests | Write characterization tests; land them via their own branch | Tests landed on the trunk |
+| 4. Add chars tests | Write characterization tests; land them via their own branch; then tag the baseline | Tests on the trunk, baseline tag |
 | 5. Escalate? | Optional mutation testing for high-stakes only | Defer to optional |
 | 6. Output | Section in refactor pass doc | Verdict + assessment block |
 
