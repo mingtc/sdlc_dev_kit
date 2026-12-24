@@ -886,17 +886,19 @@ case_kit_init_puts_the_projects_readme_in_place_of_the_kits_and_touches_no_other
   local L="kit-init puts the project's README in place of the kit's page and commits it, the printed undo brings the page back, any other README stays byte for byte, and a missing template is refused before anything is written"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local rel=process/templates/README.template.md name='My App 2.0' row out rc want h0 step run
+  local rel=process/templates/README.template.md name='My App 2.0' row out rc want h0 step run skip
   local tpl="$REAL_REPO_ROOT/$rel"
   [ -f "$tpl" ] || { skp "$L" "$rel absent"; return; }
   _kr_page() { printf '<!-- the kit page -->\n%s\n# The kit\n\nThis page is about the kit.\n' "$KIT_SCAFFOLD_MARK"; }
-  _kr_run() { rc=0; out="$("$run/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --project-name "$name" --no-hooks --skip-self-check 2>&1 </dev/null)" || rc=$?; }
+  _kr_run() { rc=0; out="$("$run/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --project-name "$name" --no-hooks $skip 2>&1 </dev/null)" || rc=$?; }
   want="$(N="$name" perl -0777 -pe 's/\A<!-- KIT-CLASS.*?-->\n//s; s/<project name>/$ENV{N}/g' "$tpl")"
   case "$want" in "# $name"*) ;; *) _fixture_die "${FUNCNAME[0]}: the template does not open with its name heading behind one KIT-CLASS comment, so the expected page cannot be built" ;; esac
 
   for row in kits crlf own quoted edited no-manifest no-tool link linked-root none rst no-template; do
     kit_init_sandbox
     run="$SB_WORK"
+    # only a run with its self-check prints the closing Next:, so one row of each outcome keeps it
+    case "$row" in crlf|edited) skip="" ;; *) skip=--skip-self-check ;; esac
     mkdir -p "$SB_WORK/process/templates"; cp "$tpl" "$SB_WORK/$rel"
     _kr_page > "$SB_WORK/README.md"
     printf '%s  README.md  KIT  REPLACE\n' "$(_old_sha "$SB_WORK/README.md")" > "$SB_WORK/process/KIT-MANIFEST"
@@ -924,7 +926,7 @@ case_kit_init_puts_the_projects_readme_in_place_of_the_kits_and_touches_no_other
         [ "$(cat "$SB_WORK/README.md" 2>/dev/null)" = "$want" ] || cf "($row) README.md is not the template with the name in: $(diff <(printf '%s\n' "$want") "$SB_WORK/README.md" 2>&1 | head -4 | tr '\n' '|' | cut -c1-300)"
         [ -z "$(git -C "$SB_WORK" status --porcelain -- README.md)" ] && git -C "$SB_WORK" show --name-only --format=%s HEAD | grep -x 'README.md' >/dev/null || cf "($row) README.md is not in the initialization commit"
         printf '%s\n' "$out" | grep -E '^  README.md: .*[1-9][0-9]* blank\(s\) to fill$' >/dev/null || cf "($row) the run does not say what it did with README.md"
-        printf '%s\n' "$out" | grep "^  Next: .*README.md's blanks" >/dev/null || [ -z "$(printf '%s\n' "$out" | grep '^  Next: ')" ] || cf "($row) the closing Next: does not name README.md's blanks" ;;
+        printf '%s\n' "$out" | grep "^  Next: .*README.md's blanks" >/dev/null || [ -n "$skip" ] || cf "($row) the closing Next: does not name README.md's blanks" ;;
       no-template)
         [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F "$rel is missing" >/dev/null || cf "($row) exit $rc, want a refusal that names $rel: $(printf '%s\n' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"
         [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "($row) the refusal wrote: $(git -C "$SB_WORK" status --porcelain | head -3 | tr '\n' '|')" ;;
@@ -936,7 +938,7 @@ case_kit_init_puts_the_projects_readme_in_place_of_the_kits_and_touches_no_other
         printf '%s\n' "$out" | grep '^  README.md: .*left as it is' >/dev/null || cf "($row) the run does not say that README.md was left as it is"
         case "$row" in edited|no-manifest|no-tool)
           printf '%s\n' "$out" | grep "^  README.md: the kit's page.*$rel\$" >/dev/null || cf "($row) the run does not say that it is the kit's page and name $rel"
-          printf '%s\n' "$out" | grep '^  Next: .* + README.md, ' >/dev/null || [ -z "$(printf '%s\n' "$out" | grep '^  Next: ')" ] || cf "($row) the closing Next: does not name README.md" ;;
+          printf '%s\n' "$out" | grep '^  Next: .* + README.md, ' >/dev/null || [ -n "$skip" ] || cf "($row) the closing Next: does not name README.md" ;;
         esac
         case "$row" in no-*) printf '%s\n' "$out" | grep '^  README.md: .*could not be compared' >/dev/null || cf "($row) the run does not say that the page could not be compared" ;; esac ;;
     esac
@@ -954,6 +956,7 @@ KR_STEPS_EOF
   done
 
   # (f) only a disk that ignores case has the subject
+  skip=--skip-self-check
   kit_init_sandbox; run="$SB_WORK"
   mkdir -p "$SB_WORK/process/templates"; cp "$tpl" "$SB_WORK/$rel"
   if [ -e "$SB_WORK/PROCESS" ]; then
