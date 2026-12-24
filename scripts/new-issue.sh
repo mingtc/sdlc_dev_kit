@@ -23,7 +23,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # ── A USAGE REQUEST IS ANSWERED BEFORE THE SEAM IS SOURCED (issue-creation.md § 3: it always
 # succeeds), in any position, before any argument is interpreted; the seam still refuses every
-# operation. The arm reads the seam itself, guarded, for the usage text alone.
+# operation. The arm reads the seam itself, for the usage text alone, and only where a subshell could: bash 3.2 ends the
+# script inside a `.` that fails.
 # This is the creators' canonical statement; the others point here.
 CONFIG="$ROOT/scripts/config.sh"
 
@@ -46,12 +47,12 @@ usage() {
 # tree without one. It needs no option list: the leading token here is always a <slug>.
 for _a in "$@"; do
   case "$_a" in
-    -h|--help) [ -f "$CONFIG" ] && . "$CONFIG" || true; usage; exit 0 ;;
+    -h|--help) ( . "$CONFIG" ) >/dev/null 2>&1 && . "$CONFIG" || true; usage; exit 0 ;;
   esac
 done
 case "${1:-}" in
   -*) echo "Error: '$1' is not a <slug> — a leading '-' is never a name." >&2
-      [ -f "$CONFIG" ] && . "$CONFIG" || true   # the seam, for the usage text alone: one usage() prints one form
+      ( . "$CONFIG" ) >/dev/null 2>&1 && . "$CONFIG" || true   # the seam, for the usage text alone: one usage() prints one form
       usage >&2
       exit 2 ;;   # exit-class: usage
 esac

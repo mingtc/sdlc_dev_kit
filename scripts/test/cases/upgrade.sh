@@ -2779,6 +2779,7 @@ _lm_pair() {
 # merge item; (e) process/MODELS.md the same, orchestrator.md left as it was, its new copy staged, and its item says to delete
 # the ladder rows there because they are in process/MODELS.md; (renamed) a role doc whose section heading the project renamed
 # is not moved, and its merge item says it holds ladder rows to copy into process/MODELS.md first.
+# (not UTF-8) a row with a byte that is not UTF-8 moves with the rows after it, under a UTF-8 locale.
 # The rows fail on a kit-upgrade.sh with no ladder move: the role doc, edited by the project and changed by the kit, is then a
 # merge item with the plain reason, and process/MODELS.md is added blank.
 # =============================================================================
@@ -2832,8 +2833,7 @@ case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
   [ -f "$KU_T/.kit-upgrade/files/_claude/roles/orchestrator.md.kit-new" ] || cf "(e) orchestrator.md's new copy is not staged"
 
   # (spaced) a row whose spaces a table formatter set moves with the others: left behind, the item's "delete the ladder rows here"
-  # would drop it. Moved, each opens `| **`, the one spelling set-models.sh, check-board.sh [s] and the item's own Verify: line read:
-  # with every row written `|**`, a row moved as it stood is a row none of them finds.
+  # would drop it. Moved, each opens `| **`, the spelling the item's own Verify: line reads.
   _lm_pair
   sed -e 's/^| \*\*Dev\*\*/|  **Dev**  /' -e 's/^| \*\*QA\*\*/|**QA**/' -e 's/^| \*\*Orch/|	**Orch/' "$KU_T/.claude/roles/orchestrator.md" > "$SB_TMP/orch.spaced" && cp "$SB_TMP/orch.spaced" "$KU_T/.claude/roles/orchestrator.md"
   grep -q '^|  \*\*Dev\*\*' "$KU_T/.claude/roles/orchestrator.md" || _fixture_die "case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file: the Dev row was not re-spaced"
@@ -2846,6 +2846,19 @@ case_kit_upgrade_moves_a_filled_ladder_to_the_projects_own_file() {
     [ "$( . "$REAL_SCRIPTS/lib/model-pins.sh" && kit_model_ladder_cell "$KU_T/process/MODELS.md" QA model )" = m-qa ] || cf "(spaced) the ladder's reader does not find the QA row that stood as '|**QA**'"
   fi
   [ "$(grep -cE '^\|[[:space:]]*\*\*' "$KU_T/process/MODELS.md")" -eq 3 ] || cf "(spaced) process/MODELS.md does not hold the three rows once each"
+
+  # (not UTF-8) a row that holds a byte no UTF-8 text has moves whole, and so do the rows after it, whatever the locale the run is started in:
+  # left behind, the item would tell the project to delete them.
+  _lm_pair
+  LC_ALL=C sed "s/^| \*\*Dev\*\* |/| **Dev** caf$(printf '\351') |/" "$KU_T/.claude/roles/orchestrator.md" > "$SB_TMP/orch.byte" \
+    && cp "$SB_TMP/orch.byte" "$KU_T/.claude/roles/orchestrator.md"
+  git -C "$KU_T" commit -qam "a byte that is not UTF-8" >/dev/null 2>&1
+  local loc; loc="$(locale -a 2>/dev/null | grep -iE '^(en_US|C)\.utf-?8$' | sed -n 1p)"
+  ( export LC_ALL="${loc:-C}"; _ku_run upb --into "$KU_T" )
+  [ "$(_ku_rc upb)" = 0 ] || cf "(not UTF-8) the upgrade exited $(_ku_rc upb): $(_ku_out upb)"
+  [ "$(LC_ALL=C grep -a '^| \*\*' "$KU_T/process/MODELS.md" 2>/dev/null | cksum)" = "$(LC_ALL=C grep -a '^| \*\*' "$SB_TMP/orch.byte" | cksum)" ] \
+    || cf "(not UTF-8, ${loc:-no UTF-8 locale here}) process/MODELS.md does not hold the three rows byte for byte: $(LC_ALL=C grep -ac '^| \*\*' "$KU_T/process/MODELS.md") row(s)"
+  cmp -s "$KU_T/.claude/roles/orchestrator.md" "$KU_NEW/.claude/roles/orchestrator.md" || cf "(not UTF-8) orchestrator.md is not the new kit's copy: the fill was the project's only edit there"
 
   # (renamed) the project renamed the § Model & effort contract heading, so the move cannot find the rows: the role doc's merge item
   # says it holds ladder rows to copy into process/MODELS.md, or taking the new copy would drop the fill.
@@ -3081,19 +3094,21 @@ case_the_undo_after_two_failed_upgrades_puts_the_converted_files_back_and_keeps_
 # =============================================================================
 # CASE — THE COMMANDS AN UPGRADE PRINTS RUN AS PRINTED IN A FOLDER WHOSE NAME HOLDS A SPACE, AND WHAT IT ADDS AND LISTS IS TRUE.
 # Rows: (review) step 1's git commands; (finish) step 4's command; (gone) the discard command of a checklist that is gone, whose
-# path also holds an apostrophe; (installer) install-kit.sh, new upstream, is not added to a project that has a kit, and the summary
-# says so.
+# path also holds an apostrophe; (installer) install-kit.sh, new upstream, is not added to a project that has a kit, and the dry run
+# and the summary say so.
 # =============================================================================
 case_the_commands_an_upgrade_prints_run_in_a_folder_whose_name_holds_a_space() {
   cf_reset
   make_sandbox
-  local L="kit-upgrade.sh's printed review, finish and discard commands run as printed in a folder whose name holds a space and an apostrophe; install-kit.sh is not added to a project that has a kit, and the summary says so"
+  local L="kit-upgrade.sh's printed review, finish and discard commands run as printed in a folder whose name holds a space and an apostrophe; install-kit.sh is not added to a project that has a kit, and the dry run and the summary say so"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   local cmd cl t="$SB_TMP/the owner's project"
   _ku_pair 0.1.0 0.2.0
   printf '#!/bin/sh\n# KIT-DISPOSITION: DELETE-IF-UNUSED\n' > "$KU_NEW/install-kit.sh"; _ku_manifest "$KU_NEW"
   rm -rf "$KU_T"; KU_T="$t"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1; cl="$KU_T/$KU_CHECKLIST_REL"
+  _ku_run dry --dry-run --into "$KU_T"
+  grep -F 'would not add: install-kit.sh' "$SB_TMP/dry.out" >/dev/null || cf "(installer) the dry run does not say install-kit.sh would not be added: $(_ku_out dry)"
   _ku_run up --into "$KU_T"
   [ "$(_ku_rc up)" = 0 ] || cf "staging exited $(_ku_rc up): $(_ku_out up)"
   cmd="$(sed -n 's/^  1\. Review: //p' "$SB_TMP/up.out")"

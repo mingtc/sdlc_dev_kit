@@ -131,7 +131,7 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
   skipping the review cost a forgery, not to make forgery impossible.
 - **A commit no hook saw** (`git commit-tree` with `update-ref`, which leaves no reflog entry; or one made outside the
   harness where `core.hooksPath` is not `scripts/githooks`) has no record, so the check is UNRUNNABLE for it. One made in a
-  terminal with the githooks on has the git record, unless `git am` made it: git runs no `post-commit` for that.
+  terminal with the githooks on has the git record, unless `git am` or `git rebase --apply` made it: git runs no `post-commit` for either.
 - **A forge that squashes or rebases on merge** changes the shas the records name.
 - **A human committing while an agent's Bash call is open** is recorded as that agent unless the
   agent also commits it — the same limit overlapping calls have, without the second claim.

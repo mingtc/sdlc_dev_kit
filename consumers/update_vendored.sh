@@ -595,9 +595,9 @@ vendor_from_dir() {  # <dir> <"tag"|"dist"> -> echoes the artifact filename
     local src="$1" mode="$2" arts art name
     arts=$(ls "$src"/$ARTIFACT_GLOB 2>/dev/null || true)
     [ -n "$arts" ] || return 1
-    # `head -1` is correct here only: $src was created by this run and cannot hold
+    # The first is correct here only: $src was created by this run and cannot hold
     # a stale artifact (./vendor/ gets the refusal in vendored_version()).
-    art=$(printf '%s\n' "$arts" | head -1)
+    art="${arts%%$'\n'*}"
     name="${art##*/}"
     # EVERY STEP IS CHECKED BY HAND: the caller runs this inside an `if`, which turns `set -e` off here, so a
     # failed write would otherwise fall through to the echo and the caller would pin an artifact that is not there.
@@ -682,10 +682,10 @@ build_artifact "$WORK/dist" "$CLONE"
 
 # Capture, then test, then select: as one `ART=$(ls … | head -1)` the no-match
 # case fails the assignment under `set -euo pipefail` and the `die` is never
-# reached. `head -1` is correct on this run's own build output dir.
+# reached. The first is correct on this run's own build output dir.
 ARTIFACTS=$(ls "$WORK"/dist/$ARTIFACT_GLOB 2>/dev/null || true)
 [ -n "$ARTIFACTS" ] || die "the build produced no ${VENDORED_NAME} artifact matching $ARTIFACT_GLOB."
-ARTIFACT=$(printf '%s\n' "$ARTIFACTS" | head -1)
+ARTIFACT="${ARTIFACTS%%$'\n'*}"
 ARTIFACT_NAME="${ARTIFACT##*/}"
 
 # Remove older vendored artifacts so EXACTLY ONE is pinned.

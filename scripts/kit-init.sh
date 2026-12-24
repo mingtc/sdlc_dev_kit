@@ -608,7 +608,7 @@ fi
 # Every refusal, this script's included, appends to .progress-records/ (lib/progress-record.sh). Tracked, each append is an unstaged
 # change, and this script's own push stops on it AFTER stamping. An ignore rule does not reach a tracked file, so it is asked of the index.
 # The already-lived refusal below prints the same command before its rebase and its revert, which git refuses over that change, and after
-# its fast-forward, which a new commit would make impossible.
+# its fast-forward, which a new commit would make impossible; so before that merge it puts the folder back as committed.
 _pr_rm=""; _pr_only=""
 if [ -n "$(git -C "$ROOT" ls-files -- .progress-records 2>/dev/null)" ]; then
   _pr_rm='cd "$(git rev-parse --show-toplevel)" && git rm -r -q -f --cached -- .progress-records'
@@ -811,6 +811,13 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     done
   done
   _lv_gone="$(git -C "$ROOT" diff --cached --no-renames --name-only --diff-filter=D HEAD -- "progress/*-${SCRATCH_NUM}-${SCRATCH_SLUG}.md" 2>/dev/null || true)"
+  # The merge comes before the untrack command: git refuses it over a changed record the trunk's commits change too. After it the
+  # folder is what the trunk's tip holds, so where that tip has untracked it the command has nothing to do.
+  _lv_prco=""
+  if [ -n "$_lv_ff" ] && [ -n "$_pr_rm" ]; then
+    [ -z "$(git -C "$ROOT" ls-tree --name-only HEAD -- .progress-records 2>/dev/null)" ] || _lv_prco=1
+    [ -n "$(git -C "$ROOT" ls-tree --name-only "$_lv_tip" -- .progress-records 2>/dev/null)" ] || [ -z "$_lv_prco" ] || _pr_rm=""
+  fi
   if [ -n "$_lv_shas" ]; then
     kit_refuse 1 repository-already-lived \
       "✗ kit-init REFUSES: this repository has already lived." \
@@ -827,6 +834,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_gone:+"  The scratch card of the self-check is removed and its removal not committed. Put it back before any other step:"} \
       ${_lv_gone:+"        ${_lv_top}git checkout HEAD -- $(kit_shq "$_lv_gone")"} \
       ${_lv_ff:+${_lv_fetch:+"        ${_lv_fetchcmd}"}} \
+      ${_lv_prco:+"  .progress-records/ is tracked, and a change in it can stop the merge below, so put it back as committed first, which drops the records added since:"} \
+      ${_lv_prco:+"        ${_lv_top}git checkout -q HEAD -- .progress-records"} \
       ${_lv_ff:+"        git merge --ff-only ${_lv_ff}"} \
       "  The steps below commit what is staged and push every commit of this branch, so commit or unstage work of yours now:" \
       ${_pr_rm:+"  .progress-records/ is tracked, and git refuses the steps below over a change in it, so untrack it first${_pr_only}:"} \
