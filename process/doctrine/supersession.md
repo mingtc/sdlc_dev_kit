@@ -51,8 +51,8 @@ Both halves are load-bearing, and each fails differently when dropped:
   obligation to re-point binds only examples drawn from **this** repository, which are the ones that
   can go stale silently and the ones a reader can check.
 
-This is the difference between an **amendment** and an **erasure**, and it is why a reader of
-an amended rule can still see *what the rule is* **and** *why the previous rule existed*.
+So an **amendment** is no **erasure**. In the decision register the new entry says
+`[supersedes: D-NN]` and the old one answers ([`DECISIONS.md`](../../requirements/DECISIONS.md)).
 
 ### A.2 — **`superseded_in_part` — a spec records which parts a later ruling overtook**
 
