@@ -2828,13 +2828,15 @@ case_check_board_graduation() {
 # =============================================================================
 # CASE — arm [g] reads README.md for the blanks its template ships, and reports CORPUS.md's blanks and setup.sh's box.
 #
-# A template blank left in README.md holds day one open and is named. An absent README, one with no text, a blank left in CORPUS.md and
+# A template blank left in README.md holds day one open and is named, and so does the kit's page, CR line endings or not, with the line that names
+# the template; one inside a code span is an example, and a README.rst is a README. An absent README, one with no text, a blank left in CORPUS.md and
 # setup.sh's FILL ME box are reported and move no verdict: a project that finished day one must not become unfinished by upgrading.
 # =============================================================================
 case_check_board_graduation_reads_the_readme_and_reports_the_corpus_and_setup() {
   cf_reset
   make_sandbox
-  local tpl="process/templates/README.template.md" row want warn done_ out sec verdict v
+  local tpl="process/templates/README.template.md" row want warn done_ out sec verdict v page
+  page="$(printf '<!-- KIT-DISPOSITION: REPLACE -->\n%s\n# The kit' "$KIT_SCAFFOLD_MARK")"
   printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
   printf '# my project\n' > "$SB_WORK/AGENTS.md"
   printf '<!-- %s — synthetic fill sheet, FILLED. -->\n# PROJECT.md\n\nTrunk: main\n\n## Who answers when nobody is watching\n\n- **`principal:`** `Fixture Owner`\n- **Their channel:** `dev/questions/`\n' \
@@ -2849,13 +2851,17 @@ case_check_board_graduation_reads_the_readme_and_reports_the_corpus_and_setup() 
   verdict=""
   # <row>|<want the line, an ERE>|<yes: it warns>|<yes: graduation COMPLETE>
   while IFS='|' read -r row want warn done_; do
-    printf '# Tool\n\nIt sorts files.\n\n## Use\n\n`tool <file>`, or tool <file> --all\n' > "$SB_WORK/README.md"
+    printf '# Tool\n\nIt sorts files.\n\n## Use\n\n`tool <file>`, or tool <file> --all; `<project name>` is your folder\n' > "$SB_WORK/README.md"; rm -f "$SB_WORK/README.rst"
     printf '# CORPUS.md\n\nThe corpus regenerates the tool.\n<!-- <a hint> -->\n' > "$SB_WORK/requirements/CORPUS.md"
     printf '#!/usr/bin/env bash\n# the fenced block marked FILL ME\n' > "$SB_WORK/setup.sh"
     case "$row" in
       blank)   printf '# Tool\n\n<what it is, in\none line>\n<!-- <an example, or "Nothing yet."> -->\n' > "$SB_WORK/README.md" ;;
       absent)  rm "$SB_WORK/README.md" ;;
       empty)   printf '<!-- KIT-CLASS: KIT -->\n\n' > "$SB_WORK/README.md" ;;
+      rst)     rm "$SB_WORK/README.md"; printf 'Tool\n' > "$SB_WORK/README.rst" ;;
+      page)    printf '%s\n' "$page" > "$SB_WORK/README.md" ;;
+      crlf)    printf '%s\n' "$page" | sed "s/\$/$(printf '\r')/" > "$SB_WORK/README.md" ;;
+      old)     printf '# CORPUS.md\n\n*"`<function>` takes `<arg>`; belongs in `<doc>` § `<section>`"*\n' > "$SB_WORK/requirements/CORPUS.md" ;;
       latin1)  printf '# Caf\351\n\nIt sorts files.\n' > "$SB_WORK/README.md" ;;
       corpus)  printf '# CORPUS.md\n\n> **<one sentence>**\n\n| `<path>` | in `<dir>/` |\n' > "$SB_WORK/requirements/CORPUS.md" ;;
       box)     printf '#!/usr/bin/env bash\n# │ FILL ME. Everything between the two markers is a placeholder. │\n' > "$SB_WORK/setup.sh" ;;
@@ -2877,10 +2883,14 @@ blank|FILL \(README.md\): .*ships: <what it is, in one line>  |yes|no
 absent|README.md: absent|yes|yes
 empty|README.md: absent, or holds no text|yes|yes
 latin1|FILL \(README.md\): holds none|no|yes
+rst|FILL \(README.md\): none, and your README has another name|no|yes
+page|REPLACE: still scaffolding — README.md .* README.md from process/templates/README.template.md|yes|no
+crlf|REPLACE: still scaffolding — README.md .* README.md from process/templates/README.template.md|yes|no
+old|CORPUS.md: .* still holds 4 blank.*older copy's example|yes|yes
 corpus|CORPUS.md: .* still holds 2 blank|yes|yes
 box|setup.sh: still holds its FILL ME box|yes|yes
 CBG_ROWS
-  finish "check (g): a README.md blank its template ships holds day one open and is named, a usage line is none; an absent or empty README, CORPUS.md's blanks and setup.sh's FILL ME box are reported and move no verdict"
+  finish "check (g): a README.md blank its template ships holds day one open and is named, and so does the kit's page, CR line endings or not; a usage line and a code span are none, and a README.rst is a README; an absent or empty README, CORPUS.md's blanks and setup.sh's FILL ME box are reported and move no verdict"
   teardown
 }
 

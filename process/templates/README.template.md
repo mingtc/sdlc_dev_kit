@@ -48,4 +48,4 @@ Built with the [SDLC dev kit](process/README.md).
 
 ## License
 
-<this project's license>. The `LICENSE` files at the root cover only the kit's part of this repository.
+<this project's license>. The kit's part of this repository has its own: [`process/README.md`](process/README.md) § Credits.
