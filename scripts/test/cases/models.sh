@@ -317,7 +317,8 @@ case_a_worker_pin_that_says_inherit_is_set_and_reported_like_any_other() {
   case "$out" in *"⚠"*) cf "(blank) a disagreement is reported: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   case "$out" in *"0 pin field(s) compared with the ladder"*"nothing was compared"*) ;; *) cf "(blank) the report does not say that nothing was compared: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
 
-  rc=0; out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class dev --model test-model --effort medium 2>&1 )" || rc=$?
+  _mn_late_writer "$SB_TMP/late.sh"   # the class table read under it: a reader that stops at its row must not lose the row
+  rc=0; out="$( cd "$SB_WORK" && BASH_ENV="$SB_TMP/late.sh" ./scripts/set-models.sh --class dev --model test-model --effort medium 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] && grep -qx 'model: test-model' "$ad/dev-worker.md" && [ "$(_model_ladder_row "$lad" Dev)" = test-model ] \
     || cf "(class) --class dev exited $rc and did not write the pin and the row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   for f in "$ad"/*.md; do [ "${f##*/}" = dev-worker.md ] || grep -qx 'model: inherit' "$f" || cf "(class) --class dev changed ${f##*/}"; done
@@ -342,17 +343,10 @@ case_a_worker_pin_that_says_inherit_is_set_and_reported_like_any_other() {
 # =============================================================================
 # CASE — model-pins.sh's `optional` flag and the pin files' own DELETE-IF-UNUSED header are ONE fact.
 #
-# model-pins.sh's KIT_MODEL_CLASS_MAP flags a class `optional` so a project that deleted its pin
-# file is not reported as damage; a pin file declares the same fact in its header as
-# KIT-DISPOSITION: DELETE-IF-UNUSED. Two declarations of one fact drift, so the set of pin files
-# whose header declares it must EQUAL the set of classes flagged `optional`.
-#
-# Both sets are derived from the SHIPPED tree before anything is transformed (a sandbox copy or an
-# adopted tree may have deleted the very file whose absence is legitimate), by the declaration form
-# check-board.sh arm [g] reads. The comparison is run three times: on the shipped tree (equal), on a
-# copy of the agents directory with the marker added to one more pin (the header side moved alone),
-# and with the flag stripped from the map (the map side moved alone) — each of the last two must
-# be reported, or the comparison has no power.
+# KIT_MODEL_CLASS_MAP flags a class `optional` so that a project that deleted its pin file is not reported as damage; the
+# pin file says the same in its header (KIT-DISPOSITION: DELETE-IF-UNUSED). The two sets must be EQUAL. Both are read from
+# the SHIPPED tree (an adopted one may have deleted the file), by the form check-board.sh arm [g] reads. ABLATION: the
+# marker added to one more pin, and the flag stripped from the map, must each be reported.
 # =============================================================================
 _optional_pin_tie() {   # <agents dir> [strip] -> differences between the two sets, or nothing
   local ad="$1" strip="${2:-}" f declared="" optional=""
