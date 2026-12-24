@@ -1059,7 +1059,7 @@ case_kit_upgrade_dry_run_prints_the_plan_and_writes_nothing() {
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   _ku_pair 0.1.0 0.2.0
   local before after rc
-  _ku_snap() { ( cd "$1" && find . \( -path ./.git \) -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(_old_sha "$f")" "$f"; done; git status --porcelain --untracked-files=all; git rev-parse HEAD ); }
+  _ku_snap() { _sha_tree "$1" -path ./.git -prune -o; ( cd "$1" && git status --porcelain --untracked-files=all; git rev-parse HEAD ); }
   before="$(_ku_snap "$KU_T")"
   _ku_run dry --dry-run --into "$KU_T"
   [ "$(_ku_rc dry)" = 0 ] || cf "(plan) --dry-run exited $(_ku_rc dry): $(_ku_out dry)"

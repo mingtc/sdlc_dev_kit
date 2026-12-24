@@ -12,9 +12,18 @@ _ku_have_sha() { command -v shasum >/dev/null 2>&1 || command -v sha256sum >/dev
 
 # _md_snap <root> — "<sha256>  <path>" for every file but git's, the board mover's worktree and the
 # progress records, so two snapshots compare byte for byte.
-_md_snap() {
-  ( cd "$1" && find . \( -path ./.git -o -path ./.kanban-wt -o -path ./.progress-records \) -prune -o -type f -print \
-      | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(_old_sha "$f")" "$f"; done )
+_md_snap() { _sha_tree "$1" \( -path ./.git -o -path ./.kanban-wt -o -path ./.progress-records \) -prune -o; }
+
+# _sha_tree <root> [<find expression ending in -o>] — "<sha256>  <path>" for every file the expression does not prune, in path order. One shasum reads many
+# files. When any of them cannot be read, or a name holds a character shasum writes escaped, every file is read by itself (_old_sha), so each still has a line.
+_sha_tree() {
+  local root="$1" t rc=0; shift
+  t="$(mktemp "${TMPDIR:-/tmp}/sha-tree.XXXXXX")" || return 1
+  if command -v shasum >/dev/null 2>&1; then ( cd "$root" && find . "$@" -type f -exec shasum -a 256 {} + ) > "$t" 2>/dev/null || rc=1
+  else ( cd "$root" && find . "$@" -type f -exec sha256sum {} + ) > "$t" 2>/dev/null || rc=1; fi
+  if [ "$rc" -eq 0 ] && ! grep -q '^\\' "$t"; then LC_ALL=C sort -k 1.67 "$t"
+  else ( cd "$root" && find . "$@" -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(_old_sha "$f")" "$f"; done ); fi
+  rm -f "$t"
 }
 
 # _md_sandbox — a sandbox holding every module the tree ships, the item templates (a fragment is minted
