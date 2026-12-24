@@ -150,49 +150,6 @@ Before version 1.0, and still changing. This copy's version is in [`process/KIT-
 [`process/KIT-RELEASE-NOTES.md`](process/KIT-RELEASE-NOTES.md) says what changed, whether a release was tested on
 Linux, and how to upgrade.
 
-## Release history
-
-The newest five versions. Each number opens that version's page.
-
-| Version | Date | What it brought |
-|---|---|---|
-| [0.16.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.16.0) | 24 Dec 2026 | Refuses code when it cannot tell who checked it, adds an installer, and lets you answer an agent's question point by point. |
-| [0.15.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.15.0) | 14 Dec 2026 | Changes to requirements become work items of their own, and checks that need a secret key can run from a list you approve. |
-| [0.14.6](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.6) | 11 Dec 2026 | An agent working unsupervised can start your program to test it, through one script that you write and it may not edit. |
-| [0.14.5](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.5) | 10 Dec 2026 | An unsupervised agent that is refused one command is now told to carry on, where the refusal used to end its whole session. |
-| [0.14.4](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.4) | 9 Dec 2026 | Unsupervised batches are no longer held up by instructions of the kit's that used commands its own settings refused. |
-
-<details>
-<summary>All older versions</summary>
-
-| Version | Date | What it brought |
-|---|---|---|
-| [0.14.3](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.3) | 7 Dec 2026 | Fixes agents getting stuck after saving a file, and an older copy of a file wiping out newer lines. |
-| [0.14.2](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.2) | 6 Dec 2026 | Clearer instructions for agents working unsupervised, and a fix for work refused because it mentioned an earlier decision. |
-| [0.14.1](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.1) | 3 Dec 2026 | Fixes the first steps of unsupervised sessions, lets a batch continue past a stuck item, and removes the option to be sent messages. |
-| [0.14.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.0) | 29 Nov 2026 | Fewer files to install, upgrades that replace kit files you never changed, and a way to mark work that needs a person's decision. |
-| [0.13.1](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.13.1) | 24 Nov 2026 | Mostly corrections: tests run on a clean copy, work cannot be marked done unreviewed, and Windows line endings no longer break the scripts. |
-| [0.13.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.13.0) | 20 Nov 2026 | States which systems the kit runs on, shortens the status report, and refuses to judge work with altered copies of its own scripts. |
-| [0.12.4](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.12.4) | 1 Nov 2026 | The optional design add-on now holds back screen work that has no approved design, or whose result does not match it. |
-| [0.12.3](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.12.3) | 1 Nov 2026 | The optional design add-on can now check the links between requirements, screens and work, and report designs that have since changed. |
-| [0.12.2](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.12.2) | 1 Nov 2026 | Adds optional add-ons, which stay off until you switch them on. One keeps screen designs next to the requirements. |
-| [0.12.1](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.12.1) | 25 Oct 2026 | Corrections only: messages and guides that were wrong, and a status report that could call an existing decision missing. |
-| [0.12.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.12.0) | 22 Oct 2026 | Proof that work is done must point at the work itself, and "use your judgement" now counts as an answer to an agent. |
-| [0.11.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.11.0) | 20 Oct 2026 | Your answers to agents' questions are now followed up until they are recorded, and one command shows how a review went. |
-| [0.10.1](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.10.1) | 17 Oct 2026 | A scheduled batch now carries on with its plan. In 0.10.0 it stopped to wait for an approval that nobody was there to give. |
-| [0.10.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.10.0) | 17 Oct 2026 | Saving an outdated copy of a file no longer silently deletes newer entries, and each recorded decision names the work it came from. |
-| [0.9.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.9.0) | 12 Oct 2026 | Refuses code that an agent approved itself, wherever the kit can tell, and asks every approval to point to proof in the project. |
-| [0.8.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.8.0) | 3 Oct 2026 | One instruction file, `AGENTS.md`, now serves every agent. Adds a `/start` command and states the kit's licences. |
-| [0.7.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.7.0) | 1 Oct 2026 | Adds an upgrade command, a written review on every work item, and a way for agents to ask you something without stopping. |
-| [0.6.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.6.0) | 18 Sep 2026 | Decisions now live in one list, and the status report flags any reference to a decision that is not in it. |
-| [0.5.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.5.0) | 15 Sep 2026 | Adds a place for ideas you turned down, and fixes a false warning that could make people add the same work twice. |
-| [0.4.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.4.0) | 8 Sep 2026 | The setup check can now report that you have finished, which it never could before. Adds a file for feedback about the kit. |
-| [0.3.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.3.0) | 3 Sep 2026 | Repairs the parallel batch runner, which did not run at all in 0.2.0, and makes commands reject unknown options the same way. |
-| [0.2.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.2.0) | 31 Aug 2026 | The first update. Working notes move to their own folder, setup gains a completeness check, and commits crediting an AI tool are refused. |
-| 0.1.0 | 26 Aug 2026 | The first version: a written way of working, a list of work kept as files in folders, and the scripts that run it. |
-
-</details>
-
 ## Documentation
 
 To set a project up: [`process/SEED.md`](process/SEED.md). To look something up:
@@ -205,6 +162,18 @@ To test the kit on your machine, run `./scripts/test/run.sh` in a project made f
 which needs perl. After `./scripts/pack.sh unpack --all` the same command runs every test, which takes hours, and
 `--core` runs a part of them in minutes. Run it as an ordinary user, not root; in a container, start with an init
 (`docker run --init`).
+
+## Release history
+
+| Version | Date | What it brought |
+|---|---|---|
+| [0.16.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.16.0) | 24 Dec 2026 | Refuses code when it cannot tell who checked it, adds an installer, and lets you answer an agent's question point by point. |
+| [0.15.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.15.0) | 14 Dec 2026 | Changes to requirements become work items of their own, and checks that need a secret key can run from a list you approve. |
+| [0.14.6](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.6) | 11 Dec 2026 | An agent working unsupervised can start your program to test it, through one script that you write and it may not edit. |
+| [0.14.5](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.5) | 10 Dec 2026 | An unsupervised agent that is refused one command is now told to carry on, where the refusal used to end its whole session. |
+| [0.14.4](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.4) | 9 Dec 2026 | Unsupervised batches are no longer held up by instructions of the kit's that used commands its own settings refused. |
+
+The newest five versions. [All releases](https://github.com/mingtc/sdlc_dev_kit/releases).
 
 ## License
 
