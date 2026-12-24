@@ -376,7 +376,7 @@ _kit_agent_said() { if [ -n "$1" ]; then printf '%s\n' "$1" | sed 's/^[a-z]* //'
 
 kit_agent_landing_check() {
   local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
-  local c verdict="" new old v v_id a g k sha n_code tip shas route as_git="" cannot="" loose="" hits="" hit_ids="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
+  local c verdict="" new old v v_id a g k sha n_code tip shas route as_git="" cannot="" loose="" bare="" alone="" hits="" hit_ids="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
   local hat_file="${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout -- scripts/lib/hat-file.sh)}"
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
 
@@ -440,12 +440,14 @@ kit_agent_landing_check() {
   # carries the name of the agent that started it.
   # A match in the harness's record is final, whatever another commit lacks: it names the agent. One in git's names a session, so it refuses only where git named EVERY code commit: beside one the harness
   # recorded, two agents of that session may be at work, and beside one with no name nothing is whole. A refusal --unchecked cannot waive needs records that show one author.
+  # Git's names decide a branch only where it named every commit on it (`bare`, `alone`): a program the session started long before, or a second KIT_SESSION_ID, is a name of its own there.
   while IFS= read -r sha; do
     a="$(kit_agent_of "$repo" "$sha")"; k=""
     case "$a" in ''|hook*|unstable*) loose=1 ;; esac
     if [ -n "$a" ] && [ "${a%% *}" = hook ] && [ "${v%% *}" = hook ]; then
-      case $'\n'"$a"$'\n' in *$'\n'"$v"$'\n'*) k=same ;; esac
+      case $'\n'"$a"$'\n' in *$'\n'"$v"$'\n'*) k=same ;; *) case "$(_kit_agent_git_name "$repo" "$sha")" in ''|unstable*|*$'\n'*) bare="$sha" ;; esac ;; esac
     else
+      alone=1
       c="$(_kit_agent_git_name "$repo" "$sha")"; g="$(_kit_agent_git_name "$repo" "$verdict")"
       if [ -n "$c" ] && [ "$c" = "$g" ]; then
         k=same
@@ -459,6 +461,7 @@ kit_agent_landing_check() {
     [ -n "$cannot" ] || cannot="$(git -C "$repo" rev-parse --short=9 "${hits%% *}") (recorded: $(_kit_agent_said "$hit_ids")"
     hits=""
   fi
+  [ -z "$bare" ] || [ -z "$alone" ] || [ -n "$cannot" ] || cannot="${bare:0:9} (git recorded no name for it, and another commit has git's alone"
   if [ -z "$hits" ]; then
     [ -n "$cannot" ] || return 0
     _kit_agent_unrunnable "the names of the QA verdict commit ${verdict:0:9} (recorded: $(_kit_agent_said "$v")) and of code commit $cannot) on the branch (tip $tip) do not say whether one agent made both." "$unchecked"

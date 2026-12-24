@@ -1133,6 +1133,8 @@ case_the_landing_compares_names_of_one_kind_and_a_git_names_next_names_a_route_i
 #   (e) both with the variable, two values, one process: lands (a harness that names its own sessions is believed);
 #   (k) as (a0), in a clone that holds only the fetched records: refused;
 #   (h) the harness recorded one agent on the code and the verdict, and git alone a second code commit: refused; (g) two agents there: agent-check-unrunnable;
+#   (n) the harness recorded the verdict and, as another agent, a code commit git has no name for; git alone recorded a second one, made through a program the reviewer's session started long before: agent-check-unrunnable,
+#       (n2) or by the reviewer's process under a second KIT_SESSION_ID: the same;
 #   (f) session B's call overlaps a commit A makes with the variable set: A's claim alone.
 # =============================================================================
 _mk_commit() {   # <pid of _ba_setup's table | nops> <KIT_SESSION_ID | -> <command…> — runs the command in $SB_WORK as that session's, with the variable set or not
@@ -1166,6 +1168,7 @@ _mk_only_fetched() {   # the git records as a second clone holds them: under the
 _mk_claims() {   # <agent of the card's first code commit> <agent of its verdict> — the Claude record's lines, as one session's two calls would leave them
   ( cd "$SB_WORK" && . scripts/lib/agent-record.sh && kit_agent_claim . "$(git rev-parse "feature/$AG_ID-agentcheck~1")" "$1" sess-1 && kit_agent_claim . "$(git rev-parse "$SB_TRUNK")" "$2" sess-1 ) || _control_did_not_run "plant the Claude claims of $AG_ID"
 }
+_mk_nogit() { git -C "$SB_WORK" update-ref -d "refs/kit-agent-git/$(git -C "$SB_WORK" rev-parse "feature/$AG_ID-agentcheck~1")" || _control_did_not_run "take git's record from the first code commit"; }
 _mk_card() {   # <card number> <code pid> <code var> <verdict pid> <verdict var> — the card, its code and its verdict, ready to land; the caller tears it down
   local id="$SB_PREFIX-$1"
   _ag_setup "$id"
@@ -1175,7 +1178,7 @@ _mk_card() {   # <card number> <code pid> <code var> <verdict pid> <verdict var>
 }
 case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two() {
   cf_reset
-  local A=9900102 B=9900122 sha
+  local A=9900102 B=9900122 M=9900150 sha
   _ba_setup
   _mk_card 881 "$A" - "$A" -; _mk_land a0 same
   _mk_commit "$A" late _mk_rewalk; _mk_land a cannot
@@ -1191,6 +1194,8 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
   _mk_land h same; teardown
   _mk_card 890 "$A" - "$A" qa-own; _mk_commit "$B" - _sm_second; _mk_claims dev qa
   _mk_land g cannot; teardown
+  _mk_card 897 "$B" - "$A" -; _mk_commit "$M" - _sm_second; _mk_claims dev qa; _mk_nogit; _mk_land n cannot; teardown
+  _mk_card 898 "$B" - "$A" one; _mk_commit "$A" two _sm_second; _mk_claims dev qa; _mk_nogit; _mk_land n2 cannot; teardown
   make_sandbox; publish_sandbox
   _ba_hook pre main sess-A tu-mk-a "$A"; _ba_hook pre main sess-B tu-mk-b "$B"
   _mk_commit "$A" sess-A _ar_commit f.txt "[Dev] f"
@@ -1212,6 +1217,7 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
 #   (d) Claude's and Codex's variables together (Codex started from Claude's shell): both are in the record, in the table's order; (d2) KIT_SESSION_ID is read before any of them;
 #   (e) two Claude sessions whose calls overlap, no ps: the commit is claimed by the one that made it; the ids are in the record and in the hooks' messages;
 #   (f) code by A's process, verdict by A with Claude's variable (a card in flight when the kit is upgraded): agent-check-unrunnable, never a pass;
+#       (f2) the other way round, and (f3) with no process recorded for the verdict, (f4) or no chain for the code's: the same;
 #   (h) Claude in one pane and a person in another, whose nearest process is the server both run in: lands, (h2) either way round; (h3) code by a program Claude started, which dropped the variable: agent-check-unrunnable;
 #       (h4) the same person's commit beside code the harness recorded, the verdict by another agent the harness recorded: lands;
 #       (h5) (h4) with that commit made by the REVIEWER's own process, its variable dropped: agent-check-unrunnable, never a pass;
@@ -1235,7 +1241,7 @@ _tv_record() {   # <row> <variables> <KIT_SESSION_ID | -> <want> — one commit 
 }
 case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_kinds_of_name_are_not() {
   cf_reset
-  local A=9900102 B=9900122 M=9900150 S=9900103 sha
+  local A=9900102 B=9900122 M=9900150 S=9900103 sha code
   _ba_setup
   make_sandbox; publish_sandbox
   _tv_record a-claude "CLAUDE_CODE_SESSION_ID=c1" - "agent=git session=claude:c1"
@@ -1258,7 +1264,12 @@ case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_kinds_of_na
   _tv_card 902 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c2" nops -; _mk_land b2 lands; teardown
   _tv_card 903 "ANTIGRAVITY_ROOT_CONVERSATION_ID=g1 ANTIGRAVITY_CONVERSATION_ID=g2" nops - "ANTIGRAVITY_ROOT_CONVERSATION_ID=g1 ANTIGRAVITY_CONVERSATION_ID=g1" nops -; _mk_land c lands; teardown
   _tv_card 904 "ANTIGRAVITY_ROOT_CONVERSATION_ID=g1 ANTIGRAVITY_CONVERSATION_ID=g2" nops - "ANTIGRAVITY_ROOT_CONVERSATION_ID=g1 ANTIGRAVITY_CONVERSATION_ID=g2" nops -; _mk_land c2 same; teardown
-  _tv_card 905 "" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land f cannot; teardown
+  _tv_card 905 "" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land f cannot
+  code="$(git -C "$SB_WORK" rev-parse "feature/$AG_ID-agentcheck")"
+  git -C "$SB_WORK" update-ref "refs/kit-agent-git/$code" "$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$code" | grep -v '^lineage=' | git -C "$SB_WORK" hash-object -w --stdin)"
+  _mk_land f4 cannot; teardown
+  _tv_card 906 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "" "$A" -; _mk_land f2 cannot; teardown
+  _tv_card 907 "" "$A" - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land f3 cannot; teardown
   _tv_card 910 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "" "$S" -; _mk_land h lands; teardown
   _tv_card 923 "CLAUDE_CODE_SESSION_ID=c2" "$B" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _tv_commit "" "$A" - _sm_second; _mk_claims dev qa; _mk_land h5 cannot; teardown
   _tv_card 911 "" "$S" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land h2 lands; teardown
@@ -1354,7 +1365,7 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
 #   (c) (a) with the verdict by qa-1: lands, git naming c2's session and the verdict's apart; (j) the same where c1 is of the verdict's git session (two legs, and a commit from another terminal): lands;
 #   (k) (j) with the git sessions of c1 and c2 swapped: UNRUNNABLE;
 #   (l) c1 by dev-1 in a git session of its own, c2 and the verdict with a git record only, of one session: UNRUNNABLE, never a pass because c1 is told apart;
-#   (m) c1 by dev-1 with a Claude record only, c2 with a git record only from another session, the verdict by qa-1 with both: lands, each code commit being told from the reviewer (UNRUNNABLE before);
+#   (m) c1 by dev-1 with a Claude record only, c2 with a git record only from another session, the verdict by qa-1 with both: UNRUNNABLE, git having no name for c1;
 #   (m2) (m) with c2 made by the REVIEWER's own session under git's name: UNRUNNABLE, never a pass;
 #   (d) CONTROL: a verdict and c1 of one git session with no Claude record, c2 with no record: UNRUNNABLE, not a refusal --unchecked cannot waive;
 #   (e) c1 claimed by dev-1 and dev-2, c2 with no record, the verdict by dev-2: refused naming c1's claimants;
@@ -1454,7 +1465,7 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _sm_recs "0/1 1/0 "
   _ar_call qa-1@sess-9 tu-q _ag_with_session git-9 _ag_qa
   _ag_land
-  [ "$AG_RC" -eq 0 ] || cf "(m) a hook-only code commit beside another session's git-only one: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | grep -F 'Error' | head -1 | cut -c1-300)"
+  _sm_unrunnable m
   teardown
   _ag_setup "$SB_PREFIX-1844"
   ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; _ar_call dev-1@sess-1 tu-c seed_branch "$AG_ID" agentcheck agentcheck.txt )

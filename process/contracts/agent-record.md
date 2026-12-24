@@ -64,6 +64,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   nearest process in its chain is two sessions (an agent, and a person in another terminal), since the variable is in every command the agent runs.
   Three states of one kind cannot be told: one agent's name inside the other's (`claude:x` in `claude:x+codex:y`), one agent's name from two
   processes, and one name of git's while the hooks recorded a code commit or the verdict, or a code commit has no name.
+  Nor can a branch where git has no one name for a commit the hooks recorded, while the hooks recorded none for another.
   *Why:* one session can carry a name of each kind, so two kinds that differ show nothing. A name of git's is a session's, and where the hooks
   show agents at work a match in it may be two of them, Dev and QA: neither a refusal nothing waives nor a pass. A match in the hooks' record names the agent, and is refused whatever the other commits lack.
 - **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
