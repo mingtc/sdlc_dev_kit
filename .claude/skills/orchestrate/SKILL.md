@@ -61,7 +61,7 @@ fresh-eyes rule, the sub-issue rule, the confidence rubric, and what stays human
 
 **To dispatch a leg**, here and in Step 3: start a sub-agent, as your agent does it, with the leg's
 brief; wait for it; read its report and the card. With no sub-agents, or where
-`process/AGENT.md` says `one session per role`, start a separate session in a worktree of its own
+`process/AGENT.md` says "one session per role", start a separate session in a worktree of its own
 (`git worktree add --detach <path> <remote>/<trunk>`): in your checkout it would clear your hat.
 
 Dispatch one planning leg per issue. Each:
@@ -130,13 +130,11 @@ Per issue:
 3. QA (fresh eyes) — dispatch a fresh, context-isolated agent (work branch + AC + PRD
    + the `qa.md` lens only; no dev rationale, no planning notes). The leg renders
    the verdict per the confidence rubric and makes its moves and its merge as QA:
-   - clear PASS → it lands the branch; the next issue builds on the merge.
-   - clear FAIL → it moves the card to `in_progress` and/or files a bug (the verdict is the issue's
-     QA Verdict table — there is no forge object to comment on), then one fix round: a Dev leg
-     whose brief quotes the unmet AC and QA's notes, on the same branch, at the same model and
+   - clear PASS → it lands the branch, and the next issue builds on the merge; under `hold` it does not:
+     `LAND_READY`.
+   - clear FAIL → it moves the card to `in_progress` and/or files a bug, then one fix round: a Dev leg whose brief quotes the unmet AC and QA's notes, on the same branch, at the same model and
      effort, then a fresh QA leg. A second FAIL, or a fix Dev that answers `blocked`, is
-     `FAILED_AFTER_FIX_ROUND`: no third leg
-     (`process/doctrine/fix-execution.md` § A.5c); continue with the next independent issue.
+     `FAILED_AFTER_FIX_ROUND`: no third leg (`process/doctrine/fix-execution.md` § A.5c); continue with the next independent issue.
    - uncertain → `HUMAN_NEEDED`: it files the question and parks the card in `blocked/`, the branch
      unmerged. Add it to the run report's batched decisions, and continue.
    After the verdict, reconcile QA's evidence against the dev phase's known-limitations
