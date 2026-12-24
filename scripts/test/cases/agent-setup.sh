@@ -71,9 +71,11 @@ PreToolUse run_command $r antigravity unattended-rules.sh command
 PostToolUse run_command $r antigravity agent-record.sh post
 SessionStart - $r antigravity session-start.sh"
         case "$AS_OUT" in *"write_file($(cd "$SB_WORK" && pwd -P)/.git)"*) : ;; *) cf "(a/$a) the output does not print the allow line for the project's .git" ;; esac
-        for f in set-models new-prd next-id new-issue; do   # what day one runs after kit-init.sh, beside a card's own commands
+        for f in new-prd next-id new-issue; do   # what day one runs after kit-init.sh, beside a card's own commands
           case "$AS_OUT" in *"\"command(./scripts/$f.sh)\""*) : ;; *) cf "(a/$a) the output does not allow $f.sh, which day one runs" ;; esac
         done
+        case "$AS_OUT" in *'"command(./scripts/set-models.sh)"'*) cf "(a/$a) the standing allow list holds set-models.sh, which is the operator's act" ;; esac
+        case "$AS_OUT" in *"set-models.sh, the operator's act: allow command(./scripts/set-models.sh) for that session only."*) : ;; *) cf "(a/$a) the output does not say how day one's session is allowed set-models.sh" ;; esac
         f=.agents/hooks.json ;;
     esac
     got="$(_as_rows "$SB_WORK/$f" 2>/dev/null)"
