@@ -6015,7 +6015,7 @@ case_check_board_reports_a_worktree_left_by_a_landed_card() {
   [ -d "$wt/feature-$SB_PREFIX-941-gone" ] || cf "(a) the report removed a worktree"
   printf '%s\n' "$sec" | grep -F 'reports only' >/dev/null \
     || cf "(a) the section's header does not declare itself advisory (reports only): $(printf '%s\n' "$sec" | head -1)"
-  printf '%s\n' "$sec" | head -1 | grep -F 'worktrees' >/dev/null \
+  grep -F 'worktrees' <<< "${sec%%$'\n'*}" >/dev/null \
     || cf "(a) the section's header does not name the worktrees it now lists: $(printf '%s\n' "$sec" | head -1)"
 
   # (a2) its folder gone: the line names the command that clears that registration alone, never a prune, which clears every one.
@@ -6503,7 +6503,7 @@ case_check_board_report_prints_findings_first_and_folds_clean_arms() {
     '[d]'*) : ;;
     *) cf "(1) the default report opens its arms on '${first_head:-no heading}', not on arm [d], the one with the planted duplicate" ;;
   esac
-  printf '%s\n' "$def" | grep -m1 '^\[k\]' >/dev/null \
+  printf '%s\n' "$def" | grep '^\[k\]' >/dev/null \
     && cf "(1) arm [k], an advisory arm of the kit's own with no finding, still has its own heading in the default report"
 
   # (2) The clean arms are one line, which names each of them and says where the rest is.

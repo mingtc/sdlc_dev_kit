@@ -100,9 +100,10 @@
 #        /^[A-Za-z_][A-Za-z0-9_]*\(\)/{fn=$1}' scripts/test/run.sh scripts/test/lib/*.sh scripts/test/cases/*.sh
 #
 # THE PIPEFAIL RULE. Under `set -o pipefail`, a reader that exits before draining its
-# input — `grep -q`, `grep -m`, `head`, `sed …q`, `read` — closes the pipe; once the
-# producer's output exceeds the 64KB pipe buffer the producer dies of SIGPIPE, and
-# pipefail makes that the pipeline's status, so a match reads as "not found". Capturing
+# input — `grep -q`, `grep -m`, `head`, `sed …q`, `awk '… exit'`, `read` — closes the pipe; a
+# producer that writes again dies of SIGPIPE, and pipefail makes that the pipeline's status,
+# so a match reads as "not found". Size is not the condition: bash's `printf` writes a text
+# of several lines line by line, so a short one can lose the race on a loaded machine. Capturing
 # the output into a variable first does not help: it only moves which process dies.
 #   • IN THIS HARNESS write no `find … | head -1` and no piped `grep -q`: every producer is a
 #     fixture a future case can enlarge. Other early readers (`head` after grep or sed,

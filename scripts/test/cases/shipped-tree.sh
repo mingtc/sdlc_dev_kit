@@ -2298,7 +2298,7 @@ case_help_never_opens_with_the_class_marker() {
     [ -n "$out" ] \
       || { cf "$rel --help printed nothing — every tool the CLI contract binds answers a usage request, and this one is bound"; continue; }
     # THE FIRST FIVE LINES are the window's opening; a marker that wraps shows up there.
-    printf '%s\n' "$out" | head -5 | grep "$marker_key" >/dev/null \
+    head -5 <<< "$out" | grep "$marker_key" >/dev/null \
       && cf "$base --help opens with its own $marker_key marker — the window START is assuming the marker is one line, and this file's is not: $(printf '%s' "$out" | head -3 | tr '\n' '|' | cut -c1-140)"
   done <<EOF
 $(grep -v '^#' "$man" | awk '{print $2}')
