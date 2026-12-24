@@ -107,7 +107,7 @@ It exits 3 while an act is left, and prints that act. It refuses in a shell that
 
 - `scripts/agent-setup.sh` — KIT-CLASS: KIT. The command: `--print` shows, `--yes` skips the question, `--unattended` prints a launch line.
 - `scripts/lib/agent-form.sh` — KIT-CLASS: KIT. Each agent's text, the form's reader and the writer. `scripts/kit-init.sh`
-  writes through it; `scripts/check-board.sh` and `scripts/lib/agent-record.sh` ask it for the hook file.
+  writes through it; `scripts/check-board.sh` asks it for the hook file.
 - `scripts/agent-check.sh` — KIT-CLASS: KIT. The check (§ 5a); the list of what a form owes is the library's, for the board too.
 - `process/templates/AGENT.template.md` — KIT-CLASS: KIT. The form's shape.
 - `scripts/hooks/unattended-rules.sh` — KIT-CLASS: KIT. Reads the deny list and refuses, under `KIT_UNATTENDED=1`.

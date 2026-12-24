@@ -38,9 +38,8 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   share a key, so their overlapping calls still both claim, and the landing reads that commit as both.
   *Why:* overlapping calls cannot tell whose the commit is; a guess could refuse a correct landing. The
   author is one of the claimants, so a verdict by anyone outside the set is not the author's, and the set
-  is no guess. Under a verdict with a Claude record, a commit with two claims is not compared in the git record, which cannot tell one
-  session's legs apart and would read the verdict's leg as the code's. The
-  git record is no guess: it is written inside the committing call, before any call's claim, by the
+  is no guess.
+  The git record is no guess: it is written inside the committing call, before any call's claim, by the
   committer's lineage, so the exception reads only what the commit itself recorded.
 - **The hook rewrites nothing, blocks nothing and prints nothing.** It always exits 0 and discards
   its own output; a payload it cannot read records nothing. Codex's and Antigravity's reach it through `scripts/hooks/agent-message.sh`.
@@ -58,29 +57,24 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   that holds only where the hooks happened to be on. A project without the hooks wired (a harness that
   records nothing, a card whose commits predate them) still lands, by naming the reason once, not by default.
   The override applies to UNRUNNABLE only; it never waives `qa-verdict-same-agent`.
-- **The comparison never sets one record against the other.** The Claude record is the harness hooks'; the git record is
-  the one below. In order:
-  1. the verdict's identity in the Claude record of any one code commit: refused, whatever the other commits lack;
-  2. else, a Claude record on the verdict commit and on every code commit: that record decides, and the landing goes on;
-  3. else the git record, if it holds the verdict commit and every code commit, none as `unstable`. Another session: the landing
-     goes on. The same session: refused where none of these commits has a Claude record, and UNRUNNABLE where one has. Under a
-     verdict with a Claude record, a code commit with one of its own is no match here: 1 has already told its author from the reviewer;
-  4. else UNRUNNABLE.
-
-  *Why:* the git record names a session, not an agent. Where the Claude record shows agents at work, a match in it may be two
-  of them, Dev and QA, so it is neither a refusal nothing waives nor a pass.
+- **Each commit has one name, and only names of one kind are compared.** The name is the harness hooks' record where the commit has
+  one, else the git record's (below). The kinds are the hooks' record, `KIT_SESSION_ID`, an agent's own variable and the process. One
+  kind on both sides, the names differ: two agents, and the landing goes on. They match: refused. Two kinds, or a commit with no name:
+  the check cannot tell, which is UNRUNNABLE. So are three states of one kind: one agent's name inside the other's (`claude:x` in
+  `claude:x+codex:y`), one agent's name from two processes, and a match in git's names while the hooks recorded another code commit, or one has no name.
+  *Why:* one session can carry a name of each kind, so two kinds that differ show nothing. A name of git's is a session's, and where the hooks
+  show agents at work a match in it may be two of them, Dev and QA: neither a refusal nothing waives nor a pass. A match in the hooks' record names the agent, and is refused whatever the other commits lack.
 - **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
   (and `post-merge` for a merge commit, which git makes without running `post-commit`) writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
   harness exports them, else from the agent's own session variable (`KIT_AGENT_TABLE` in `scripts/lib/agent-record.sh`: every one that is set, each with its agent's name, since an agent started from another's shell inherits that one's; one with no variable of its own is recorded under the outer one's name alone), and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. Beneath a stable identity the git record
   also holds a `lineage=<key>` line for every ancestor old enough to have a key, and beneath the variables' the nearest one's as `key=<key>`.
-  The exception above reads them, and so does 3 where two commits name their session in two ways (`KIT_SESSION_ID`, the agent's own variable, the process), one names an agent more, or both carry one agent's name and not one process: one nearest process is
-  the same session; no `key=`, or one way inside the other's chain, is UNRUNNABLE; else two sessions, whatever older process they share, as is a commit made straight under a process above an agent's (a person in the next pane). One name with no process on either side, or from two of which neither is inside the other (two such tools beside each other, or one beside that agent's own `make`), is refused as the same session. An ancestor younger than 600 s is not a
+  The exception above reads them, and the landing reads `key=` where both commits carry one agent's own name: a tool with no variable of its own is recorded under the agent that started it. An ancestor younger than 600 s is not a
   session (every intermediate that holds one git command for one tool call lives no longer than the harness's own foreground
   limit of ten minutes), so its key is `unstable`: UNRUNNABLE, never a second agent. *Why not skip it and take the next
   ancestor:* a session's own process is younger than that for its first ten minutes, so its early commits would key to the shared
-  host and its later ones to itself, and one session would read as two. A freshly started session therefore reads UNRUNNABLE
-  for its first ten minutes, which the refusal's `Next:` says.
+  host and its later ones to itself, and one session would read as two. A freshly started session with no variable therefore reads UNRUNNABLE
+  for its first ten minutes.
   *What this claims:* the verdict commit and the code commits did not come from ONE SESSION as its variable names it, or, with none, from one process lineage; one process whose agent took a new id (a cleared conversation) is two. It catches the accident (one
   session made both) and not the adversary: `setsid`, a fresh `claude -p` or another OS user each change a lineage (`nohup` does not: it is skipped, and the key is the same), and a
   `python3` driver that outlives ten minutes, or a backgrounded one, is not caught; nor, on Linux, one session across a step of the system clock (a virtual machine waking), since the key holds a start time that follows it: `KIT_SESSION_ID` and the hooks do not depend on it. A different OS user or a container separates two
@@ -98,6 +92,15 @@ QA-verdict commit is the newest trunk commit that changed the card's `## QA Verd
 the git record (`agent=git session=<lineage key>`, or the harness's own variables) refuses only as § 2 says.
 The refusal's `Next:` line names the way out: a different agent or session re-walks the AC and
 commits a changed table on the trunk, and that session lands it under the role's hat (a dispatched agent's, or a slice's: the command is re-run).
+
+They refuse with rule id `agent-check-unrunnable` when the check cannot tell (§ 2). The way out is one: where an agent or session that wrote
+none of the code made the review, land it with `--unchecked "<reason>"`; where none did, have one make it first. For the next card, what gives every commit one kind of name:
+
+- the hooks wired for the agent in use (`./scripts/agent-setup.sh <agent>`, run by a person) and a session started after that, in the project's folder.
+  They record no commit of a session started elsewhere or before, of a terminal, of a `run_in_background` call, or of `git commit-tree`;
+- the githooks on (`git config core.hooksPath scripts/githooks`), for the commits the agent's hooks do not see;
+- without the agent's hooks, `KIT_SESSION_ID` set by whoever starts the session, from its start and never partway through a card, and `KIT_AGENT_ID` for each dispatched agent.
+  A session with no variable has no name in its first ten minutes, nor where its sandbox refuses `ps`.
 
 `finish-pr.sh` also refuses, with rule id `qa-verdict-seat-hat`, a verdict whose commit is recorded
 `agent=main` (a session's own thread: this session's or another's, which the record cannot tell apart)
@@ -120,8 +123,7 @@ lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` re
    `main` in two sessions) lands. A code commit two legs of one session both claimed lands under a
    third leg's verdict and is refused under either's. A merge commit is compared like any other. A
    slice's move is refused the same way.
-4. A landing the comparison (§ 2) cannot judge prints `AGENT_CHECK: UNRUNNABLE` and is refused (`agent-check-unrunnable`, its Next by cause: hooks not wired, a
-   commit made outside a recorded call, a lineage that could not be told, no verdict commit, an ambiguous one, one session whose agents git cannot tell apart); `--unchecked "<reason>"` lands it and records the reason.
+4. A landing the comparison (§ 2) cannot judge prints `AGENT_CHECK: UNRUNNABLE` and is refused (`agent-check-unrunnable`); `--unchecked "<reason>"` lands it and records the reason.
 5. A slice whose branch has no commit of its own has no code to compare: its move prints `AGENT_CHECK: not applicable` and goes on.
 
 The self-test's agent-record cases demonstrate each line with the payloads the harness sends.

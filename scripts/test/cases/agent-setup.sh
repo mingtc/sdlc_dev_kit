@@ -202,14 +202,14 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
 }
 
 # =============================================================================
-# CASE — AN AGENT THE KIT DOES NOT KNOW GETS THE BLANK FORM, AND THE NEXT RUN READS IT; THE BOARD AND THE LANDING READ THE HOOK FILE IT NAMES.
+# CASE — AN AGENT THE KIT DOES NOT KNOW GETS THE BLANK FORM, AND THE NEXT RUN READS IT; THE BOARD READS THE HOOK FILE IT NAMES.
 #   (a) an unknown name: the form alone, with blanks, the name filled in, the variable too where the table has one; (b) a second run names the blanks; (c) filled in: the named file is read, absent, then wired, after the words that a name with no row in the message table goes unchecked; (d) one outside the project is said and not read;
 #   (e) check-board [g]: a wired Antigravity project is not `hooks: off`; its file gone, it is, by that name; a form that says none says so; one whose line is blank, that Claude's file was read for it (no form, which reads Claude's: case_check_board_graduation_reports_hooks_off);
-#   (f) the landing's own question reads the same file; (h) a hook-file line that is neither one path nor `none` is refused by its words, and the board names it, not a file that is absent.
+#   (h) a hook-file line that is neither one path nor `none` is refused by its words, and the board names it, not a file that is absent.
 # =============================================================================
-case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
+case_the_form_names_the_hook_file_the_board_reads() {
   cf_reset
-  local L="an agent the kit does not know gets a form with blanks that a second run reads, and check-board's hooks line and the landing's advice read the hook file the form names" g form text
+  local L="an agent the kit does not know gets a form with blanks that a second run reads, and check-board's hooks line reads the hook file the form names" g form text
   _as_setup; form="$SB_WORK/process/AGENT.md"
   _as --yes opencode
   [ "$AS_RC" -eq 0 ] && grep -x -- '- agent: opencode' "$form" >/dev/null 2>&1 && grep -xF -- '- session variable: `OPENCODE_SESSION_ID`' "$form" >/dev/null || cf "(a) no form for opencode with its name and variable (exit $AS_RC): $(_as_said)"
@@ -236,13 +236,9 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   g="$(cb_run | _cb_g_section)"
   printf '%s\n' "$g" | grep 'enabled by:' >/dev/null || cf "(precondition) arm [g] is not enabled: $g"
   printf '%s\n' "$g" | grep 'hooks: ' | grep -v 'git hooks: ' >/dev/null && cf "(e) a wired Antigravity project is reported: $(printf '%s\n' "$g" | grep 'hooks: ')"
-  ( . "$SB_WORK/scripts/lib/agent-record.sh" && _kit_agent_hooks_wired "$SB_WORK" ) || cf "(f) the landing reads a wired Antigravity project as unwired"
-  text="$( . "$SB_WORK/scripts/lib/agent-record.sh"; v_agents=""; c="$(git -C "$SB_WORK" rev-parse HEAD)"; kit_agent_claim "$SB_WORK" "$c" leg-1 sess-1; _kit_agent_route "$SB_WORK" "$c" "$SB_PREFIX-432" QA; printf '%s\n' "$who" )"
-  case "$text" in *"with the agent's hooks on"*) : ;; *) cf "(f) a refusal in an Antigravity project does not ask for that agent's hooks: $text" ;; esac
   git -C "$SB_WORK" mv .agents/hooks.json .agents/off.json; _as_push "no hooks"
   g="$(cb_run | _cb_g_section)"
   printf '%s\n' "$g" | grep -F 'hooks: off (`.agents/hooks.json` absent)' >/dev/null || cf "(e) with the form's hook file gone, the line does not name it: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
-  ( . "$SB_WORK/scripts/lib/agent-record.sh" && _kit_agent_hooks_wired "$SB_WORK" ) && cf "(f) the landing reads a project with no hook file as wired"
   for text in 'None' 'none.' '`.agents/hooks.json` (shared)'; do
     sed "s|^- hook file: .*|- hook file: $text|" "$form" > "$SB_TMP/f" && cp "$SB_TMP/f" "$form"; text="$(printf '%s' "$text" | tr -d '`')"
     _as antigravity </dev/null
