@@ -3270,6 +3270,13 @@ case_the_tools_files_are_judged_by_one_listing_of_one_trunk_commit_and_a_failed_
   chmod +x "$SB_WORK/scripts/check-board.sh"; chmod -x "$SB_WORK/$f"; _tl_back
   printf '*.sh filter=up\n' > "$SB_WORK/.git/info/attributes"; git -C "$SB_WORK" config filter.up.clean 'tr a-z A-Z'
   _tl_row "a clean filter" ""; : > "$SB_WORK/.git/info/attributes"; git -C "$SB_WORK" config --unset filter.up.clean
+  # a local `git replace` of the trunk's blob by the edited one hides nothing
+  b="$(git -C "$SB_WORK" rev-parse "HEAD:$f")"; perl -0777 -i -pe 's/a/b/' "$SB_WORK/$f"
+  git -C "$SB_WORK" replace "$b" "$(git -C "$SB_WORK" hash-object -w --no-filters "$SB_WORK/$f")" || _fixture_die "case_the_tools_files_are_judged…: could not make the replacement."
+  _tl_row "an edit under git replace" "$f"; git -C "$SB_WORK" replace -d "$b" >/dev/null; _tl_back
+  for s in LITERAL NOGLOB GLOB ICASE; do
+    export "GIT_${s}_PATHSPECS=1"; _tl_row "GIT_${s}_PATHSPECS" ""; unset "GIT_${s}_PATHSPECS"
+  done
   _tl_aside; mkdir "$SB_WORK/$f";                          _tl_row "a directory here" "$f"; _tl_aside; _tl_back
   chmod 000 "$SB_WORK/$f"
   if [ ! -r "$SB_WORK/$f" ]; then _tl_row "unreadable" "$f"; fi   # root reads it all the same

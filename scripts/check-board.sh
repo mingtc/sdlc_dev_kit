@@ -552,8 +552,9 @@ fi
 #    A branch name is the LOCAL branch (lib/branch-rev.sh, `-`), as the landing reads it; any other revision is read
 #    as git names it. No card is named, so the landing's own move of the card is not applied. It runs only from a copy
 #    of scripts/ the landing would run from: every file the landing holds (finish-pr.sh's _held_files, read from the
-#    trunk's copy, never restated here) must equal the trunk ref's, as the landing's lander-not-trunk-copy test reads
-#    them; otherwise this copy's answer is not the landing's, and it says so instead of answering.
+#    trunk's copy, never restated here) must hold the bytes of the trunk ref's, as the landing's lander-not-trunk-copy
+#    test asks. That test compares git's ids by one listing and this one the bytes file by file, so the two part only where
+#    this clone holds a local `git replace` of such a file or lacks its object; otherwise this copy's answer is not the landing's, and it says so instead of answering.
 # cbb_held_off — prints " scripts/<f>" for each held file that differs from $CB_REF's; returns 1 when the list
 # cannot be read (or this copy's scripts/lib is not there to compare).
 cbb_held_off() {
