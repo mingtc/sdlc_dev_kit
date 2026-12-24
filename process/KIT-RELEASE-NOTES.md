@@ -308,6 +308,18 @@ columns and never the cards.*
 
 ## [Unreleased]
 
+**In plain words**
+
+Works with other AI agents besides Claude Code, tests whether its safety checks really hold your agent, and gives every version release notes a person can read.
+
+- Codex and Antigravity can now run the kit's hooks (small checks that run by themselves). One command turns them on, for them or for Claude Code.
+- A new test shows whether those checks really stop your agent. A new project is not finished setting up until it has passed.
+- If the code changes after it was checked, the kit now refuses to add it until it has been checked again.
+- A new project gets a README of its own on its first day. When you make a release, the kit asks for notes your users can read and prints them for your releases page.
+- With a long list of work, adding finished code and asking for a status report are both faster.
+
+**What you need to do:** Several things. Say which AI model each kind of work runs on, since the kit no longer names one. Fill in any blanks that the status report finds in `PROJECT.md`. If you work in Git Bash on Windows, move to WSL 2. The "Action required" list below has the rest, most of it only for some projects.
+
 ### Action required
 
 - **Say which model each class of work runs on: the kit's worker files no longer name one.** The six files under `.claude/agents/` said `model: opus`; they now say `model: inherit`, the session's own model. A file still as shipped is replaced with no word; one you changed, a model `set-models.sh` wrote included, is a merge: take the new copy and put back any other edit of yours. Then, for each class whose row in `process/MODELS.md` names a model, run `./scripts/set-models.sh --class <class> --model <name> --effort <effort>` with the pair of that row. If you never filled the table, your workers change from `opus` to whatever the session runs: fill it with the same command, or leave it if that is what you want. `process/doctrine/model-provisioning.md` § B.2 now says which tier each class needs, Advanced, Normal or Light, and that QA is never given a lower one than Dev.
