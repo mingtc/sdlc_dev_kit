@@ -385,13 +385,13 @@ AFORM_EOF
          "command(./scripts/read-verdict.sh)",
          "command(./scripts/finish-pr.sh)",
          "command(./scripts/ask.sh)",
-         "command(./scripts/set-models.sh)",
          "command(./scripts/new-prd.sh)",
          "command(./scripts/next-id.sh)",
          "command(./scripts/new-issue.sh)",
          "write_file($root/.git)"
        ] }
    Add your own test and build commands.
+   Day one also runs ./scripts/set-models.sh, the operator's act: allow command(./scripts/set-models.sh) for that session only.
 3. Restart the session. The hooks find the project from the folder agy starts them in, which its documentation does not state: if
    an edit with no hat declared is not refused, write the project's full path in .agents/hooks.json in place of \$(git rev-parse --show-toplevel).
 AFORM_EOF
