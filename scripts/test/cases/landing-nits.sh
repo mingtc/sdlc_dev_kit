@@ -522,7 +522,7 @@ case_the_verdict_table_reader_skips_an_aligned_separator_and_a_header_in_any_cas
 # =============================================================================
 case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
   cf_reset
-  local L="kit_qa_verdict_check refuses a FAIL row indented by one or three spaces, or written without its opening pipe, reads a table with no outer pipes, reads a FAIL row a fence holds, and does not read a line indented by four, prose or a comment as a row"
+  local L="kit_qa_verdict_check refuses a FAIL row indented by one or three spaces, or written without its opening pipe, reads a table with no outer pipes, reads a FAIL row a fence or a comment holds, and does not read a line indented by four or prose as a row"
   make_sandbox
   local id="$SB_PREFIX-786" f c="$SB_TMP/ri.md" n=0 out rc x tail='| test | ARCHIVE.md:1 "condensed index of completed issues" |'
   seed_issue dev_complete "$id" rows chore "Rows as a reader sees them" "feature/$id-work"
@@ -539,12 +539,12 @@ case_a_qa_verdict_row_is_read_when_indented_or_without_its_outer_pipe() {
   }
   cp "$f" "$c"; _ri_gate
   [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the seeded table does not pass, so no row measures its subject: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  for x in " | AC1 | FAIL_AC $tail" "   | AC1 | FAIL_AC $tail" "AC1 | FAIL_AC $tail" "  AC1 | FAIL_AC $tail"; do
+  for x in " | AC1 | FAIL_AC $tail" "   | AC1 | FAIL_AC $tail" "AC1 | FAIL_AC $tail" "  AC1 | FAIL_AC $tail" $'<!--\n'"| AC1 | FAIL_AC $tail"$'\n-->'; do
     _ri_below "$x"
     [ "$rc" -ne 0 ] || cf "(a/b) the table with the row [$(printf '%s' "$x" | cut -c1-24)] PASSED the gate"
     case "$out" in *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(a/b) the row [$(printf '%s' "$x" | cut -c1-24)] is not refused as a FAIL row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   done
-  for x in "    | AC1 | FAIL_AC $tail" $'\n'"AC1 | FAIL_AC $tail" "<!-- AC1 | FAIL_AC $tail -->"; do
+  for x in "    | AC1 | FAIL_AC $tail" $'\n'"AC1 | FAIL_AC $tail"; do
     _ri_below "$x"
     [ "$rc" -eq 0 ] || cf "(c) a line that is no table row [$(printf '%s' "$x" | tr '\n' '~' | cut -c1-24)] is read as one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   done

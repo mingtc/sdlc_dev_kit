@@ -338,8 +338,7 @@ _qav_ac_bullet_text() {
 # _qav_ac_bullet_block <body> <id> — the NORMALISED text of AC <id>'s whole list item, which is what the freeze
 # compares: its checklist line, then every line under it that is indented, or that goes on from the line above it with
 # no blank line between. A line at the margin ends the item after a blank line, or where it opens something of its own:
-# a bullet, a '1.', a checklist line, a heading, a quote or a fence, and under a numbered AC any number (its list's next
-# item). A quoted AC keeps the lines under its '>'. Anything less certain belongs to the item, so a change to it is a change to the AC. Empty if <id> has no bullet.
+# a bullet, a '1.', a checklist line, a heading, a quote or a fence. A quoted AC keeps the lines under its '>'. Anything less certain belongs to the item, so a change to it is a change to the AC. Empty if <id> has no bullet.
 _qav_ac_bullet_block() { _qav_ac_bullet_read "$1" "$2" text; }
 
 # _qav_ac_bullet_linenos <body> <id> — the line numbers of those lines, space-separated: the lines of <body> that
@@ -350,10 +349,10 @@ _qav_ac_bullet_read() {
   printf '%s\n' "$1" | KAB_MODE="$3" KAB_START="^${KIT_AC_LEAD}${2}${KIT_AC_SEP}" LC_ALL=C awk '
       BEGIN { start = ENVIRON["KAB_START"] }
       { sub(/\r$/, ""); s = $0; if (quoted) sub(/^> ?/, "", s) }
-      !on { if (match($0, start)) { on = 1; t = substr($0, RLENGTH + 1); ln = NR; quoted = /^>/; num = /^(>[ \t]*)?[0-9]/ }; next }
+      !on { if (match($0, start)) { on = 1; t = substr($0, RLENGTH + 1); ln = NR; quoted = /^>/ }; next }
       over { next }
       s ~ /^[ \t]*$/ { gap = 1; next }
-      s !~ /^[ \t]/ && (gap || s ~ /^([-*+]([ \t]|$)|1[.)]([ \t]|$)|[0-9]+[.)] \[|[#>]|```|~~~)/ || num && s ~ /^[0-9]+[.)]([ \t]|$)/) { over = 1; next }
+      s !~ /^[ \t]/ && (gap || s ~ /^([-*+]([ \t]|$)|1[.)]([ \t]|$)|[0-9]+[.)] \[|[#>]|```|~~~)/ ) { over = 1; next }
       { t = t " " $0; ln = ln " " NR; gap = 0 }
       END { if (on) print (ENVIRON["KAB_MODE"] == "lines" ? ln : t) }' \
     | tr -s '[:space:]' ' ' | sed -E 's/^ //; s/ $//'

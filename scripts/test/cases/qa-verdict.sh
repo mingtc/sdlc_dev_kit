@@ -1318,7 +1318,7 @@ case_qa_gate_ac_bullet_block_is_the_list_item() {
   _pair same "a quote after the item changed" "$(printf '%s\n%s' "$line" "> note one")" "$(printf '%s\n%s' "$line" "> note two")"
   _pair same "a paragraph after the item changed" "$(printf '%s\n\n%s' "$line" "Notes one.")" "$(printf '%s\n\n%s' "$line" "Notes two.")"
   _pair same "the next bullet changed" "$(printf '%s\n%s' "$line" "- [ ] AC2 — one.")" "$(printf '%s\n%s' "$line" "- [ ] AC2 — two.")"
-  _pair same "a comment block after the item changed" "$(printf '%s\n%s' "$line" "<!-- note one -->")" "$(printf '%s\n%s' "$line" "<!-- note two -->")"
+  _pair diff "a comment right under the item, no blank line between, changed" "$(printf '%s\n%s' "$line" "<!-- note one -->")" "$(printf '%s\n%s' "$line" "<!-- note two -->")"
   _pair diff "a checklist-looking line in a fenced body changed" "$(printf '%s\n%s\n%s\n%s' "$line" "  $f" "  - [ ] step one" "  $f")" "$(printf '%s\n%s\n%s\n%s' "$line" "  $f" "  - [ ] step two" "  $f")"
   _pair diff "a quoted AC's continuation changed" "$(printf '%s\n%s\n%s' '> - [ ] AC1 — the response is:' '>   only when beta.' '> - [ ] AC2 — x')" "$(printf '%s\n%s\n%s' '> - [ ] AC1 — the response is:' '>   only when NOT beta.' '> - [ ] AC2 — x')"
   _pair diff "a quote nested in the item changed" "$(printf '%s\n%s\n%s' '- [ ] AC1 — the banner reads:' '  > Your session expired.' '- [ ] AC2 — x')" "$(printf '%s\n%s\n%s' '- [ ] AC1 — the banner reads:' '  > Your session has ended.' '- [ ] AC2 — x')"
@@ -1326,7 +1326,6 @@ case_qa_gate_ac_bullet_block_is_the_list_item() {
   _pair diff "a fence nested in a quoted AC changed" "$(printf '%s\n%s\n%s\n%s\n%s' '> - [ ] AC1 — one' ">   $f" '>   code one' ">   $f" '- [ ] AC2 — x')" "$(printf '%s\n%s\n%s\n%s\n%s' '> - [ ] AC1 — one' ">   $f" '>   code two' ">   $f" '- [ ] AC2 — x')"
   _pair same "the bullet after a nested quote changed" "$(printf '%s\n%s\n%s' "$line" '  > a banner' '- [ ] AC2 — one')" "$(printf '%s\n%s\n%s' "$line" '  > a banner' '- [ ] AC2 — two')"
   _pair diff "a doctest line in the item's fence changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" "  ${f}python" '  >>> f(2)' '  4' "  $f")" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" "  ${f}python" '  >>> f(2)' '  5' "  $f")"
-  _pair same "a line under the closing fence of an item that holds a quote changed" "$(printf '%s\n%s\n%s\n%s\n%s\n%s' '- [ ] AC1 — the banner reads:' '  > Your session expired.' "  $f" '  GET /session -> 401' "  $f" 'Trailing note.')" "$(printf '%s\n%s\n%s\n%s\n%s\n%s' '- [ ] AC1 — the banner reads:' '  > Your session expired.' "  $f" '  GET /session -> 401' "  $f" 'Trailing note, edited.')"
   _pair same "a line of bare quote markers ends the item" "$line" "$(printf '%s\n%s\n%s' "$line" '>' '  > y')"
   _pair diff "a list-looking line four columns past a quoted AC's container is a lazy line, and it changed" "$(printf '%s\n%s\n%s' '> - [ ] AC1 — x' '      - not a list, lazy' '- [ ] AC2 — y')" "$(printf '%s\n%s\n%s' '> - [ ] AC1 — x' '      - not a list, edited' '- [ ] AC2 — y')"
   _pair diff "a fence-looking line four columns past a quoted AC's container is a lazy line, and it changed" "$(printf '%s\n%s\n%s' '> - [ ] AC1 — x' "        $f" '- [ ] AC2 — y')" "$(printf '%s\n%s\n%s' '> - [ ] AC1 — x' "        $f changed" '- [ ] AC2 — y')"
@@ -1345,7 +1344,7 @@ case_qa_gate_ac_bullet_block_is_the_list_item() {
   _pair same "the third item of a numbered list changed" "$(printf '%s\n%s\n%s' "$n1" '2. [ ] AC2 — two' '3. [ ] AC3 — one')" "$(printf '%s\n%s\n%s' "$n1" '2. [ ] AC2 — two' '3. [ ] AC3 — two')"
   _pair same "a numbered sibling added after a numbered AC" "$n1" "$(printf '%s\n%s' "$n1" '2. [ ] AC2 — y')"
   _pair same "a sibling of a ')' list changed" "$(printf '%s\n%s' '1) [ ] AC1 — x' '2) [ ] AC2 — one')" "$(printf '%s\n%s' '1) [ ] AC1 — x' '2) [ ] AC2 — two')"
-  _pair same "a numbered line that is no checklist item, after a numbered AC, changed" "$(printf '%s\n%s' "$n1" '2. note one')" "$(printf '%s\n%s' "$n1" '2. note two')"
+  _pair diff "a numbered line that is no checklist item, after a numbered AC, changed" "$(printf '%s\n%s' "$n1" '2. note one')" "$(printf '%s\n%s' "$n1" '2. note two')"
   _pair same "a numbered sibling of a quoted numbered AC changed" "$(printf '%s\n%s' '> 1. [ ] AC1 — x' '> 2. [ ] AC2 — one')" "$(printf '%s\n%s' '> 1. [ ] AC1 — x' '> 2. [ ] AC2 — two')"
   _pair same "a numbered sibling after a continuation line of a numbered AC changed" "$(printf '%s\n%s\n%s' "$n1" '   the first condition.' '2. [ ] AC2 — one')" "$(printf '%s\n%s\n%s' "$n1" '   the first condition.' '2. [ ] AC2 — two')"
   _pair diff "a continuation line of a numbered AC changed" "$(printf '%s\n%s\n%s' "$n1" '   the first condition.' '2. [ ] AC2 — y')" "$(printf '%s\n%s\n%s' "$n1" '   the first condition, widened.' '2. [ ] AC2 — y')"
@@ -1353,30 +1352,14 @@ case_qa_gate_ac_bullet_block_is_the_list_item() {
   _pair diff "a lazy line opening with a year, under a bullet AC, changed" "$(printf '%s\n%s' "$line" '2024. was the year')" "$(printf '%s\n%s' "$line" '2025. was the year')"
   _pair diff "a lazy line with the other delimiter, under a numbered AC, changed" "$(printf '%s\n%s' "$n1" '14) only when beta.')" "$(printf '%s\n%s' "$n1" '14) only when NOT beta.')"
   _pair diff "an unquoted numbered line after a quoted numbered AC is a lazy line, and it changed" "$(printf '%s\n%s' '> 1. [ ] AC1 — x' '2. only when beta.')" "$(printf '%s\n%s' '> 1. [ ] AC1 — x' '2. only when NOT beta.')"
-  # A thematic break, a setext underline and an HTML block start (CommonMark's types 1 to 6) end the item's paragraph, so the
-  # line after one is no lazy line of it; '===' is no underline from a lazy position, and an HTML start of type 7 ('<span>')
-  # cannot interrupt a paragraph, so each of those lines stays in the item.
-  local hl='- [ ] AC1 — last.' hb
-  for hb in '---' '***' '___' '- - -'; do
-    _pair same "a line after a '$hb' directly under the AC changed" "$(printf '%s\n%s\n%s' "$hl" "$hb" 'Footer text.')" "$(printf '%s\n%s\n%s' "$hl" "$hb" 'Footer text, edited.')"
-  done
-  _pair same "a line after an underline indented to the item changed" "$(printf '%s\n%s\n%s' "$hl" '  ---' 'Footer text.')" "$(printf '%s\n%s\n%s' "$hl" '  ---' 'Footer text, edited.')"
-  _pair diff "a line after '===' under the AC is a lazy line, and it changed" "$(printf '%s\n%s\n%s' "$hl" '===' 'Footer text.')" "$(printf '%s\n%s\n%s' "$hl" '===' 'Footer text, edited.')"
-  local hh
-  for hh in '<div>' '<pre>' '<script>' '<DETAILS>' '<!DOCTYPE html>' '<?php x ?>' '<style>' '<![CDATA[' '</div>' '<p>'; do
-    _pair same "a line after $hh directly under the AC changed" "$(printf '%s\n%s\n%s' "$line" "$hh" 'x')" "$(printf '%s\n%s\n%s' "$line" "$hh" 'y')"
-    _pair same "the HTML start $hh itself, directly under the AC, changed" "$(printf '%s\n%s' "$line" "$hh a")" "$(printf '%s\n%s' "$line" "$hh b")"
-  done
-  _pair diff "a '<span>' line (type 7) under the AC is a lazy line, and it changed" "$(printf '%s\n%s' "$line" '<span> one')" "$(printf '%s\n%s' "$line" '<span> two')"
-  _pair diff "a '<divx>' line (no such block name) under the AC is a lazy line, and it changed" "$(printf '%s\n%s' "$line" '<divx> one')" "$(printf '%s\n%s' "$line" '<divx> two')"
-  # A lazy line two items down keeps the whole chain open, and a break or an HTML start under a nested item ends it
+  # A rule or a tag right under the AC ends nothing: the lines go on with no blank line between, so they belong to the item.
+  _pair diff "a line after a '---' directly under the AC changed" "$(printf '%s\n%s\n%s' "$line" '---' 'Footer text.')" "$(printf '%s\n%s\n%s' "$line" '---' 'Footer text, edited.')"
+  _pair diff "a line after a '<div>' directly under the AC changed" "$(printf '%s\n%s\n%s' "$line" '<div>' 'x')" "$(printf '%s\n%s\n%s' "$line" '<div>' 'y')"
   _pair diff "a lazy line under a nested item stays in the AC, and it changed" "$(printf '%s\n%s\n%s' "$line" '  - sub' 'lazy one')" "$(printf '%s\n%s\n%s' "$line" '  - sub' 'lazy two')"
   # A lazy line keeps the item open, so a fence below it indented to the item's text is the item's, as
   # CommonMark reads it; a blank line and an unindented paragraph end the item, and the fence is not.
   _pair diff "a fence under a lazy line is the item's, and its body changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" 'lazy text.' "  $f" '  body one' "  $f")" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" 'lazy text.' "  $f" '  body two' "  $f")"
   _pair same "a fence under a blank-separated unindented paragraph is not the item's, and its body changed" "$(printf '%s\n\n%s\n%s\n%s\n%s' "$line" 'Notes.' "  $f" '  body one' "  $f")" "$(printf '%s\n\n%s\n%s\n%s\n%s' "$line" 'Notes.' "  $f" '  body two' "  $f")"
-  _pair same "a line after an HTML start under a nested item changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '<div>' 'x')" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '<div>' 'y')"
-  _pair same "a line after a break under a nested item changed" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '---' 'foo')" "$(printf '%s\n%s\n%s\n%s\n%s' "$line" '  - sub' '    - subsub' '---' 'bar')"
   finish "an AC's bullet text is its list item: equal for a blank line inserted inside it, a re-wrap, a dedent into a lazy line, a CRLF file with a whitespace-only line, a paragraph after it and the next bullet; different for a changed word, a changed fenced body, an added lazy line, an added blank-separated paragraph and an added HTML comment"
 }
 

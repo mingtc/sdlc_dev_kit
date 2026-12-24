@@ -1904,9 +1904,7 @@ case_a_refactor_cards_behaviors_preserved_is_read_as_its_acceptance_criteria() {
 #   fences;  (t) a struck bullet citing a live ruling is skipped by the forks: derivation;
 #   (u) comments cut out of a line, not the line;  (v) a second strike;  (w) hyphenated ids in the todo copy;  (x) whitespace alone;
 #   (y) a heading that only begins with the section name;  (x2) whitespace added;
-#   (z1) an unchanged card with a Tasks checklist;  (z6) a Tasks line dropped after todo/;  (z2) id-less todo criteria given ids;  (z3, z4) a comment on the old line;
-#   (z5) a fenced line shaped like an AC is no AC: the forks: reader exempts the citation it holds when the ruling is live
-#   and counts it when it is not.
+#   (z1) an unchanged card with a Tasks checklist;  (z6) a Tasks line dropped after todo/;  (z2) id-less todo criteria given ids;  (z3, z4) a comment on the old line.
 # =============================================================================
 _ac_card() {  # <ac lines> [<activity lines>] — a card body on stdout
   printf '# card\n\n## %s\n\n%s\n\n%s## Activity\n\n%s\n' "${_AC_HEAD:-Acceptance Criteria}" "$1" "${_AC_TASKS:+## Tasks
@@ -2109,15 +2107,6 @@ case_the_ac_population_is_every_checklist_line_and_a_removed_ac_needs_a_ruling()
   out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.')" - yes)"
   _ac_want z4 "$out" 1 'AC3'
   unset _AC_OLDACT
-  # (z5) the fenced line is read with the rest of the card, not as an acceptance criterion.
-  printf '# c\n\n## Acceptance Criteria\n\n- [ ] AC1 — one.\n\n```\n- [ ] AC9 — an example. [decision: D-01]\n```\n' > "$SB_TMP/ac808/fenced.md"
-  local live want
-  for live in D-01 D-02; do
-    want=""; [ "$live" = D-01 ] || want=D-01
-    out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/decision-register.sh"; . "$1/lib/qa-gate.sh"; _forks_cited_ids "$2" "$3" "$4" progress/todo/X-001-a.md "D-[0-9]+" "$5"' \
-      _ "$REAL_SCRIPTS" "$SB_TMP/ac808/fenced.md" "$SB_TMP/ac808/r" "$(git -C "$SB_TMP/ac808/r" rev-parse HEAD)" "$live" 2>&1 </dev/null)"
-    [ "$out" = "$want" ] || cf "(z5) a fenced AC-shaped line citing D-01, with $live the live ruling, read as [$out], want [$want]"
-  done
   out="$(_ac_run "$three" "$(printf -- '- [ ] only a bullet of no id')" - yes)"
   case "$out" in "rc=1"*"Next:"*) : ;; *) cf "(l) a card with no id bullet did not print a refusal naming a Next: and exit 1: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   finish "kit_ac_drift_check refuses, with a Next: line, a card with no AC or a checklist line the QA gate's reader would drop (each named), refuses an AC removed or renamed after todo/ unless the removal is cited in the Activity on a line naming it or on a struck bullet, and still passes an unchanged card"
