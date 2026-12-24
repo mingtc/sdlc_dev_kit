@@ -78,9 +78,8 @@ Index of stories in F1.
 - [ ] AC1: <statement>
 - [ ] AC2: <statement>
 
-**Every illustrative example inside an AC cites its source or is labelled approximate** — an
-AC example is read as the contract, not as decoration. Name where the fact came from, or say
-plainly that it is *illustrative and unverified*.
+**Every example inside an AC cites its source, or is marked *illustrative and unverified*:** it is read as the
+contract, not as decoration.
 
 **Notes / open questions:** <anything Dev or QA needs to know that isn't in the AC>
 

@@ -1,0 +1,7 @@
+# KIT-CLASS: KIT — one hook message, as the agent sends it. See scripts/test/cases/agent-messages.sh.
+# agent: claude
+# version: none, typed from its published hooks page
+# date: 2026-12-24
+# event: SessionStart
+# facts: session=claude-s1 leg=main source=startup
+{"session_id":"claude-s1","transcript_path":"/Users/someone/.claude/projects/project/claude-s1.jsonl","cwd":"/private/tmp/tool-library/project","hook_event_name":"SessionStart","source":"startup","model":"some-model"}

@@ -3651,7 +3651,8 @@ case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_repl
 # after a refusal inside git and one before `git init`: no record is committed and kit-init exits 0; (tracked) a project whose
 # trunk already holds the folder is refused before anything is written, and the printed command clears it; (lived) one a run has
 # stamped since is refused as already lived, whose own steps git refuses over that change, so the command stands before them; (behind) the same in
-# a checkout behind its trunk, every printed step run as printed: the merge is a fast-forward only while no new commit stands before it. These
+# a checkout behind its trunk whose later commit changed the same record, every printed step run as printed: the merge is a fast-forward only
+# while no new commit stands before it, and git refuses it over a changed record; where that commit untracked the folder, no untrack command. These
 # three run with a role set that has no PM and the hooks on, so a command that names a role of its own is refused; (staged) one that has
 # it in the index alone, with no commit, is given the command for that.
 # =============================================================================
@@ -3728,8 +3729,18 @@ RK_STEPS_EOF
     printf '%s\n' "$out" | grep -F 'already lived' >/dev/null || cf "(lived) (premise) a second kit-init was not refused as already lived: $(printf '%s\n' "$out" | grep '✗' | cut -c1-200)"
     printf '%s\n' "$out" | awk '/git rm -r .*\.progress-records/ && !/git push/ { rm = NR } /git revert --no-commit/ { rv = NR } END { exit !(rm && rv && rm < rv) }' \
       || cf "(lived) the refusal does not print the untrack command, without a push, before its git revert: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-400)"
-    # (behind) the trunk holds one commit more than this checkout.
-    git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q --allow-empty -m "a later commit" >/dev/null 2>&1
+    # (behind, untracked there) the trunk's later commit untracked the folder, so after the merge an untrack command would only fail.
+    git -C "$SB_WORK" rm -rq --cached -- .progress-records >/dev/null 2>&1; git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -qm "untrack the records" >/dev/null 2>&1
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null push -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard HEAD~1
+    _rk_run
+    printf '%s\n' "$out" | grep -F 'git merge --ff-only' >/dev/null || cf "(behind, untracked there) (premise) the refusal prints no fast-forward: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-400)"
+    ! printf '%s\n' "$out" | grep -F 'git rm -r' >/dev/null || cf "(behind, untracked there) the refusal prints an untrack command that the merge leaves nothing for"
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null push -qf origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard
+    # (behind) the trunk holds one commit more than this checkout, and that commit changed the record this refusal appends to.
+    rec="$(basename "$(ls "$SB_WORK/.progress-records/"*.tsv | tail -1)")"
+    git -C "$SB_WORK" ls-files --error-unmatch ".progress-records/$rec" >/dev/null 2>&1 || cf "(behind) (premise) today's record $rec is not tracked"
+    printf 'a record of another clone\n' >> "$SB_WORK/.progress-records/$rec"
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "a later commit" -- .progress-records >/dev/null 2>&1
     git -C "$SB_WORK" -c core.hooksPath=/dev/null push -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard HEAD~1
     _rk_run
     rec="$(printf '%s\n' "$out" | grep -E '^        (cd|git|[A-Z_]+=[^ ]+ git|rm) ' | sed 's/^ *//')"

@@ -178,15 +178,8 @@ guarding*:
 > ships a check nothing is subject to; adding the enrolment without the guard ships a list pointing at
 > something that does not exist. **Only jointly satisfiable, in both lanes — A.5 exactly.**
 
-**The tell that you are in this case rather than outside the rule: you are about to write a comment
-explaining why your situation is really covered.** A site that has to argue the general rule applies to
-it is reporting that the general rule does not look like it does. *Every instance met
-shipped the same apologetic comment at the enrolment site — independent readings of this section, none
-of which recognised its own case in it. The comment was not wrong. It should not have had to exist.*
-
-**Nothing about the handling changes** — every numbered point above holds identically, and the
-set is still the unit. What changes is only that the executable-declaration case is now named here, so the
-next reader does not have to decide whether their situation is a member.
+**The tell: you are about to write a comment explaining why your situation is really covered.** Every
+numbered point above holds identically, and the set is still the unit.
 
 **A MIXED trunk at any reading is the breach, and it is the only one this shape can produce.** So an
 instruction keyed to *a single append* — re-run the trunk gate after each metadata commit — is

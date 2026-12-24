@@ -1,0 +1,7 @@
+# KIT-CLASS: KIT — one hook message, as the agent sends it. See scripts/test/cases/agent-messages.sh.
+# agent: codex
+# version: none, typed from its published schema
+# date: 2026-12-24
+# event: PostToolUse
+# facts: session=codex-s1 leg=main call=call_2 tool=Bash
+{"session_id":"codex-s1","transcript_path":null,"cwd":"/private/tmp/tool-library/project","permission_mode":"default","hook_event_name":"PostToolUse","model":"some-model","turn_id":"t1","tool_name":"Bash","tool_input":{"command":"git commit -m one"},"tool_use_id":"call_2","tool_response":"Exit code: 0"}

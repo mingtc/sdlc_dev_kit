@@ -545,15 +545,17 @@ case_setup_wires_no_hooks_from_a_kit_below_the_repository_root() {
 # CASE — check-board.sh IN NO GIT REPOSITORY SAYS SO AND NAMES git init.
 # A report about a folder with no repository reads nothing; its arms skip one by one and no line says why.
 # Rows: (a) a copy of the scripts in a folder that is no repository: the header says so and names git init;
+# (a3) arm [v] compares the folder's scripts/ with the manifest, where git has no list to give it;
 # (b) control: in the sandbox's repository, no such line.
 # =============================================================================
 case_check_board_in_no_repository_names_git_init() {
   cf_reset
-  local L="check-board.sh run from a folder that is no git repository says so in its header and names git init, and a repository's report has no such line"
+  local L="check-board.sh run from a folder that is no git repository says so in its header and names git init, its arm [v] still compares scripts/ with the manifest, and a repository's report has no such line"
   make_sandbox
   publish_sandbox
   local loose="$SB_TMP/loose" out
-  mkdir -p "$loose"; cp -R "$SB_WORK/scripts" "$loose/scripts"
+  mkdir -p "$loose/process"; cp -R "$SB_WORK/scripts" "$loose/scripts"
+  printf '%s\n' "0  scripts/check-board.sh  KIT  -" "0  scripts/listed-but-gone.sh  KIT  -" > "$loose/process/KIT-MANIFEST"
   if git -C "$loose" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     cf "(control) the scratch directory is inside a repository, so (a) has no subject"
   else
@@ -564,6 +566,12 @@ case_check_board_in_no_repository_names_git_init() {
   # (a2) the arms do read the folder's files, so the header does not say they read nothing
   [ -z "${out:-}" ] || printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' | grep -F "this folder's files only" >/dev/null \
     || cf "(a2) the header does not say what the arms read in a folder with no repository: $(printf '%s' "$out" | sed -n '1,6p' | tr '\n' '|' | cut -c1-400)"
+  if [ -n "${out:-}" ]; then
+    local v; v="$(printf '%s\n' "$out" | awk '/^\[v\]/ { on = 1 } on && /^$/ { on = 0 } on')"
+    printf '%s\n' "$v" | grep -F 'scripts/listed-but-gone.sh — listed in process/KIT-MANIFEST but not' >/dev/null \
+      || cf "(a3) arm [v] did not compare the folder's scripts/ with the manifest: $(printf '%s' "$v" | tr '\n' '|' | cut -c1-400)"
+    case "$v" in *"DID NOT RUN"*) cf "(a3) arm [v] says it did not run where there is no repository: $(printf '%s' "$v" | tr '\n' '|' | cut -c1-400)" ;; esac
+  fi
   out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh 2>&1 )"
   printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' >/dev/null && cf "(b) a repository's report says it is no repository"
   finish "$L"

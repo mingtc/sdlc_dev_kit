@@ -27,39 +27,17 @@ Three consequences, and they are the whole convention:
 
 ## When to write one — while sharp, not while failing
 
-**A coordinator's judgement degrades as its context fills, and it degrades *before* that becomes
-obvious.** So the moment to write the handoff is the point where you would still call your own
-judgement good — not the point where you need one. A handoff written from a spent context is a
-handoff that records the wrong things: it summarizes instead of pointing, it re-derives what was
-already settled, and it omits the one item the next reader needs first, because the writer can no
-longer tell which item that is.
+**A coordinator's judgement degrades as its context fills, *before* that becomes obvious.** A handoff
+written from a spent context summarizes instead of pointing, re-derives what was settled, and omits the
+item the next reader needs first. No clean signal marks the moment, so write it at a **natural boundary
+you chose in advance**: an arc closing, a phase landing, a decision batch answered.
 
-There is no clean signal for the moment, which is why this is a habit rather than a trigger: write it
-at a **natural boundary you chose in advance** — an arc closing, a phase landing, a decision batch
-answered — rather than when the session starts to feel long.
-
-**And there is a second trigger, which is the boundary you did NOT choose: asked to halt, context
-spent, a subordinate terminated.** The paragraph above is about writing a *good* handoff, and it
-holds; this is about not writing *none*. **The chosen boundary is where you write a good handoff;
-the unchosen stop is where you owe a short one regardless** — and the failure the two trigger
-together is reading *"while sharp, not while failing"* as permission to skip the one at the wrong
-moment, when the wrong moment is exactly where the unwritten thing is lost.
-
-**Short is the whole point here.** An unchosen stop has no budget for the key-file table or the
-deliberately-not-doing list; it has budget for the enumeration below, and a session holding nothing
-pays one word to say so.
-
-**What this trigger cannot reach, said so it is not mistaken for coverage.** It binds **the stop you
-are told to make**, not the one that happens to you — a session that is killed writes nothing at
-all. Where the stop is a *subordinate's*, the obligation is the **coordinator's**: what a terminated
-worker reported before it stopped is held by whoever received it, and it is on that handoff, not on
-the one the dead worker never wrote.
+**Stopped before that (asked to halt, context spent, a subordinate terminated), you still owe a short
+one:** the enumeration below of what you HOLD, and a session holding nothing pays one word to say so. What
+a terminated worker reported before it stopped is owed by its **coordinator**, who received it.
 
 *(The reasoning is [`../../process/doctrine/subagent-control.md`](../../process/doctrine/subagent-control.md)
-§ A.12, which also names what makes a handoff valuable: not being current, but **being explicit about
-what in it is already stale.** A handoff stamped with what it no longer answers is worth several that
-are merely current — and that is the one thing the newest-wins rule ABOVE cannot supply on its own,
-since it tells a reader which file to trust and nothing about which parts of it have expired.)*
+§ A.12, which also says why a handoff names what in it is already stale.)*
 
 ## What a handoff must contain
 

@@ -266,23 +266,3 @@ would show that the four are not sufficient, and this sheet would owe a fifth.
 thin evidence that concealed its own evidence base would be its own first counter-example — and a
 reader who does not know how well-supported a rule is cannot weigh it against the case in front of
 them, which is exactly the judgement A.6 leaves to them.
-
----
-
-## Why this is its own sheet and not a section of an existing one
-
-Because the sheets it is nearest to are **looked up by different people at different moments**, which
-is this kit's test for a sheet boundary.
-
-- **[`supersession.md`](supersession.md)** governs **how** a ruling is amended once you have decided
-  to amend it, and what happens to the superseded record. This sheet governs **whether the change
-  should be made at all**. They meet only after this one has answered yes.
-- **[`retention.md`](retention.md)** decides whether an existing thing is kept or retired. This sheet
-  decides whether a *new* thing enters. Opposite direction, different reader.
-- **[`negative-claims.md`](negative-claims.md)** and **[`consumer-output.md`](consumer-output.md)**
-  govern what a *claim* or an *output* may say. Nothing here is about a claim's wording; it is about a
-  disposition taken before anything is written.
-- **The pattern-vs-instance rule in the extraction manifest** (`process/EXTRACTION.md` § 4.10: the kit carries none of a source project's identifiers, paths or product facts) is the nearest relative and it is about
-  the wrong object: it keeps one project's **facts** out of what ships. This sheet keeps one project's
-  **preferences** out of what ships. A preference is harder to catch precisely because it arrives as an
-  argument rather than as a name, which A.3 is the answer to.
