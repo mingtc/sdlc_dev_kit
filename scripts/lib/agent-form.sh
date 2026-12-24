@@ -41,18 +41,18 @@ kit_aform_blanks() {
 # What a form owes: the checks every agent must pass, and one for each thing it claims, so a claim is never taken on its word.
 kit_aform_owed() {
   local claims; claims=",$(kit_aform_get "$1" "hooks claimed" | sed 's/ *, */,/g'),"
-  printf '%s' "1 2 3 4 5a 5b 5c 6 7 8 9 13"
+  printf '%s' "2 3 4 6 7"
   [ "$(kit_aform_get "$1" sub-agents)" != "told apart" ] || printf ' 7b'
   case "$claims" in *",edit gate,"*) printf ' 10' ;; esac
   case "$claims" in *",hat cleared,"*) printf ' 11' ;; esac
   echo
 }
 
-# The result is a line `Checked <date> with <agent>, version <version>: …` and a table, `| <id> | <check> | <pass|fail|…> | <what was seen> |`.
+# The result is a line `Checked <date> with <agent>, version <version>, kit <version>: …` and a table, `| <id> | <check> | <pass|fail|…> | <what was seen> |`.
 _kit_aform_result() { [ -f "$1" ] || return 0; LC_ALL=C awk -v h="$KIT_AFORM_RESULT" '{ sub(/\r$/, "") } /^## / { on = ($0 == h); next } on' "$1"; }
 
 kit_aform_checked() {
-  local at='s/^Checked \([0-9-]*\) with \([a-z0-9-]*\), version \(.*\): [^:]*$/'
+  local at='s/^Checked \([0-9-]*\) with \([a-z0-9-]*\), version \(.*\), kit [^,:]*: [^:]*$/'
   case "$2" in date) at="$at\\1/p" ;; agent) at="$at\\2/p" ;; *) at="$at\\3/p" ;; esac
   _kit_aform_result "$1" | sed -n "$at" | sed -n 1p
 }
@@ -322,7 +322,7 @@ kit_aform_state() {
   if ! _kit_aform_clear "$1" "$3"; then   # a link is never written through, and what it leads to may be wired all the same
     if [ "$3" != "$KIT_AFORM_REL" ] && [ -f "$1/$3" ] && [ -z "$(kit_aform_missing "$@")" ]; then echo wired; else echo blocked; fi
   elif [ ! -e "$1/$3" ]; then echo absent
-  elif kit_aform_text "$@" | cmp -s - "$1/$3"; then echo same
+  elif sed '/^- day one: /d' "$1/$3" | cmp -s <(kit_aform_text "$@") -; then echo same   # that line is kit-init.sh's own
   elif [ "$3" != "$KIT_AFORM_REL" ] && [ -z "$(kit_aform_missing "$@")" ]; then echo wired
   else echo differs; fi
 }

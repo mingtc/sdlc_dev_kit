@@ -220,7 +220,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
 ## Day one is done when
 
 - `./scripts/check-board.sh` (or your stack's drift report) is **clean**;
-- **`./scripts/agent-check.sh` has passed**, run in two sessions of your agent; `process/AGENT.md` holds the result;
+- **`./scripts/agent-check.sh` has passed**, in two sessions of your agent (with `--no-hooks`, nothing waits);
 - `process/KIT-FEEDBACK.md` **exists, and is empty rather than fabricated**: it was copied from
   the skeleton at step 4, its About block written by hand. By the close it holds only what day one found, nothing written
   to fill it.

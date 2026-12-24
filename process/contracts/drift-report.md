@@ -129,7 +129,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   check from a passing one — the same distinction every other check in this sheet owes. While the
   project still carries the kit's scaffolding — a `REPLACE`-class file that has not been replaced, a
   `FILL`-class file that still holds a blank, a `DELETE-IF-UNUSED` option kept with no recorded
-  decision — or no PRD exists, or no card has passed QA (`qa_complete` or `done`) — the report says so and names what is missing. So does an agent's form whose check has not passed ([`agent-setup.md`](agent-setup.md) § 5a). **The verdict
+  decision — or no PRD exists, or no card has passed QA (`qa_complete` or `done`) — the report says so and names what is missing. So does a new project's agent form whose check has not passed ([`agent-setup.md`](agent-setup.md) § 5a). **The verdict
   line stays a statement about the board.**
   *Why the separation is an invariant and not a preference:* the verdict is what other tools consume.
   The release ritual's board gate ([`release-ritual.md`](release-ritual.md) § 3) matches the verdict line's text, and the

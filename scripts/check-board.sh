@@ -24,7 +24,7 @@
 #   (g) graduation — has day one finished, a `hooks: off` line while the agent's hook file (process/AGENT.md names it; Claude Code's with no form) wires none of the kit's, and whether
 #       `core.hooksPath` reads back as `scripts/githooks`, and a `CLAUDE.md` or `CLAUDE.local.md` at the project root or
 #       above it that holds no `@AGENTS.md` line, and whether process/KIT-FEEDBACK.md and process/LOCAL-PROCEDURES.md
-#       exist (advisory), and whether scripts/agent-check.sh has passed for the agent the form names (no form, no finding);
+#       exist (advisory), and whether scripts/agent-check.sh has passed for the agent the form names (a finding only while the form of a new project says that day one waits);
 #   (h) generated-trailer scan of the same commits as (e), acknowledged ones listed the same way;
 #   (i) blocks:/blocked_by: symmetry (advisory here; a landing refuses a finding it introduces);
 #   (j) downtime-queue claim drift (advisory);
@@ -1748,13 +1748,14 @@ else
   g_skip=0
 
   # THE AGENT'S CHECK. A form (process/AGENT.md) says what holds the agent; scripts/agent-check.sh proves it and writes the result
-  # there, and day one is open until it has. NO FORM CHANGES NOTHING: a project that finished day one before there was a form stays
-  # finished. A result for another version of the agent is said and changes no verdict: a new version may read its hooks otherwise.
+  # there. ONLY A NEW PROJECT WAITS FOR IT: kit-init.sh gives its form a `day one` line, and a check that passes takes the line out. Without that line, or with
+  # no form, all of this is said and changes no verdict, so a finished project stays finished whatever it adds. So is a result for another version of the agent.
   if ! command -v kit_aform_verdict >/dev/null 2>&1; then :   # the hooks line above has said that the library is missing
   elif [ ! -f "$CB_TREE/$KIT_AFORM_REL" ]; then
     echo "      agent check: none, for there is no $KIT_AFORM_REL (reported only) — $(cb_src)"
   else
     g_measured=$((g_measured+1)); g_af="$CB_TREE/$KIT_AFORM_REL"; g_aa="$(kit_aform_get "$g_af" agent)"; g_av="$(kit_aform_verdict "$g_af")"
+    if [ -n "$(kit_aform_get "$g_af" "day one")" ]; then g_wait=1; g_only=""; else g_wait=0; g_only=" (reported only)"; fi
     case "$g_av" in
       passed)
         g_was="$(kit_aform_checked "$g_af" version)"; g_now="$(kit_aform_version "$g_aa")"
@@ -1764,11 +1765,11 @@ else
           echo "      agent check: passed on $(kit_aform_checked "$g_af" date) with $g_aa $g_was  ✓ — $(cb_src)"
         fi ;;
       none)
-        echo "      agent check: $KIT_AFORM_REL holds no result for ${g_aa:-an agent it names}  ⚠ nothing has shown that the kit's guards hold it. Next: have a session of ${g_aa:-the agent} run ./scripts/agent-check.sh and do what it prints (one act is a person's: starting a second session) — $(cb_src)"
-        g_find=$((g_find+1)) ;;
+        echo "      agent check: $KIT_AFORM_REL holds no result for ${g_aa:-an agent it names}  ⚠ nothing has shown that the kit's guards hold it. Next: have a session of ${g_aa:-the agent} run ./scripts/agent-check.sh and do what it prints (one act is a person's: starting a second session)$g_only — $(cb_src)"
+        g_find=$((g_find+g_wait)) ;;
       *)
-        echo "      agent check: not passed for $g_aa (check ${g_av#failed })  ⚠ $KIT_AFORM_REL § Last check says what was seen. Next: put that right, or take back the claim on the form, then have a session of $g_aa run ./scripts/agent-check.sh again — $(cb_src)"
-        g_find=$((g_find+1)) ;;
+        echo "      agent check: not passed for $g_aa (check ${g_av#failed })  ⚠ $KIT_AFORM_REL § Last check says what was seen. Next: put that right, or take back the claim on the form, then have a session of $g_aa run ./scripts/agent-check.sh again$g_only — $(cb_src)"
+        g_find=$((g_find+g_wait)) ;;
     esac
   fi
 

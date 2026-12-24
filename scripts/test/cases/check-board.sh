@@ -58,7 +58,7 @@ _cb_g_plant_agent_pass() {
   local _f="$SB_WORK/process/AGENT.md" _id
   [ -f "$_f" ] && [ -f "$SB_WORK/scripts/lib/agent-form.sh" ] || return 0
   ( . "$SB_WORK/scripts/lib/agent-form.sh"
-    printf '\n%s\n\nChecked 2026-01-02 with %s, version 1: passed.\n\n| id | check | result | seen |\n|---|---|---|---|\n' "$KIT_AFORM_RESULT" "$(kit_aform_get "$_f" agent)"
+    printf '\n%s\n\nChecked 2026-01-02 with %s, version 1, kit 1.0.0: passed.\n\n| id | check | result | seen |\n|---|---|---|---|\n' "$KIT_AFORM_RESULT" "$(kit_aform_get "$_f" agent)"
     for _id in $(kit_aform_owed "$_f"); do printf '| %s | planted | pass | planted |\n' "$_id"; done ) > "$_f.planted"
   cat "$_f.planted" >> "$_f"; rm -f "$_f.planted"
 }
@@ -1267,6 +1267,10 @@ DECISIONS_EOF
       out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
       case "$sec" in *'graduation COMPLETE'*) cf "(g) an agent's form with no passing check ($rc) still read graduation COMPLETE" ;; *'agent check:'*) : ;; *) cf "(g) the section says nothing of the agent's check: $sec" ;; esac
     done
+    sed '/^- day one: /d' "$SB_WORK/process/AGENT.md" > "$SB_TMP/form"; cmp -s "$SB_TMP/form" "$SB_WORK/process/AGENT.md" && cf "(g) kit-init.sh wrote a new project's form without its day one line"
+    cp "$SB_TMP/form" "$SB_WORK/process/AGENT.md"; publish_sandbox
+    out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
+    case "$sec" in *'graduation COMPLETE'*) : ;; *) cf "(g) a finished project that gets an agent's form (agent-setup.sh writes no day one line) no longer reads graduation COMPLETE: $sec" ;; esac
     rm -f "$SB_WORK/process/AGENT.md"; publish_sandbox
     out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_g_section)"
     case "$sec" in *'graduation COMPLETE'*) : ;; *) cf "(g) a graduated project with no agent's form no longer reads graduation COMPLETE: $sec" ;; esac

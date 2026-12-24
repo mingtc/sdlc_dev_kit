@@ -266,6 +266,7 @@ case_kit_init_picks_the_agent_and_says_which_and_why() {
   _hk_run
   [ "$_hk_rc" -eq 0 ] && origin_has_path .agents/hooks.json || cf "(d) after agent-setup.sh the run exited $_hk_rc or its file is not on the trunk: $(printf '%s\n' "$_hk_out" | tail -5 | tr '\n' '|')"
   case "$_hk_out" in *"agent: antigravity (process/AGENT.md names it)"*) : ;; *) cf "(d) the form's agent was not taken" ;; esac
+  [ ! -x "$SB_WORK/scripts/agent-check.sh" ] || git -C "$SB_WORK" show "HEAD:process/AGENT.md" | grep '^- day one: ' >/dev/null || cf "(d) the landed form does not say that day one waits for the agent's check"
   teardown
   _hk_sandbox; _hk_run --no-hooks --agent codex
   [ "$_hk_rc" -eq 0 ] && [ ! -e "$SB_WORK/.codex" ] && [ ! -e "$SB_WORK/process/AGENT.md" ] || cf "(e) --no-hooks exited $_hk_rc or wrote an agent's file"
