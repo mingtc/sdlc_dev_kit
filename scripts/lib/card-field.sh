@@ -30,7 +30,8 @@
 #
 # kit_card_deps <card-file>...
 #   The dependency record of many cards at once, tab-separated: `C <id>` for each card that has an id, then `B <id> <item>` for
-#   each item of its `blocks:` and `D <id> <item>` for each of its `blocked_by:`, in the cards' order, from kit_card_rows.
+#   each item of its `blocks:` and `D <id> <item>` for each of its `blocked_by:`, in the cards' order, from kit_card_rows. When laying the records out fails, the
+#   readers of one card are asked instead.
 _kit_card_scan() {
   LC_ALL=C awk -v k="$2" -v mode="$3" '
     /^---[[:space:]]*$/ { n++; next }
@@ -173,12 +174,23 @@ kit_card_rows() {
   return 0
 }
 kit_card_deps() {
-  kit_card_rows 'id blocks[] blocked_by[]' "$@" | LC_ALL=C awk -F'\037' '
+  local _kcd_out _kcd_f _kcd_id _kcd_it
+  if _kcd_out="$(set -o pipefail; kit_card_rows 'id blocks[] blocked_by[]' "$@" | LC_ALL=C awk -F'\037' '
     $1 != "" {
       print "C\t" $1
       m = split($2, p, "\036"); for (i = 1; i <= m; i++) print "B\t" $1 "\t" p[i]
       m = split($3, p, "\036"); for (i = 1; i <= m; i++) print "D\t" $1 "\t" p[i]
-    }'
+    }' 2>/dev/null)"; then
+    [ -z "$_kcd_out" ] || printf '%s\n' "$_kcd_out"
+    return 0
+  fi
+  for _kcd_f in "$@"; do
+    _kcd_id="$(kit_card_field "$_kcd_f" id)"
+    [ -n "$_kcd_id" ] || continue
+    printf 'C\t%s\n' "$_kcd_id"
+    kit_card_list "$_kcd_f" blocks     | while IFS= read -r _kcd_it; do printf 'B\t%s\t%s\n' "$_kcd_id" "$_kcd_it"; done
+    kit_card_list "$_kcd_f" blocked_by | while IFS= read -r _kcd_it; do printf 'D\t%s\t%s\n' "$_kcd_id" "$_kcd_it"; done
+  done
   return 0
 }
 

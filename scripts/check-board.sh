@@ -2696,12 +2696,13 @@ m_trail_add() { m_trail="${m_trail}${m_trail:+
 }$1"; }
 # Every card is read once with the others of its column (kit_card_rows), and git is asked once for each different commit or
 # pair, never once a card: most cards of a board name the same few PRD commits. The two keep their answers here and are called directly, never in $( ).
+# A pin may hold a tab, so \037, which no value of kit_card_rows holds, parts it from its answer.
 # m_commit <rev> — sets m_c to the full id of a commit, to nothing when this repository has none.
-m_nl=$'\n'; m_tb=$'\t'; m_commits="$m_nl"; m_ancs="$m_nl"
+m_nl=$'\n'; m_us=$'\037'; m_commits="$m_nl"; m_ancs="$m_nl"
 m_commit() {
-  case "$m_commits" in *"$m_nl$1$m_tb"*) m_c="${m_commits#*"$m_nl$1$m_tb"}"; m_c="${m_c%%"$m_nl"*}"; return 0 ;; esac
+  case "$m_commits" in *"$m_nl$1$m_us"*) m_c="${m_commits#*"$m_nl$1$m_us"}"; m_c="${m_c%%"$m_nl"*}"; return 0 ;; esac
   m_c="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null || true)"
-  m_commits="$m_commits$1$m_tb$m_c$m_nl"
+  m_commits="$m_commits$1$m_us$m_c$m_nl"
 }
 # m_is_ancestor <full id> <full id> — the first commit is in the history of the second.
 m_is_ancestor() {

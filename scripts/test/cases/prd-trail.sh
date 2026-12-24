@@ -602,7 +602,7 @@ case_a_renamed_prd_keeps_its_version_and_qa_names_the_route_to_an_older_pin() {
 # CASE — ARM [m] ASKS GIT ONCE FOR EACH COMMIT, NOT ONCE A CARD, AND ANSWERS FROM THE COMMIT THE REPORT NAMES.
 # Most cards of a board pin the same few versions. (starts) git is asked as often about 3 pinned cards, open and landed, as about 12.
 # (moved) the trunk ref moves on to a commit that changes the PRD right after the cards were read: the pins are still judged against the version in the commit the report
-# names, not called behind. (unread) a history git cannot read accuses no pin of naming a commit that never changed the PRD.
+# names, not called behind. (tab) two pins that differ after a tab are two pins. (unread) a history git cannot read accuses no pin of naming a commit that never changed the PRD.
 # =============================================================================
 case_the_prd_trail_asks_git_once_a_commit_and_answers_from_the_commit_the_report_names() {
   cf_reset
@@ -645,6 +645,13 @@ case_the_prd_trail_asks_git_once_a_commit_and_answers_from_the_commit_the_report
   _pt_publish "nine more of each"
   PATH="$SB_TMP/pins:$PATH" PG_GIT="$real" PG_LOG="$SB_TMP/n12" cb_run >/dev/null; n12="$(grep -c . "$SB_TMP/n12")"
   { [ "$n3" -ge 3 ] && [ "$n3" = "$n12" ]; } || cf "(starts) git was asked $n3 times about pins for 3 open and 3 landed cards, and $n12 times for 12 and 12"
+  # a pin with a tab in it is another pin, and answers for none that is only its beginning
+  _pt_card todo "$p-930" tab "prd: PRD-001" "prd_at: $v1	x"; _pt_card todo "$p-931" plain "prd: PRD-001" "prd_at: $v1"
+  PT_BODY="## Changes
+
+- 2026-01-04 $p-960 Goals: a third"; _pt_prd PRD-001 probe; unset PT_BODY; _pt_publish "the PRD moves on, and a pin holds a tab"
+  m="$(_pt_m "$(cb_run)" | grep -F "$p-931 ")"
+  case "$m" in *'behind the PRD'*) ;; *) cf "(tab) a pin behind the PRD is not called so after a pin that begins with it and a tab: ${m:-no line}" ;; esac
   unset -f _pg_shim
   finish "$L"
   teardown

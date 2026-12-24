@@ -4666,6 +4666,8 @@ ROWS
   got="$( . "$lib"; awk() { echo x >> "$d/starts"; command awk "$@"; }; kit_card_deps "${files[@]}" )"
   [ "$got"$'\n' = "$all" ] || cf "(board) the board of all the cards does not give each card's record in turn: $(diff <(printf '%s' "$all") <(printf '%s\n' "$got") | head -4 | tr '\t\n' ' |')"
   [ "$(grep -c x "$d/starts" 2>/dev/null)" = 2 ] || cf "(starts) $(grep -c x "$d/starts" 2>/dev/null) awk processes read $n cards; one to read them and one to lay the records out were owed"
+  got="$( . "$lib"; awk() { case "$*" in (*'m = split($2, p'*) return 2 ;; esac; command awk "$@"; }; kit_card_deps "${files[@]}" )"
+  [ "$got"$'\n' = "$all" ] || cf "(laid out) with the awk that lays the records out failing the board does not read as before: $(printf '%s' "$got" | head -3 | tr '\t\n' ' |')"
   [ -z "$( . "$lib"; kit_card_deps )" ] || cf "(none) no card gave a record"
   # one line a card whatever the card holds: an empty one between two others and at either end keeps its line, and a key twice gives the first
   : > "$d/e1.md"; : > "$d/e2.md"; printf -- '---\nprd_at: a1 # c\nprd: n/a\nprd: PRD-9\nforks:\n  - D-1\n  - D-2\n---\nid: A-9\n' > "$d/v.md"
@@ -4755,6 +4757,8 @@ R-[0-9]+' | tr '\t\n' ' ;')"
   # a grep that fails on the one pass: the reader of one gives the same answer
   got="$( . "$lib"; export LC_ALL=C; _bp_grep_files() { return 1; }; _bp_cited "$d/t" "$files" "$sh" )"
   [ "$got" = "${all%?}" ] || cf "(failed) with the one pass failing the citations are not the same: $(diff <(printf '%s' "${all%?}") <(printf '%s' "$got") | head -4 | tr '\t\n' ' |')"
+  got="$( . "$lib"; export LC_ALL=C; awk() { case "$*" in (*'p[substr($0, 1, i - 1) + 0]'*) return 2 ;; esac; command awk "$@"; }; _bp_cited "$d/t" "$files" "$sh" )"
+  [ "$got" = "${all%?}" ] || cf "(names) with the awk that puts the file names back failing the citations are not the same: $(printf '%s' "$got" | head -3 | tr '\t\n' ' |')"
   ( . "$lib"; export LC_ALL=C; KIT_BP_FAIL_FILE="$d/shape"; _bp_cited "$d/t" one.md 'D-[0-9' ) > /dev/null 2>&1
   grep -F 'REGISTERS' "$d/shape" >/dev/null 2>&1 || cf "(bad shape) an id shape grep rejects is read as no citation, and nothing names it"
   chmod 000 "$d/t/one.md"

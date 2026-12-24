@@ -459,10 +459,11 @@ _bp_cited() {
           $0 == "" { next }
           { while (i <= n && !(index($0, p[i]) == 1 && substr($0, length(p[i]) + 1, 1) == "[")) i++
             if (i > n) exit 3
-            print i "\t" substr($0, length(p[i]) + 1) }' | kit_decisions_cited_many "$shapes")"; then
-    [ -z "$ids" ] || printf '%s\n\n%s\n' "$files" "$ids" | LC_ALL=C awk '
+            print i "\t" substr($0, length(p[i]) + 1) }' | kit_decisions_cited_many "$shapes")" \
+     && ids="$(set -o pipefail; [ -z "$ids" ] || printf '%s\n\n%s\n' "$files" "$ids" | LC_ALL=C awk '
       !cut { if ($0 == "") cut = 1; else p[++n] = $0; next }
-      { i = index($0, "\t"); print substr($0, i + 1) "\t" p[substr($0, 1, i - 1) + 0] }'
+      { i = index($0, "\t"); print substr($0, i + 1) "\t" p[substr($0, 1, i - 1) + 0] }' 2>/dev/null)"; then
+    [ -z "$ids" ] || printf '%s\n' "$ids"
     return 0
   fi
   if cand="$(_bp_grep_files "$tree" "$files" -laiE -e "$open" 2>/dev/null)"; then cand="$(printf '%s\n' "$cand" | sed 's|^\./||')"; else cand="$files"; fi
