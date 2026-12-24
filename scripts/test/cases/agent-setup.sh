@@ -81,7 +81,7 @@ SessionStart - $r antigravity session-start.sh"
     [ -z "$(ls -A "$AS_HOME")" ] || cf "(d/$a) it wrote in HOME: $(ls -A "$AS_HOME" | tr '\n' ' ')"
     if [ "$a" != claude ]; then
       mkdir -p "$SB_WORK/sub dir"
-      got="$(if [ "$a" = codex ]; then _am_typed_codex PreToolUse apply_patch c1 '*** Begin Patch\n*** Add File: notes/one.txt\n+one\n*** End Patch'; else _am_recorded pre-edit; fi)"
+      got="$(if [ "$a" = codex ]; then _am_typed_codex PreToolUse apply_patch c1 '*** Begin Patch\n*** Add File: notes/one.txt\n+one\n*** End Patch'; else _am_recorded pretooluse-edit; fi)"
       AM_RC=0; AM_OUT="$(cd "$SB_WORK/sub dir" && printf '%s\n' "$got" | env -u CLAUDE_PROJECT_DIR sh -c "$(_as_cmd "$SB_WORK/$f" require-role.sh)" 2>"$SB_TMP/am.err")" || AM_RC=$?
       AM_ERR="$(cat "$SB_TMP/am.err")"
       _am_refused "g/$a" "$a"
@@ -292,7 +292,7 @@ case_kit_init_picks_the_agent_and_says_which_and_why() {
 case_no_shipped_text_names_the_settings_example() {
   cf_reset
   local L="no shipped file names .claude/settings.json.example, which scripts/agent-setup.sh replaced" hits
-  if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "an adopted tree may still hold the example, and texts of its own that name it"; return; fi
+  if [ -n "$(_tree_has_lived)" ]; then skp_lived "$L" "an adopted tree may still hold .claude/settings.json.example, and texts of its own that name it"; return; fi
   [ ! -e "$REAL_REPO_ROOT/.claude/settings.json.example" ] || cf ".claude/settings.json.example still ships"
   hits="$(cd "$REAL_REPO_ROOT" && grep -rlF 'settings.json.example' . 2>/dev/null | grep -v -e '^\./\.git/' -e '^\./scripts/test/' -e '^\./process/KIT-RELEASE-' -e '^\./process/KIT-MANIFEST$')"
   [ -z "$hits" ] || cf "named in: $(printf '%s' "$hits" | tr '\n' ' ')"
