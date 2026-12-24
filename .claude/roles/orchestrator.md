@@ -128,7 +128,7 @@ QA is dispatched fresh with zero implementation context: the work branch, the AC
 
 ## Sub-issues, not new top-level issues
 
-You and a dispatched Dev leg never mint a top-level `<PREFIX>-NNN` with `new-issue.sh`: decompose a too-big issue into subtasks (`scripts/subtask.sh` only, never by hand; [SUBTASK.template.md](../templates/SUBTASK.template.md)); new feature scope goes in the run report for PM; a bug is QA's to file ([qa.md](qa.md#bug-filing-format)). The parent reaches `qa_complete/` only when every subtask has, or was declined with its reason (`subtask.sh move <id> declined --note "why"`). Declining the parent does not sweep its tree: decline its open slices with it.
+You and a dispatched Dev leg never mint a top-level `<PREFIX>-NNN` with `new-issue.sh`: decompose a too-big issue into subtasks (`scripts/subtask.sh` only, never by hand; [SUBTASK.template.md](../templates/SUBTASK.template.md)); new feature scope goes in the run report for PM; a bug is QA's to file. The parent reaches `qa_complete/` only when every subtask has, or was declined with its reason (`subtask.sh move <id> declined --note "why"`). Declining the parent does not sweep its tree: decline its open slices with it.
 
 ## Discovered tech-debt and todos
 

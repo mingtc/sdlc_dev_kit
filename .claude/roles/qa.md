@@ -85,7 +85,7 @@ FAIL on regression (a previously-green test broke, a red gate, at any severity; 
 - `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role QA --note "Review — FAIL_REGRESSION. <the fault, or Bugs filed: <PREFIX>-NNN>."` Do not merge.
 - `progress.md`, likewise: `… FAIL — <the same>.`
 
-`Major` and `Minor` bugs in behavior the suite does not cover do not fail the review. File them the same way (the Reproduction names the branch if the trunk lacks the fault) with `--severity <Major|Minor>` and land as in Action on PASS: `./scripts/finish-pr.sh <PREFIX>-NNN --note "Review — PASS. Bugs filed: <PREFIX>-NNN."`, plus `--worktree <the checkout you reviewed in>` per step 2; the PM decides defer-or-fix.
+`Major` and `Minor` bugs in behavior the suite does not cover do not fail the review. File them the same way (the Reproduction names the branch if the trunk lacks it) with `--severity <Major|Minor>` and land as in Action on PASS: `./scripts/finish-pr.sh <PREFIX>-NNN --note "Review — PASS. Bugs filed: <PREFIX>-NNN."`, plus `--worktree <the checkout you reviewed in>` per step 2; the PM decides defer-or-fix.
 
 ### PASS-with-AC-correction
 
