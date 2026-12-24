@@ -605,7 +605,7 @@ if [ "$CB_BRANCH" -eq 1 ]; then
     # subshell too; an INT (Ctrl-C) may end only the step it lands in (bash 3.2 does), and the function runs on to its
     # own cleanup.
     # Its cleanup's bare `git worktree prune` would also drop a registration of the user's whose directory is gone,
-    # so it is skipped here; this reap prunes only when a removal of its own failed. The body is a function, called
+    # so it is skipped here, and this reap removes its own by the path git lists, folder or none. The body is a function, called
     # inside the command substitution (the subshell its trap and exits belong to): bash 3.2 cannot parse a `case`
     # written inside $( ).
     cbb_compare() {
@@ -613,12 +613,11 @@ if [ "$CB_BRANCH" -eq 1 ]; then
       cbb_tmp="$(cd "$cbb_tmp" && pwd -P)"
       export TMPDIR="$cbb_tmp"   # before the trap: the reap takes only what is under this run's own directory
       cbb_reap() {
-        local w left=0
-        while IFS= read -r w; do
-          case "$w" in "worktree $cbb_tmp"/*) command git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || left=1 ;; esac
-        done < <(command git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
+        local w
         rm -rf "$cbb_tmp" 2>/dev/null
-        [ "$left" -eq 0 ] || command git -C "$REPO_ROOT" worktree prune >/dev/null 2>&1
+        while IFS= read -r w; do
+          case "$w" in "worktree $cbb_tmp"/*) command git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || true ;; esac
+        done < <(command git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
       }
       trap cbb_reap EXIT
       git() { if [ "$#" -eq 4 ] && [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = prune ]; then return 0; fi; command git "$@"; }
@@ -1470,7 +1469,7 @@ else
               f4_dirty="$(git -C "$f4_path" status --porcelain 2>/dev/null | awk 'END { print NR }')"
               if [ "${f4_dirty:-0}" -eq 0 ]; then f4_state="clean"; else f4_state="$f4_dirty path(s) with uncommitted or untracked changes"; fi
             else
-              f4_state="directory missing, git worktree prune clears it"
+              f4_state="directory missing, git worktree remove clears it"
             fi
             f4_stale="${f4_stale}${f4_stale:+, }$f4_path (${f4_br:-detached}; $f4_state${f4_locked:+;$f4_locked})" ;;
         esac

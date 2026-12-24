@@ -6010,6 +6010,12 @@ case_check_board_reports_a_worktree_left_by_a_landed_card() {
   printf '%s\n' "$sec" | head -1 | grep -F 'worktrees' >/dev/null \
     || cf "(a) the section's header does not name the worktrees it now lists: $(printf '%s\n' "$sec" | head -1)"
 
+  # (a2) its folder gone: the line names the command that clears that registration alone, never a prune, which clears every one.
+  rm -rf "$wt/feature-$SB_PREFIX-941-gone"
+  sec="$(_sec "$(cb_run)")"
+  printf '%s\n' "$sec" | grep -F "(feature/$SB_PREFIX-941-gone; directory missing, git worktree remove clears it)" >/dev/null \
+    || cf "(a2) a landed card's worktree whose folder is gone is not named with git worktree remove: $sec"
+
   # (b) the two landed cards' worktrees removed: the line reads clean, with its population.
   git -C "$SB_WORK" worktree remove "$wt/feature-$SB_PREFIX-941-gone" >/dev/null 2>&1
   git -C "$SB_WORK" worktree remove --force "$wt/$SB_PREFIX-943-qa" >/dev/null 2>&1

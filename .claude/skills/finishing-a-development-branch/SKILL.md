@@ -186,7 +186,6 @@ WORKTREE_PATH=$(git rev-parse --show-toplevel)
 MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
 cd "$MAIN_ROOT"
 git worktree remove "$WORKTREE_PATH"
-git worktree prune  # Self-healing: clean up any stale registrations
 ```
 
 **Otherwise:** The host environment (harness) owns this workspace. Do NOT remove it. If your platform provides a workspace-exit tool, use it. Otherwise, leave the workspace in place.
@@ -235,7 +234,7 @@ git worktree prune  # Self-healing: clean up any stale registrations
 
 **Orphaned worktree after the work lands**
 - **Problem:** Option 1 — and the project's landing script — deliberately preserve the worktree, and Step 6 cleanup only runs for Option 3. Once the work actually **lands**, nothing tears the worktree down → an empty `.worktrees/<branch>` lingers indefinitely (the lingering-worktree class).
-- **Fix:** After the work handed off via Option 1 has **landed**, return and tear it down: `cd` to the main repo root, then `git worktree remove <path>` + `git worktree prune`. (Orchestrator runs: this is the "Worktrees for merged work cleaned up" line in that role's session-end checklist.)
+- **Fix:** After the work handed off via Option 1 has **landed**, return and tear it down: `cd` to the main repo root, then `git worktree remove <path>`. (Orchestrator runs: this is the "Worktrees for merged work cleaned up" line in that role's session-end checklist.)
 
 **No confirmation for discard**
 - **Problem:** Accidentally delete work
@@ -261,4 +260,3 @@ git worktree prune  # Self-healing: clean up any stale registrations
 - Get typed confirmation for Option 3
 - Clean up worktree for Option 3 only
 - `cd` to main repo root before worktree removal
-- Run `git worktree prune` after removal
