@@ -4492,7 +4492,7 @@ SHIM
   chmod +x "$SB_TMP/shim/git"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 704 "PATH=$SB_TMP/shim:$PATH"
-  _mvg_refused "(e6) the gate's worktree cannot be made" 704 "$idd-seam.md" "fresh worktree" "worktree list"
+  _mvg_refused "(e6) the gate's worktree cannot be made" 704 "$idd-seam.md" "fresh worktree" "free disk space"
   _mvg_run 704 MOVE_ISSUE_TEST_ALLOW_STUB=1 MOVE_ISSUE_GATE_CMD=true
   [ "$MVG_RC" -eq 0 ] || cf "(e4) the stubbed gate (true) refused the move: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-300)"
   case "$MVG_OUT" in *"STUB"*) : ;; *) cf "(e4) a stubbed gate is not marked STUB in the mover's output" ;; esac
