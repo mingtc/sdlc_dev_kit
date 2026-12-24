@@ -265,8 +265,8 @@ case_finish_pr_says_so_when_the_declared_hat_is_not_the_landing_seat() {
   rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(prereq) the dry run under a Dev hat exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   printf '%s\n' "$out" | grep -E "^Warning: .*'Dev'.*'QA'|^Warning: .*'QA'.*'Dev'" >/dev/null || cf "(a) no warning names the Dev hat and the QA landing: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F 'dispatching session' >/dev/null || cf "(a2) the warning does not say that a dispatched leg's hat file is the dispatching session's, so a dispatched QA leg reads it as a refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  grep -F 'dispatched leg declares no hat' "$REAL_REPO_ROOT/process/contracts/landing-gate.md" >/dev/null || cf "(a3) process/contracts/landing-gate.md § 2 does not say that a dispatched leg declares no hat, so the hat the script reads is the dispatching session's"
+  printf '%s\n' "$out" | grep -F "A sub-agent declares no hat (its brief says so), so the hat named here is the dispatching session's" >/dev/null || cf "(a2) the warning does not say that a sub-agent's hat is the dispatching session's, so a QA sub-agent reads it as a refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  grep -F 'sub-agent declares no hat' "$REAL_REPO_ROOT/process/contracts/landing-gate.md" >/dev/null || cf "(a3) process/contracts/landing-gate.md § 2 does not say that a sub-agent declares no hat, so the hat the script reads is the dispatching session's"
   printf 'QA\n' > "$hat"
   rc=0; out="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE "${FPR_STUB[@]}" "$fp" "$SB_PREFIX-784" --dry-run 2>&1 )" || rc=$?
   printf '%s\n' "$out" | grep -F 'declared hat' >/dev/null && cf "(b control) a matching hat is warned about"
@@ -314,7 +314,7 @@ case_a_branch_that_deletes_the_gate_runner_is_told_to_restore_it_not_to_write_on
 #   (a) deleted, landed from the trunk's checkout; (b) deleted, landed with --worktree <a checkout that has the runner>; (c) moved to another path;
 #   (d) its executable bit taken off; (e) emptied: each refused as landing-drops-gate-runner, with nothing moved;
 #   (f) the plan (--dry-run) of such a landing says so; (g) from the branch's own checkout the missing-gate refusal offers no --worktree, which cannot land it;
-#   (h) the printed route, followed as printed, lands: with CODE_GLOBS not naming the runner the restore rides a code commit, and the operator's own commit passes the hook;
+#   (h) the printed route, followed as printed, lands, where CODE_GLOBS names the runner only once QA read the new tip, as it says: with CODE_GLOBS not naming the runner the restore rides a code commit, and the operator's own commit passes the hook;
 #   (j) scripts/verify.sh made a link to a runner whose bit is off, beside an executable file of the same bytes: refused naming the file the link leads to, and the
 #       printed line sets the bit on that file, as the plain lost-bit line does on its own;
 #   (k) a parent whose slice is reviewed: the slice's code reaches the trunk on the parent's branch only, and the parent's landing is refused;
@@ -391,6 +391,14 @@ case_a_landing_that_leaves_the_trunk_without_its_gate_runner_is_refused_from_eve
     fi
     git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
     _gdr_land
+    if [ "$globs" = scripts ]; then
+      # there the restore is code the verdict was not given on: the Next's "QA reads the new tip" is a step the landing asks for
+      { [ "$rc" -eq 1 ] && grep -q 'refusal=qa-verdict-code-changed' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null; } || cf "(h, scripts) the restored runner landed, or was refused for something else, before QA read the new tip (rc=$rc): $(_gdr_tail)"
+      printf '\n%s: the runner is back\n' "$(printf '%s\n' "$out" | sed -n 's/^ *\(Re-read at [0-9a-f]*\): .*/\1/p')" > "$SB_TMP/gdr-line"
+      LC_ALL=C awk -v add="$SB_TMP/gdr-line" '{ print } /^\| shadow-check/ { while ((getline l < add) > 0) print l }' "$SB_WORK/progress/dev_complete/$id-back.md" > "$SB_TMP/gdr-card" && cat "$SB_TMP/gdr-card" > "$SB_WORK/progress/dev_complete/$id-back.md"
+      { sbcommit -q -am "[QA] $id: verdict re-read" && git -C "$SB_WORK" push -q origin "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (h) could not record the re-read"
+      _gdr_land
+    fi
     { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-back.md"; } || cf "(h, $globs) the branch with its runner restored did not land (rc=$rc): $(_gdr_tail)"
     teardown
   done

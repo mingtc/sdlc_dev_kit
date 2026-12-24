@@ -1865,7 +1865,7 @@ UP_PUSH_EOF
 #            a deny wins over an allow; (3) the denials observed under this profile: a `Write` is refused while the bare `Edit` rule stands, so a bare `Edit` does not cover a `Write`;
 #            (4) the documentation: a `Write` is checked against `Edit(<path>)` rules, and a `Write(<path>)` rule is accepted and never matched.
 #   JOINED   a call that joins probes with `;`, `&&`, `|`, redirection or a loop is denied whole when any part is unlisted, so the skill says each probe is its own call and a file is read
-#            with the Read tool (a literal check on the "Who is watching" bullet), and an attended-only command is preceded, in its own bullet, by the words that say so.
+#            with the read tool (a literal check on the "Who is watching" bullet), and an attended-only command is preceded, in its own bullet, by the words that say so.
 #   LIMITS   the tool arm's spelling route is a co-occurrence test of the words "unattended spelling" in one bullet or paragraph, so a paragraph that says there is none passes; the setting arm reads a
 #            setting named in a one-word span, and a launch-environment setting needs a bullet that says "launch";
 #            _up_class classes any span that starts with `/` as prose, so an absolute-path command an entry-point skill gave is never classified here and the case could not go red on it;
@@ -1986,7 +1986,7 @@ _up_class() {
     # an invocation a human types, and a span that is a name, a flag or a shape and not a command to run
     /*|'qa:'*|'--decision <D-NN>'|'{ planPath, decisionsForYou: [] }'|'would REFUSE'|'children: none | all_returned'|'kit-feedback: manual'|'── GATE: <name>') echo prose ;;
     './scripts/module.sh list') echo route ;;
-    './setup.sh --kit-only'|'./scripts/agent-setup.sh <agent>'|'./scripts/agent-setup.sh --print claude'|'kit-init.sh --enable-hooks') echo human ;;
+    './setup.sh --kit-only'|'./scripts/agent-setup.sh <agent>'|'./scripts/agent-setup.sh --print claude'|'./scripts/agent-setup.sh --unattended <agent>'|'kit-init.sh --enable-hooks') echo human ;;
     *) echo new ;;
   esac
 }
@@ -2230,9 +2230,9 @@ EOF3
   [ -n "$s" ] || cf "(c) the start skill has no unattended branch ending at '## What this skill deliberately does not do'"
   ! printf '%s\n' "$s" | grep -F 'module.sh' >/dev/null || cf "(c) the start skill's unattended branch gives module.sh, which the profile denies"
   awk '/\*\*Optional modules\*\*/ { f = 1 } f && /^$/ { exit } f' "$skill" | grep -iF 'attended only' >/dev/null || cf "(c) the start skill's module offer does not say it is attended only"
-  # the skill says a joined call is denied whole, that each probe is its own call, and that a file is read with the Read tool
+  # the skill says a joined call is denied whole, that each probe is its own call, and that a file is read with the read tool
   s="$(awk '/\*\*Who is watching:\*\*/ { f = 1; print; next } f && /^- / { exit } f { print }' "$skill")"
-  for k in 'its own call' 'denied whole' 'Read tool'; do
+  for k in 'its own call' 'denied whole' 'read tool'; do
     printf '%s\n' "$s" | grep -F "$k" >/dev/null || cf "(g) the start skill's 'Who is watching' bullet does not say '$k': a successor joins the section's probes into one call that is denied whole"
   done
   # the hat: every tool the hat step names may write the hat file

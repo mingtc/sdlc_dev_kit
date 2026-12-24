@@ -2479,7 +2479,7 @@ case_scaffolding_fixture_matches_the_tree() {
 
   # (b) check-board.sh LOOKS for exactly that line, with the same whole-line match. A constant
   #     the tool does not look for reddens here.
-  grep -qF "grep -qxF '$KIT_SCAFFOLD_MARK'" "$SB_WORK/scripts/check-board.sh" \
+  grep -qF "grep -xF '$KIT_SCAFFOLD_MARK'" "$SB_WORK/scripts/check-board.sh" \
     || cf "(b) check-board.sh does not probe for '$KIT_SCAFFOLD_MARK' with a whole-line match — the tool and the harness disagree, so the graduation arm is looking for a mark nobody writes"
 
   # (c) THE ARM SELECTS ITS POPULATION FROM THE FILES' OWN DECLARATION: the tool must READ the

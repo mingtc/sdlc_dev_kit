@@ -61,8 +61,8 @@ conversation with the PM. One person per side; the architect is a succession of 
 - **Never spawn above the project's sanctioned ceiling** (`process/doctrine/model-provisioning.md` § B.2,
   which also says what binds while it is unwritten). The seat is human-partnered, not a
   provisionable worker.
-  This includes indirect leaks: a workflow `agent()` call inherits the caller's model when
-  `model` is unset. Which spawns name one: the same sheet, § B.1, point 1.
+  This includes indirect leaks: a spawn that names no model takes
+  the caller's. Which spawns name one: the same sheet, § B.1, point 1.
 - **Subagent ceiling:** the ladder's top model, effort up to its top *sanctioned* tier
   (`<fill in>`). An elevated harness mode may be enabled for a sub-orchestration when genuinely
   necessary, and that sub-orchestrator must be told, verbatim, that it may not spawn agents of

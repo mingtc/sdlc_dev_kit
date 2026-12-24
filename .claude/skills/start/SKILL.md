@@ -13,7 +13,7 @@ your memory of it.
 ## 1. Check the environment
 
 - **Who is watching:** `printenv KIT_UNATTENDED` prints `1` on an unattended launch (§ 4) and nothing otherwise. An
-  unattended profile allows each probe as written: make each its own call, read a file with the Read tool; a call
+  unattended profile allows each probe as written: make each its own call, read a file with your read tool; a call
   joined by `;`, `&&`, `|`, a redirect, a loop may be denied whole. A branch, no `cd`: `git log <branch>`,
   `git diff <trunk>...<branch>`, `git show <branch>:<path>`.
 - **Git and bash** are the kit core's only hard requirement (`PROJECT.md` and an enabled module may name more).
@@ -36,13 +36,13 @@ your memory of it.
   and on a yes the human runs it. Record a decision to decline as a register entry. With the hooks off the commit guard
   still refuses Claude Code's co-author trailer, until the human puts the `attribution` key
   `./scripts/agent-setup.sh --print claude` shows in `.claude/settings.json` and restarts. An unattended
-  launch uses the line in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
+  launch uses the line `./scripts/agent-setup.sh --unattended <agent>` prints; Claude Code's is in `.claude/settings.unattended.json.example` (its `_LAUNCH_LINE` key), which also holds the allow list and the caps.
 - **The optional extras, only if the project uses them:** `brainstorming`'s visual companion
   needs Node (`node --version`); `scripts/hygiene/` needs Python 3, standard library only
   (`python3 --version`).
 - **Declare your hat before the first change or commit:** write `.kit/session-role`, one line
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
-  `process/contracts/role-gate.md`), with `Edit` (an empty `old_string` creates it) or `Write`; an
+  `process/contracts/role-gate.md`), in Claude Code with `Edit` (an empty `old_string` creates it) or `Write`; an
   unattended profile allows this one path. Run `mkdir -p .kit` first if it is absent. With the agent's hooks on
   the SessionStart hook clears it each session; with them off
   nothing does, so `Read` it for whose a standing one is and replace its line with yours using `Write` (`Edit` refuses an empty `old_string` on a file that exists, and `Write` an unread one). Where `core.hooksPath`
@@ -117,7 +117,7 @@ signal; without it, a human just typed `/start` and is waiting for an answer.
 - **Unattended (`KIT_UNATTENDED=1`):** nobody typed `/start` to wait for a menu — a menu question
   here ends the turn addressed to no one. Instead:
   1. Read `PROJECT.md`'s declared principal: the `principal:` line of § Who answers when nobody is
-     watching, with the Read tool. It is who your questions go to, and `scripts/ask.sh` refuses a
+     watching. It is who your questions go to, and `scripts/ask.sh` refuses a
      `--role` equal to it, which checks your reading: file under the role you are acting as, never
      the principal's.
   2. Pick the single most useful next action from the status above — **an answered, unreconciled

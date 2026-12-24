@@ -1429,6 +1429,7 @@ case_kit_upgrade_finish_runs_verify_commands() {
   [ "$(_ku_rc fin1)" != 0 ] || cf "--finish stamped over a failing Verify: command (the checklist's own text was edited to true)"
   [ "$(_ku_recs "$recs" upgrade-verify-failed)" -eq 1 ] || cf "no refusal=upgrade-verify-failed record: $(_ku_out fin1)"
   grep -F 'item 2: Failing item' "$SB_TMP/fin1.out" >/dev/null || cf "the refusal does not name item 2: $(_ku_out fin1)"
+  { grep -F 'bash +H' "$SB_TMP/fin1.out" && grep -F 'bash +H' "$cl"; } >/dev/null || cf "the refusal or the checklist does not say which shell a Verify: line is pasted into"
   grep -F 'Passing item' "$SB_TMP/fin1.out" >/dev/null && cf "the refusal names the passing item: $(_ku_out fin1)"
   [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || cf "a refused --finish stamped the version"
   [ ! -e "$arch" ] || cf "a refused --finish wrote the archive"
@@ -1865,7 +1866,20 @@ KU_PTR_EOF
     || cf "the verify.sh merge item does not say what to keep: $(grep -F 'merge scripts/' "$cl" | tr '\n' '|')"
   grep -F 'merge scripts/githooks/commit-msg' "$cl" | grep -F 'ROLE_PREFIXES' | grep -F 'process/ROLES' >/dev/null \
     || cf "the commit-msg merge item does not say what to keep: $(grep -F 'merge scripts/' "$cl" | tr '\n' '|')"
+  grep -F 'merge scripts/githooks/commit-msg' "$cl" | grep -F 'so take the new copy as it is' >/dev/null \
+    || cf "a commit-msg that differs in its ROLE_PREFIXES line alone is not to be replaced: $(grep -F 'merge scripts/githooks' "$cl")"
   grep -F 'merge b.txt' "$cl" | grep -F 'GATES' >/dev/null && cf "an ordinary merge item carries the verify.sh wording"
+  # A line of the project's own in the hook, with the shipped role set and beside another one: taking the new copy whole would drop it.
+  local set
+  for set in 'PM|Dev' 'ACME|Dev'; do
+    rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+    printf "ROLE_PREFIXES='%s'\n# mine\n" "$set" > "$KU_T/scripts/githooks/commit-msg"
+    git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "a line of our own" >/dev/null 2>&1
+    _ku_run own --into "$KU_T"; [ "$(_ku_rc own)" = 0 ] || cf "($set) staging exited $(_ku_rc own): $(_ku_out own)"
+    line="$(grep -F 'merge scripts/githooks/commit-msg' "$cl")"
+    case "$line" in *'so take the new copy as it is'*) cf "($set) an edited hook is to be replaced whole: $line" ;; esac
+    case "$line" in *"keep this project's own lines"*ROLE_PREFIXES*process/ROLES*) : ;; *) cf "($set) an edited hook's item does not say to merge: $line" ;; esac
+  done
   finish "$L"
   teardown
 }

@@ -362,8 +362,8 @@ if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$
     echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). This warning alone stops nothing, but a verdict this session's own thread"
     echo "         committed is refused under another hat (qa-verdict-seat-hat). If '$_hat_decl' wrote"
     echo "         this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
-    echo "         A dispatched leg declares no hat (its brief says so), so the hat named here is the dispatching session's, not the leg's: for a"
-    echo "         QA leg landing as QA the warning is expected, and it is not a refusal or a reason to stop."
+    echo "         A sub-agent declares no hat (its brief says so), so the hat named here is the dispatching session's, not the sub-agent's: for a"
+    echo "         QA sub-agent landing as QA the warning is expected, and it is not a refusal or a reason to stop."
   } >&2
 fi
 

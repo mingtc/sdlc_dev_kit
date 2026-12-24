@@ -704,15 +704,12 @@ grep -rlE 'in_progress|dev_complete|qa_complete'   scripts/ setup.sh .claude/
 Neither returns `setup.sh` (it loads the declaration) or `scripts/hygiene/staleness_greps.py` (it names `done/`
 alone), both rows above.
 
-**THE `.claude/` OPERAND IS NOT DECORATION AND MUST NOT BE DROPPED FOR BREVITY:** much of this seam
-lives under `.claude/`, and a derivation whose SPACE is hand-bound answers a smaller question than the
-one it appears to answer, and answers it confidently.
+**Never drop the `.claude/` operand:** much of this seam lives there, and without it the search answers a
+smaller question than it appears to.
 
 *The second pattern deliberately omits `todo` and `done`. `done` is a shell keyword, so it matches
 loop terminators; it is also the tail of `progress/done/`, so most of what a bare `done` finds in
-`archive.sh` is **path literals — the seam itself**. Either way a bare count answers a question about
-the language and the paths rather than about the seam, which is why the pattern uses the three column
-names that are neither.*
+`archive.sh` is **path literals — the seam itself**.*
 
 **What is left to open by hand is § 4.5.**
 
@@ -933,7 +930,7 @@ The manual names no filenames except through these two roles:
 | Role | This kit's default | You supply |
 |---|---|---|
 | **The project doc** — what the project is, stack, quality bar, binding gates, credentials | `PROJECT.md` | Your equivalent. |
-| **The project adapter** — the project's own law and the role set | `AGENTS.md` (Claude Code and every harness that honors the `AGENTS.md` convention read this filename). **The kit ships a bootstrap stub at that path, not a default adapter** — `REPLACE`-class, see § The second axis: DISPOSITION. | Your adapter, pointing at `process/MANUAL.md` in its first paragraph. Build it from `process/templates/AGENTS-adapter.template.md` and **overwrite** the stub. |
+| **The project adapter** — the project's own law and the role set | `AGENTS.md` (an agent that does not read it by itself needs one line in the file it does read). **The kit ships a bootstrap stub at that path, not a default adapter** — `REPLACE`-class, see § The second axis: DISPOSITION. | Your adapter, pointing at `process/MANUAL.md` in its first paragraph. Build it from `process/templates/AGENTS-adapter.template.md` and **overwrite** the stub. |
 
 ### 2.6 What counts as CODE
 
@@ -949,19 +946,17 @@ your answer, not a second place to declare it.
 ### 2.8 The agent's hook file — WRITTEN, and activating it is the decision
 
 `./scripts/agent-setup.sh <agent>` writes it, in the format of the agent you run under, with `process/AGENT.md`, the form that names it
-([`process/contracts/agent-setup.md`](contracts/agent-setup.md)); `--print` lists what it wires, so
-no second list is kept here. One of those hooks records, around every Bash call, the agent that made each commit, which
+([`process/contracts/agent-setup.md`](contracts/agent-setup.md)); `--print` lists what it wires. One of those hooks records, around every Bash call, the agent that made each commit, which
 `finish-pr.sh` reads to refuse a QA verdict committed by the same agent, in the same session, as the code
 ([`process/contracts/agent-record.md`](contracts/agent-record.md)).
 **The human runs it.** In your own terminal, at the project root, run
 `./scripts/agent-setup.sh <agent>`, then restart the session (on day one
 `kit-init.sh` writes the same files itself unless `--no-hooks` is passed); inside an agent's session it refuses.
 The decision it asks of you is *whether to activate the hooks at all* —
-they execute shell on tool use and at session start — not what to put inside the file. It holds no trunk name, code-path
-glob or role list to replace: those live where they are used (the adapter, `scripts/config.sh`).
+they execute shell on tool use and at session start — not what to put inside the file: it holds none of your values.
 
 **`.claude/settings.unattended.json.example` is COPY, and it is a SEPARATE file, not a key
-inside the one above.** It denies the harness's interactive-question tool for a launch nobody is
+inside the one above.** It is Claude Code's, and denies its interactive-question tool for a launch nobody is
 watching, sets `env.KIT_UNATTENDED=1`, and wires a **Stop hook** (`scripts/hooks/stop-ask.sh`)
 that blocks a turn once when it ends on an unaddressed question, naming `scripts/ask.sh` as the
 route, and blocks a stop once per NEW harness permission denial, naming the route round it (the
@@ -1000,7 +995,7 @@ declaration; it does not duplicate it. Fill it on day one alongside the rest of 
 
 | Path | Why it stays exactly there |
 |---|---|
-| `.claude/**` (roles, skills, agents, templates, the settings example) | **Harness-mandated.** The agent harness reads this path: hooks are wired from its settings file, skills and agents are discovered by directory. Moving any of it under `process/` **breaks the harness**, so the kit classifies it in place rather than by location — **with an in-file marker for the role docs, agents and templates, and by the `Class` column of `.claude/skills/README.md`'s provenance table for the skill directories** (see § The one file classification convention for why the skills differ). |
+| `.claude/**` (roles, skills, agents, templates, the settings example) | **Claude Code looks here:** it reads its settings file, `skills/` and `agents/` by these paths, so moving them **breaks it**. `roles/` and `templates/` are only read by path, by any agent, and stay for the citations. Another agent reads the skills and role docs as plain files; its hook file is its own (§ 2.8). So the kit classifies it in place rather than by location — **with an in-file marker for the role docs, agents and templates, and by the `Class` column of `.claude/skills/README.md`'s provenance table for the skill directories** (see § The one file classification convention for why the skills differ). |
 | `scripts/**` | **Reference stability.** The role docs, the skills, the manual and the scripts' own output cite `./scripts/…`, pointers whose only job is to be typeable and searchable, and the hooks path is configured relative to it in every worktree. Relocating the tree buys a tidier listing and invalidates every citation. **Do not "tidy" this.** |
 | `progress/`, `progress.md`, `ARCHIVE.md` at the repository root | The board is meant to be seen on a plain listing and rendered by a forge at the root; the scripts resolve it from the root. Root placement is the feature. |
 | `requirements/` at the repository root | The **directory** is path-pinned project content, for the same root-placement reason — but the two documents it holds define **formats that travel** (§ 1.2). Path-pinned and partly-COPY are not in tension once said in one place. |

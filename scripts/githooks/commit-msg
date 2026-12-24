@@ -280,7 +280,7 @@ if printf '%s' "$subject" | grep -qE "^\[($ROLE_PREFIXES)\] "; then
       _hat_lc="$(printf '%s' "$_hat_first" | tr '[:upper:]' '[:lower:]')"; _tag_lc="$(printf '%s' "$_tag" | tr '[:upper:]' '[:lower:]')"
       # A SEAT'S DISPATCHED LEGS: under an Orchestrator hat a leg declares no hat and inherits the seat's
       # (process/contracts/role-gate.md § 2), and tags its own work for the role it was dispatched as. Those tags are
-      # the tags an Orchestrator seat dispatches (its runners and leaf workers): _hat_dispatched; every other tag under
+      # the tags an Orchestrator seat dispatches (its leaf workers): _hat_dispatched; every other tag under
       # that hat, and every tag under any other hat, is compared as before. A leg tagging the wrong one of them goes
       # uncaught: a loss accepted, since nothing checks a tag against its commit afterwards.
       _hat_dispatched='dev|qa|pm|refactorer'

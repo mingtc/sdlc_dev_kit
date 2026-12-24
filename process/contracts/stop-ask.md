@@ -80,7 +80,7 @@ user-rejected, and it tells the session what a refusal means and how to carry on
   workaround), except a refused Edit, Write or Read of a file, which covers the file: not to reach it with another tool,
   and, when the work needs it, to file that with `scripts/ask.sh` and park the card; not to repeat
   the refused command; to run the command the skill
-  gives exactly as written, one command per call; to read files with the Read tool; to carry on with
+  gives exactly as written, one command per call; to read files with the agent's read tool; to carry on with
   the board; and that a live run's one spelling is `./scripts/run-it.sh`, without which the run's
   command is filed for whoever owns the profile and the card parks. *Why:* the profile is the one home of what is allowed, and a second list in a reason goes
   stale; what the model needs at the moment of a refusal is permission to continue, which the harness's
