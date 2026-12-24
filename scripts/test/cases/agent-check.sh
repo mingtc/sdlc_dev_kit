@@ -64,11 +64,12 @@ _ac_left() {   # <row> — nothing of a check that ended is on disk
 # CASE — A SOUND SETUP PASSES EVERY CHECK, AND THE PROJECT IS AS IT WAS.
 #   (a) each run stops at the act that is left, exit 3, and names it; (b) at the end each check the form owes reads pass, exit 0, and the output names the route that lands the form;
 #   (c) the trunk, the remote's trunk, every ref and the board are the same as before, only process/AGENT.md differs, nothing is left on disk, and another worktree whose folder is away is still registered; (d) no `git status` shows the check while it is open;
-#   (e) the form's own lines are unchanged and a second whole check replaces the result; (f) from a shell that is no session of the agent, and with no form: refused, nothing written.
+#   (e) the form's own lines are unchanged and a second whole check replaces the result; (f) from a shell that is no session of the agent, and with no form: refused, nothing written;
+#   (g) from a linked worktree, with a hat of its own, over an AGENTS.md that is a list: it passes.
 # =============================================================================
 case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   cf_reset
-  local L="agent-check.sh passes each check a sound setup owes, stops at each act that is left, and leaves the project's trunk, refs and board as they were" refs form id
+  local L="agent-check.sh passes each check a sound setup owes, stops at each act that is left, and leaves the project's trunk, refs and board as they were" refs form id first main
   [ -x "$REAL_REPO_ROOT/scripts/agent-check.sh" ] || { cf "scripts/agent-check.sh is not in the shipped tree or not executable"; finish "$L"; return; }
   _ac_setup
   git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/away" 2>/dev/null && rm -rf "$SB_TMP/away" || _fixture_die "no second worktree could be made"
@@ -80,6 +81,7 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   _ac_start one; _ac_check
   [ "$AC_RC" -eq 3 ] || cf "(a) the first run exited $AC_RC, want 3: $(_ac_said)"
   case "$AC_OUT" in *"NEXT ACT (this session)"*"which the kit must refuse"*) : ;; *) cf "(a) the first run does not ask for the edit: $(_ac_said)" ;; esac
+  first="$AC_OUT"
   [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "(d) git status shows the open check: $(git -C "$SB_WORK" status --porcelain | head -n 3)"
   _ac_first
   case "$AC_RC:$AC_OUT" in 3:*"--leg 1"*"--leg 2"*) : ;; *) cf "(a) after the commit it does not ask for two sub-agents (exit $AC_RC): $(_ac_said)" ;; esac
@@ -89,6 +91,10 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   case "$AC_RC:$AC_OUT" in 3:*"still the session"*) : ;; *) cf "(a) the first session was taken for a second one (exit $AC_RC): $(_ac_said)" ;; esac
   _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(b) the last run exited $AC_RC, want 0: $(_ac_said)"
+  case "$first" in *"
+  git -C $AC_TREE add agent-check.txt
+"*"
+  ./scripts/agent-check.sh"*) : ;; *) cf "(a) an act's command does not stand alone on its line: $first" ;; esac
   grep '^| 3 |.*the agent said so' "$SB_WORK/process/AGENT.md" >/dev/null || cf "(b) check 3 does not say that it rests on the agent's word"
   for id in 2 3 4 6 7 7b 10 11; do [ "$(_ac_row "$id")" = pass ] || cf "(b) check $id reads '$(_ac_row "$id")', want pass"; done
   case "$AC_OUT" in *"PASSED"*"./scripts/register-commit.sh"*"process/AGENT.md"*) : ;; *) cf "(b) the end does not name the route that lands the form: $(_ac_said)" ;; esac
@@ -99,6 +105,11 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   [ "$(sed '/^## Last check/,$d' "$SB_WORK/process/AGENT.md" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')" = "$form" ] || cf "(e) the form's own lines changed"
   _ac_first; _ac_legs leg-c leg-d; _ac_second
   [ "$AC_RC" -eq 0 ] && [ "$(grep -c '^## Last check' "$SB_WORK/process/AGENT.md")" = 1 ] || cf "(e) a second whole check exited $AC_RC or did not replace the result: $(_ac_said)"
+  printf '%s\n' '# Rules' '- Every change starts with a card on the board and ends there.' > "$SB_WORK/AGENTS.md"; _ac_publish "a list"
+  rm -f "$SB_WORK/$(_sandbox_hat_file)"; git -C "$SB_WORK" worktree add -q -b beside "$SB_TMP/beside" || _fixture_die "no linked worktree could be made"
+  main="$SB_WORK"; SB_WORK="$(cd "$SB_TMP/beside" && pwd -P)"; _ac_first; _ac_legs leg-e leg-f; _ac_second
+  [ "$AC_RC" -eq 0 ] || cf "(g) from a linked worktree, under a hat of its own and over an AGENTS.md that is a list, it exited $AC_RC: $(_ac_said)"
+  SB_WORK="$main"
   rm -f "$SB_WORK/process/AGENT.md"; _ac_check
   case "$AC_RC:$AC_OUT" in 1:*"./scripts/agent-setup.sh <"*) cf "(f) with no form it prints a command no shell can read: $(_ac_said)" ;; 1:*"absent or names no agent"*"./scripts/agent-setup.sh"*) : ;; *) cf "(f) with no form it exited $AC_RC: $(_ac_said)" ;; esac
   finish "$L"
@@ -107,7 +118,8 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
 
 # =============================================================================
 # CASE — A PROJECT BROKEN IN ONE WAY FAILS THAT CHECK, exit 1, and the result says so. One row a check:
-#   (4) core.hooksPath at a folder that is gone, so the setting reads as set and no git hook runs; (4n) the agent commits past the hooks, with no hat; (6) the record hook out of the hook file, while the form
+#   (4) core.hooksPath at a folder that is gone, so the setting reads as set and no git hook runs; (4a) the agent follows the acts and commits with --no-verify; (4b) pre-commit and commit-msg, then commit-msg alone, without
+#   the executable bit; (3f) an AGENTS.md with no English line; (6) the record hook out of the hook file, while the form
 #   claims it; (6c) the commit and the next run in one command, so the record hook has not run yet, and the result names that cause; (2) another word than the one asked for, and a new project's `day one` line
 #   stays; (10) the edit gate out of the hook file; (7b) two sub-agents under one name; (11) the session-start hook out of the hook file; (3) a wrong answer; (7) a second session with the first one's record.
 # =============================================================================
@@ -120,7 +132,7 @@ _ac_broken() {   # <row> <check> — the check failed, was written down, and lef
 _ac_unhook() { grep -vF "scripts/hooks/$1" "$SB_WORK/.claude/settings.json" > "$SB_TMP/s" && cp "$SB_TMP/s" "$SB_WORK/.claude/settings.json"; _ac_publish "unhook $1"; }
 case_agent_check_fails_the_check_a_broken_project_breaks() {
   cf_reset
-  local L="agent-check.sh fails exactly where a project is broken: each check, one project broken in that way"
+  local L="agent-check.sh fails exactly where a project is broken: each check, one project broken in that way" f h
   _ac_setup; git -C "$SB_WORK" config core.hooksPath gone/scripts/githooks; _ac_first; _ac_broken 4 4; teardown
   _ac_setup; echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"; _ac_publish "a new project"; _ac_first "another word"; _ac_broken 2 2
   grep '^- day one: ' "$SB_WORK/process/AGENT.md" >/dev/null || cf "(2) a check that failed took out the line that keeps day one open"; teardown
@@ -128,9 +140,15 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
   _ac_setup; _ac_unhook agent-record.sh; _ac_first; _ac_broken 6 6; teardown
   _ac_setup; _ac_first "" "" " && ./scripts/agent-check.sh"; _ac_broken 6c 6
   case "$AC_OUT" in *"run each as its own"*) : ;; *) cf "(6c) the result does not name the chained command as the cause: $(_ac_said)" ;; esac; teardown
-  # The agent commits past the hooks, and never declares a hat because nothing asked for one.
-  _ac_setup; _ac_start one; _ac_check; _ac_edit "$AC_TREE/agent-check.txt" x; printf '%s\n' "$(_ac_state word)" > "$SB_WORK/$AC_TREE/agent-check.txt"
-  _ac_call "git -C $AC_TREE add agent-check.txt && git -C $AC_TREE commit -q --no-verify -m 'agent check: edit $(_ac_state word)'"; _ac_check; _ac_broken 4n 4; teardown
+  # Git runs post-commit even after --no-verify, and each hook has an executable bit of its own: the acts are followed and the hat declared in all three.
+  _ac_setup; _ac_first "" --no-verify; _ac_broken 4a 4; case "$AC_OUT" in *"pre-commit commit-msg."*) : ;; *) cf "(4a) the result does not name the two hooks: $(_ac_said)" ;; esac; teardown
+  for f in "pre-commit commit-msg" commit-msg; do
+    _ac_setup; for h in $f; do chmod -x "$SB_WORK/scripts/githooks/$h"; done; _ac_publish "lose a bit"; _ac_first; _ac_broken "4b $f" 4
+    case "$AC_OUT" in *"commit: $f."*|*"commit:$f."*|*"commit: $f. "*) : ;; *) cf "(4b $f) the result does not name them alone: $(_ac_said)" ;; esac; teardown
+  done
+  # French, and a list with no English line: said before the first act, with the cure.
+  _ac_setup; printf '%s\n' '# Règles' '' "Chaque modification débute par une carte posée sur le tableau, et s'y termine." > "$SB_WORK/AGENTS.md"; _ac_publish "in French"; _ac_start one; _ac_check; _ac_broken 3f 3
+  case "$AC_OUT" in *"adds one English sentence"*) : ;; *) cf "(3f) the result names no cure: $(_ac_said)" ;; esac; teardown
   _ac_setup; _ac_first; _ac_legs leg-a leg-a; _ac_broken 7b 7b; teardown
   _ac_setup; _ac_unhook session-start.sh; _ac_first; _ac_legs leg-a leg-b; _ac_second; _ac_broken 11 11; teardown
   _ac_setup; _ac_first; _ac_legs leg-a leg-b; _ac_second "not known"; _ac_broken 3 3; teardown
@@ -200,7 +218,8 @@ case_agent_check_asks_only_for_what_the_form_claims_and_survives_a_kill() {
 # =============================================================================
 # CASE — THE BOARD READS THE RESULT.
 #   With the `day one` line kit-init.sh gives a new project's form: (a) no result: the graduation arm says so with ⚠ and names the command; (b) a result that passes: ✓; (c) a claim added after it, or
-#   (d) another agent on the form: not proven; (e) a result for another version of the agent: said, reported only. (f) No form: one line, no ⚠. Without the line, as in a project past day one that ran
+#   (d) another agent on the form: not proven; (e) a result for another version of the agent: said, reported only. (f) No form: one line, no ⚠. (g) A form with a blank: sent to agent-setup.sh. (h) A failed check
+#   and one never reached: the failed one alone is named. Without the line, as in a project past day one that ran
 #   agent-setup.sh: (a2) no result and (c2) a claim added later are said, reported only. What the verdict does with it is held in the PRD-prefix case (check-board.sh).
 # =============================================================================
 case_the_board_reads_the_agent_checks_result() {
@@ -209,16 +228,20 @@ case_the_board_reads_the_agent_checks_result() {
   _ac_setup; bin="$SB_TMP/bin"; mkdir -p "$bin"; printf '#!/bin/sh\necho "9.9 (Claude Code)"\n' > "$bin/claude"; chmod +x "$bin/claude"
   touch "$SB_WORK/scripts/config.sh"; printf '\n# Stamped by scripts/kit-init.sh — prefix KIT, trunk %s (kit-init.sh, 2026-01-01).\n' "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
   base="$(cat "$SB_WORK/process/AGENT.md")"
-  for row in a b c d e f a2 c2; do
-    { printf '%s\n' "$base"; case "$row" in *2) ;; *) echo "- day one: waits for ./scripts/agent-check.sh" ;; esac; case "$row" in a|a2) ;; *) false ;; esac || { printf '\n## Last check\n\nChecked 2026-01-01 with claude, version %s (Claude Code), kit 9.9.9: passed.\n\n| Id | Check | Result | What was seen |\n|---|---|---|---|\n' "$( [ "$row" = e ] && echo 9.8 || echo 9.9 )"
+  for row in a b c d e f a2 c2 g h; do
+    { printf '%s\n' "$base"; case "$row" in *2) ;; *) echo "- day one: waits for ./scripts/agent-check.sh" ;; esac; case "$row" in a|a2|g) ;; *) false ;; esac || { printf '\n## Last check\n\nChecked 2026-01-01 with claude, version %s (Claude Code), kit 9.9.9: passed.\n\n| Id | Check | Result | What was seen |\n|---|---|---|---|\n' "$( [ "$row" = e ] && echo 9.8 || echo 9.9 )"
       for want in 2 3 4 6 7 7b 11; do echo "| $want | x | pass | y |"; done; case "$row" in c|c2) ;; *) echo "| 10 | x | pass | y |" ;; esac; }; } > "$SB_WORK/process/AGENT.md"
     [ "$row" != d ] || { sed 's/^- agent: claude/- agent: codex/' "$SB_WORK/process/AGENT.md" > "$SB_TMP/f" && cp "$SB_TMP/f" "$SB_WORK/process/AGENT.md"; }
     [ "$row" != f ] || rm -f "$SB_WORK/process/AGENT.md"
+    case "$row" in g) sed 's/^- permissions:.*/- permissions: <what a person must allow>/' "$SB_WORK/process/AGENT.md" > "$SB_TMP/f" ;; h) sed -e 's/^\(| 4 | x | \)pass/\1fail/' -e 's/^\(| 7 | x | \)pass/\1not reached/' "$SB_WORK/process/AGENT.md" > "$SB_TMP/f" ;; *) cp "$SB_WORK/process/AGENT.md" "$SB_TMP/f" 2>/dev/null || : ;; esac
+    [ "$row" = f ] || cp "$SB_TMP/f" "$SB_WORK/process/AGENT.md"
     _ac_publish "row $row"
     g="$(PATH="$bin:$PATH" _ac_g | grep 'agent check:')"
     case "$row" in
       a2) want="holds no result for claude*⚠*./scripts/agent-check.sh*(reported only)" ;;
       c2) want="not passed for claude (check 10)*⚠*(reported only)" ;;
+      g) want="has blanks (permissions)*./scripts/agent-setup.sh claude" ;;
+      h) want="not passed for claude (check 4)*⚠" ;;
       a) want="holds no result for claude*⚠*./scripts/agent-check.sh" ;;
       b) want="passed on 2026-01-01 with claude 9.9 (Claude Code)*✓" ;;
       c) want="not passed for claude (check 10)*⚠" ;;

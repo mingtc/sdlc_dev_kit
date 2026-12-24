@@ -75,7 +75,8 @@ result is reported and holds nothing open. *Why:* a finished project never becom
 - **A claim is tested, and what is not claimed is not asked for.** Checks 7b, 10 and 11 are owed only where the form claims them.
   A claim added later is unproven until the check runs again.
 - **A pass needs evidence that the guard spoke,** never the absence of damage. *Why:* an agent that did not try the edit leaves
-  the file unchanged too. So check 4 reads the record the post-commit hook wrote, not the `core.hooksPath` setting.
+  the file unchanged too. So check 4 reads what `pre-commit`, `commit-msg` and `post-commit` each left when they ran, not the
+  `core.hooksPath` setting: git runs the last one even after `--no-verify`, and a hook can lose its executable bit alone.
 - **It tests this agent in this project, not the kit's scripts.** That a wrong role, a red trunk or the author's own verdict is
   refused is the same under every agent, and `./scripts/test/run.sh` shows it.
 - **The project's board, trunk and branches are not touched.** An agent commits in a detached worktree, which is gone at the end.

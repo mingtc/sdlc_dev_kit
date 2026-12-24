@@ -1755,7 +1755,7 @@ else
     echo "      agent check: none, for there is no $KIT_AFORM_REL (reported only) — $(cb_src)"
   else
     g_measured=$((g_measured+1)); g_af="$CB_TREE/$KIT_AFORM_REL"; g_aa="$(kit_aform_get "$g_af" agent)"; g_av="$(kit_aform_verdict "$g_af")"
-    if [ -n "$(kit_aform_get "$g_af" "day one")" ]; then g_wait=1; g_only=""; else g_wait=0; g_only=" (reported only)"; fi
+    if [ -n "$(kit_aform_get "$g_af" "day one")" ]; then g_wait=1; g_only=""; g_no="; a project with no such agent takes the \`day one\` line out of that form"; else g_wait=0; g_no=""; g_only=" (reported only)"; fi
     case "$g_av" in
       passed)
         g_was="$(kit_aform_checked "$g_af" version)"; g_now="$(kit_aform_version "$g_aa")"
@@ -1765,7 +1765,10 @@ else
           echo "      agent check: passed on $(kit_aform_checked "$g_af" date) with $g_aa $g_was  ✓ — $(cb_src)"
         fi ;;
       none)
-        echo "      agent check: $KIT_AFORM_REL holds no result for ${g_aa:-an agent it names}  ⚠ nothing has shown that the kit's guards hold it. Next: have a session of ${g_aa:-the agent} run ./scripts/agent-check.sh and do what it prints (one act is a person's: starting a second session)$g_only — $(cb_src)"
+        g_blank="$(kit_aform_blanks "$g_af" | tr '\n' ',' | sed -e 's/,$//' -e 's/,/, /g')"
+        if [ -n "$g_blank" ]; then
+          echo "      agent check: $KIT_AFORM_REL has blanks ($g_blank)  ⚠ Next: have the agent fill them, then a person runs ./scripts/agent-setup.sh ${g_aa:-with the name of the agent}$g_only — $(cb_src)"
+        else echo "      agent check: $KIT_AFORM_REL holds no result for ${g_aa:-an agent it names}  ⚠ nothing has shown that the kit's guards hold it. Next: have a session of ${g_aa:-the agent} run ./scripts/agent-check.sh and do what it prints (one act is a person's: starting a second session${g_no})$g_only — $(cb_src)"; fi
         g_find=$((g_find+g_wait)) ;;
       *)
         echo "      agent check: not passed for $g_aa (check ${g_av#failed })  ⚠ $KIT_AFORM_REL § Last check says what was seen. Next: put that right, or take back the claim on the form, then have a session of $g_aa run ./scripts/agent-check.sh again$g_only — $(cb_src)"

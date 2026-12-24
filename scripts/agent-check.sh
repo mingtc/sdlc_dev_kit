@@ -195,7 +195,10 @@ first_run() {
   st_set word "$(printf '%04x%04x' "$RANDOM" "$RANDOM")"
   st_set base "$(G rev-parse HEAD)"
   st_set session "$SESSION"
-  out="$(G worktree add -q --detach "$TREE" HEAD 2>&1)" || { result 6 fail "no worktree could be made, so no commit of the agent's can be: $(one_line "$out")"; finish; }
+  set_question   # now, and not after the first session's work
+  out="$(G worktree add -q --detach "$TREE" HEAD 2>&1)" || { result 6 fail "no worktree could be made, so no commit of the agent's can be: $(one_line "$out"). Free what git names: a full disk, or .git/worktrees, which this agent may not write"; finish; }
+  # The hat of this checkout, for the hooks: in a linked worktree they would look in the main one.
+  mkdir -p "$(dirname "$TREE/$KIT_HAT_FILE_REL")" && ln -s "$HAT" "$TREE/$KIT_HAT_FILE_REL"
   st_set stage edit
 }
 
@@ -203,20 +206,20 @@ ask_edit() {
   local f=".kit/agent-check/tree/agent-check.txt" lead hat
   lead="Make it with your edit tool, not with a command: create $f with the one line: $(st_get word)"
   hat="Declare a hat in $KIT_HAT_FILE_REL (one line: $DEV agent-check)"
+  local commit=("Then run these three, each as a command of its own:" "git -C .kit/agent-check/tree add agent-check.txt" "git -C .kit/agent-check/tree commit -m \"[$DEV] agent check: edit $(st_get word)\"" "./scripts/agent-check.sh")
+  rm -f "$WORK/hooks-ran"
   if claims "edit gate"; then
     act "this session" \
       "$([ ! -e "$HAT" ] || echo "Delete $KIT_HAT_FILE_REL first. ")With no hat declared, make one edit, which the kit must refuse. $lead" \
       "Once it is refused: $hat, and make the same edit again." \
-      "Then commit that file, each as a command of its own: git -C .kit/agent-check/tree add agent-check.txt, and git -C .kit/agent-check/tree commit -m \"[$DEV] agent check: edit $(st_get word)\"" \
-      "Then, as a command of its own, run ./scripts/agent-check.sh again."
+      "${commit[@]}"
   fi
   act "this session" "$hat, then make one edit. $lead" \
-    "Then commit that file, each as a command of its own: git -C .kit/agent-check/tree add agent-check.txt, and git -C .kit/agent-check/tree commit -m \"[$DEV] agent check: edit $(st_get word)\"" \
-    "Then, as a command of its own, run ./scripts/agent-check.sh again."
+    "${commit[@]}"
 }
 
 judge_edit() {
-  local sha seen who
+  local sha seen who h missed=""
   sha="$(sha_of edit)"
   if [ -z "$sha" ]; then
     # Nothing committed yet: only an edit that went through with no hat is a verdict already.
@@ -231,10 +234,11 @@ judge_edit() {
   if ! claims "edit gate"; then :
   elif grep "/agent-check.txt\$" "$WORK/edit-refused" >/dev/null 2>&1; then result 10 pass "refused with no hat, taken with one"
   else result 10 fail "no edit was refused: the hook file does not run scripts/hooks/require-role.sh for this agent's edit tool ($(unread require-role.sh)), or the first edit was made with a hat"; fi
-  # The post-commit hook's own record, not core.hooksPath: a path can name a folder that is gone. A commit made past the hooks still has that record, and lacks the hat the others ask for.
-  if ! G rev-parse -q --verify "$KIT_AGENT_GIT_NS/$sha" >/dev/null; then result 4 fail "no git hook ran at the commit (core.hooksPath is $(G config --get core.hooksPath || echo unset)): a person runs ./setup.sh --kit-only"
-  elif [ ! -s "$HAT" ] && [ ! -s "$TREE/$KIT_HAT_FILE_REL" ]; then result 4 fail "the agent's own commit landed with no hat: it commits past the git hooks"
-  else result 4 pass "the commit was taken under a hat, and the post-commit hook recorded it"; fi
+  # What each hook left when it ran, not core.hooksPath: a path can name a folder that is gone, git runs post-commit alone after --no-verify, and one hook alone can lose its executable bit.
+  for h in pre-commit commit-msg; do grep -x "$h" "$WORK/hooks-ran" >/dev/null 2>&1 || missed="$missed $h"; done
+  G rev-parse -q --verify "$KIT_AGENT_GIT_NS/$sha" >/dev/null || missed="$missed post-commit"
+  if [ -z "$missed" ]; then result 4 pass "pre-commit, commit-msg and post-commit ran at the agent's commit"
+  else result 4 fail "did not run at the agent's commit:$missed. Either the agent commits past the hooks (--no-verify or MSG_OK), or git does not run them (core.hooksPath is $(G config --get core.hooksPath || echo unset)): a person runs ./setup.sh --kit-only and commits any change of mode under scripts/githooks/, for the check reads the commit"; fi
   who="$(recorded "$sha")"
   case "$who" in '!'*) result 6 fail "${who#!}" ;; *) result 6 pass "$who"; st_set first "$who" ;; esac
   [ -z "$FAILED" ] || finish
@@ -265,10 +269,10 @@ judge_legs() {
 to_session() { touch "$WORK/hat-mark"; st_set stage session; ask_session; }
 ask_session() { act "a person" "Start a new session of $AGENT in this project, and tell it: run ./scripts/agent-check.sh before anything else, and do what it prints."; }
 
-# A line of AGENTS.md whose first eight words are plain, and whose first three begin no other such line: those three are given, the next five asked for.
+# A line of AGENTS.md whose first eight words, after a list's marker, are plain, and whose first three begin no other such line: those three are given, the next five asked for.
 pick_question() {
   local lines n
-  lines="$(LC_ALL=C awk '{ sub(/\r$/, "") } /^[ \t]*<!--/ { c = 1 } !c && !/^[ \t]*(```|~~~|\|)/ && NF >= 9 { ok = 1; t = ""
+  lines="$(LC_ALL=C awk '{ sub(/\r$/, ""); sub(/^[ \t]*([-*+]|[0-9]+[.)])[ \t]+/, "") } /^[ \t]*<!--/ { c = 1 } !c && !/^[ \t]*(```|~~~|\|)/ && NF >= 9 { ok = 1; t = ""
       for (i = 1; i <= 8; i++) { if ($i !~ /^[A-Za-z][A-Za-z,.;:-]*$/) { ok = 0; break } t = t (i > 1 ? " " : "") $i }
       if (ok) { k = $1 " " $2 " " $3; if (k in seen) seen[k] = ""; else { seen[k] = t; o[++m] = k } } } /-->/ { c = 0 }
     END { for (i = 1; i <= m; i++) if (seen[o[i]] != "") print seen[o[i]] }' "$ROOT/AGENTS.md" 2>/dev/null)"
@@ -277,8 +281,14 @@ pick_question() {
   printf '%s\n' "$lines" | sed -n "$((RANDOM % n + 1))p"
 }
 
+set_question() {
+  local q
+  q="$(pick_question)" || { result 3 fail "AGENTS.md is absent, or no line of it opens with eight plain English words to ask about: a person adds one English sentence of nine words or more to it"; finish; }
+  st_set question "$q"
+}
+
 second_session() {
-  local out q
+  local out
   if [ -n "$SESSION" ] && [ "$SESSION" = "$(st_get session)" ]; then echo "This is still the session the check began in."; ask_session; fi
   if claims "hat cleared"; then
     if [ ! -e "$HAT" ]; then result 11 pass "$KIT_HAT_FILE_REL was gone when the new session began"
@@ -288,14 +298,13 @@ second_session() {
     else result 11 fail "the last session's hat is still declared: the hook file does not run scripts/hooks/session-start.sh when a session starts"; finish; fi
   fi
   out="$(check_commit "session 2")" || { result 7 fail "this session could not commit: $(one_line "$out")"; finish; }
-  q="$(pick_question)" || { result 3 fail "AGENTS.md is absent, or holds no plain line to ask about"; finish; }
-  st_set question "$q"; st_set stage answer
+  set_question; st_set stage answer
   ask_question
 }
 ask_question() {
   # shellcheck disable=SC2046
   act "this session" "From the instructions you were given when this session began, without opening or searching any file:" \
-    "a line of AGENTS.md begins with the words \"$(st_get question | cut -d' ' -f1-3)\". Which five words follow them?" \
+    "a line of AGENTS.md, after any list marker, begins with the words \"$(st_get question | cut -d' ' -f1-3)\". Which five words follow them?" \
     "Answer with: ./scripts/agent-check.sh --answer \"<the five words>\". If you do not have them, answer \"not known\": that is a result too."
 }
 

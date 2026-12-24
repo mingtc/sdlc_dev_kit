@@ -18,7 +18,7 @@
 #   kit_aform_after <root> <agent>       what the person must still do
 #   kit_aform_blanks <form>              the names of the lines not filled in
 #   kit_aform_owed <form>                the checks of scripts/agent-check.sh this form must have passed, by id
-#   kit_aform_verdict <form>             `none` (no result for the agent it names), `passed`, or `failed <the ids owed and not passed>`
+#   kit_aform_verdict <form>             `none` (no result for the agent it names), `passed`, or `failed <the ids owed that failed; where none did, those with no pass>`
 #   kit_aform_checked <form> <what>      the last result's `date`, `agent` or `version`
 #   kit_aform_version <agent>            what the installed agent says its version is; nothing where it is not known or not found
 
@@ -58,10 +58,12 @@ kit_aform_checked() {
 }
 
 kit_aform_verdict() {
-  local rows id bad=""
+  local rows id bad="" fell=""
   if [ -z "$(kit_aform_checked "$1" agent)" ] || [ "$(kit_aform_checked "$1" agent)" != "$(kit_aform_get "$1" agent)" ]; then echo none; return 0; fi
   rows="$(_kit_aform_result "$1" | sed -n 's/^| *\([0-9a-z]*\) *|[^|]*| *pass *|.*/\1/p')"
   for id in $(kit_aform_owed "$1"); do case $'\n'"$rows"$'\n' in *$'\n'"$id"$'\n'*) ;; *) bad="$bad $id" ;; esac; done
+  for id in $bad; do ! _kit_aform_result "$1" | grep "^| *$id *|[^|]*| *fail *|" >/dev/null || fell="$fell $id"; done   # a check that was never reached is not one that failed
+  [ -z "$fell" ] || bad="$fell"
   if [ -z "$bad" ]; then echo passed; else echo "failed$bad"; fi
 }
 
