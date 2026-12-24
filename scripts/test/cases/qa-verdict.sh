@@ -1259,171 +1259,36 @@ case_finish_pr_qa_verdict_ac_separator_forms_refuse() {
 }
 
 # =============================================================================
-# CASE — A CHECKLIST BULLET INSIDE A CODE FENCE IS AN EXAMPLE, NOT AN AC: THE TABLE NEEDS NO ROW FOR IT.
-# The stray-bullet check already skips a fenced line; the id reader
-# the table is matched against did too late. The id reader keeps reading the whole body above the table
-# (not only '## Acceptance Criteria'), because a refactor or bug card keeps its criteria under another
-# heading. Rows: (a) a fenced example 'AC12' beside the real AC1 lands with a one-row table (a ~~~ fence
-# too); (b) the same bullet outside a fence is refused naming AC12; (c) a bullet under '## Context' is
-# still an AC and is refused; (d) the bullet-text readers skip a fenced bullet that precedes the real one.
-# RED FIRST: (a) is refused qa-verdict-ac-mismatch while a fenced bullet is an id.
+# CASE — A CHECKLIST BULLET WITH AN ID IS AN AC WHEREVER IT STANDS ABOVE THE TABLE: THE TABLE NEEDS A ROW FOR IT.
+# The card is read as it stands, and the whole body above the table is read (not only '## Acceptance Criteria'), because a refactor
+# or bug card keeps its criteria under another heading. Each with no row is refused naming AC12: (a) in a code fence, (b) in an HTML
+# comment, (c) under '## Context'.
+# RED FIRST: (a) and (b) land while a fence or a comment hides a bullet.
 # =============================================================================
-case_finish_pr_qa_verdict_a_fenced_example_bullet_is_not_an_ac() {
+case_finish_pr_qa_verdict_a_bullet_is_an_ac_wherever_it_stands() {
   cf_reset
-  make_sandbox
-  local out rc id f
-
-  # (a) a fenced example, backtick and tilde.
-  id="$SB_PREFIX-844"
-  seed_issue dev_complete "$id" fenced chore "A fenced example AC" "feature/$id-work"
-  f="$SB_WORK/progress/dev_complete/$id-fenced.md"
-  perl -i -pe 's/^(- \[ \] AC1 — the sandbox.s seeded behaviour holds\.)$/$1\n\nAn AC is written like this:\n\n```\n- [ ] AC12 — an example with no QA Verdict row.\n```\n\n~~~\n1. [ ] AC13 — a second example.\n~~~/' "$f"
-  grep -qF 'AC12 — an example' "$f" || _fixture_die "case_finish_pr_qa_verdict_a_fenced_example_bullet_is_not_an_ac: (a) the fenced example was not planted"
-  publish_sandbox
-  seed_branch "$id" work CHANGE844A.txt
-  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
-  [ "$rc" -eq 0 ] || cf "(a) a fenced example bullet was read as an AC — finish-pr.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  origin_has_path "progress/qa_complete/$id-fenced.md" || cf "(a) the card did not advance to qa_complete/"
-  teardown
-
-  # (b) the same bullet, unfenced: still an AC with no row.
-  make_sandbox
-  id="$SB_PREFIX-845"
-  seed_issue dev_complete "$id" unfenced chore "The same example, unfenced" "feature/$id-work"
-  f="$SB_WORK/progress/dev_complete/$id-unfenced.md"
-  perl -i -pe 's/^(- \[ \] AC1 — the sandbox.s seeded behaviour holds\.)$/$1\n- [ ] AC12 — an example with no QA Verdict row./' "$f"
-  grep -qF 'AC12 — an example' "$f" || _fixture_die "case_finish_pr_qa_verdict_a_fenced_example_bullet_is_not_an_ac: (b) AC12 was not planted"
-  publish_sandbox
-  seed_branch "$id" work CHANGE844B.txt
-  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(b) an unfenced AC12 with no table row — finish-pr.sh exited 0"
-  case "$out" in *AC12*) : ;; *) cf "(b) the refusal does not name AC12: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  teardown
-
-  # (c) a checklist bullet outside '## Acceptance Criteria' and outside a fence is still graded.
-  make_sandbox
-  id="$SB_PREFIX-846"
-  seed_issue dev_complete "$id" context chore "A bullet under Context" "feature/$id-work"
-  f="$SB_WORK/progress/dev_complete/$id-context.md"
-  perl -i -pe 's/^(## Acceptance Criteria)$/## Context\n\n- [ ] AC12 — a criterion kept under another heading.\n\n$1/' "$f"
-  grep -qF 'AC12 — a criterion' "$f" || _fixture_die "case_finish_pr_qa_verdict_a_fenced_example_bullet_is_not_an_ac: (c) AC12 was not planted"
-  publish_sandbox
-  seed_branch "$id" work CHANGE844C.txt
-  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-c" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(c) a graded bullet outside '## Acceptance Criteria' with no table row — finish-pr.sh exited 0"
-  case "$out" in *AC12*) : ;; *) cf "(c) the refusal does not name AC12: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-
-  # (d) the reader of a bullet's own text skips a fenced line too: a fenced 'AC1' before the real one is not AC1's wording.
-  local body got_t got_b
-  body="$(printf '%s\n' '```' '- [ ] AC1 — the fenced wording.' '```' '- [ ] AC1 — the real wording.' '  and its continuation.')"
-  got_t="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_bullet_text "$2" AC1' _ "$REAL_SCRIPTS" "$body" 2>&1)"
-  got_b="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_bullet_block "$2" AC1' _ "$REAL_SCRIPTS" "$body" 2>&1)"
-  [ "$got_t" = "the real wording." ] || cf "(d) the bullet text of AC1 read '$got_t' where the fenced example precedes the real bullet: want 'the real wording.'"
-  [ "$got_b" = "the real wording. and its continuation." ] || cf "(d) the bullet block of AC1 read '$got_b': want 'the real wording. and its continuation.'"
-
-  finish "a checklist bullet inside a code fence (backtick or tilde) is an example and needs no QA Verdict row (a); the same bullet outside a fence is refused naming it (b), and so is one outside '## Acceptance Criteria' (c), because the id reader reads the whole body above the table; the reader of a bullet's own text skips a fenced line too (d)"
-  teardown
-}
-
-
-# _fence_shape_ids <name> — the ids the core reads from that shape: the set CommonMark's fence rule gives, written
-# out here.
-_fence_shape_ids() {
-  case "$1" in
-    nested-tilde|longer-outer|in-item|tab-indented|inline-span|trailing-text) echo "AC1 AC2" ;;
-    four-indented) echo "AC1 AC2 AC3" ;;
-    unclosed) echo "AC1" ;;
-    item-four|item-five|item-tab|top-tab|top-tab-code) echo "AC1 AC2" ;;
-    item-unclosed) echo "AC1 AC3" ;;
-    quote-fence|quote-open|deep-nested|deep-unclosed|frontmatter|doctest|shell-continue|gt-in-fence|quote-item-open|quote-bare-end) echo "AC1 AC2" ;;
-    ten-item) echo "AC1 AC3 AC4" ;;
-    item-fence|item-tilde-open|numbered-fence|item-quote-fence|ten-quote-fence|two-markers|quote-item-fence|item-task-box|item-code-five|item-info-tick|item-ends-quote-fence) echo "AC1 AC2" ;;
-    hr-dashes|hr-stars|quote-tab-card|quote-tab-body|quote-space-tab|quote-tab-two|marker-tab|quote-bare-gt|quote-blank-deep|quote-bare-same) echo "AC1 AC2" ;;
-    quote-blank-hole) echo "AC1 AC2 AC9" ;;
-    context-open) echo "" ;;
-  esac
-}
-
-# =============================================================================
-# CASE — THE FENCE RULE IS COMMONMARK'S: an opener indented by at most three spaces (relative to the item, inside a
-# list item, so an AC's own fence may sit deeper), a closer of the same
-# character at least as long with nothing after it, no backtick in a backtick fence's info string; an unclosed fence
-# runs to the end of the card. One rule for the id reader, the bullet readers and the section reader.
-# Rows: each shape's ids against the expected set (a module's reader case may read the
-# same shapes); (r) the fence flags mark every line after an unclosed fence as inside it; (s) they mark a
-# '## Out of Scope' inside a longer outer fence as inside it; (t) a fence an AC's item holds, up to six columns in (four
-# spaces, five, a tab), hides the checklist-looking line it holds from the stray check; (u) a fence never closed is
-# found, by the line that opened it, in a card where it sits in an item, in Context or at the top level, and in none
-# of the cards that close theirs; a tab line after a lazy line is in the item (top-tab: a fence the next item ends),
-# and one after a blank and a top-level paragraph is indented code (top-tab-code: no fence).
-# RED FIRST: nested-tilde, four-indented, tab-indented, inline-span, trailing-text and longer-outer read other ids
-# under a plain any-indent toggle.
-# =============================================================================
-case_qa_gate_fence_rule_shapes() {
-  cf_reset
-  local shape want got
-  for shape in $_fence_shapes; do
-    want="$(_fence_shape_ids "$shape")"
-    got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$(_fence_shape "$shape")" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
-    [ "$got" = "$want" ] || cf "($shape) the core reads the ids '$got' from this shape: want '$want'"
-  done
-  # (x) the fence lines themselves, for the shapes CommonMark answers in flags: a reader can hide an AC with no refusal
-  # and show the same ids, so the ids above do not say
-  local cm want_f got_f
-  for shape in $_fence_shapes; do
-    cm="$(_fence_shape_cm "$shape")"; [ -n "$cm" ] || continue
-    want_f="${cm%% *}"
-    got_f="$(_fence_shape "$shape" | bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_fence_flags' _ "$REAL_SCRIPTS" 2>&1 | tr -d '\n')"
-    [ "$got_f" = "$want_f" ] || cf "(x, $shape) the core reads the fence lines as '$got_f': CommonMark has '$want_f'"
-  done
-  # the fence flags, line by line: 1 for a fence delimiter or a line inside one
-  local f="\`\`\`" flags
-  flags="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "$2" "## Out of Scope" "- x" | _qav_fence_flags | tr "\n" " "' _ "$REAL_SCRIPTS" "$f" 2>&1)"
-  [ "$flags" = "1 1 1 " ] || cf "(r) a heading after an unclosed fence is not flagged as inside it: flags '$flags', want '1 1 1 '"
-  flags="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "\`\`\`\`" "\`\`\`" "## Out of Scope" "\`\`\`" "\`\`\`\`" "## Activity" | _qav_fence_flags | tr "\n" " "' _ "$REAL_SCRIPTS" 2>&1)"
-  [ "$flags" = "1 1 1 1 1 0 " ] || cf "(s) a heading inside a longer outer fence is not flagged as inside it: flags '$flags', want '1 1 1 1 1 0 '"
-  # a '>' line that ends an item, and the item's fence with it, is read again as a quote, so it opens a fence there
-  flags="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "- \`\`\`" "> \`\`\`" "> x" "> \`\`\`" "after" | _qav_fence_flags | tr "\n" " "' _ "$REAL_SCRIPTS" 2>&1)"
-  [ "$flags" = "1 1 1 1 0 " ] || cf "(y) the fence in a quote that ends an item's fence is not read: flags '$flags', want '1 1 1 1 0 '"
-  # (t) a fence inside an AC's item, deeper than three spaces, hides what it holds from the stray check
-  local st
-  for shape in item-four item-five item-tab deep-nested ten-item quote-fence; do
-    st="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_stray_bullets "$2"' _ "$REAL_SCRIPTS" "$(_fence_shape "$shape")" 2>&1)"
-    [ -z "$st" ] || cf "(t, $shape) a checklist-looking line inside an AC item's fence is a stray: $st"
-  done
-  # (u) the line that opened a fence nothing closes
-  local ul wantl
-  for shape in $_fence_shapes item-unclosed; do
-    ul="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$(_fence_shape "$shape")" 2>&1)"
-    cm="$(_fence_shape_cm "$shape")"
-    if [ -n "$cm" ]; then case "$cm" in *' '*) wantl="${cm#* }" ;; *) wantl="" ;; esac
-    else case "$shape" in
-      unclosed|context-open|item-unclosed|quote-open|deep-unclosed|quote-item-open) wantl="$(_fence_shape "$shape" | grep -n '^[ >]*```' | head -1 | cut -d: -f1)" ;;
-      # a lazy line keeps AC1's item, so the tab line, two columns past its text, opens a fence there that AC2's item ends:
-      # markdown-it's commonmark preset reads one fence token in the item, ended unclosed (top-tab-code is the top-level tab)
-      top-tab) wantl="$(_fence_shape "$shape" | grep -n "$(printf '\t')\`\`\`" | head -1 | cut -d: -f1)" ;;
-      four-indented|tab-indented) continue ;;   # an item's fence the next item ends: found too, by the first opener
-      *) wantl="" ;;
-    esac; fi
-    [ "${ul%% *}" = "$wantl" ] || cf "(u, $shape) the unclosed fence is reported at line '$ul': want '$wantl'"
-  done
-  # (v) the line a container ended a fence on: the unclosed fence's second number is the first line past the item or
-  # quote that held it, and a fence the text ends on has none; (w) the refusal names that line, and says to indent
-  local uo ue wante msg
-  for shape in unclosed item-unclosed quote-open deep-unclosed quote-item-open top-tab; do
-    read -r uo ue <<< "$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$(_fence_shape "$shape")" 2>&1)"
-    case "$shape" in
-      unclosed) wante="" ;;
-      quote-open) wante="$(_fence_shape "$shape" | grep -n '^$' | tail -1 | cut -d: -f1)" ;;   # a quote ends on the first line without '>': the blank one
-      *) wante="$(_fence_shape "$shape" | grep -n '^- \[ \] AC' | tail -1 | cut -d: -f1)" ;;
+  local out rc id f x n=844 plant
+  for x in fence comment context; do
+    make_sandbox
+    id="$SB_PREFIX-$n"; n=$((n + 1))
+    seed_issue dev_complete "$id" "$x" chore "A bullet in a $x" "feature/$id-work"
+    f="$SB_WORK/progress/dev_complete/$id-$x.md"
+    case "$x" in
+      fence)   plant=$'\n```\n- [ ] AC12 — quoted in a fence.\n```\n\n' ;;
+      comment) plant=$'\n<!--\n- [ ] AC12 — commented out.\n-->\n\n' ;;
+      context) plant=$'## Context\n\n- [ ] AC12 — kept under another heading.\n\n' ;;
     esac
-    [ "$ue" = "$wante" ] || cf "(v, $shape) the line the container ended the fence on is '$ue': want '$wante'"
+    if [ "$x" = context ]; then PLANT="$plant" perl -i -pe 's/^(## Acceptance Criteria)$/$ENV{PLANT}$1/' "$f"
+    else PLANT="$plant" perl -i -pe 's/^(- \[ \] AC1 — .*\n)/$1$ENV{PLANT}/' "$f"; fi
+    grep -qF 'AC12 — ' "$f" || _fixture_die "${FUNCNAME[0]}: ($x) AC12 was not planted"
+    publish_sandbox
+    seed_branch "$id" work "CHANGE$n.txt"
+    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
+    [ "$rc" -ne 0 ] || cf "($x) a card whose AC12 has no table row — finish-pr.sh exited 0"
+    case "$out" in *AC12*) : ;; *) cf "($x) the refusal does not name AC12: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    teardown
   done
-  read -r uo ue <<< "$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$(_fence_shape quote-open)" 2>&1)"
-  msg="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_refuse_unclosed_fence X-1 "$2"' _ "$REAL_SCRIPTS" "$uo $ue" 2>&1)"
-  case "$msg" in *"opens on line $uo inside a list item or quote that ends on line $ue"*) : ;; *) cf "(w) the refusal for a fence its quote ended does not name lines $uo and $ue: $(printf '%s' "$msg" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$msg" in *"Next:"*"'>' markers"*) : ;; *) cf "(w) the Next: for a fence its quote ended does not name the '>' markers: $(printf '%s' "$msg" | tr '\n' '|' | cut -c1-400)" ;; esac
-  finish "the fence rule reads these shapes the way CommonMark does (a ~~~ block holding a backtick line, a longer outer fence, an unclosed fence, a four-space and a tab indent, an inline span, a closing line with trailing text, a fence inside a list item, an unclosed fence in Context, and a fence four spaces, five spaces and a tab deep inside an AC item), the fence flags mark a heading after an unclosed fence, and one inside a longer outer fence, as inside it, a checklist-looking line inside an AC item's deep fence is no stray, and the line that opened a fence nothing closes is found"
+  finish "a checklist bullet with an id above the table needs its QA Verdict row in a code fence (a), in an HTML comment (b) and outside '## Acceptance Criteria' (c): each is refused naming it"
 }
 
 # =============================================================================
@@ -1516,110 +1381,51 @@ case_qa_gate_ac_bullet_block_is_the_list_item() {
 }
 
 # =============================================================================
-# CASE — A FENCE NEVER CLOSED ABOVE '## QA Verdict' IS REFUSED BY ITS LINE, AND A FENCE AN AC'S ITEM HOLDS LANDS.
-# (a) a card whose AC1 item opens a fence nothing closes, with a criterion below it that nobody grades, is refused
-# before the merge naming the line the fence opened on and saying to close it (refusal=forks-ac-unclosed-fence), and
-# not as a card with no criterion, also when the fence sits in Context and hides every criterion (e); (b) a fence indented four spaces, (c) five and (d) a tab, inside AC1's item and
-# holding a checklist-looking line, lands with its one-row table; (f) a fence the list item holding it ends before it
-# closes, as a traceback pasted at column 0 under a bullet does, is refused naming the line the item ended on, with a
-# Next to indent the fence's lines and not to add a closer; (g) the same paste indented to the item's text lands.
-# RED FIRST: (a) lands, with AC3 ungraded; (b), (c), (d) are refused forks-ac-ungraded for the line they hold.
+# CASE — A '## ' LINE A FENCE HOLDS IN THE CRITERIA SECTION IS REFUSED BEFORE THE MERGE, AND A FENCE ANYWHERE ELSE STOPS NOTHING.
+# (a) a fence nothing closes in AC1's item, so the next heading stands inside it: refused forks-ac-heading-hidden, naming the line the
+# fence opened on, its Next: saying to end the code block; (b) a fence under '## Context' that nothing closes, a traceback pasted at column 0
+# in it: lands, since a fence hides nothing. (The shapes themselves are rows of case_the_freeze_and_the_count_read_a_card_as_it_stands.)
+# RED FIRST: (a) lands with no guard; (b) is refused while an unclosed fence is a refusal of its own.
 # =============================================================================
-case_finish_pr_qa_verdict_fence_in_an_ac_item() {
+case_finish_pr_refuses_a_heading_a_fence_holds_in_the_criteria() {
   cf_reset
-  local out rc id f txt n
-
-  # (a) the unclosed fence
+  local out rc id f n
   make_sandbox
   id="$SB_PREFIX-860"
   seed_issue dev_complete "$id" unclosed chore "An unclosed fence in an AC item" "feature/$id-work"
   f="$SB_WORK/progress/dev_complete/$id-unclosed.md"
-  txt="$(printf '%s\n%s\n%s' "  \`\`\`" '  make test' '- [ ] AC3 — a criterion nobody grades.')"
-  NEWTXT="$txt" perl -i -pe 'BEGIN { $t = $ENV{NEWTXT} } s/^(- \[ \] AC1 — the sandbox.s seeded behaviour holds\.)$/$1\n$t/' "$f"
-  grep -qF 'AC3 — a criterion nobody grades.' "$f" || _fixture_die "case_finish_pr_qa_verdict_fence_in_an_ac_item: (a) the unclosed fence was not planted"
+  perl -i -pe 's/^(- \[ \] AC1 — .*\n)/$1  ```\n  make test\n/' "$f"
   n="$(grep -n '^  ```' "$f" | head -1 | cut -d: -f1)"
+  [ -n "$n" ] || _fixture_die "${FUNCNAME[0]}: (a) the fence was not planted"
   publish_sandbox
   seed_branch "$id" work CHANGE860.txt
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(a) a fence nothing closes hid AC3 and the card landed — finish-pr.sh exited 0"
-  case "$out" in *"line $n"*) : ;; *) cf "(a) the refusal does not name line $n: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$out" in *"Next:"*"close"*) : ;; *) cf "(a) the Next: does not say to close the fence: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
-  grep -q 'refusal=forks-ac-unclosed-fence' "$SB_TMP/rec-a"/*.tsv 2>/dev/null \
-    || cf "(a) no progress record carries refusal=forks-ac-unclosed-fence: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null | cut -c1-200)"
+  [ "$rc" -ne 0 ] || cf "(a) a fence that holds the next heading landed — finish-pr.sh exited 0"
+  case "$out" in *"opened on line $n"*"Next: end the code block"*) : ;; *) cf "(a) the refusal does not name line $n and say to end the code block: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  grep -q 'refusal=forks-ac-heading-hidden' "$SB_TMP/rec-a"/*.tsv 2>/dev/null \
+    || cf "(a) no progress record carries refusal=forks-ac-heading-hidden: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null | cut -c1-200)"
   origin_has_path "CHANGE860.txt" && cf "(a) the branch was merged before the refusal"
   teardown
 
-  # (e) the fence in Context hides every criterion: the unclosed fence is the refusal, not a card with no criterion
-  make_sandbox
-  id="$SB_PREFIX-864"
-  seed_issue dev_complete "$id" ctxopen chore "An unclosed fence in Context" "feature/$id-work"
-  f="$SB_WORK/progress/dev_complete/$id-ctxopen.md"
-  perl -i -pe 's/^(## Acceptance Criteria)$/## Context\n\n```sh\nmake test\n\n$1/' "$f"
-  grep -qF 'make test' "$f" || _fixture_die "case_finish_pr_qa_verdict_fence_in_an_ac_item: (e) the Context fence was not planted"
-  publish_sandbox
-  seed_branch "$id" work CHANGE864.txt
-  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-e" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(e) a fence in Context hid every criterion and the card landed — finish-pr.sh exited 0"
-  case "$out" in *"Next:"*"quotes that heading, quote the heading without its leading '#'s"*) : ;; *) cf "(e) the Next: does not give the way out for a closed fence that quotes the heading: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)" ;; esac
-  grep -q 'refusal=forks-ac-unclosed-fence' "$SB_TMP/rec-e"/*.tsv 2>/dev/null \
-    || cf "(e) the refusal is not forks-ac-unclosed-fence: $(cat "$SB_TMP/rec-e"/*.tsv 2>/dev/null | cut -c1-200)"
-  teardown
-
-  # (f), (g) the BUG template's shape: a traceback pasted under a bullet, its first line at column 0
-  local tb
   make_sandbox
   id="$SB_PREFIX-865"
-  seed_issue dev_complete "$id" tbflush chore "A traceback at column 0 in a fence under a bullet" "feature/$id-work"
-  f="$SB_WORK/progress/dev_complete/$id-tbflush.md"
-  perl -i -pe 's/^(## Acceptance Criteria)$/## Context\n\n- **Actual:** the import fails:\n  ```\nTraceback (most recent call last):\n  File "x.py", line 1\n  ```\n\n$1/' "$f"
-  grep -qF 'Traceback (most recent call last):' "$f" || _fixture_die "case_finish_pr_qa_verdict_fence_in_an_ac_item: (f) the traceback was not planted"
-  tb="$(grep -n '^Traceback' "$f" | head -1 | cut -d: -f1)"
+  seed_issue dev_complete "$id" ctxopen chore "A traceback in a fence nothing closes" "feature/$id-work"
+  f="$SB_WORK/progress/dev_complete/$id-ctxopen.md"
+  perl -i -pe 's/^(## Acceptance Criteria)$/## Context\n\n- **Actual:** the import fails:\n  ```\nTraceback (most recent call last):\n  File "x.py", line 1\n\n$1/' "$f"
+  grep -qF 'Traceback (most recent call last):' "$f" || _fixture_die "${FUNCNAME[0]}: (b) the traceback was not planted"
   publish_sandbox
   seed_branch "$id" work CHANGE865.txt
-  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-f" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
-  [ "$rc" -ne 0 ] || cf "(f) a fence its list item ends before closing landed — finish-pr.sh exited 0"
-  case "$out" in *"ends on line $tb"*) : ;; *) cf "(f) the refusal does not name line $tb, where the item ends: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$out" in *"Next:"*"indent"*) : ;; *) cf "(f) the Next: does not say to indent the fence's lines: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$out" in *"holding only its backticks"*) cf "(f) the Next: still asks for a closing line, which does not close a fence its item ended" ;; esac
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-b" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) an unclosed fence under '## Context' stopped the landing — finish-pr.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$id-ctxopen.md" || cf "(b) the card did not advance to qa_complete/"
   teardown
-  make_sandbox
-  id="$SB_PREFIX-866"
-  seed_issue dev_complete "$id" tbindent chore "The same traceback indented to the item's text" "feature/$id-work"
-  f="$SB_WORK/progress/dev_complete/$id-tbindent.md"
-  perl -i -pe 's/^(## Acceptance Criteria)$/## Context\n\n- **Actual:** the import fails:\n  ```\n  Traceback (most recent call last):\n    File "x.py", line 1\n  ```\n\n$1/' "$f"
-  publish_sandbox
-  seed_branch "$id" work CHANGE866.txt
-  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-g" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
-  [ "$rc" -eq 0 ] || cf "(g) the traceback indented to the item, as the Next says, was refused — finish-pr.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  origin_has_path "progress/qa_complete/$id-tbindent.md" || cf "(g) the card did not advance to qa_complete/"
-  teardown
-
-  # (b), (c), (d) a deep fence inside the item
-  local lbl ind
-  for lbl in four five tab; do
-    case "$lbl" in four) ind="    ";; five) ind="     ";; tab) ind="$(printf '\t')";; esac
-    make_sandbox
-    case "$lbl" in four) id="$SB_PREFIX-861";; five) id="$SB_PREFIX-862";; tab) id="$SB_PREFIX-863";; esac
-    seed_issue dev_complete "$id" "fence$lbl" chore "A $lbl-column fence in an AC item" "feature/$id-work"
-    f="$SB_WORK/progress/dev_complete/$id-fence$lbl.md"
-    txt="$(printf '%s\n%s\n%s\n%s' '  The page shows:' "$ind\`\`\`" "$ind- [ ] step one" "$ind\`\`\`")"
-    NEWTXT="$txt" perl -i -pe 'BEGIN { $t = $ENV{NEWTXT} } s/^(- \[ \] AC1 — the sandbox.s seeded behaviour holds\.)$/$1\n$t/' "$f"
-    grep -qF -- '- [ ] step one' "$f" || _fixture_die "case_finish_pr_qa_verdict_fence_in_an_ac_item: ($lbl) the fenced step was not planted"
-    publish_sandbox
-    seed_branch "$id" work "CHANGE-$lbl.txt"
-    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-$lbl" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
-    [ "$rc" -eq 0 ] || cf "($lbl) a checklist-looking line inside a fence in AC1's item was refused — finish-pr.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-    origin_has_path "progress/qa_complete/$id-fence$lbl.md" || cf "($lbl) the card did not advance to qa_complete/"
-    teardown
-  done
-
-  finish "a fence never closed above the QA Verdict is refused by the line it opened on, with a Next: to close it and a countable refusal=forks-ac-unclosed-fence, before the merge; a fence indented four spaces, five or a tab inside an AC's item, holding a checklist-looking line, lands"
+  finish "a '## ' line inside a code fence of the criteria section is refused before the merge, naming the line the fence opened on, with a Next: to end the code block and a countable refusal=forks-ac-heading-hidden (a); a fence nothing closes under another heading hides nothing and lands (b)"
 }
 
 # =============================================================================
 # CASE — A CARD HAND-MOVED INTO qa_complete/ WITH A FENCE NOTHING CLOSES IS REFUSED AT COMMIT TIME, BY ITS LINE.
-# The pre-commit hook judges a hand move with the verdict-table reader, which reads the AC ids a fence hides;
-# it refuses the fence first, as the landing does. (a) a fence opened in Context and never closed: refused, the
+# The pre-commit hook judges a hand move with the verdict-table reader, which refuses a fence that holds the next heading
+# first, as the landing does. (a) a fence opened in the criteria and never closed: refused, the
 # output naming its line; (b) the same card with the fence closed commits.
 # RED FIRST: (a) commits while the hook does not look for the fence.
 # =============================================================================
@@ -1632,7 +1438,7 @@ case_pre_commit_refuses_a_hand_move_with_an_unclosed_fence() {
   local id="$SB_PREFIX-867" f W="$SB_WORK" out rc n
   seed_issue dev_complete "$id" fence chore "A hand move with an unclosed fence" "feature/$id-work"
   f="$W/progress/dev_complete/$id-fence.md"
-  perl -i -pe 's/^(## Acceptance Criteria)$/## Context\n\n```sh\nmake test\n\n$1/' "$f"
+  perl -i -pe 's/^(- \[ \] AC1 — .*\n)/$1\n```sh\nmake test\n/' "$f"
   grep -qF 'make test' "$f" || _fixture_die "case_pre_commit_refuses_a_hand_move_with_an_unclosed_fence: the fence was not planted"
   n="$(grep -n '^```sh' "$f" | head -1 | cut -d: -f1)"
   publish_sandbox
@@ -3462,228 +3268,6 @@ case_finish_pr_qa_verdict_directory_is_not_a_pointer() {
 
   finish "a directory cited by line (a) or by name (b) is refused as not a file, naming it, with a Next: that says to cite the file inside it"
   teardown
-}
-
-# =============================================================================
-# CASE — ONE COMMENT RULE FOR THE POPULATION, THE FREEZE AND THE ACTIVITY READER. A checklist bullet inside an HTML
-# comment is no AC, a fence opened inside a comment opens nothing, and a '<!--' that nothing closes, written
-# after other text on its line, is literal text that hides no line below it. A '<!--' that opens its line and is
-# never closed is an HTML block to the end of the card when no list item holds it, and to the end of its item when
-# one does (in-item, nested-item, in-item-activity, and nested-item-hides, whose hidden id is the bound's measure); a
-# '<!--' inside a fenced block is code and opens no comment. A line on which a comment closes ends any HTML block
-# there, so a '<!--' after a '-->' on its line opens nothing, at its start or after other text
-# (inline-closed-then-open, para-closed-then-open, line-closed-then-open, block-closes-then-open).
-# Opening its line is at most three columns past the container's text: three spaces open a block (indent-3-opens),
-# four spaces or a tab are indented code or a paragraph's continuation and hide nothing (indent-4-literal,
-# tab-literal), as CommonMark reads them. '<!-->' and '<!--->' are whole, empty
-# comments that open nothing, on a line of their own, in an item, before a '-->' or before an opener (empty-block,
-# empty-dash-block, empty-in-item, empty-then-close, empty-then-open; empty-inline, four-dashes-block and spaced-block
-# are controls). A comment closes at '--!>' as at '-->', as a browser reads raw HTML (bang-block, bang-closes-block,
-# bang-then-close, bang-empty-block); '<!---!>' and '<!--!>' close one that is open and open nothing (bang-token-closes,
-# and bang-token-block, where a browser hides AC2: the cut reads more, never less); a '--!>' after other text with no
-# '-->' is literal (bang-inline) and '-!>' closes nothing (bang-short-no-close), both controls. A line four columns past
-# its container where no paragraph is open and no HTML block runs is indented code, shown literally, comment and all:
-# after a blank line, a heading, a comment, a '<!DOCTYPE>', an HTML block a '-->' line ends, a '<div>' a blank ends, a
-# bare '-' (a setext underline, six columns in or four), in an item, a lazy line that a '<!--' makes end its item,
-# after a lazy bare '*' that ends an item's or a quote's paragraph, on an item's own line past five spaces and below
-# it, below an item whose own line holds a whole comment or '<pre></pre>' or a '<!--' a later line of the item closes
-# (in a bullet, a numbered item and a quoted one: code-after-*-open-comment), below a '> <div>' the quote ends, and past
-# an empty item a blank line ends (the code-* shapes that show AC2); a fence's lines no reader here reads, so the
-# fence shapes are rows of the oracle's block case (comment-cut-oracle.sh). The fences every reader skips, and the one
-# the unclosed-fence refusal names, are the cut's own: a '```' inside a '<div>' block that a comment below would
-# otherwise close, and one a cut comment leaves at the head of its line, open none, and nothing is reported unclosed
-# (fence-in-div-then-comment, comment-leaves-fence). A comment opened in a '<div>' runs on past the blank line that ends the
-# '<div>', and a '```' below that blank opens a fence there: closed, it hides nothing below it and is not reported
-# (div-comment-fence); inside a second '<div>' it opens none (div-comment-second-div); closed nowhere, it is reported
-# and hides what follows, as a reader hides it (div-comment-open-fence). The lines past that blank are read as a reader reads
-# them there: indented code is no paragraph, so a '<br>' below it opens an HTML block and a '```' in that is text
-# (div-comment-code-tag); below a paragraph the '<br>' opens none, so the '```' is a fence (div-comment-para-tag); a '-->' on
-# a line of a fence there closes the comment and leaves that line in the fence (div-comment-fence-holds-close); code there
-# stays hidden (div-comment-code-hidden); and a paragraph there is still open below the item that ends the comment, so a
-# '</pre>' continues it and opens no block (item-comment-lazy-para). A '>' line inside an HTML block no quote holds is text of the block, not a blank
-# line (div-comment-quote-line, table-quote-line), unless it is indented less than the item that holds the block, which it
-# ends (item-table-quote). A lazy '===' or '--' is text of the item's paragraph, not its underline, so the item goes on and a tab
-# line below it opens a fence there (item-lazy-setext, item-lazy-dashes; left open, item-lazy-setext-open; in a quote,
-# quote-item-lazy-setext); one in the item is an underline (code-under-item-setext, a control), and one outside the paragraph's quote is text of it
-# (code-quote-lazy-setext). A '>' line that ends an item, and
-# with it the item's fence or HTML block, is read again as the quote it is, so a fence it holds opens there
-# (item-fence-quote-fence, item-div-quote-fence, item-pre-quote-fence). The controls hide AC9: a paragraph's
-# continuation, one past a bare '*' (an empty item cannot interrupt a paragraph), a lazy quote line, a line in a
-# '<div>' block, a paragraph in an item, a '<!DOCTYPE>' inside a '<div>', which ends nothing, a '<div>' in a quote and
-# one in an item, and an item a lazy line keeps (its comment is an HTML block). Each fixture is read three ways, the id
-# population (_qav_ac_ids), the freeze's ids (_qav_ac_ids_then) and the '## Activity' lines (_qav_section_lines), and
-# the three must give one answer.
-# RED FIRST: the population reads an id out of a comment and a fence out of one, and the cut reads a mid-line
-# '<!--' with no '-->' as a comment to the end of the card; a '<!--' in a fence hides every row below it; a '<!--'
-# after a '-->' on its line hid every line below it; '<!-->' and '<!--->' opened a comment, hiding what follows them;
-# a comment ran past a '--!>' to the next '-->'; a comment in indented code was cut (every code-* shape that shows AC2);
-# a bare '*' ended a paragraph, so the line it continues was read as code (code-star-continues); a setext '-', an
-# empty item and a lazy line moved the container column, an item's own line was read with its marker, and a block
-# outlived its quote (code-under-setext-dash through code-lazy-keeps-item); a '<!--' on an item's own line that the
-# item's next line closes opened no block, so the code below it was cut as the item's paragraph (the three
-# code-after-*-open-comment shapes); the readers after the cut read their fences again from its output, so a '```' in
-# a '<div>' that a comment below swallowed the closer of, and one a cut comment left at a line's head, opened a fence
-# that hid every bullet below it and was reported unclosed (fence-in-div-then-comment; comment-leaves-fence, red before
-# the HTML-block rules were written too); a comment's lines past its '<div>' were read for its close alone, so the closer
-# of a fence there opened one (div-comment-fence) and a fence nothing closes was missed (div-comment-open-fence);
-# a '>' line ended an HTML block no quote holds, so a '```' below it opened a fence (table-quote-line); a lazy '===' ended its
-# item (the item-lazy-* and quote-item-lazy-setext shapes) or its quote's paragraph (code-quote-lazy-setext); a '>' line that ends an item's fence was not read as a quote
-# (item-fence-quote-fence), nor one that ends an item's HTML block (the two item-*-quote-fence shapes).
-# =============================================================================
-_comment_shape() {
-  case "$1" in
-    commented-ac) printf '%s\n' '## Acceptance Criteria' '<!--' '- [ ] AC9 — commented out' '-->' '- [ ] AC1 — x' '## Activity' '- AC1 noted' ;;
-    fence-in-comment) printf '%s\n' '## Acceptance Criteria' '<!--' '```' '-->' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    midline-unclosed) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- ```' '- [ ] AC2 — y' '## Activity' '- AC1 noted <!-- open' '- AC2 noted' ;;
-    block-unclosed) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- never closed' '- [ ] AC2 — y' '## Activity' '- AC1 noted' ;;
-    inline-closed) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- note --> more' '- [ ] AC2 — y' '## Activity' '- AC1 noted <!-- n -->' '- AC2 noted' ;;
-    fence-holds-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '```html' '<!-- TODO' '```' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    fence-holds-open-close-after) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '```html' '<!-- TODO' '```' '-->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    two-opens) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- a' '- [ ] AC2 — y <!-- b -->' '- [ ] AC3 — z' ;;
-    indent-3-opens) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes.' '' '   <!-- never closed' '- [ ] AC2 — y' '## Activity' '- AC1 noted' ;;
-    indent-4-literal) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes.' '' '    <!-- never closed' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    tab-literal) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes.' '' $'\t<!-- never closed' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    in-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '  <!-- never closed' '  hidden' '' '  still hidden' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    nested-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '  - step' '    <!-- never closed' '  - another step' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    in-item-activity) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '  <!-- never closed' '' '  - AC9 hidden in the item' '- AC2 noted' ;;
-    nested-item-hides) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '  - step' '    <!-- never closed' '    - AC9 hidden in the nested item' '  - another step' '- AC2 noted' ;;
-    inline-closed-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x <!-- a --> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    para-closed-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '' 'Notes <!-- a --> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    line-closed-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- a --> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    block-closes-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--' '- [ ] AC9 — commented out' '--> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    empty-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    empty-dash-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    empty-in-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '  <!-->' '  - AC2 noted in the item' ;;
-    empty-then-close) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted <!--> AC2 shown -->' ;;
-    empty-inline) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' 'text <!--> AC2 — shown' ;;
-    empty-then-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--> <!-- b' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    four-dashes-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!---->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    spaced-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- -->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    bang-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- a --!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    bang-closes-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--' '- [ ] AC9 — commented out' '--!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    bang-then-close) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted <!-- x --!> AC2 shown -->' ;;
-    bang-empty-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!----!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    bang-token-closes) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--' '- [ ] AC9 — commented out' '<!---!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    bang-token-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!--!>' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    bang-inline) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' 'text <!-- a --!> AC2 — shown' ;;
-    bang-short-no-close) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- a -!>' '- [ ] AC9 — still in the comment' '-->' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    code-after-blank) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '' '    <!-- AC2 noted -->' ;;
-    code-tab) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '' $'\t<!-- AC2 noted -->' ;;
-    code-after-heading) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '    <!-- AC2 noted -->' '- AC1 noted' ;;
-    code-in-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '      <!-- AC2 noted -->' ;;
-    code-after-comment) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '<!-- a -->' '    <!-- AC2 noted -->' ;;
-    code-after-doctype) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '<!DOCTYPE html>' '    <!-- AC2 noted -->' ;;
-    code-after-html-block) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '<!----!> a' 'b -->' '    <!-- AC2 noted -->' ;;
-    code-lazy-ends-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '   - AC1 noted' $'\t<!-- AC2 noted -->' ;;
-    code-after-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '<div>' '<!-- a --!>' '' '    <!-- AC2 noted -->' ;;
-    code-para-continuation) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '    <!-- AC9 hidden -->' '- AC2 noted' ;;
-    code-lazy-quote) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> Notes.' '    <!-- AC9 hidden -->' '' '- AC2 noted' ;;
-    code-in-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '<div>' '    <!-- AC9 hidden -->' '' '- AC2 noted' ;;
-    code-item-paragraph) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '    <!-- AC9 hidden -->' '- AC2 noted' ;;
-    code-doctype-in-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '<div>' '<!DOCTYPE html>' '    <!-- AC9 hidden -->' '' '- AC2 noted' ;;
-    code-after-setext-dash) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '-' '      <!-- AC2 noted -->' ;;
-    code-star-continues) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '*' '      <!-- AC9 hidden -->' '' '- AC2 noted' ;;
-    code-lazy-star-ends-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '*' '      <!-- AC2 noted -->' ;;
-    code-lazy-star-ends-quote) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> Notes.' '*' '      <!-- AC2 noted -->' ;;
-    code-under-setext-dash) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' 'Notes.' '-' '    <!-- AC2 noted -->' ;;
-    code-opens-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '-     <!-- AC2 noted -->' ;;
-    code-opens-item-cont) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '-     x' '      <!-- AC2 noted -->' ;;
-    code-after-item-comment) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- <!-- a -->' '      <!-- AC2 noted -->' ;;
-    code-after-item-pre) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- <pre></pre>' '      <!-- AC2 noted -->' ;;
-    code-after-quote-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> <div>' '    <!-- AC2 noted -->' ;;
-    code-after-empty-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '*' '' '    <!-- AC2 noted -->' ;;
-    code-in-quote-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> <div>' '>     <!-- AC9 hidden -->' '' '- AC2 noted' ;;
-    code-in-item-div) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- <div>' '      <!-- AC9 hidden -->' '' '- AC2 noted' ;;
-    code-lazy-keeps-item) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' 'more' '' '    <!-- AC9 hidden -->' '- AC2 noted' ;;
-    code-after-item-open-comment) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- <!-- open' '  -->' '      <!-- AC2 noted -->' ;;
-    code-after-ordered-open-comment) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '1. <!-- open' '   still -->' '       <!-- AC2 noted -->' ;;
-    code-after-quoted-open-comment) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> - <!-- open' '>   -->' '>       <!-- AC2 noted -->' ;;
-    fence-in-div-then-comment) printf '%s\n' '## Acceptance Criteria' '<div>' '```' '</div>' '' '<!-- note' '```' '-->' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    div-comment-fence) printf '%s\n' '## Acceptance Criteria' '<div>' '<!-- note' '' '```' 'b -->' '```' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    div-comment-second-div) printf '%s\n' '## Acceptance Criteria' '<div>' '<!-- note' '' '<div>' '```' '-->' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    div-comment-open-fence) printf '%s\n' '## Acceptance Criteria' '<div>' '<!-- note' '' '```' '-->' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    div-comment-code-tag) printf '%s\n' '## Acceptance Criteria' '<details>' '<!-- old steps' '' '    npm test' '<br>' '```' '-->' '</details>' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    div-comment-quote-line) printf '%s\n' '## Acceptance Criteria' '<details>' '<!-- old' '' '<table>' '> x' '>' '```' '-->' '</details>' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    table-quote-line) printf '%s\n' '## Acceptance Criteria' '<table>' '> x' '>' '```' '</table>' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    item-table-quote) printf '%s\n' '## Acceptance Criteria' '- x' '' '  <table>' '> y' '  ```' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    div-comment-fence-holds-close) printf '%s\n' '## Acceptance Criteria' '<div>' '<!-- note' '' '```' '-->- [ ] AC9 — in the fence' '```' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    div-comment-para-tag) printf '%s\n' '## Acceptance Criteria' '<div>' '<!-- note' '' 'text' '<br>' '```' '-->' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    div-comment-code-hidden) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' '' '<div>' '<!-- note' '' '    AC9 hidden' '-->' ;;
-    item-comment-lazy-para) printf '%s\n' '## Acceptance Criteria' '- x' '' '  <table>' '  <!-- open' '' '  - nested' '</pre>' '<!-- b' '' '  ```' '-->' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    item-lazy-setext) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '===' $'\t```' $'\tAC9 in the fence' $'\t```' '- AC2 noted' ;;
-    item-lazy-dashes) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '--' $'\t```' $'\tAC9 in the fence' $'\t```' '- AC2 noted' ;;
-    item-lazy-setext-open) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '===' $'\t```' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    quote-item-lazy-setext) printf '%s\n' '## Acceptance Criteria' '> - [ ] AC1 — x' '> ===' $'>\t```' '> - [ ] AC2 — y' '' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    code-under-item-setext) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '  ===' '      <!-- AC2 noted -->' ;;
-    code-quote-lazy-setext) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '' '> x' '===' '>     <!-- AC9 hidden -->' '' '- AC2 noted' ;;
-    item-fence-quote-fence) printf '%s\n' '## Acceptance Criteria' '- ```' '> ```' '> - [ ] AC9 — in the fence' '> ```' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    item-div-quote-fence) printf '%s\n' '## Acceptance Criteria' '- <div>' '> ```' '> - [ ] AC9 — in the fence' '> ```' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    item-pre-quote-fence) printf '%s\n' '## Acceptance Criteria' '- <pre>' '> ```' '> - [ ] AC9 — in the fence' '> ```' '' '- [ ] AC1 — x' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-    comment-leaves-fence) printf '%s\n' '## Acceptance Criteria' '- [ ] AC1 — x' '<!-- c --> ```' '- [ ] AC2 — y' '## Activity' '- AC1 noted' '- AC2 noted' ;;
-  esac
-}
-_comment_shape_ids() {
-  case "$1" in
-    commented-ac|block-unclosed|indent-3-opens) echo "AC1" ;;
-    fence-in-comment|midline-unclosed|inline-closed|fence-holds-open|fence-holds-open-close-after) echo "AC1 AC2" ;;
-    indent-4-literal|tab-literal|in-item|nested-item|in-item-activity) echo "AC1 AC2" ;;
-    nested-item-hides|inline-closed-then-open|para-closed-then-open|line-closed-then-open|block-closes-then-open) echo "AC1 AC2" ;;
-    empty-block|empty-dash-block|empty-in-item|empty-then-close|empty-then-open|empty-inline|four-dashes-block|spaced-block) echo "AC1 AC2" ;;
-    bang-block|bang-closes-block|bang-then-close|bang-empty-block|bang-token-closes|bang-token-block|bang-inline|bang-short-no-close) echo "AC1 AC2" ;;
-    code-after-blank|code-tab|code-after-heading|code-in-item|code-after-comment|code-after-doctype|code-after-html-block) echo "AC1 AC2" ;;
-    code-lazy-ends-item|code-after-div|code-para-continuation|code-lazy-quote|code-in-div|code-item-paragraph|code-doctype-in-div) echo "AC1 AC2" ;;
-    code-after-setext-dash|code-star-continues|code-lazy-star-ends-item|code-lazy-star-ends-quote) echo "AC1 AC2" ;;
-    code-under-setext-dash|code-opens-item|code-opens-item-cont|code-after-item-comment|code-after-item-pre|code-after-quote-div|code-after-empty-item) echo "AC1 AC2" ;;
-    code-in-quote-div|code-in-item-div|code-lazy-keeps-item) echo "AC1 AC2" ;;
-    code-after-item-open-comment|code-after-ordered-open-comment|code-after-quoted-open-comment) echo "AC1 AC2" ;;
-    fence-in-div-then-comment|comment-leaves-fence|div-comment-fence|div-comment-second-div) echo "AC1 AC2" ;;
-    div-comment-code-tag|div-comment-quote-line|table-quote-line|div-comment-fence-holds-close|div-comment-code-hidden|item-comment-lazy-para) echo "AC1 AC2" ;;
-    div-comment-open-fence|div-comment-para-tag|item-table-quote) echo "" ;;
-    item-lazy-setext|item-lazy-dashes|item-lazy-setext-open|quote-item-lazy-setext|code-under-item-setext|code-quote-lazy-setext|item-fence-quote-fence|item-div-quote-fence|item-pre-quote-fence) echo "AC1 AC2" ;;
-    two-opens) echo "AC1 AC2 AC3" ;;
-  esac
-}
-case_qa_gate_one_comment_rule_for_population_freeze_and_activity() {
-  cf_reset
-  local shape want got then act want_act body ul ul_want
-  for shape in commented-ac fence-in-comment fence-holds-open fence-holds-open-close-after midline-unclosed block-unclosed inline-closed two-opens \
-               indent-3-opens indent-4-literal tab-literal in-item nested-item in-item-activity nested-item-hides \
-               inline-closed-then-open para-closed-then-open line-closed-then-open block-closes-then-open \
-               empty-block empty-dash-block empty-in-item empty-then-close empty-then-open empty-inline four-dashes-block spaced-block \
-               bang-block bang-closes-block bang-then-close bang-empty-block bang-token-closes bang-token-block bang-inline bang-short-no-close \
-               code-after-blank code-tab code-after-heading code-in-item code-after-comment code-after-doctype code-after-html-block \
-               code-lazy-ends-item code-after-div code-para-continuation code-lazy-quote code-in-div code-item-paragraph code-doctype-in-div \
-               code-after-setext-dash code-star-continues code-lazy-star-ends-item code-lazy-star-ends-quote \
-               code-under-setext-dash code-opens-item code-opens-item-cont code-after-item-comment code-after-item-pre code-after-quote-div code-after-empty-item \
-               code-in-quote-div code-in-item-div code-lazy-keeps-item \
-               code-after-item-open-comment code-after-ordered-open-comment code-after-quoted-open-comment \
-               fence-in-div-then-comment comment-leaves-fence div-comment-fence div-comment-second-div div-comment-open-fence \
-               div-comment-code-tag div-comment-quote-line table-quote-line item-table-quote \
-               div-comment-fence-holds-close div-comment-para-tag div-comment-code-hidden item-comment-lazy-para \
-               item-lazy-setext item-lazy-dashes item-lazy-setext-open quote-item-lazy-setext code-under-item-setext code-quote-lazy-setext \
-               item-fence-quote-fence item-div-quote-fence item-pre-quote-fence; do
-    want="$(_comment_shape_ids "$shape")"
-    body="$(_comment_shape "$shape")"
-    got="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
-    [ "$got" = "$want" ] || cf "($shape) the population reads '$got': want '$want'"
-    then="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids_then "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1 | tr '\n' ' ' | sed 's/ $//')"
-    [ "$then" = "$got" ] || cf "($shape) the freeze reads '$then' and the population '$got': they must agree"
-    ul=""; case "$shape" in div-comment-open-fence) ul_want=5 ;; div-comment-para-tag) ul_want=7 ;; item-table-quote) ul_want=6 ;;
-      item-lazy-setext-open|quote-item-lazy-setext) ul_want="4 5" ;; item-fence-quote-fence) ul_want="2 3" ;; *) ul_want="" ;; esac
-    case "$ul_want" in ?*)
-      ul="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1)"
-      [ "$ul" = "$ul_want" ] || cf "($shape) the fence nothing closes is reported at '$ul': want '$ul_want'" ;;
-    esac
-    case "$shape" in fence-in-comment|fence-in-div-then-comment|comment-leaves-fence|div-comment-fence|div-comment-second-div|div-comment-code-tag|div-comment-quote-line|table-quote-line|div-comment-fence-holds-close|div-comment-code-hidden|item-comment-lazy-para|item-lazy-setext|item-lazy-dashes|item-div-quote-fence|item-pre-quote-fence)
-      ul="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_unclosed_fence "$2"' _ "$REAL_SCRIPTS" "$body" 2>&1)"
-      [ -z "$ul" ] || cf "($shape) a fence-shaped line no reader opens a fence at is reported unclosed at '$ul'" ;;
-    esac
-    case "$shape" in two-opens) continue ;; esac
-    act="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; printf "%s\n" "$2" | _qav_section_lines activity' _ "$REAL_SCRIPTS" "$body" 2>&1 | grep -o 'AC[0-9]' | sort -u | tr '\n' ' ' | sed 's/ $//')"
-    want_act="$want"; case "$shape" in block-unclosed|indent-3-opens) want_act="" ;; esac   # the block comment above '## Activity' hides it whole
-    [ "$act" = "$want_act" ] || cf "($shape) the Activity reader sees '$act': the population has '$want_act'"
-  done
-  finish "a bullet or a fence inside an HTML comment is read by none of the three readers, a mid-line '<!--' nothing closes hides nothing below it, one indented four columns past its container hides nothing, one a list item holds ends with the item, one after a '-->' on its line hides nothing below it, an empty comment ('<!-->', '<!--->') opens nothing, a comment closes at '--!>' too, a comment in indented code is kept as code while one a paragraph or an HTML block holds is still cut, an item's own line, an empty item, a setext '-', a lazy line, a '<!--' on an item's own line and an HTML block's quote and item are read as CommonMark reads them, a lazy '===' ends no item and a '>' line that ends an item's fence or HTML block opens its own, the fences skipped and reported unclosed are the cut's own, and the population, the freeze and the Activity reader give one answer"
 }
 
 # =============================================================================

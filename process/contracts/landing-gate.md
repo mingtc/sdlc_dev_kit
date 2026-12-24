@@ -132,7 +132,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   table is fixed in one commit: a head line lists their rule ids, each prints its own message and `Next:`, and the
   one record carries the first's rule id; one alone prints as it always has. A missing table, a second QA Verdict heading (any
   line of one or more `#` in column 1, blanks, then `QA Verdict`: `qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone.
-  A `|` line indented by up to three spaces is a row; inside a fence that is closed and holds no `|` in column 1 an indented one is tool output, not a row, unless a tag, a number, an empty bullet or a line indented less than it stands right below a table higher up: put a blank line between. The board move into the reviewed state runs the same check on an
+  The card is read as it stands, line by line: a line in a code fence or an HTML comment is read like any other, so a criterion quoted or commented out needs its row (retire one by striking it through). A `|` line indented by up to three spaces is a row, in a fence too: indent tool output by four, below a blank line. A `## ` line inside a code fence or a comment in the acceptance criteria would end them early and is refused (`forks-ac-heading-hidden`). The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
   That route loses the pre-merge gate on the tree that lands and the post-merge reading; the move's
