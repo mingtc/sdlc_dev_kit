@@ -8,7 +8,7 @@
 #   kit_bp_blocks             [i]  blocks:/blocked_by: symmetry
 #   kit_bp_citations          [l]  every cited register id resolves to a live entry, and none is retired
 #   kit_bp_corpus             [p]  CORPUS.md forward-reference integrity
-#   kit_bp_register_shape     [q]  every register entry is exactly three fields; one a later entry says it supersedes answers it
+#   kit_bp_register_shape     [q]  every register entry is exactly three fields; a superseded entry is stamped
 #   kit_bp_reverse_coverage   [r]  every live, non-exempt register entry is cited by a PRD
 # A second copy of any of them is the one that disagrees with the first, so a fix lands here once.
 #
@@ -687,52 +687,21 @@ _bp_entry_spans() {
 # Every `D-NN` entry is exactly three things (`**Ruling.**`, `**Why.**`, `**Provenance.**`, each at
 # the start of its own line, once, in that order); no OTHER bold-labelled line appears (what
 # catches a stacked, dated amendment or a fourth field without counting them); Why is one
-# paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry that supersedes another
-# says `[supersedes: <id>, ...]`, and each id it names is a live entry with a bold stamp and this entry's
-# id, or a retired id. The marker is the only thing a landing is refused on: a direction read out of
-# sentences named the wrong entry, and an ordinary sentence near an id read as a supersession.
+# paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry may have one line more,
+# `**Supersedes.** <id>, <id>`; each id on it is a stamped entry or a retired id. No sentence is read
+# for a supersession: which of two entries is the old one cannot be told from prose.
 # A WITHDRAWN or WORKING DEFAULT entry states its token at the head of the Ruling field, in the
 # same three fields, so a legally-shaped one reads clean.
-# REPORT-ONLY, never recorded for a landing: a word of supersession within 60 characters of another
-# entry's id, in an entry with no marker, where neither entry is stamped (one line, a hint, no
-# direction); where the caller names a git history (KIT_BP_HIST_*), a commit that changed an existing
-# entry's Ruling text with no stamp among the lines it added; and a numbered item that restarts or
-# collides after `## Findings`, which is how findings end up outside that section.
-# CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a supersession with no
-# marker, in words the hint does not know; a marker that names another entry than its sentence does; a stamp that is present but false; a Ruling change whose
+# REPORT-ONLY, and only where the caller names a git history (KIT_BP_HIST_*): a commit that changed
+# an existing entry's Ruling text with no stamp among the lines it added; and a numbered item that
+# restarts or collides after `## Findings`, which is how findings end up outside that section.
+# Neither is recorded for a landing.
+# CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a supersession told
+# in prose with no Supersedes line; a stamp that is present but false; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
-
-# _bp_supersedes <entry body> — each item of its `[supersedes: ...]` markers, one a line, as written; "(nothing)" for an empty
-# one, "(no closing bracket)" for a marker that another bracket or the end of the entry cuts off. A marker may wrap over lines.
-_bp_supersedes() {
-  case "$1" in *[Ss][Uu][Pp][Ee][Rr][Ss][Ee][Dd][Ee][Ss]*) ;; *) return 0 ;; esac
-  printf '%s\n' "$1" | LC_ALL=C tr '\r\n' '  ' | LC_ALL=C kit_normalize_hyphens | _bp_awk '
-    { s = $0
-      while (match(tolower(s), /\[[ \t]*supersedes[ \t]*:/)) {
-        s = substr(s, RSTART + RLENGTH); c = index(s, "]"); o = index(s, "[")
-        if (!c || (o && o < c)) { print "(no closing bracket)"; continue }
-        n = split(substr(s, 1, c - 1), a, ","); if (!n) { n = 1; a[1] = "" }
-        for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", a[i]); print (a[i] == "" ? "(nothing)" : a[i]) }
-        s = substr(s, c + 1)
-      } }'
-}
-
-# _bp_stamp_names <stamped bodies> <id> <successor> — prints a line when <id>'s body, among "<id><TAB><body>" lines, holds
-# <successor> as a whole id (D-2 is not in D-21).
-_bp_stamp_names() {
-  printf '%s\n' "$1" | _bp_awk -v x="$2" -v w="$3" '
-    index($0, x "\t") == 1 {
-      b = " " substr($0, length(x) + 2) " "
-      while ((i = index(b, w)) > 0) {
-        if (substr(b, i - 1, 1) !~ /[A-Za-z0-9]/ && substr(b, i + length(w), 1) !~ /[A-Za-z0-9]/) hit = 1
-        b = " " substr(b, i + length(w))
-      } }
-    END { if (hit) print "yes" }'
-}
-
 kit_bp_register_shape() {
-  local tree="$1" q_reg_read=0 q_entries=0 q_stamped="" q_reopeners="" q_live="" q_retired="" q_bodies="" q_declared="" q_marks q_hint=""
+  local tree="$1" q_reg_read=0 q_entries=0 q_answers="" q_claims="" q_sup
   local qreg_path qreg_mark qreg_shape qreg_file q_spans qid qstart qend qbody
   local r_line w_line p_line r_n w_n p_n q_missing q_extra q_n_extra q_why_body q_after q_trailing qtgt
   local eline efrag
@@ -744,15 +713,21 @@ kit_bp_register_shape() {
     [ -f "$qreg_file" ] || continue
     q_reg_read=$((q_reg_read+1))
     q_spans="$(_bp_entry_spans "$qreg_file" "$qreg_mark" "$qreg_shape")"
-    q_live="$q_live
-$(printf '%s\n' "$q_spans" | _bp_awk '{ print $1 }')"
-    q_retired="$q_retired
+    q_answers="$q_answers
 $(kit_decision_register_retired "$qreg_file" "$qreg_shape")"
 
     while read -r qid qstart qend; do
       [ -n "$qid" ] || continue
       q_entries=$((q_entries+1))
       qbody="$(sed -n "${qstart},${qend}p" "$qreg_file")"
+
+      # The Supersedes line, taken out before the three fields are read: one "<id>|<this entry>" per item.
+      q_sup="$(LC_ALL=C sed -nE 's/^\*\*Supersedes([.:]\*\*|\*\*[.:])//p' <<< "$qbody" | LC_ALL=C tr ',' '\n' | LC_ALL=C sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/\$/|$qid/")"
+      if [ -n "$q_sup" ]; then
+        q_claims="$q_claims
+$q_sup"
+        qbody="$(LC_ALL=C sed -E '/^\*\*Supersedes([.:]\*\*|\*\*[.:])/d' <<< "$qbody")"
+      fi
 
       r_line="$(printf '%s\n' "$qbody" | grep -n '^\*\*Ruling\.\*\*' | head -1 | cut -d: -f1)"
       w_line="$(printf '%s\n' "$qbody" | grep -n '^\*\*Why\.\*\*' | head -1 | cut -d: -f1)"
@@ -810,32 +785,9 @@ $(kit_decision_register_retired "$qreg_file" "$qreg_shape")"
 
       # A stamped entry: a stamp word in bold, or a state token at the head of its Ruling.
       if grep -qiE -- "\*\*(${_BP_STAMP_WORDS})\b" <<< "$qbody" || _bp_added_state_head "$qbody"; then
-        q_stamped="$q_stamped
+        q_answers="$q_answers
 $qid"
-        q_bodies="$q_bodies
-$qid	$(printf '%s' "$qbody" | LC_ALL=C tr '\n\t' '  ')"
       fi
-
-      # What it says it supersedes: "<the item> <TAB> <this id> <TAB> <the register>", read once every register is.
-      q_marks="$(_bp_supersedes "$qbody")"
-      if [ -n "$q_marks" ]; then
-        while IFS= read -r qtgt; do
-          q_declared="$q_declared
-${qtgt//$'\t'/ }	$qid	$qreg_path"
-        done <<< "$q_marks"
-        continue
-      fi
-
-      # With no marker, the hint: a word of supersession and another id within 60 characters, either order, the id never
-      # matched inside a longer identifier (a preceding letter, as in PRD-NNN, disqualifies it).
-      while read -r qtgt; do
-        [ -n "$qtgt" ] || continue
-        [ "$qtgt" = "$qid" ] && continue
-        q_reopeners="$q_reopeners
-$qtgt $qid"
-      done < <(printf '%s\n' "$qbody" \
-                 | grep -oiE "([^A-Za-z]${qreg_shape}.{0,60}(reopen|supersed|overturn)[a-z]*|(reopen|supersed|overturn)[a-z]*.{0,60}[^A-Za-z]${qreg_shape})" \
-                 | grep -oE "$qreg_shape" || true)
     done <<< "$q_spans"
   done <<< "$(printf '%s\n' "$REGISTERS")"
 
@@ -856,34 +808,21 @@ $qtgt $qid"
     [ -n "$qreg_path" ] || continue
     [ -f "$tree/$qreg_path" ] && _bp_findings_numbering "$tree/$qreg_path" "$qreg_path"
   done <<< "$(printf '%s\n' "$REGISTERS")"
-  # THE MARKERS: each item is an entry or a retired id, never the entry that says it, and a live one answers.
-  while IFS='	' read -r qtgt qid qreg_path; do
-    [ -n "$qtgt" ] || continue
-    if [ "$qtgt" = "$qid" ] || ! grep -qxF -- "$qtgt" <<< "$q_live
-$q_retired"; then
-      _bp_hit "      ⚠ $qreg_path $qid — its [supersedes: ...] says '$qtgt', which is not another entry of a declared register, live or retired. Next: put the superseded entry's id there, several as [supersedes: <id>, <id>], and nothing else inside the brackets; for what no register holds, leave the marker out" "q:$qreg_path:$qid:supersedes:$qtgt"
-    elif grep -qxF -- "$qtgt" <<< "$q_live" && [ -z "$(_bp_stamp_names "$q_bodies" "$qtgt" "$qid")" ]; then
-      _bp_hit "      ⚠ $qtgt — superseded by $qid, which says [supersedes: $qtgt], but carries no bold stamp together with $qid's id. Next: inside $qtgt's Ruling write **Amended <YYYY-MM-DD>.** $qid rules <what> (the word may be any of ${_BP_STAMP_WORDS//|/, }; plain or italic text is no stamp); or, if nothing of $qtgt still holds, delete it and give it its row under ## Retired ids" "q:$qtgt:unstamped:$qid"
+  while IFS='|' read -r qtgt qid; do
+    [ -n "$qid" ] || continue
+    if [ -z "$qtgt" ] || ! grep -qxF -- "$qtgt" <<< "$q_answers"; then
+      _bp_hit "      ⚠ ${qtgt:-(nothing)} — $qid says it supersedes this (**Supersedes.**), and no declared register holds it stamped or retired. Next: if it still holds in part, write **Amended <YYYY-MM-DD>.** $qid rules <what> inside its Ruling (or another bold stamp: ${_BP_STAMP_WORDS//|/, }); if nothing of it holds, delete it and give it its row under ## Retired ids; if it is no id, correct $qid's line, which holds ids and commas only" "q:$qtgt:unstamped:$qid"
     fi
-  done <<< "$(printf '%s\n' "$q_declared" | sort -u)"
-  # THE HINT: one line for all its pairs, none that a stamp, a marker or a retired id has settled.
-  while read -r qtgt qid; do
-    [ -n "$qtgt" ] || continue
-    if grep -qxF -e "$qtgt" -e "$qid" <<< "$q_stamped"; then continue; fi
-    if grep -qxF -- "$qtgt" <<< "$q_retired" && ! grep -qxF -- "$qtgt" <<< "$q_live"; then continue; fi
-    case "$q_declared" in *$'\n'"$qid"$'\t'"$qtgt"$'\t'*) continue ;; esac
-    q_hint="${q_hint:+$q_hint, }$qtgt (in $qid)"
-  done <<< "$(printf '%s\n' "$q_reopeners" | sort -u)"
-  [ -z "$q_hint" ] || _bp_note "      ⚠ a hint, never refused: a word of supersession near another entry's id, with no marker and no bold stamp on either entry: $q_hint. Where one does supersede the other, the new one's Provenance says [supersedes: <the old id>] and the old one's Ruling **Amended <YYYY-MM-DD>.** with the new id; an ordinary sentence needs nothing"
+  done <<< "$(printf '%s\n' "$q_claims" | sort -u)"
 
   [ -z "$KIT_BP_HIST_NOTE" ] || [ "$KIT_BP_NHITS" -eq 0 ] || echo "      – $KIT_BP_HIST_NOTE"
   if [ "$q_entries" -eq 0 ]; then
     echo "      – 0 entr(ies) in the register(s) read  (nothing to check)"
   elif [ "$KIT_BP_NHITS" -eq 0 ]; then
     if [ "$q_hist_n" -ge 0 ]; then
-      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, every [supersedes: ...] answered, no Ruling change without a stamp in $q_hist_n commit(s) of history, Findings numbered cleanly)"
+      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, every superseded one stamped or retired, no Ruling change without a stamp in $q_hist_n commit(s) of history, Findings numbered cleanly)"
     else
-      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, every [supersedes: ...] answered; ${KIT_BP_HIST_NOTE:-no git history was named, so Ruling changes were not read})"
+      echo "      ✓ none ($q_entries entr(ies) read, every one exactly three fields, every superseded one stamped or retired; ${KIT_BP_HIST_NOTE:-no git history was named, so Ruling changes were not read})"
     fi
   fi
   return 0

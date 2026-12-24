@@ -17,7 +17,7 @@ defensible and wrong.
 **Start it on day one with zero entries.** The first ruling you fail to record is the one that gets
 re-litigated.
 
-**Every entry is exactly three things.** The **current ruling**, present tense, stated as law.
+**Every entry is exactly three things**, and one line more where it supersedes another (below). The **current ruling**, present tense, stated as law.
 **One line of why** — the reason, not the history. **Provenance** — where it was ruled, where the
 evidence lives, and the work item that resolved it, or `no work item` where no card owns it (a recorded
 answer). The landing checks read it for that. A recorded answer's Provenance cites its question file, `<path>#P<n>`
@@ -64,11 +64,10 @@ field after the changed text, not on a line of its own (a line that opens with a
 state token (the THIRD and FOURTH states below) needs no further stamp. *Why:* the stamp is what lets a reader tell a reopen from a
 first writing. A change committed without it stays reported by `check-board.sh --full`, because history is not rewritten; stamp the next change in the entry.
 
-**An entry that supersedes another says so in its Provenance: `[supersedes: D-NN]`**, several as `[supersedes: D-NN, D-NN]`, nothing but
-ids inside the brackets. The entry it names answers in the same commit. Overtaken **in part**, it stays, and its stamp names the new entry and what
-that now rules: `**Amended <YYYY-MM-DD>.** D-NN rules <what>.` Overtaken **whole**, it is deleted and gets its row under § Retired ids. A landing
-refuses a marker that names no entry or is not answered. *Why a marker:* no script can tell from a sentence which of two entries is the old one. So
-a supersession told in prose alone is refused nowhere; `check-board.sh` `[q]` only hints at it.
+**An entry that supersedes another has one line more, its last: `**Supersedes.** D-NN`** (several: `D-NN, D-NN`; ids and commas only). The entry
+it names is answered for in the same commit: overtaken **in part**, it stays and its stamp says what now rules, `**Amended <YYYY-MM-DD>.** D-NN rules
+<what>`; overtaken **whole**, it is deleted and gets its row under § Retired ids. A landing refuses the line until then. *Why a line:* no script can
+tell from a sentence which of two entries is the old one, so a supersession told in prose alone is checked by nothing.
 
 **Ids are stable.** `D-NN` is a permanent handle. When a ruling is removed the id is **retired,
 never reused**, so a citation elsewhere can never silently come to mean something else.
@@ -217,7 +216,9 @@ hedge); a discharging condition carrying no id; and a condition that fired with 
 
       **Why.** <the reason, not the history — one line>
 
-      **Provenance.** <where it was ruled> · <where the evidence lives> · <`[supersedes: D-NN]`, only where it does> · <the work item that resolved it, or `no work item`>
+      **Provenance.** <where it was ruled> · <where the evidence lives> · <the work item that resolved it, or `no work item`>
+
+      **Supersedes.** <the older ids, comma-separated; no such line where it supersedes none>
 
   BUCKET NAMES ARE NOT RESERVED. The buckets below are EXAMPLES; name your own, add or drop them.
   Letter the buckets (A., B., …) so a bucket can be cited without quoting its wording.

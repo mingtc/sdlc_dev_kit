@@ -52,7 +52,7 @@ Both halves are load-bearing, and each fails differently when dropped:
   can go stale silently and the ones a reader can check.
 
 So an **amendment** is no **erasure**. In the decision register the new entry says
-`[supersedes: D-NN]` and the old one answers ([`DECISIONS.md`](../../requirements/DECISIONS.md)).
+`**Supersedes.** D-NN` and the old is stamped ([`DECISIONS.md`](../../requirements/DECISIONS.md)).
 
 ### A.2 — **`superseded_in_part` — a spec records which parts a later ruling overtook**
 

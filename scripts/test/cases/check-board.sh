@@ -1355,7 +1355,7 @@ EOF
 
 # =============================================================================
 # CASE — ARM (q): DECLARED-REGISTER ENTRY SHAPE. Red-first, per the card: a fifteen-fragment
-# entry is reported, a clean three-field entry stays clean, and an entry a marker names, unstamped, is
+# entry is reported, a clean three-field entry stays clean, and an entry a Supersedes line names, unstamped, is
 # reported. Report-only: none of this may set `drift` (asserted directly, not just by omission —
 # see the dedicated assertion below), the same footing as [k]/[m]/[n]/[o].
 # =============================================================================
@@ -1399,7 +1399,8 @@ ${reg_mark}D-04 — output formats
 ${reg_mark}D-05 — a later entry reopening D-04 without a stamp on it
 **Ruling.** [decision: D-04] is reopened for that one output: a CSV variant with a header row.
 **Why.** Her bookkeeper asked for a header row.
-**Provenance.** PM session, later · [supersedes: D-04].
+**Provenance.** PM session, later.
+**Supersedes.** D-04
 EOF
   publish_sandbox
 
@@ -1421,13 +1422,13 @@ EOF
 
   # --- must fire: D-04 is reopened by D-05 and carries no stamp ---------------
   # Anchored on the line's OWN reported id ("⚠ D-04 —"), never a substring match: the finding's
-  # own sentence legitimately names the OTHER id too ("superseded by D-05"), so a loose
+  # own sentence legitimately names the OTHER id too, so a loose
   # 'D-NN.*supersed' would match either id's line. This checks which id the finding is ABOUT.
-  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-04 —.*carries no bold stamp' >/dev/null \
+  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-04 — D-05 says it supersedes this' >/dev/null \
     || cf "D-04, reopened by D-05 with no stamp of its own, was NOT reported: $out"
 
   # --- must NOT fire on D-05 itself (it is the reopener, not the reopened) ----
-  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-05 —.*carries no bold stamp' >/dev/null \
+  printf '%s\n' "$out" | _cb_q_section | grep -E '⚠ D-05 — .* says it supersedes this' >/dev/null \
     && cf "D-05 (the reopener) was reported as unstamped instead of D-04 (the reopened): $out"
 
   # --- REPORT-ONLY: this arm must never set drift --------------------------
@@ -1451,7 +1452,7 @@ EOF
   # Scoped to arm (q)'s OWN finding wording, never a bare 'D-03|reopen' — another arm (r,
   # declared reverse coverage) also names D-03 on this same fixture (a live id no PRD cites),
   # legitimately and independently, so a whole-report grep would cross-match its line instead.
-  printf '%s\n' "$out" | grep -E 'extra dated/bold fragment|carries no bold stamp' >/dev/null \
+  printf '%s\n' "$out" | grep -E 'extra dated/bold fragment|says it supersedes this' >/dev/null \
     && cf "(control) a finding survived arm (q)'s ablation, so it is not attributable to this arm: $out"
 
   finish "arm (q): a stacked-amendment entry and an unstamped reopened entry are reported, a clean entry and a legal WORKING DEFAULT stay silent, the header carries 'reports only', and ablation-proven"
@@ -1459,149 +1460,63 @@ EOF
 }
 
 # =============================================================================
-# _q_register <dir> <entry>... — writes <dir>/requirements/DECISIONS.md: `<id>=<Ruling>` or `<id>=<Ruling>#<Provenance>` is an
-# entry, `-<id>` a row under ## Retired ids; `\n` in either text is a new line.
-_q_register() {
-  local d="$1" e body prov f="$1/requirements/DECISIONS.md"
-  shift
-  mkdir -p "$d/requirements"; : > "$f"
-  for e in "$@"; do
-    case "$e" in -*) continue ;; esac
-    body="${e#*=}"; prov="The owner."
-    case "$body" in *'#'*) prov="${body#*#}"; body="${body%%#*}" ;; esac
-    printf '### %s — hours\n\n**Ruling.** %b\n**Why.** Early.\n**Provenance.** %b\n\n' "${e%%=*}" "$body" "$prov" >> "$f"
-  done
-  printf '## Retired ids\n\n' >> "$f"
-  for e in "$@"; do case "$e" in -*) printf '`%s` — retired 2026-12-24.\n' "${e#-}" >> "$f" ;; esac; done
-}
-
-# _q_read <dir> <registers> — what the arm says of the register, one word a finding, sorted: `D-21<D-22` D-22's marker names D-21 and
-# D-21 has no stamp for it; `D-22!<item>` the marker of D-22 holds <item>, which is no entry; `D-21?D-22` the hint's pair, the words
-# standing in D-22; `none` the clean line. Then `| <n>`, how many of them a landing would refuse.
-_q_read() {
-  local out
-  : > "$1/hits"
-  out="$(REGISTERS="$2" KIT_HITS="$1/hits" bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9
-    KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; KIT_BP_HITS_FILE="$KIT_HITS"; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$1" 2>&1)"
-  printf '%s | %s' "$( { printf '%s\n' "$out" | sed -n -e 's/^ *⚠ \([^ ]*\) — superseded by \([^ ,]*\), .* no bold stamp .*/\1<\2/p' \
-      -e "s/^ *⚠ [^ ]* \([^ ]*\) — its \[supersedes: ...\] says '\(.*\)', which is not another entry .*/\1!\2/p" -e 's/^ *✓ none.*/none/p'
-    printf '%s\n' "$out" | sed -n 's/^ *⚠ a hint, never refused: .* on either entry: \(.*\)\. Where .*/\1/p' | sed 's/), /)@/g' | tr '@' '\n' \
-      | sed -n 's/^\([^ ]*\) (in \([^ ]*\))$/\1?\2/p'
-    } | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')" "$(grep -c . "$1/hits" || true)"
-}
-
+# CASE — ARM (q): AN ENTRY THAT SUPERSEDES ANOTHER SAYS SO ON A LINE OF ITS OWN, AND NO SENTENCE IS READ FOR IT.
+# `**Supersedes.** <id>, <id>`: each id must be a stamped entry or a retired id of a declared register. Without the line nothing is asked.
+# Each row: <the ids asked for, or none>~<entry>~<entry>...; an entry is `<id>=<Ruling>` or `<id>=<Ruling>#<its Supersedes line>`, and
+# `-<id>` is a row under ## Retired ids. An id asked for is a finding a landing refuses, and no row may give any other.
 # =============================================================================
-# CASE — ARM (q): AN ENTRY THAT SUPERSEDES ANOTHER SAYS SO IN A MARKER, AND THE ENTRY IT NAMES ANSWERS.
-# `[supersedes: <id>, ...]` is the only thing a landing is refused on: which entry is the old one is given, never read out of a
-# sentence. A live entry answers with a bold stamp and the new id, a retired id by its row. Each row: <what the arm says>~<entries>.
-# =============================================================================
-case_check_board_register_shape_asks_the_entry_a_marker_names() {
+case_check_board_register_shape_asks_the_entry_a_supersedes_line_names() {
   cf_reset
-  local want spec got n=0 t old
-  t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the entry a marker names is the one asked"; return; }
+  local want spec e got n=0 t reg old
+  t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the entry a Supersedes line names is the one asked"; return; }
+  mkdir -p "$t/requirements"; reg="$t/requirements/DECISIONS.md"
   while IFS= read -r spec; do
     [ -n "$spec" ] || continue
     n=$((n+1)); want="${spec%%~*}"; old="$IFS"; IFS='~'; set -f
     # shellcheck disable=SC2086  # split on ~, one entry a word
     set -- ${spec#*~}
     set +f; IFS="$old"
-    _q_register "$t" "$@"
-    got="$(_q_read "$t" "requirements/DECISIONS.md|### |(D|DEC)-[0-9]+")"
-    [ "$got" = "$want" ] || cf "[$spec] says '$got', not '$want'"
+    { for e in "$@"; do
+        case "$e" in -*) continue ;; esac
+        got="${e#*=}"
+        printf '### %s — hours\n\n**Ruling.** %s\n\n**Why.** Early.\n\n**Provenance.** The owner.\n\n' "${e%%=*}" "${got%%#*}"
+        case "$got" in *'#'*) printf '%s\n\n' "${got#*#}" ;; esac
+      done
+      printf '## Retired ids\n\n'
+      for e in "$@"; do case "$e" in -*) printf '`%s` — retired 2026-12-24.\n' "${e#-}" ;; esac; done; } > "$reg"
+    # The second declared register is another file with its own shape of id: an old entry may stand there.
+    printf '## DEC-4 — old hours\n\n**Ruling.** Nine.\n**Why.** Early.\n**Provenance.** The owner.\n' > "$t/old.md"
+    : > "$t/hits"
+    got="$(REGISTERS=$'requirements/DECISIONS.md|### |D-[0-9]+\nold.md|## |DEC-[0-9]+' bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9
+      KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; KIT_BP_HITS_FILE="$2/hits"; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$t" 2>&1 \
+        | sed -n -e 's/^ *⚠ \(.*\) — [^ ]* says it supersedes this .*/\1/p' -e 's/^ *✓ none.*/none/p' -e '/says it supersedes this/!s/^ *⚠ /OTHER: /p' | tr '\n' ';')"
+    [ "$got" = "$want;" ] || cf "[$spec] asks '$got', not '$want;'"
+    [ "$want" = none ] || [ -s "$t/hits" ] || cf "[$spec] is reported and not recorded, so a landing would not refuse it"
   done <<'ROWS'
-D-21<D-22 | 1~D-21=Open at nine.~D-22=Open at ten.#Owner · [supersedes: D-21] · no work item
-D-21<D-22 | 1~D-22=Open at ten.#Owner · [supersedes: D-21]~D-21=Open at nine.
-none | 0~D-21=Open at nine. **Amended 2026-12-24.** D-22 rules the Sunday hours.~D-22=Sundays at ten.#[supersedes: D-21]
-D-21<D-22 | 1~D-21=Open at nine. **Amended 2026-05-01.** Not on Mondays.~D-22=Sundays at ten.#[supersedes: D-21]
-D-21<D-22 | 1~D-21=Open at nine. **Amended 2026-05-01.** D-220 rules Mondays, PRD-22 the page.~D-22=Sundays at ten.#[supersedes: D-21]
-D-21<D-22 | 1~D-21=Open at nine. *Superseded in part by D-22 (2026-12-19).*~D-22=Sundays at ten.#[supersedes: D-21]
-none | 0~D-21=WITHDRAWN 2026-12-24 — until D-22 is tried.~D-22=Sundays at ten.#[supersedes: D-21]
-none | 0~-D-21~D-22=Open at ten.#[supersedes: D-21]
-D-22!D-21 | 1~D-22=Open at ten.#[supersedes: D-21]
-D-20<D-22 D-21<D-22 | 2~D-20=Nine.~D-21=Nine.~D-22=Ten.#[supersedes: D-20, D-21]
-D-20<D-22 | 1~D-20=Nine.~D-21=Nine. **SUPERSEDED 2026-12-24.** See D-22.~D-22=Ten.#[supersedes: D-20,D-21]
-D-20<D-22 D-21<D-22 | 2~D-20=Nine.~D-21=Nine.~D-22=Ten.#[supersedes: D-20,\nD-21]
-D-20<D-22 D-21<D-22 | 2~D-20=Nine.~D-21=Nine.~D-22=Ten.#[supersedes: D-20] and [supersedes: D-21]
-D-21<D-22 | 1~D-21=Nine.~D-22=Ten.#[Supersedes:D–21]
-DEC-4<D-22 | 1~DEC-4=Nine.~D-22=Ten.#[supersedes: DEC-4]
-D-22!D-21 in part | 1~D-21=Nine.~D-22=Ten.#[supersedes: D-21 in part]
-D-22!D-20..D-21 | 1~D-20=Nine.~D-21=Nine.~D-22=Ten.#[supersedes: D-20..D-21]
-D-22!D-22 | 1~D-22=Ten.#[supersedes: D-22]
-D-22!(nothing) | 1~D-22=Ten.#[supersedes: ]
-D-22!(no closing bracket) | 1~D-21=Nine.~D-22=Ten.#[supersedes: [D-21](#d-21)]
-D-22!(no closing bracket) | 1~D-21=Nine.~D-22=Ten.#[supersedes: D-21
-D-21<D-22 | 1~D-20=Nine.~D-21=Nine.~D-22=This supersedes the hours, as signed under D-20.#[supersedes: D-21]
-D-11<D-29 D-12<D-29 | 2~D-11=Nine. Superseded by D-29.~D-12=Eight. Superseded by D-29.~D-29=Ten.#[supersedes: D-11, D-12]
-none | 0~D-11=Nine. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-12=Eight. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-29=Ten.#[supersedes: D-11, D-12]
-none | 0~D-11=Nine. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-12=Eight. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-29=Ten.
-D-29?D-11 D-29?D-12 | 0~D-11=Nine. Superseded by D-29.~D-12=Eight. Superseded by D-29.~D-29=Ten.
-D-16?D-14 | 0~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of D-14.
-D-14<D-16 | 1~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of D-14.#[supersedes: D-14]
-none | 0~D-14=Ten. **Amended** 2026-12-19: Sundays replaced by D-16.~D-16=Replaces part of D-14.#[supersedes: D-14]
-none | 0~-D-21~D-22=Supersedes D-21.
-D-21?D-22 | 0~D-21=Nine.~D-22=Ten. [superseded by: D-21]
-ROWS
-  [ "$n" -eq 31 ] || cf "(control) $n rows were read, not 31"
-
-  # The entry it names may stand in another declared register, before or after this one, with its own shape of id.
-  _q_register "$t" "D-22=Ten.#[supersedes: DEC-4]"
-  mkdir -p "$t/docs"
-  printf '## DEC-4 — old hours\n\n**Ruling.** Nine.\n**Why.** Early.\n**Provenance.** The owner.\n' > "$t/docs/old.md"
-  for spec in $'docs/old.md|## |DEC-[0-9]+\nrequirements/DECISIONS.md|### |D-[0-9]+' $'requirements/DECISIONS.md|### |D-[0-9]+\ndocs/old.md|## |DEC-[0-9]+'; do
-    got="$(_q_read "$t" "$spec")"
-    [ "$got" = "DEC-4<D-22 | 1" ] || cf "an entry in another declared register says '$got', not 'DEC-4<D-22 | 1' ($spec)"
-  done
-  got="$(_q_read "$t" "requirements/DECISIONS.md|### |D-[0-9]+")"
-  [ "$got" = "D-22!DEC-4 | 1" ] || cf "an entry in a file no register declares says '$got', not 'D-22!DEC-4 | 1'"
-  rm -rf "$t"
-  finish "arm (q): the entry [supersedes: <id>] names is the one asked, for a bold stamp with the new id or a row under Retired ids, wherever either entry stands; an item that is no other entry is named, a marker that cannot be read is never passed over, and with no marker nothing is refused"
-}
-
-# =============================================================================
-# CASE — ARM (q): THE HINT, AND THE IDS IN IT.
-# With no marker the arm reads no direction and no sentence: a word of supersession with an id within 60 characters on its line, before it
-# or after, names that id; with an id on both sides, the one before alone. An id in the first column of its line is not seen before the
-# word. A reader that tried to do more lost citations and named the wrong entry, so each row holds WHICH ids stand in the hint:
-#   <the ids, in order>~<the id shape>~<the prefix of the ids>~<the Ruling of entry 22>, with entries 20 and 21 before it, none stamped.
-# It is a hint because it cannot tell "superseded by" from "supersedes", nor either from the last row's ordinary sentence: no row is refused.
-# =============================================================================
-case_check_board_register_shape_names_the_id_a_supersession_cites() {
-  cf_reset
-  local want shape pre s got w i n=0 t
-  t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the ids near a word of supersession are the hint's"; return; }
-  while IFS='~' read -r want shape pre s; do
-    [ -n "$s" ] || continue
-    n=$((n+1))
-    _q_register "$t" "${pre}20=Open at nine." "${pre}21=Open at nine." "${pre}22=$s"
-    got="$(_q_read "$t" "requirements/DECISIONS.md|### |$shape")"
-    w=""; for i in $want; do w="$w${w:+ }$i?${pre}22"; done
-    [ "$want" != none ] || w=none
-    [ "$got" = "$w | 0" ] || cf "'$s' ($shape) says '$got', not '$w | 0'"
-  done <<'ROWS'
-D-21~D-[0-9]+~D-~Supersedes D-21.
-D-21~D-[0-9]+~D-~D-21 is superseded.
-D-20 D-21~D-[0-9]+~D-~The hours are posted. The new hours supersede the old ones. (D-20, D-21)
-D-21~D-[0-9]+~D-~The new hours supersede the old ones. (cf. D-21)
-D-21~D-[0-9]+~D-~The new form supersedes the U.S. Format chosen in D-21.
-D-21~D-[0-9]+~D-~The new text supersedes "Imports read CSV. Exports read XLSX" of D-21.
-D-21~D-[0-9]+~D-~The new hours supersede the old ones. Earlier ruling: D-21.
-D-21~D-[0-9]+~D-~Earlier ruling: D-21. The new hours supersede the old ones.
-D-21~D-[0-9]+~D-~D-21 set the hours; this supersedes it.
-D-21~D-[0-9]+~D-~D-21 is the ruling this entry supersedes.
-D-21~D-[0-9]+~D-~As D-21 no longer fits, the owner reopens it.
-D-21~D-[0-9]+~D-~D-21 set the hours. This supersedes the earlier ruling, as the owner signed under D-20.
-D-21~D-[0-9]+~D-~D-21 set the hours. This entry overturns the ruling (vote: D-20).
-DEC-21~[A-Z]+-[0-9]+~DEC-~Supersedes DEC-21.
-ADR-21~(ADR|DR)-[0-9]+~ADR-~Supersedes ADR-21.
-none~D-[0-9]+~D-~Supersedes the format PRD-21 was written against.
-none~D-[0-9]+~D-~The welcome letter replaces the phone call. Its table follows D-21.
-none~D-[0-9]+~D-~The hours follow D-21.
-D-21~D-[0-9]+~D-~Superseded by D-21.
-D-21~D-[0-9]+~D-~The shop reopens on Monday. Its hours follow D-21.
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes.** D-21
+D-21~D-22=Ten.#**Supersedes.** D-21~D-21=Nine.
+none~D-21=Nine. **Amended 2026-12-24.** D-22 rules the Sunday hours.~D-22=Sundays at ten.#**Supersedes.** D-21
+D-21~D-21=Nine. *Superseded in part by D-22 (2026-12-19).*~D-22=Sundays at ten.#**Supersedes.** D-21
+none~D-21=WITHDRAWN 2026-12-24 — until the new hours are tried.~D-22=Ten.#**Supersedes.** D-21
+none~-D-21~D-22=Ten.#**Supersedes.** D-21
+D-21~D-22=Ten.#**Supersedes.** D-21
+D-20;D-21~D-20=Nine.~D-21=Nine.~D-22=Ten.#**Supersedes.** D-20, D-21
+D-20~D-20=Nine.~D-21=Nine. **SUPERSEDED 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes:** D-20,D-21
+D-2~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-2
+D-21 in part~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-21 in part
+(nothing)~D-21=Nine.~D-22=Ten.#**Supersedes.**
+DEC-4~D-22=Ten.#**Supersedes**: DEC-4
+none~D-11=Nine. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-12=Eight. **SUPERSEDED 2026-12-22.** Superseded by D-29.~D-29=Ten.#**Supersedes.** D-11, D-12
+none~D-11=Nine. Superseded by D-29.~D-12=Eight. Superseded by D-29.~D-29=Ten.
+none~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of D-14.
+D-14~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of D-14.#**Supersedes.** D-14
+none~D-21=Nine.~D-22=The shop reopens on Monday. Its hours follow D-21.
+none~D-21=Nine.~D-22=Supersedes D-21.
+none~-D-21~D-22=Supersedes D-21.
 ROWS
   [ "$n" -eq 20 ] || cf "(control) $n rows were read, not 20"
   rm -rf "$t"
-  finish "arm (q): with no marker, the id that stands within reach of a word of supersession is named in one hint line and no landing is refused: across an abbreviation, a quotation, a label and a full stop, before the word and after it, with another ruling cited beside it, and with an id shape that opens with any letters"
+  finish "arm (q): each id on an entry's Supersedes line is asked for a bold stamp or a row under Retired ids, wherever either entry stands and in another declared register too, an item that is no such id is named, and no sentence asks for anything"
 }
 
 # =============================================================================

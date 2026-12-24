@@ -118,8 +118,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   `[l]` `[p]` `[r]` `[q]`) ⇒ refuse before any destructive step, naming the finding. The tree read is
   the one the landing would produce, by the same code the board report runs, with the report's
   operands read from the trunk. A finding the trunk already carries is the report's, not the
-  branch's: refusing it would hold every landing shut on a defect nobody in the branch made. `[q]` refuses on an entry's
-  shape and on a `[supersedes: <id>]` the named entry does not answer, never on a sentence: words of supersession with no marker are a hint in the report.
+  branch's: refusing it would hold every landing shut on a defect nobody in the branch made.
 - The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the
   ratified tokens, a FAIL row, a `HUMAN_NEEDED` row (a question to a human, not a PASS), evidence of the wrong kind, a `path:line` that does not resolve where it is read (a URL is not one: a token that is exactly `<scheme>://<host>:<port>`, after any `<`, `[`, quote or `*`; anything glued to a URL, `x.js:9;http://h:1` or `http://h;x.js:9`, is read as a path; a path the trunk's `CODE_GLOBS` names is code, read at the branch tip being landed; any other path is a record, read at the trunk, where QA commits it after Dev's push, and at the tip only where it does not hold at the trunk (path, line or quote; in a row of another kind than `test` and `file:line`, a quote that shows at neither is a note) and the branch's own commits changed that path; with `CODE_GLOBS` undeclared every one is read at the tip), a `test` row's `path:"name"` whose name does not occur exactly once in the file, a pointer
   to the card's own file (in any board column, `progress/<status>/`: the card records the review, it is not the content reviewed),

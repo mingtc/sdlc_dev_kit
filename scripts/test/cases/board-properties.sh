@@ -576,7 +576,7 @@ EOF
   _bpf_end "$idd" shaped
   _bpf_expect_landed "(d) a branch adding a well-shaped entry beside a misshapen one" "$idd" shaped "d i l p r q" "none"
 
-  # (e) the branch adds an entry whose ordinary sentences, or a supersession with no marker, stand near an id: LANDS (the board report hints at it).
+  # (e) the branch adds an entry whose ordinary sentences, or a supersession told in prose alone, stand near an id: LANDS.
   local ide="$SB_PREFIX-765"
   # D-09 is named too: a hunk that reaches its trailing blank line counts as touching it.
   _bpf_begin "$ide" ordinary "[D-09, D-10]"
@@ -589,7 +589,7 @@ EOF
 **Provenance.** Here.
 EOF
   _bpf_end "$ide" ordinary
-  _bpf_expect_landed "(e) a branch adding an entry with a word of supersession near an id and no marker" "$ide" ordinary "d i l p r q" "none"
+  _bpf_expect_landed "(e) a branch adding an entry with a word of supersession near an id and no Supersedes line" "$ide" ordinary "d i l p r q" "none"
 
   # (f) the branch adds an entry that says it supersedes D-09 and leaves D-09 without a stamp: REFUSED, naming D-09 and the stamp to write.
   local idf="$SB_PREFIX-766"
@@ -600,11 +600,13 @@ EOF
 
 **Ruling.** [cross-cutting] Eleven.
 **Why.** Because.
-**Provenance.** Here · [supersedes: D-09].
+**Provenance.** Here.
+
+**Supersedes.** D-09
 EOF
   _bpf_end "$idf" unanswered
-  _bpf_expect_refused "(f) a branch adding an entry that supersedes an unstamped one" "$idf" unanswered board-register-shape "D-09 — superseded by D-11"
-  case "$_BPF_OUT" in *"inside D-09's Ruling write **Amended <YYYY-MM-DD>.** D-11 rules"*) : ;; *) cf "(f) the refusal does not print the stamp D-09 needs: $(printf '%s' "$_BPF_OUT" | tr '\n' '|' | cut -c1-600)" ;; esac
+  _bpf_expect_refused "(f) a branch adding an entry that supersedes an unstamped one" "$idf" unanswered board-register-shape "D-09 — D-11 says it supersedes this"
+  case "$_BPF_OUT" in *"write **Amended <YYYY-MM-DD>.** D-11 rules <what> inside its Ruling"*) : ;; *) cf "(f) the refusal does not print the stamp D-09 needs: $(printf '%s' "$_BPF_OUT" | tr '\n' '|' | cut -c1-600)" ;; esac
 
   # (g) the same entry with D-09 stamped in the same branch: LANDS.
   local idg="$SB_PREFIX-767"
@@ -617,12 +619,14 @@ EOF
 
 **Ruling.** [cross-cutting] Twelve.
 **Why.** Because.
-**Provenance.** Here · [supersedes: D-09].
+**Provenance.** Here.
+
+**Supersedes.** D-09
 EOF
   _bpf_end "$idg" answered
   _bpf_expect_landed "(g) a branch adding an entry that supersedes one it stamps" "$idg" answered "d i l p r q" "none"
 
-  finish "finish-pr.sh refuses a branch that changes the register to add an entry with a fourth field, a second stacked amendment onto an entry that already has one, or an entry that says it supersedes one left unstamped (refusal=board-register-shape, nothing merged), and lands an unrelated branch over a misshapen entry (the arm did not run), a well-shaped entry beside one, words of supersession with no marker, and a supersession whose old entry is stamped"
+  finish "finish-pr.sh refuses a branch that changes the register to add an entry with a fourth field, a second stacked amendment onto an entry that already has one, or an entry that says it supersedes one left unstamped (refusal=board-register-shape, nothing merged), and lands an unrelated branch over a misshapen entry (the arm did not run), a well-shaped entry beside one, words of supersession with no Supersedes line, and a supersession whose old entry is stamped"
   teardown
 }
 

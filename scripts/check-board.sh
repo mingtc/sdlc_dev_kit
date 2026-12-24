@@ -36,8 +36,8 @@
 #   (o) the kit upgrade: KIT-VERSION's form, and an open upgrade checklist's unmarked items (advisory).
 #   (p) CORPUS.md forward-reference integrity — a dangling id, a landed id not flipped to present,
 #       and a SEED-step marker once day one has closed.
-#   (q) declared-register entry SHAPE — every `D-NN` entry is exactly three fields, and one that says
-#       `[supersedes: D-NN]` is answered by the entry it names (a stamp, or its retired row); under --full,
+#   (q) declared-register entry SHAPE — every `D-NN` entry is exactly three fields, and one
+#       a later entry's `**Supersedes.**` line names is stamped or retired; under --full,
 #       a commit that changed a Ruling carries a stamp; `## Findings` numbering does not collide
 #       (advisory here; a landing that changes a register refuses a shape finding it introduces).
 #   (r) declared reverse coverage — a live register entry that CONSTRAINS a PRD but that PRD never
@@ -2884,10 +2884,9 @@ fi
 #     lib/board-properties.sh's kit_bp_register_shape, the one implementation a landing also
 #     calls. Reports only here — it never changes the verdict below, the same footing as
 #     [k]/[m]/[n]/[o]: a judgement about wording, and a project may have a good reason for a shape
-#     this arm has not seen. A landing that changes a register refuses a SHAPE finding, or an
-#     unanswered [supersedes: ...], it introduces. The readings that need history or judgement — a
-#     word of supersession near an id with no marker, a Ruling changed with no stamp, a Findings
-#     list that collided — are named here, the history over the same window as [e], and are never
+#     this arm has not seen. A landing that changes a register refuses a SHAPE finding it
+#     introduces. The two readings that need history or judgement — a Ruling changed with no stamp,
+#     a Findings list that collided — are named here, over the same window as [e], and are never
 #     refused at a landing: a changed ruling is not a defect until a reader says the change was
 #     substantive, and nothing keys such a finding to a line a branch introduced.
 # ---------------------------------------------------------------------------
