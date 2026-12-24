@@ -21,18 +21,18 @@ Also: <none | live-resource rules, the spellings an unattended profile allows>
 ## Every leg
 
 - You are a leaf worker: start no subagent and no session.
-- Read AGENTS.md first, then your role doc and the card; of PROJECT.md only "## Stack & run commands" and "## Quality bar" (QA also "### The binding gate").
-- Targeted reads. Read no image (unless the card or the message names it) and no binary, and take no screenshot: verify an artifact by hash, size or listing. Run no suite or build beyond the named gates.
+- Read AGENTS.md first, then your role doc and the card; of PROJECT.md the sections your role doc says.
+- Targeted reads. Read no image and no binary, and take no screenshot: verify an artifact by hash, size or listing. Run no suite or build beyond the named gates.
 - Hat: a sub-agent declares none, the seat's covers it; a separate session declares its own, in its own worktree.
 - Every commit subject carries your role's prefix; no AI co-author trailer, no secrets file. The board moves only by `./scripts/move-issue.sh`.
 - The project's pinned output (goldens, snapshots, fixtures) does not move unless the card consents: a diff there is a bug in your change.
 - Report: the outcome first, about 30 lines, pointers and not pasted output. Type each claim `observed`, `inferred` or `not_checked` (`process/MANUAL.md` § The leg-report contract) and say `children: none`. Then your section's fields by name; leave out one that does not apply.
-- Last, unless you landed it, free the work branch, or the next leg cannot take it: `git switch --detach`, or `git worktree remove <path>` for a worktree you added (a Dev keeps its own until QA lands).
+- Last, unless you landed it, free the work branch, or the next leg cannot take it: `git switch --detach` in the checkout you were started in; a worktree you added, a Dev leaves on the branch for QA to review in, any other leg removes (`git worktree remove <path>`).
 
 ## Dev leg
 
 1. Each card in *Waits for*: its `→ qa_complete` commit is on the trunk and its file is in `progress/qa_complete/` or `progress/done/`. If not, stop as `blocked`, with the evidence.
-2. First round: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role <hat> --note "Picked up."`, unless the card is already there. Code path, in your own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`; where an earlier round left the branch, `git switch <branch>`, never recreated; if a worktree holds it, work there. Docs path: commit on a fresh-pulled trunk and push; if the work needs a code path, stop as `blocked`: mis-scoped.
+2. First round: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role <hat> --note "Picked up."`, unless the card is already there. Code path, in your own working copy: `git switch --no-track -c <branch> <remote>/<trunk>` (the checkout you were started in); where an earlier round left the branch, `git switch <branch>`, never recreated; if a worktree holds it, work there. Docs path: commit on a fresh-pulled trunk and push; if the work needs a code path, stop as `blocked`: mis-scoped.
 3. Fix round: the card in `in_progress/` (move it there from `dev_complete/`), the same branch, and exactly what the message quotes. Park fix: correct what it names and park again, or finish the work and hand off.
 4. Your role doc's workflow, at the message's tier.
 5. `./scripts/verify.sh` green, then `dev.md` steps 12 and 13: push the branch, move the card to `dev_complete`, land its Handoff to QA and the `progress.md` entry. Merge nothing.
@@ -42,7 +42,7 @@ Fields: `status` (`dev_complete` or `blocked`), `branch`, `summary` (what was bu
 
 ## QA leg
 
-Judge the AC and the gates, by `qa.md`'s workflow; fix no code. The message's values bind it so:
+Judge the AC and the gates by `qa.md`; fix no code. Read an image only if the card or the message names it. The message's values bind:
 
 1. Docs path: no branch; pull the trunk and review the commits the card cites. `./scripts/verify.sh` runs on either path.
 2. A named binding gate is run: a green suite alone is no PASS.

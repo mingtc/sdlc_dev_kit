@@ -39,5 +39,5 @@ and rotating without indexing has exported the problem rather than solved it.
 | Chunk | Covers | Entries | Rotated | Cut |
 |---|---|---|---|---|
 
-<!-- `<none yet>` is the day-one state: the table above has its header and no rows. Delete this
+<!-- On day one the table above has its header and no rows. Delete this
      comment once the first row lands. -->

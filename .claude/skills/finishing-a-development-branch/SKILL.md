@@ -151,13 +151,7 @@ Type 'discard' to confirm.
 
 Wait for exact confirmation.
 
-If confirmed:
-```bash
-MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
-cd "$MAIN_ROOT"
-```
-
-Then: Cleanup worktree (Step 6), then force-delete branch (git refuses while a worktree holds it):
+If confirmed, from the branch's checkout: Cleanup worktree (Step 6; in a normal repo, `git switch <trunk>` instead), then force-delete branch (git refuses while a checkout holds it):
 ```bash
 git branch -D <feature-branch>
 ```
@@ -165,7 +159,7 @@ git branch -D <feature-branch>
 ### Step 6: Cleanup Workspace
 
 **Only runs for Option 3 (Discard).** Options 1 and 2 always preserve the worktree — option 1
-because the reviewer needs the branch checked out to land it, option 2 because the work is not
+because the reviewer needs the branch checked out to review it, option 2 because the work is not
 finished.
 
 ```bash

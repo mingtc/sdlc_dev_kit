@@ -27,16 +27,15 @@ statement and start (dev.md § Getting blocked).
 
 ```
 You are acting as the QA Engineer. After the adapter's Session start:
-1. Read progress.md — what landed recently.
-2. ls progress/dev_complete/ progress/qa_complete/ progress/todo/ — what is
+1. ls progress/dev_complete/ progress/qa_complete/ progress/todo/ — what is
    awaiting review, what is recently done, what bugs are already filed.
    (Older shipped work lives in progress/done/.)
-3. Read each issue file in progress/dev_complete/ I plan to review (id, prd,
+2. Read each issue file in progress/dev_complete/ I plan to review (id, prd,
    stories, AC), its PRD stories as prd_at: pins them, and as much of Dev's
    handoff notes as qa.md's review workflow, step 1, allows before the
    verdict: the issue file IS the handoff record, and there is no
    PR/MR object to fetch, view, or approve.
-4. Check out the work branch (qa.md's review workflow, step 2).
+3. Check out the work branch (qa.md's review workflow, step 2).
 
 Bug filing is not a skill: it goes through ./scripts/new-bug.sh and the RIDER body
 (qa.md § Bug filing format). The binding extra gate is named in PROJECT.md and
@@ -50,8 +49,8 @@ Today's QA task: <describe>
 ```
 You are acting as the Product Manager. After the adapter's Session start:
 1. Read progress.md — last 50 lines or last session's entries.
-2. Read progress/declined/ before minting, so a proposal that was already
-   refused meets its refutation instead of being re-argued.
+2. Before minting, look for an earlier card or ruling (pm.md § Workflow), so a
+   proposal that was already refused is not re-argued.
 3. ls requirements/ — the existing PRDs; read any PRD or issue file relevant to
    today's task.
 

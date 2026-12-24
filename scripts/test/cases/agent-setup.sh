@@ -71,9 +71,11 @@ PreToolUse run_command $r antigravity unattended-rules.sh command
 PostToolUse run_command $r antigravity agent-record.sh post
 SessionStart - $r antigravity session-start.sh"
         case "$AS_OUT" in *"write_file($(cd "$SB_WORK" && pwd -P)/.git)"*) : ;; *) cf "(a/$a) the output does not print the allow line for the project's .git" ;; esac
-        for f in set-models new-prd next-id new-issue; do   # what day one runs after kit-init.sh, beside a card's own commands
+        for f in new-prd next-id new-issue; do   # what day one runs after kit-init.sh, beside a card's own commands
           case "$AS_OUT" in *"\"command(./scripts/$f.sh)\""*) : ;; *) cf "(a/$a) the output does not allow $f.sh, which day one runs" ;; esac
         done
+        case "$AS_OUT" in *'"command(./scripts/set-models.sh)"'*) cf "(a/$a) the standing allow list holds set-models.sh, which is the operator's act" ;; esac
+        case "$AS_OUT" in *"set-models.sh, the operator's act: allow command(./scripts/set-models.sh) for that session only."*) : ;; *) cf "(a/$a) the output does not say how day one's session is allowed set-models.sh" ;; esac
         f=.agents/hooks.json ;;
     esac
     got="$(_as_rows "$SB_WORK/$f" 2>/dev/null)"
@@ -235,6 +237,8 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   printf '%s\n' "$g" | grep 'enabled by:' >/dev/null || cf "(precondition) arm [g] is not enabled: $g"
   printf '%s\n' "$g" | grep 'hooks: ' | grep -v 'git hooks: ' >/dev/null && cf "(e) a wired Antigravity project is reported: $(printf '%s\n' "$g" | grep 'hooks: ')"
   ( . "$SB_WORK/scripts/lib/agent-record.sh" && _kit_agent_hooks_wired "$SB_WORK" ) || cf "(f) the landing reads a wired Antigravity project as unwired"
+  text="$( . "$SB_WORK/scripts/lib/agent-record.sh"; v_agents=""; c="$(git -C "$SB_WORK" rev-parse HEAD)"; kit_agent_claim "$SB_WORK" "$c" leg-1 sess-1; _kit_agent_route "$SB_WORK" "$c" "$SB_PREFIX-432" QA; printf '%s\n' "$who" )"
+  case "$text" in *"with the agent's hooks on"*) : ;; *) cf "(f) a refusal in an Antigravity project does not ask for that agent's hooks: $text" ;; esac
   git -C "$SB_WORK" mv .agents/hooks.json .agents/off.json; _as_push "no hooks"
   g="$(cb_run | _cb_g_section)"
   printf '%s\n' "$g" | grep -F 'hooks: off (`.agents/hooks.json` absent)' >/dev/null || cf "(e) with the form's hook file gone, the line does not name it: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"

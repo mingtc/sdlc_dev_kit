@@ -247,6 +247,6 @@ print_push_before_move "$DEST" PM ${PRD_NEW:+"$CHANGES_FILE"}
 if [ -n "$PRD_NEW" ]; then
   echo ""
   echo "  The PRD is edited too (this ticket is listed in its pending_changes:): the command above commits both paths."
-  echo "  If the PRD's status is completed, set it back to approved while this change is filed (.claude/roles/pm.md)."
+  echo "  If the PRD's status is completed, set it back to approved while this change is filed (process/MANUAL.md § A PRD stays current)."
 fi
 exit 0

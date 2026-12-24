@@ -111,7 +111,9 @@ whole payload.
   branch that keeps it and the prune that drops it, and prune nothing: which of the two is the operator's act.
   *Why:* the registration is that commit's only reference.
 - Another worktree of the repository was deleted by hand inside the project folder ⇒ drop its registration alone, so its
-  branch is free, unless no ref holds its HEAD. No other registration goes: a renamed project's can still be repaired.
+  branch is free, unless no ref holds its HEAD. No other registration goes while the auxiliary checkout is sound: a renamed
+  project's can still be repaired. A landing, once it has landed, prunes every registration whose folder is gone, because a
+  worktree deleted outside the project folder would keep the landed branch.
 - The auxiliary checkout holds commits not on the published trunk ⇒ refuse, naming each with its
   author and subject. There is no opt-out: discarding a commit is a deliberate hand command. The
   `Next:` says that publishing puts every one of them on the trunk unchecked, that it is the operator's
@@ -145,7 +147,7 @@ whole payload.
   `not-a-git-repository` (the caller's checkout is not a repository), `path-not-found` (a named path
   exists in neither the caller's checkout nor the trunk), `register-card-moved` (the path would
   create a second copy of a card the trunk holds elsewhere), `register-checkout-stale` (the caller's
-  copy lacks a line the trunk gained, so landing it would delete that work), `register-path-absent` (a named path is
+  copy lacks a line the trunk gained, so landing it would delete that work; a template blank the caller filled in a card that changed column since the cut is no such line), `register-path-absent` (a named path is
   absent from the caller's checkout and present on the trunk, and the call lacks `--delete`), `register-card-column-move` (a card absent
   from one `progress/` folder and present in another, in one call, with or without `--delete`), `register-code-path` (a named path matches an entry of `CODE_GLOBS` in the trunk's `scripts/config.sh`, that file itself excepted: code lands through a branch and `finish-pr.sh`; where `CODE_GLOBS` is not declared the call lands with one `NOTE:` line), `register-cites-unlanded-answer`
   (a register path's landing adds a line naming a question file whose `**Answer` is in the caller's

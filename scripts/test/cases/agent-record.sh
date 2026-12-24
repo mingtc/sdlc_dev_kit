@@ -691,6 +691,82 @@ case_a_leg_that_writes_its_whole_stale_copy_over_the_trunks_after_the_route_is_s
 }
 
 # =============================================================================
+# CASE — A BLANK FILLED IN THE TRUNK'S COPY OF A CARD THAT MOVED AFTER THE CHECKOUT WAS CUT LANDS, AND NOTHING ANOTHER SESSION WROTE IS LOST.
+# dev.md's handoff copies the card with `git show <remote>/<trunk>:<card> > <card>`, which leaves no copy in the index. Where the card reached dev_complete/ after the
+# branch was cut, HEAD and the merge-base hold it at in_progress/ only, and the filled `Broken: <placeholder>` read as a line the trunk gained.
+#   Refused, the trunk's text intact: (a) a blank dropped; (b) one blank filled and its neighbour dropped; (c) a line another session added beside the blank after the copy was
+#   taken; (d) that line, which holds an angle bracket itself, written over in a fresh copy; (e) a sentence without a blank that stood at the cut, written over;
+#   (g) a blank another session filled first; (i) a second blank of the same words, added after the copy was taken. (f) The recipe on a fresh copy lands and keeps the neighbours. (h) The token is KIT_TEMPLATE_TOKEN.
+# =============================================================================
+case_a_card_filled_after_its_move_lands_and_no_line_another_session_wrote_is_lost() {
+  cf_reset
+  local id="$SB_PREFIX-882" slug=blank leg leg2 f out rc t r
+  f="progress/dev_complete/$id-$slug.md"
+  make_sandbox
+  seed_issue in_progress "$id" "$slug" chore "A blank filled after the move" "feature/$id-$slug"
+  printf '\n## Ablation\n\nThe old sentence the PM wrote.\nBroken: <placeholder>\nRed line: <placeholder>\n\n## Notes\n\n' >> "$SB_WORK/progress/in_progress/$id-$slug.md"
+  publish_sandbox
+  leg="$SB_TMP/leg-a"; leg2="$SB_TMP/leg-b"
+  for t in "$leg" "$leg2"; do
+    git -C "$SB_WORK" worktree add -q --detach "$t" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not cut a leg's copy."
+    mkdir -p "$t/progress/dev_complete"
+  done
+  git -C "$SB_WORK" mv "progress/in_progress/$id-$slug.md" "$f" >/dev/null 2>&1
+  echo "- 2026-01-02 [Dev] The move's own line." >> "$SB_WORK/$f"
+  sbcommit -am "[Dev] $id → dev_complete: ready" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  origin_has_path "$f" || _fixture_die "${FUNCNAME[0]}: the move did not reach the trunk."
+  _cfl_take() { git -C "$1" fetch -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$1" show "origin/$SB_TRUNK:$f" > "$1/$f"; }
+  _cfl_edit() { sed "$@" "$leg/$f" > "$SB_TMP/cfl.md" && cp "$SB_TMP/cfl.md" "$leg/$f"; }
+  _cfl_land() { rc=0; out="$( cd "$1" && ./scripts/register-commit.sh --role Dev --message "$id: Handoff to QA notes" "$f" 2>&1 )" || rc=$?; }
+  _cfl_refused() {   # $1 = row, $2 = the trunk line that must be there still
+    [ "$rc" -eq 1 ] || cf "$1 landed or failed otherwise (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    case "$out" in *'lacks a line the trunk gained'*"$2"*) ;; *) cf "$1 the refusal does not name '$2': $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    origin_file_contains "$f" "^$2" || cf "$1 the trunk lost '$2'"
+  }
+  _cfl_take "$leg"; cp "$leg/$f" "$SB_TMP/before.md"
+  _cfl_edit -e '/^Broken: /d'; _cfl_land "$leg"; _cfl_refused "(a) a blank dropped" 'Broken: <placeholder>'
+  cp "$SB_TMP/before.md" "$leg/$f"
+  _cfl_edit -e '/^Broken: /d' -e 's/^Red line: .*/Red line: mine/'; _cfl_land "$leg"; _cfl_refused "(b) one blank filled, its neighbour dropped" 'Broken: <placeholder>'
+
+  # (i) Another session adds a blank that reads as one of the first two.
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  echo 'Red line: <placeholder>' >> "$SB_WORK/$f"
+  sbcommit -am "[PM] $id: a second red line to fill" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  [ "$(git -C "$SB_WORK" show "origin/$SB_TRUNK:$f" | grep -c '^Red line: <placeholder>')" = 2 ] || _fixture_die "${FUNCNAME[0]}: the second blank did not reach the trunk."
+  cp "$SB_TMP/before.md" "$leg/$f"
+  _cfl_edit -e 's/^Broken: .*/Broken: mine/' -e 's/^Red line: .*/Red line: mine/'; _cfl_land "$leg"; _cfl_refused "(i) an older copy that lacks the second of two like blanks" 'Red line: <placeholder>'
+
+  # That blank goes again, and a line comes between the first two.
+  git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
+  sed '$d' "$SB_WORK/$f" > "$SB_TMP/cfl.md" && cp "$SB_TMP/cfl.md" "$SB_WORK/$f"
+  awk '/^Red line: /{ print "Run it on <host> only, says the other session." } { print }' "$SB_WORK/$f" > "$SB_TMP/cfl.md" && cp "$SB_TMP/cfl.md" "$SB_WORK/$f"
+  sbcommit -am "[PM] $id: a line beside the blank" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  origin_file_contains "$f" '^Run it on <host>' || _fixture_die "${FUNCNAME[0]}: the other session's line did not reach the trunk."
+  cp "$SB_TMP/before.md" "$leg/$f"
+  _cfl_edit -e 's/^Broken: .*/Broken: mine/' -e 's/^Red line: .*/Red line: mine/'; _cfl_land "$leg"; _cfl_refused "(c) both blanks filled in a copy older than the line beside them" 'Run it on <host> only'
+  _cfl_take "$leg"
+  _cfl_edit -e 's/^Broken: .*/Broken: mine/' -e 's/^Run it on .*/a line of mine/' -e 's/^Red line: .*/Red line: mine/'; _cfl_land "$leg"; _cfl_refused "(d) the other session's line written over" 'Run it on <host> only'
+  _cfl_take "$leg"
+  _cfl_edit -e 's/^The old sentence.*/a line of mine/' -e 's/^Broken: .*/Broken: mine/'; _cfl_land "$leg"; _cfl_refused "(e) a sentence that stood at the cut written over" 'The old sentence the PM wrote'
+
+  # (f) The recipe: a fresh copy, both blanks filled, the handoff added.
+  _cfl_take "$leg"; cp "$leg/$f" "$SB_TMP/before.md"
+  _cfl_edit -e 's/^Broken: .*/Broken: mine/' -e 's/^Red line: .*/Red line: mine/'; printf '\n## Handoff to QA\n\nMy notes.\n' >> "$leg/$f"; _cfl_land "$leg"
+  [ "$rc" -eq 0 ] || cf "(f) the blanks filled in a fresh copy of the trunk's card were refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for t in 'Broken: mine' 'Red line: mine' 'My notes' 'Run it on <host> only' 'The old sentence the PM wrote' "- 2026-01-02 .Dev. The move's own line"; do
+    origin_file_contains "$f" "^$t" || cf "(f) after the landing the trunk lacks '$t'"
+  done
+  # (g) A second leg that filled the same blanks in a copy taken before that landing.
+  sed -e 's/^Broken: .*/Broken: theirs/' -e 's/^Red line: .*/Red line: theirs/' "$SB_TMP/before.md" > "$leg2/$f"; _cfl_land "$leg2"; _cfl_refused "(g) the same blanks filled by another session first" 'Broken: mine'
+  # (h)
+  t="$(sed -n "s/^KIT_TEMPLATE_TOKEN='\(.*\)'\$/\1/p" "$SB_WORK/scripts/lib/qa-gate.sh")"; r="$(sed -n "s/^ *blank='\([^']*\)'.*/\1/p" "$SB_WORK/scripts/register-commit.sh")"
+  [ -n "$t" ] && [ "$t" = "$r" ] || cf "(h) register-commit.sh's blank ('$r') is not lib/qa-gate.sh's KIT_TEMPLATE_TOKEN ('$t')"
+  unset -f _cfl_take _cfl_edit _cfl_land _cfl_refused
+  finish "a card filled in the trunk's copy after it changed column lands from a branch cut before the move, and a blank dropped or a line another session wrote is still refused"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE LINEAGE KEY NAMES THE SESSION A COMMIT CAME FROM, WITHOUT THE HARNESS, AND SAYS `unstable` WHERE IT CANNOT.
 # lib/agent-record.sh's kit_agent_lineage_key walks the ancestors of the process that made a commit (the post-commit hook passes its parent, git) and keys the commit by the NEAREST ancestor that
 # is not a shell, git or a transparent wrapper: `<pid>@<start time>@<host>`. A key is never read from anything the author types. An ancestor younger than 600 s is not a session (every
@@ -1292,6 +1368,7 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
   [ "$AG_RC" -eq 1 ] || cf "(iii) one session behind a code commit and a verdict with git records alone: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"Claude hooks are wired here"*"carry no Claude record: "*"${code:0:9}"*) : ;;
     *) cf "(iii) a wired project's git-record Next does not say so and name the code commit with no Claude record: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"Next:"*"a session started outside the project's folder or before the hooks were wired"*"Start the fresh session in the project's folder"*) : ;; *) cf "(iii) the Next does not name a session started in another folder, nor say where to start the fresh one" ;; esac
   case "$AG_OUT" in *"agent-setup.sh"*) cf "(iii) a wired project is told to wire the Claude hooks" ;; esac
   teardown
   finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants and every commit it claimed, and a wired project's git-record refusal names the commit with no Claude record instead of telling it to wire the hooks"

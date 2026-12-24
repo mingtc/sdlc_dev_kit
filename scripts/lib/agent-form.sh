@@ -285,7 +285,7 @@ _kit_aform_value() {   # <agent> <name>
   case "$1:$2" in
     *:agent) echo "$1" ;;
     *:"session variable") [ -z "$row" ] || echo "\`${row%% *}\`" ;;
-    claude:"checked with"|antigravity:"checked with") printf '%s\n' "$row" | awk '{ print "version " $5 ", in a live session, " $4 }' ;;
+    claude:"checked with"|antigravity:"checked with") printf '%s\n' "$row" | awk '{ print "version " $5 ", in a live session, " $4 " (by the makers of the kit, not here)" }' ;;
     codex:"checked with") echo "its documentation, 2026-12-24; not tested with a live session" ;;
     claude:"instruction file"|codex:"instruction file"|antigravity:"instruction file") echo '`AGENTS.md`' ;;
     claude:"hook file") echo '`.claude/settings.json`' ;;
@@ -427,13 +427,13 @@ AFORM_EOF
          "command(./scripts/read-verdict.sh)",
          "command(./scripts/finish-pr.sh)",
          "command(./scripts/ask.sh)",
-         "command(./scripts/set-models.sh)",
          "command(./scripts/new-prd.sh)",
          "command(./scripts/next-id.sh)",
          "command(./scripts/new-issue.sh)",
          "write_file($root/.git)"
        ] }
    Add your own test and build commands.
+   Day one also runs ./scripts/set-models.sh, the operator's act: allow command(./scripts/set-models.sh) for that session only.
 3. Restart the session. The hooks find the project from the folder agy starts them in, which its documentation does not state: if
    an edit with no hat declared is not refused, write the project's full path in .agents/hooks.json in place of \$(git rev-parse --show-toplevel).
 AFORM_EOF

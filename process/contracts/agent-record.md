@@ -52,7 +52,8 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   with no single recorded identity, or a landing the comparison below cannot judge, prints
   `AGENT_CHECK: UNRUNNABLE — <why>` and refuses (`agent-check-unrunnable`); the one named route past it is
   `--unchecked "<reason>"`, which writes the reason into the squash body and the card's Activity line
-  (`AGENT_CHECK: UNCHECKED — <reason>`), so the ledger separates checked landings from unchecked ones.
+  (`AGENT_CHECK: UNCHECKED — <reason>`), so the ledger separates checked landings from unchecked ones. That reason passes
+  the landing's code check ([`landing-gate.md`](landing-gate.md) § 3) too only where it names `VERDICT_CODE_CHECK`.
   *Why:* the front door says the Dev → QA boundary is hard, and a check that prints and lands is a boundary
   that holds only where the hooks happened to be on. A project without the hooks wired (a harness that
   records nothing, a card whose commits predate them) still lands, by naming the reason once, not by default.

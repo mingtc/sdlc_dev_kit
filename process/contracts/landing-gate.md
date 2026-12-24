@@ -194,12 +194,12 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   check did not run and refuse, unless the lander names a reason to land unchecked ([`agent-record.md`](agent-record.md)).
 - The code that lands is not the code the review verdict saw ⇒ refuse (`qa-verdict-code-changed`) until the reviewing seat has read it and stated its verdict again. *Why:* a PASS is
   of the code that was read. The comparison is one, and of content: the code change the branch makes now (its diff from where it left the trunk, lines and their places) against the one it made
-  when the item's verdict section was last committed. So a rebase, a squash or a merge of the trunk that leaves that change equal keeps the verdict, and a decomposed item's own verdict
+  when the item's verdict section last changed what it states: a row that only points elsewhere now (its path, line or quotation) is no new verdict, since the code that moved it may be code nobody read. So a rebase, a squash or a merge of the trunk that leaves that change equal keeps the verdict, and a decomposed item's own verdict
   answers for every slice on its branch. Code is a path `CODE_GLOBS` or `TEST_GLOBS` names; with no `CODE_GLOBS` declared the landing says the check did not run. What the branch held then
   is the newest entry in the landing clone's logs of it, local and last fetched, else its newest commit no younger than the verdict; where neither answers, or those logs end before other commits dated before the verdict (a clone that fetched
-  late), the check is UNRUNNABLE and refuses unless the lander names a reason to land unchecked. A local branch older than the one last fetched is brought to it
+  late), the check is UNRUNNABLE and refuses unless the lander names a reason to land unchecked, which names this check where the same reason passes the one above. A local branch older than the one last fetched is brought to it
   before anything is read again, and no commit is lost. *What it does not see:* a line moved within a file that the trunk changed too, once the branch has taken
-  that trunk, because the places shift by themselves; code committed before the verdict, which counts as read, whether it was or not; and it trusts the committers' clocks.
+  that trunk, because the places shift by themselves; code committed before the verdict, or before any later word added to its section, which counts as read, whether it was or not; and it trusts the committers' clocks.
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive
   step, naming each such child: the advance after the landing would refuse and leave it landed.
 - The publication of the landed commit fails ⇒ report that the merge exists locally and did not
@@ -297,7 +297,7 @@ code-review object — the item's `## QA Verdict` table **is** the review record
   `kit_refuse` call with its own rule id; the stacking, moved-branch, squash and no-net-change
   refusals are `scripts/finish-pr.sh`'s own.
 - `scripts/read-verdict.sh` — read-only: a card's column on the trunk, its QA-verdict rows through the same
-  reader, and the § 3 check's own accept-or-refuse on that table at the trunk tip; it writes nothing.
+  reader, and the § 3 check's own accept-or-refuse on that table at the trunk tip, or, with `--branch`, the landing's own and its code check's; it writes nothing.
 - `scripts/verify.sh` — the gate this kit hands it; contracted in
   [verify-gate.md](verify-gate.md), whose sheet describes the **kit half** of that MIXED file.
 - **The two layers, named concretely in the shipped implementation (§ 2's first invariant):** the

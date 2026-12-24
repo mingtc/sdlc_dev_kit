@@ -1339,7 +1339,7 @@ $KIT_GATE_PREP_TAIL"
     *) kit_refuse 1 qa-complete-gate-failed \
          "Error: the trunk's quick gate FAILED at ${tip:0:9} — ${id} cannot move to qa_complete/." \
          "       No finish-pr.sh landing gated this card (a change squash-merged by hand, or a commit made direct to the trunk), so the gate on the trunk tip is the measurement, and it is red: moving the card would record it as reviewed and landed over a red trunk." \
-         "Next: fix the trunk (a corrective commit through ./scripts/register-commit.sh, or revert the change that turned it red), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. A branch that has not landed yet goes through ./scripts/finish-pr.sh ${id}, which gates it before the merge. NOTHING WAS CHANGED." \
+         "Next: fix the trunk (code: a fix branch that ./scripts/finish-pr.sh lands; other files: a corrective commit through ./scripts/register-commit.sh), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. A branch that has not landed yet goes through ./scripts/finish-pr.sh ${id}, which gates it before the merge. NOTHING WAS CHANGED." \
          "$(kit_prep_hint "$role" "the trunk" "re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}")" ;;
   esac
 }
@@ -2685,7 +2685,6 @@ kit_board_property_check() {
   _bpc_cleanup() {
     git -C "$repo" worktree remove --force "$tree" >/dev/null 2>&1 || true
     rm -rf "$scratch" 2>/dev/null || true
-    git -C "$repo" worktree prune >/dev/null 2>&1 || true
   }
   # An arm that could not read refuses; which side it died on decides who owns the repair.
   _bpc_refuse_dead() {  # <base|new>
@@ -2880,8 +2879,9 @@ _KIT_NORM_AWK='function norm(s) { gsub(/\r/, "", s); gsub(/[ \t]+/, " ", s); sub
 # looks like: `latency < 200ms`, `<200ms`, `a < b > c`, `<=`, `<-`, `<!--` are not tokens, so a fixed line that holds only those is the project's own text, and a card that
 # carries it word for word was written. The awk runs under LC_ALL=C, so a character outside ASCII is its bytes, none of them excluded. What the token still misreads is
 # stated once, in process/contracts/landing-gate.md § 3. The release notes' Verify line for this check selects the same lines with the same token, byte for byte.
-# KIT_TEMPLATE_TOKEN is that token, its one definition. Two readers that do not source this library carry it byte for byte, and the self-test holds them identical:
-# kit-init.sh's self-check, which writes its scratch card over the same lines, and consumers/update_vendored.sh's UNFILLED_RE, which reads a seam's blank.
+# KIT_TEMPLATE_TOKEN is that token, its one definition. The readers that do not source this library carry it byte for byte, and the self-test holds them identical:
+# kit-init.sh's self-check, which writes its scratch card over the same lines, consumers/update_vendored.sh's UNFILLED_RE, which reads a seam's blank, and
+# register-commit.sh's stale-copy guard, which reads a card's blank the caller filled.
 KIT_TEMPLATE_TOKEN='<[^<>[:space:][:digit:]=!-][^<>]*>'
 _kit_template_literals() {
   local repo="$1" rev="$2" t
@@ -2918,12 +2918,12 @@ kit_card_placeholder_check() {
 
 # ── kit_verdict_code_check <repo> <trunk-rev> <card-id> <card-path> <branch> <tip> <remote> <role> [<unchecked reason>] ──
 #     THE CODE THAT LANDS IS THE CODE THE VERDICT SAW (process/contracts/landing-gate.md § 3 states the rule and its limits). One comparison: the code change the branch makes at its
-#     tip against the one it made when the card's newest verdict was committed, by content. One refusal, qa-verdict-code-changed. Where git does not know what the
+#     tip against the one it made when the card's newest verdict was committed, by content; a commit that only re-points rows is no verdict (_vcc_stated). One refusal, qa-verdict-code-changed. Where git does not know what the
 #     branch held then, it prints UNRUNNABLE and refuses the same way, unless <unchecked reason> is given: KIT_VERDICT_CODE_UNCHECKED_USED is then 1.
 #     Needs lib/agent-record.sh sourced beside this file (its reader of the card's verdict section finds the verdict commit here as it does there) and lib/push-retry.sh (the set-aside command).
 kit_verdict_code_check() {
   local repo="$1" trunk="$2" id="$3" card="$4" branch="$5" tip="$6" remote="$7" role="$8" unchecked="${9:-}"
-  local arr line c new old at="" now by ref r held="" why="" last="" seen="" next name cmd kept _vcc_globs=()
+  local arr line c new old at="" now by ref r held="" why="" last="" seen="" moved="" next name cmd kept _vcc_globs=()
   KIT_VERDICT_CODE_UNCHECKED_USED=""
   for arr in CODE_GLOBS TEST_GLOBS; do
     while IFS= read -r line; do
@@ -2932,12 +2932,15 @@ kit_verdict_code_check() {
     [ ${#_vcc_globs[@]} -gt 0 ] || { echo "VERDICT_CODE_CHECK: did not run — CODE_GLOBS is undeclared or declared empty in scripts/config.sh, so nothing tells code from a record."; return 0; }
   done
 
-  # When: the newest trunk commit that changed the card's section, as kit_agent_landing_check finds it, by its author date (a replay after a lost push race keeps it).
+  # When: the newest trunk commit that changed what the card's section states, by its author date (a replay after a lost push race keeps it). kit_agent_landing_check reads the newest that changed
+  # the section at all; here a row re-pointed after the code moved would make changed code read.
   while IFS= read -r c; do
     [ -n "$c" ] || continue
     new="$(_kit_agent_verdict_section "$repo" "$c" "$id" progress)"
     old="$(_kit_agent_verdict_section "$repo" "$c^" "$id" progress 2>/dev/null || true)"
-    if [ -n "$new" ] && [ "$new" != "$old" ]; then at="$(git -C "$repo" show -s --format=%at "$c")"; break; fi
+    [ -n "$new" ] && [ "$new" != "$old" ] || continue
+    if [ "$(_vcc_stated "$new")" != "$(_vcc_stated "$old")" ]; then at="$(git -C "$repo" show -s --format=%at "$c")"; break; fi
+    moved="; a row re-pointed since (its path, line or quotation) states no new verdict"
   done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)progress/*/${id}-*.md" 2>/dev/null)"
 
   # What the branch held then: the newest entry in this clone's logs of it and of what was last fetched of it, else its newest commit no younger than the verdict. The commits' dates come last and
@@ -2966,7 +2969,7 @@ kit_verdict_code_check() {
     [ -n "$held$why" ] || held="$r"
   done
   if [ -n "$held" ]; then
-    why="when QA's verdict was committed the branch was at ${held:0:9} and made another change to the code"
+    why="when QA's verdict was committed the branch was at ${held:0:9} and made another change to the code$moved"
   else
     if r="$(_vcc_change "$repo" "$trunk" "$tip" "$tip")" && [ "$r" = "$(git -C "$repo" hash-object --stdin < /dev/null)" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes no code path."; return 0; fi
     [ -n "$why" ] || why="git does not know what the branch held when QA's verdict was committed, so a harmless rebase cannot be told from a change"
@@ -2989,7 +2992,13 @@ kit_verdict_code_check() {
     "Error: the code on '$branch' (tip ${tip:0:9}) is not known to be the code QA's verdict on ${id} was given on: $why." \
     "Next: $next
          ./scripts/finish-pr.sh $id" \
-    "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason. NOTHING WAS CHANGED."
+    "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason; where that reason passes AGENT_CHECK too, it names VERDICT_CODE_CHECK. NOTHING WAS CHANGED."
+}
+
+# _vcc_stated <verdict section> — the section without where its evidence stands: each `path:line` and `path:"name"`, each quotation, an `and` before a pointer, and all punctuation and blanks. Every other word is the verdict's.
+# The quotations go first, leaving one `"`: a quoted `word:12` is no pointer.
+_vcc_stated() {
+  printf '%s\n' "$1" | LC_ALL=C sed -E 's/\\"|`//g; s/"[^"]*"/"/g; s/([[:space:]]and[[:space:]]+)?[^[:space:]|]*:([0-9]+(-[0-9]+)?|")//g; s/—//g; s/[[:space:][:punct:]]//g'
 }
 
 # _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.

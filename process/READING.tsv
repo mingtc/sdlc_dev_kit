@@ -39,7 +39,7 @@ dev-dispatched	Dev	.claude/skills/verification-before-completion/SKILL.md		on-de
 dev-dispatched	Dev	.claude/skills/finishing-a-development-branch/SKILL.md		on-demand	workflow step 12, after the first edit				
 dev-dispatched	Dev	.claude/skills/requesting-code-review/SKILL.md		on-demand	a subagent loop, or a review before the handoff				
 dev-dispatched	Dev	.claude/skills/receiving-code-review/SKILL.md		on-demand	QA or a reviewer responds				
-qa-dispatched	QA	.claude/agents/qa-worker.md		read			48980	53477	
+qa-dispatched	QA	.claude/agents/qa-worker.md		read			48980	54540	
 qa-dispatched	QA	process/templates/leg-brief.template.md	## The message	read					
 qa-dispatched	QA	process/templates/leg-brief.template.md	## Every leg	read					
 qa-dispatched	QA	process/templates/leg-brief.template.md	## QA leg	read					
