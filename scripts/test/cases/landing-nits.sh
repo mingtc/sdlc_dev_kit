@@ -974,7 +974,9 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
 #   (a) a line added above the cited one: the quote refusal; the row re-pointed: refused as qa-verdict-code-changed, saying why, and read-verdict.sh --branch says the same; a `Re-read at` line added: it accepts, and the card lands;
 #   (b) the cited file renamed and changed, the row's path, line and quote changed before any landing: refused; another word of the table changed: passes, with no `Re-read at` line;
 #   (c) the trunk alone moved the cited line, the branch rebased: the row re-pointed alone passes; (d) that landing, its branch held by a worktree outside the project deleted by hand: the plan keeps
-#   that registration, a deleted detached worktree's too, and the landing frees and deletes the branch.
+#   that registration, a deleted detached worktree's too, and the landing frees and deletes the branch;
+#   (e) the row re-pointed to two pointers with a comma, `and` or a dash between them, one with code marks and brackets, or a quote that begins with `word:12`: refused each time (one read as a verdict makes those after it red too); (f) a changed token, a changed
+#   word, a new criterion and a `Re-read at` line each state the verdict anew.
 # =============================================================================
 case_finish_pr_takes_a_re_pointed_row_for_no_new_verdict() {
   cf_reset
@@ -1023,6 +1025,24 @@ case_finish_pr_takes_a_re_pointed_row_for_no_new_verdict() {
   [ "$(git -C "$SB_WORK" worktree list --porcelain | grep -c '/rpv-')" -eq 2 ] || cf "(d) the plan dropped a worktree's registration: $(git -C "$SB_WORK" worktree list | tr '\n' '|')"
   _vca_land; _vca_landed c
   git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null && cf "(d) a deleted worktree outside the project kept the landed branch: $(_vca_tail)"
+
+  # (e)
+  local was='src/e.txt:1 "the reviewed line"' to
+  _vca_branch 834; _vca_code -10 src/e.txt "the reviewed line"; _vca_push -9; _vca_verdict "$was"
+  _vca_git 10 checkout -q "$br"; printf 'unseen\nthe reviewed line\nmargin:172px at the top\n' > "$SB_WORK/src/e.txt"; _vca_git 10 commit -q -am "[Dev] $id: lines around"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  for to in 'src/e.txt:2 "the reviewed line", src/e.txt:1 "unseen"' '`src/e.txt:2` ("the reviewed line")' 'src/e.txt:2 "the reviewed line" and src/e.txt:1 "unseen"' \
+            'src/e.txt:2 "the reviewed line" — src/e.txt:1 "unseen"' 'src/e.txt:3 "margin:172px at the top"'; do
+    WAS="$was" _vca_edit 's/\Q$ENV{WAS}\E/$ENV{NEW}/' "$to"; grep -F "| $to |" "$SB_WORK/progress/dev_complete/$id-code.md" >/dev/null || _fixture_die "${FUNCNAME[0]}: (e) the row was not re-pointed to $to"
+    was="$to"; _vca_restate 20 's/^$/$&/'
+    _vca_land --dry-run; _vca_refused "e, re-pointed to $to" qa-verdict-code-changed
+  done
+
+  # (f)
+  _rpv_stated() { bash -c '. "$1/scripts/lib/refuse.sh"; . "$1/scripts/lib/qa-gate.sh"; _vcc_stated "$2"' _ "$SB_WORK" "$1"; }
+  local tbl; tbl="$(printf '%s\n' '| AC1 | PASS | file:line | src/e.txt:1 "the reviewed line" |' '| shadow-check | — | — | assertions removed: none |')"
+  for to in "${tbl/PASS/FAIL_AC}" "${tbl/none/one, kept}" "$tbl"$'\n| AC2 | PASS | file:line | src/e.txt:1 "the reviewed line" |' "$tbl"$'\n\nRe-read at the tip: the lines around'; do
+    { [ -n "$(_rpv_stated "$tbl")" ] && [ "$(_rpv_stated "$to")" != "$(_rpv_stated "$tbl")" ]; } || cf "(f) this is read as the same verdict: $(printf '%s' "$to" | tr '\n' '/')"
+  done
   finish "$L"
   teardown
 }
