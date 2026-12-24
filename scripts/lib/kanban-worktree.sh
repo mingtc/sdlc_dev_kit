@@ -667,9 +667,9 @@ kwt_unlock() {
   fi
 }
 
-# kwt__registered — true when git lists $KWT as a worktree.
+# kwt__registered — true when $KWT is a linked worktree of this repository. By file, not by the path git lists: a symbolic link at the project's old path keeps that one alive.
 kwt__registered() {
-  git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | grep -xF "worktree $KWT" >/dev/null
+  [ -f "$KWT/.git" ] && [ "$(git -C "$KWT" rev-parse --git-common-dir 2>/dev/null)" -ef "$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null)" ]
 }
 # kwt__relink_moved — after the project folder was renamed or moved, $KWT is on disk and its .git file names a git directory that is gone:
 # the two are linked again, with the commits and changes it holds. A .git file whose git directory still exists in another repository (a
@@ -677,7 +677,7 @@ kwt__registered() {
 # Not `git worktree repair`: it re-points every worktree in the registry, and a copied project's registry still lists the original's.
 kwt__relink_moved() {
   local gd adm old
-  [ -f "$KWT/.git" ] && ! kwt__registered || return 0
+  [ -f "$KWT/.git" ] || return 0
   gd="$(sed -n 's/^gitdir: //p' "$KWT/.git" 2>/dev/null || true)"
   adm="$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null)/worktrees/${gd##*/}"
   # A .git file that already names $adm is this function's own first half, left by a kill: it is finished.
@@ -704,18 +704,21 @@ kwt__lost_commit() {
 }
 
 # ---------------------------------------------------------------------------
-# Bootstrap: ensure $KWT is a registered worktree. Idempotent — a porcelain
-# scan of registered worktrees means a second invocation reuses the existing
-# tree with no error. Created DETACHED at the trunk's tip.
+# Bootstrap: ensure $KWT is a registered worktree. Idempotent: a sound one is
+# reused. Created DETACHED at the trunk's tip.
 # ---------------------------------------------------------------------------
 kwt_bootstrap() {
-  # Prune dead entries before the scan: a worktree directory removed by hand stays registered (prunable), and
-  # reading it as a live tree makes every later op fail. A leftover directory with no registration
-  # (e.g. partial create) blocks `worktree add`; if it still exists un-managed, bail rather than clobber.
+  # Prune only to make the board worktree again: one removed by hand stays registered (prunable), which blocks `worktree add`. Beside a sound
+  # one a prune would only drop the others' registrations, which `git worktree repair` can still use after a rename. A leftover directory with
+  # no registration (e.g. partial create) blocks `worktree add` too: bail rather than clobber.
   # The registration holds the only reference to a commit the board worktree never published, so a renamed or moved project
   # folder is re-linked first, and no prune runs while it would drop such a commit: each run then refuses the same way.
   local _kwt_lost _kwt_aside=""
   kwt__relink_moved
+  if kwt__registered; then
+    kwt__ensure_detached  # detach-by-construction, not assumed.
+    return $?   # return-class: relay
+  fi
   _kwt_lost="$(kwt__lost_commit)"
   if [ -e "$KWT" ]; then
     # kit-route: mv => the operator's act, named so on this line
@@ -738,10 +741,6 @@ kwt_bootstrap() {
       "      Then re-run, which makes the board worktree again. It does not publish that commit: read it (git show $_kwt_h) and run the command that made it again. To drop the commit instead of keeping it, the operator's act is  git worktree prune"
   fi
   git -C "$MAIN_ROOT" worktree prune 2>/dev/null || true
-  if kwt__registered; then
-    kwt__ensure_detached  # detach-by-construction, not assumed.
-    return $?   # return-class: relay
-  fi
   if [ -e "$KWT" ]; then
     kit_refuse 1 kanban-wt-unregistered \
       "Error: $KWT exists but is not a registered worktree." \

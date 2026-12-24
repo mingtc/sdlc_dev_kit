@@ -466,12 +466,15 @@ case_a_failed_publish_and_the_unpushed_refusal_name_the_discard_route() {
 # It moved the directory to `.kanban-wt.stale-<time>` at the repository root, which no ignore line covers, so the next
 # `git status` listed it and a blanket `git add -A` would have carried a board worktree's contents into a commit. After a project folder rename
 # the registration holds the only reference to a commit the board worktree never published, and an op that prunes it loses the commit:
-#   (r) the folder renamed: the next op links the board worktree again, publishes the commit and lands;
+#   (r) the folder renamed: the next op links the board worktree again, publishes the commit and lands, and leaves another worktree's registration to be repaired;
 #   (s) renamed, and the board worktree's .git file lost, so nothing can be linked: refused, the SAME way twice, naming the commit and the branch that keeps
 #       it; the commit is still registered after both; the printed commands run, the op lands and the branch holds the commit;
 #   (t) the board worktree's folder deleted over an unpublished commit: refused, and `git worktree prune`, as printed, lets the op land;
 #   (u) a COPIED project folder whose original is still there: the original's board worktree stays the original's;
 #   (v) that copy, with its own remote and its own board worktree, renamed: it is linked again, and the original's next op still publishes to the original's remote;
+#   (x) that copy with a sound board worktree of its own, whose registry still holds the renamed original's, with a commit unpublished when it was copied: it is not
+#       refused, and the registration stays;
+#   (y) a symbolic link left at the project's old path: the op goes on, as `check-board.sh` [f2] reads it;
 #   (w) a link cut short after its first half (the .git file written, the registry not): the next op finishes it.
 # =============================================================================
 case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_see_it() {
@@ -496,7 +499,7 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
     [ "$rc" -eq 0 ] || cf "(control) the op after the printed mv was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
   fi
   # (r) renamed: linked again, and the commit the registration alone held is on the trunk with the op's own
-  local kw="$SB_WORK/.kanban-wt" lost ren="$SB_WORK-renamed" cp="$SB_WORK-copied" n k1="" k2=""
+  local kw="$SB_WORK/.kanban-wt" lost lostx ren="$SB_WORK-renamed" cp="$SB_WORK-copied" n k1="" k2=""
   _kwt_strand() {   # <dir> — a card's board change committed in the board worktree and never pushed
     printf -- '- 2026-01-02 [Dev] %s\n' "$2" >> "$1/.kanban-wt/progress/in_progress/$id-stale.md"
     MSG_OK=1 git -C "$1/.kanban-wt" commit -q --no-verify -am "[Dev] $id: $2" >/dev/null 2>&1 || _fixture_die "case_the_unregistered_kanban_worktrees_next: could not commit in the board worktree"
@@ -504,11 +507,13 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
     printf '%s\t%s\t1\tmove-issue.sh\torigin\t%s\tx\n' "$lost" "$lost~1" "$SB_TRUNK" >> "$(git -C "$1/.kanban-wt" rev-parse --absolute-git-dir)/kit-pending"
   }
   _kwt_strand "$SB_WORK" "stranded r"
+  git -C "$SB_WORK" worktree add -q --detach "$SB_WORK/.worktrees/leg" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (r) no second worktree"
   mv "$SB_WORK" "$ren" || _fixture_die "${FUNCNAME[0]}: (r) could not rename the project folder"
   rc=0; out="$( cd "$ren" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "after a rename" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(r) an op after the project folder was renamed exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   printf '%s\n' "$out" | grep -F 'Note: the project folder was renamed or moved' >/dev/null || cf "(r) the op does not say it linked the board worktree again: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$ren" merge-base --is-ancestor "$lost" "origin/$SB_TRUNK" 2>/dev/null || cf "(r) the commit the board worktree had not published is not on the trunk after the op"
+  git -C "$ren" worktree list --porcelain | grep -F '/.worktrees/leg' >/dev/null || cf "(r) the op dropped the registration of another worktree inside the renamed folder"
   if [ ! -f "$ren/.kanban-wt/.git" ] || ! git -C "$ren/.kanban-wt" rev-parse HEAD >/dev/null 2>&1; then   # (r) failed: a fresh board worktree, so (s) and (t) are still read
     rm -rf "$ren/.kanban-wt"; git -C "$ren" worktree prune
     ( cd "$ren" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "fresh" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: no fresh board worktree for (s)"
@@ -542,7 +547,8 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
     git -C "$SB_WORK" worktree prune
     rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "after t" 2>&1 )" || rc=$?
     [ "$rc" -eq 0 ] || cf "(t) the op after the printed prune was refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-    # (u) a copy beside its original
+    # (u) a copy beside its original, taken over an unpublished commit
+    _kwt_strand "$SB_WORK" "stranded x"; lostx="$lost"
     cp -R "$SB_WORK" "$cp"
     rc=0; out="$( cd "$cp" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "in the copy" 2>&1 )" || rc=$?
     printf '%s\n' "$out" | grep -F 'exists but is not a registered worktree' >/dev/null || cf "(u) an op in a copied project folder did not refuse over the copied board worktree (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -561,6 +567,16 @@ case_the_unregistered_kanban_worktrees_next_moves_it_where_git_status_does_not_s
     [ "$rc" -eq 0 ] || cf "(v) the original's next op exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     git -C "$(git -C "$SB_WORK" remote get-url origin)" grep -qF "only the original" "$SB_TRUNK" -- progress/ || cf "(v) the original's op exited $rc and its own remote does not hold the change"
     git -C "$orem" grep -qF "only the original" "$SB_TRUNK" -- progress/ && cf "(v) the original's op published on the copy's remote"
+    # (x) the original renamed away from under the copy's registry
+    mv "$SB_WORK" "$ren"
+    rc=0; out="$( cd "$cp2" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "in the sound copy" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(x) a copy with a sound board worktree exited $rc once its original was renamed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    git -C "$cp2" worktree list --porcelain | grep -F "HEAD $lostx" >/dev/null || cf "(x) the op dropped the registration that holds $lostx in the copy"
+    # (y) a link at the old path
+    ln -s "$ren" "$SB_WORK"
+    rc=0; out="$( cd "$ren" && env -u MSG_OK ./scripts/move-issue.sh "$id" --note-only --role Dev --note "beside a link" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(y) an op beside a link at the project's old path exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    rm -f "$SB_WORK"; mv "$ren" "$SB_WORK" || _fixture_die "${FUNCNAME[0]}: (y) could not rename the project folder back"
     # (w) a link cut short between its two halves
     _kwt_strand "$cp2" "stranded w"
     mv "$cp2" "$cp"; adm="$(git -C "$cp" rev-parse --absolute-git-dir)/worktrees/$(sed -n 's#^gitdir: .*/##p' "$cp/.kanban-wt/.git")"
