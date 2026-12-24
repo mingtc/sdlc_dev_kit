@@ -151,7 +151,7 @@ kit_card_rows() {
   local _kcr_keys="$1" _kcr_out _kcr_f _kcr_k _kcr_v _kcr_row _kcr_rc
   shift
   [ "$#" -gt 0 ] || return 0
-  if _kcr_out="$(_kit_card_rows_scan "$_kcr_keys" "$@" 2>/dev/null; _kcr_rc=$?; printf x; exit "$_kcr_rc")"; then
+  if _kcr_out="$(_kit_card_rows_scan "$_kcr_keys" "$@" 2>/dev/null && printf x)"; then
     printf '%s' "${_kcr_out%x}"   # the x keeps the last cards' empty lines
     return 0
   fi
