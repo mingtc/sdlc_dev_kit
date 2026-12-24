@@ -142,7 +142,7 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
   case "$AC_OUT" in *"run each as its own"*) : ;; *) cf "(6c) the result does not name the chained command as the cause: $(_ac_said)" ;; esac; teardown
   # Git runs post-commit even after --no-verify, and each hook has an executable bit of its own: the acts are followed and the hat declared in all three.
   _ac_setup; _ac_first "" --no-verify; _ac_broken 4a 4; case "$AC_OUT" in *"pre-commit commit-msg."*) : ;; *) cf "(4a) the result does not name the two hooks: $(_ac_said)" ;; esac; teardown
-  for f in "pre-commit commit-msg" commit-msg; do
+  for f in "pre-commit commit-msg" pre-commit commit-msg; do
     _ac_setup; for h in $f; do chmod -x "$SB_WORK/scripts/githooks/$h"; done; _ac_publish "lose a bit"; _ac_first; _ac_broken "4b $f" 4
     case "$AC_OUT" in *"commit: $f."*|*"commit:$f."*|*"commit: $f. "*) : ;; *) cf "(4b $f) the result does not name them alone: $(_ac_said)" ;; esac; teardown
   done
