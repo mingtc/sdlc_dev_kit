@@ -26,12 +26,18 @@ _sha_tree() {
   rm -f "$t"
 }
 
+# _md_mint_reader — in a tree whose project deleted the refactor route, the sandbox gets a stand-in for scripts/new-refactor.sh: the issue
+# script, a mint that reads the module's fragments as that one does. A sandbox has no process/KIT-MANIFEST to mark the script as an option,
+# so an enable there would be refused for a file these cases are not about; the case that is about it plants its own manifest.
+_md_mint_reader() { ! _member_removed scripts/new-refactor.sh || cp "$SB_WORK/scripts/new-issue.sh" "$SB_WORK/scripts/new-refactor.sh"; }
+
 # _md_sandbox — a sandbox holding every module the tree ships, the item templates (a fragment is minted
 # into them), a PROJECT.md of its own with a gate table and the `gates` slot, and a CORPUS.md with the two corpus slots,
 # published. Both documents are fabricated, so an adopter's edited ones are not the operand. Sets _MD_ID, a card the
 # role checks can move.
 _md_sandbox() {
   make_sandbox
+  _md_mint_reader
   # modules/ is DELETE-IF-UNUSED: a tree without it gets an empty one, which the cases that fabricate their own modules fill.
   if [ -d "$REAL_REPO_ROOT/modules" ]; then cp -R "$REAL_REPO_ROOT/modules" "$SB_WORK/modules"; else mkdir -p "$SB_WORK/modules"; fi
   if [ -d "$REAL_REPO_ROOT/.claude/templates" ]; then

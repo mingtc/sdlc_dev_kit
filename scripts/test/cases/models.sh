@@ -792,6 +792,9 @@ case_set_models_unknown_class_refuses() {
 #       blank ladder row, and every remaining class's pin matches its ladder row;
 #   (b) dev-worker.md stripped of its pair: --all refuses and the whole .claude/ tree is unchanged.
 #   (c) a row whose Model cell says DECLARED NONE: --all and --class leave the row and its pin byte for byte, say so, and --all writes the others.
+#   (d) a name typed without backticks in the Model cell, then in the Effort cell: --all and --class refuse as ladder-cell-bare naming the row and the cell, and
+#       nothing changes; `<fill in>` written there as the Next says, the same command writes each value into its own cell;
+#   (e) a Model cell holding `a \| b` and a second token after its first: only the first token of each cell is replaced.
 # RED FIRST: (a) exits nonzero at the missing pin after rewriting the ladder rows; (b) leaves the
 # ladder rows rewritten.
 # =============================================================================
@@ -845,7 +848,30 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   done
   grep -E '^\| \*\*Dev' "$lad" | grep -F '`m-c`' >/dev/null && grep -qx 'model: m-c' "$ad/dev-worker.md" || cf "(c) --all did not write the Dev row and pin"
 
-  finish "set-models.sh --all with the Refactorer removed exits 0, says it skipped the Refactorer, removes its blank ladder row and leaves the ladder and every remaining pin agreeing; a pin it cannot rewrite refuses before any file changes"
+  # (d) a cell with no token has no value to replace.
+  local cell row
+  for cell in Model Effort; do
+    row='| **QA** | `m-c` | high, more for risk |'; [ "$cell" = Effort ] || row='| **QA** | opus-x | `high` more for risk |'
+    awk -v r="$row" 'index($0, "| **QA**") == 1 { print r; next } { print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
+    rm -rf "$SB_TMP/claude.d"; cp -R "$SB_WORK/.claude" "$SB_TMP/claude.d"; cp "$lad" "$SB_TMP/lad.d"
+    for target in "--class qa" --all; do
+      out="$( cd "$SB_WORK" && ./scripts/set-models.sh $target --model m-d --effort low 2>&1 )"; rc=$?
+      [ "$rc" -eq 1 ] && grep -F "'QA' row" <<< "$out" | grep -F "$cell cell" >/dev/null && grep -F 'Next: ' <<< "$out" | grep -F '`<fill in>`' >/dev/null \
+        || cf "(d) $target over a bare $cell cell exited $rc, or names no row, cell and form: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+      cmp -s "$SB_TMP/lad.d" "$lad" && diff -r "$SB_TMP/claude.d" "$SB_WORK/.claude" >/dev/null || cf "(d) $target refused over a bare $cell cell and still changed a file: $(grep -F '| **QA**' "$lad")"
+    done
+    sed -e '/^| \*\*QA\*\*/s/opus-x/`<fill in>`/' -e '/^| \*\*QA\*\*/s/| high,/| `<fill in>`,/' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
+    out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class qa --model m-d --effort low 2>&1 )"; rc=$?
+    row='| **QA** | `m-d` | `low`, more for risk |'; [ "$cell" = Effort ] || row='| **QA** | `m-d` | `low` more for risk |'
+    [ "$rc" -eq 0 ] && grep -qxF "$row" "$lad" || cf "(d) the Next followed for the $cell cell exits $rc or writes another row: $(grep -F '| **QA**' "$lad")"
+  done
+  # (e) two tokens in one cell, one of them holding an escaped pipe.
+  awk 'index($0, "| **QA**") == 1 { print "| **QA** | `a \\| b`, then `c` | `d` or `e` |"; next } { print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
+  grep -qF '`a \| b`' "$lad" || _fixture_die "the escaped pipe did not reach the ladder"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class qa --model m-e --effort low 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] && grep -qxF '| **QA** | `m-e`, then `c` | `low` or `e` |' "$lad" || cf "(e) exit $rc; the row reads: $(grep -F '| **QA**' "$lad")"
+
+  finish "set-models.sh --all with the Refactorer removed exits 0, says it skipped the Refactorer, removes its blank ladder row and leaves the ladder and every remaining pin agreeing; a pin it cannot rewrite, or a Model or Effort cell with no name in backticks, refuses before any file changes, and each value goes into its own cell"
   teardown
 }
 

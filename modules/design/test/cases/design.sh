@@ -52,6 +52,7 @@ _dm_frontmatter() { printf '%s\n' "$1" | awk '/^---[[:space:]]*$/ { n++; next } 
 # lean on the load order of files they do not own.
 _dm_ki_sandbox() {
   make_sandbox
+  _md_mint_reader
   mkdir -p "$SB_WORK/.claude"
   cp -R "$REAL_REPO_ROOT/.claude/templates" "$SB_WORK/.claude/templates"
   [ ! -d "$REAL_REPO_ROOT/.claude/roles" ] || cp -R "$REAL_REPO_ROOT/.claude/roles" "$SB_WORK/.claude/roles"

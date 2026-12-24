@@ -30,7 +30,8 @@
 #
 # --class, --all and --list read process/MODELS.md and refuse, before any write, when it is missing or holds no
 # ladder row (ladder-home-missing), or while orchestrator.md's § Model & effort contract still holds ladder rows
-# (ladder-unmoved: the rows of a kit older than the move, which kit-upgrade.sh moves).
+# (ladder-unmoved: the rows of a kit older than the move, which kit-upgrade.sh moves). --class and --all also refuse a
+# row they would write whose Model or Effort cell holds no name in backticks (ladder-cell-bare).
 #
 # Every file it will write is checked for shape and writability before the first write, so those refusals change
 # nothing. A write that fails anyway (a full disk) refuses as pin-write-failed and names the writes already made;
@@ -252,10 +253,22 @@ kit_set_pin() {
   kit_model_record_set "$CLAUDE_DIR" "$1" "$MODEL" "$EFFORT" || kit_write_failed "$CLAUDE_DIR/$KIT_MODEL_RECORD_NAME"
 }
 
-# kit_check_ladder_row <label> — refuse a ladder with no row for <label>. Writes nothing.
+# kit_check_ladder_row <label> — refuse a ladder with no row for <label>, or whose row has a Model or Effort cell with nothing in
+# backticks: the write replaces what the backticks hold, and words outside them may be the owner's. Writes nothing.
 kit_check_ladder_row() {
   LC_ALL=C grep -qE "^\|[[:space:]]*\*\*${1}" "$LADDER" \
     || kit_refuse 1 ladder-row-missing "Error: process/MODELS.md has no ladder row for '${1}'." "Next: restore that row in $LADDER's table from version control or the release zip, then re-run."
+  local bare
+  bare="$(LC_ALL=C awk -v want="| **${1}" "$BP_AWK_CELLS"'
+    { l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 {
+      split("", f); bp_cells($0, f)
+      if (f[3] !~ /`[^`]*`/) b = "Model"
+      if (f[4] !~ /`[^`]*`/) b = (b == "" ? "" : b " and ") "Effort"
+      if (b != "") { print b; exit }
+    }' "$LADDER")"
+  [ -z "$bare" ] || kit_refuse 1 ladder-cell-bare \
+    "Error: the '${1}' row of $LADDER holds no name in backticks in its $bare cell, so there is no value there to replace. Nothing was changed." \
+    "Next: in that row's $bare cell write \`<fill in>\`, backticks included, in place of the name typed there (words after it may stay), then re-run. A class this project has no use for says DECLARED NONE in its row instead."
   kit_check_writable "$LADDER"
 }
 
@@ -267,32 +280,26 @@ kit_check_ladder_row() {
 # LABEL, MODEL, EFFORT are matched and substituted as LITERAL STRINGS (awk's index()/substr()),
 # never as a regex: a label containing a metacharacter ("XS / mechanical") or a model id
 # containing one would otherwise need escaping, needlessly, for a floor tool with no \Q...\E.
-# After the label cell, the FIRST backticked token is Model and the SECOND is Effort.
+# Each value goes into its own cell, the second (Model) and the third (Effort); a pipe written `\|` closes no cell.
 kit_set_ladder_row() {
   local label="$1"
   LC_ALL=C awk -v want="| **${label}" -v m="$MODEL" -v e="$EFFORT" '
-    # Replace the k-th backtick-delimited token of s, backticks included, with `val`.
-    function nth(s, val, k,    p1, p2, pre) {
-      pre = ""
-      for (;; k--) {
-        p1 = index(s, "`")
-        if (p1 == 0) return pre s
-        p2 = index(substr(s, p1 + 1), "`")
-        if (p2 == 0) return pre s
-        if (k == 1) return pre substr(s, 1, p1 - 1) "`" val "`" substr(s, p1 + p2 + 1)
-        pre = pre substr(s, 1, p1 + p2)
-        s = substr(s, p1 + p2 + 1)
+    # Replace the first backticked token of the k-th cell of row s, backticks included, with `val`.
+    function put(s, k, val,    i, n, a, z, c) {
+      z = length(s) + 1
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\" && substr(s, i + 1, 1) == "|") { i++; continue }
+        if (c != "|") continue
+        if (++n == k) a = i + 1
+        else if (n == k + 1) { z = i; break }
       }
+      if (!a || !match(substr(s, a, z - a), /`[^`]*`/)) return s
+      return substr(s, 1, a + RSTART - 2) "`" val "`" substr(s, a + RSTART + RLENGTH - 1)
     }
     {
       l = $0
-      if (sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1) {
-        c = index(substr($0, 2), "|")          # the pipe that closes the label cell
-        head = substr($0, 1, c + 1); rest = substr($0, c + 2)
-        rest = nth(rest, m, 1)
-        rest = nth(rest, e, 2)
-        $0 = head rest
-      }
+      if (sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1) $0 = put(put($0, 2, m), 3, e)
       print
     }
   ' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"

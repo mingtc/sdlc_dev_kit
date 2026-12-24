@@ -18,7 +18,8 @@
 #       unpublished work in both homes the process writes to — [f1] trunk ref and [f2] .kanban-wt;
 #       then, under a third, a remote branch ([f3]) and a linked worktree ([f4], clean or holding
 #       changes) left by a card already in done/ or qa_complete/ (advisory); then, under a fourth, the
-#       board worktree's uncommitted tracked changes ([f5]) and the uncommitted work in the other linked
+#       board worktree's uncommitted tracked changes ([f5]; under a header of its own, and setting the verdict, when they are
+#       what a landing or a register-commit.sh cut short left) and the uncommitted work in the other linked
 #       worktrees ([f6]) (advisory); then, under a fifth,
 #       [f7] a card still in dev_complete/ whose squash commit is on the trunk (it sets the verdict);
 #   (g) graduation — has day one finished, a `hooks: off` line while the agent's hook file (process/AGENT.md names it; Claude Code's with no form) wires none of the kit's, and whether
@@ -1496,21 +1497,44 @@ fi
 
 # ── [f5] [f6] UNCOMMITTED WORK IN THE OTHER CHECKOUTS ────────────────────────
 # BEGIN [f5]
-# Reports only, under its own header, like [f0]. [f2] reads the board worktree's COMMITS, so a mover killed between its `git mv` and its commit
+# Reports only, under its own header, like [f0], but for one shape of [f5] (below). [f2] reads the board worktree's COMMITS, so a mover killed between its `git mv` and its commit
 # left tracked changes there that nothing named until the next board op refused (kanban-sync-dirty); [f0] reads the main checkout only, so a
 # question file or a Dev's edits in a linked worktree were read by no arm. A ⚠ only where the rule [f0] uses finds a path an arm would read
 # (cb_arm_reads_path); every other worktree holding changes is named without one, because a live lane's own work in progress reads the same.
 # A landed card's worktree is [f4]'s and is left to it. Nothing is changed, fetched or removed.
-echo
-echo "[f] Uncommitted work in the board worktree and in the linked worktrees (reports only — never changes the verdict below):"
+# THE SHAPE THAT SETS THE VERDICT: a tracked change outside progress/ while no running op holds the board lock, what a finish-pr.sh or a
+# register-commit.sh cut short leaves. No other arm names it, and every board op refuses until it is cleared. A running landing has the
+# same change staged for as long as its gate runs, so the lock's own rule (kwt__lock_abandoned) is asked, and the tree is read twice: an op
+# that ended or began between two readings is not a finding. A library that does not load leaves the finding standing.
+cb_kwt_op_running() {
+  [ -d "$kwt_main/.kanban-wt.lock" ] || return 1   # return-class: predicate
+  [ "$( . "$CB_LIB_DIR/kanban-worktree.sh" >/dev/null 2>&1 || { echo yes; exit 0; }; KWT_LOCK="$kwt_main/.kanban-wt.lock"; kwt__lock_abandoned )" != yes ]
+}
+f5_rows=""; f5_live=0; f5_cut=0
 if [ "$kwt_state" = ok ]; then
-  f5_rows="$(cb_status_rows "$kwt_dir" no)"
+  for _ in 1 2; do
+    f5_rows="$(cb_status_rows "$kwt_dir" no)"
+    [ -n "$f5_rows" ] || break
+    if cb_kwt_op_running; then f5_live=1; break; fi
+  done
+  [ "$f5_live" -eq 1 ] || f5_cut="$(printf '%s\n' "$f5_rows" | awk -F'\t' '$2 != "" && $2 !~ /^progress\// { n = 1 } END { print n + 0 }')"
+fi
+f5_hdr="[f] Uncommitted work in the board worktree and in the linked worktrees (reports only — never changes the verdict below):"
+echo
+if [ "$f5_cut" -eq 1 ]; then echo "[f] A landing or a register-commit.sh cut short in the board worktree:"; f5_ro=""; else echo "$f5_hdr"; f5_ro=" (reports only)"; fi
+if [ "$kwt_state" = ok ]; then
   if [ -z "$f5_rows" ]; then
     echo "      [f5] .kanban-wt working tree (reports only): no tracked path uncommitted  ✓ — read from: WORKING TREE at $kwt_dir"
   else
     f5_n="$(printf '%s\n' "$f5_rows" | awk 'END { print NR }')"
     f5_list="$(printf '%s\n' "$f5_rows" | cut -f2 | sed -n '1,3p' | paste -sd, - | sed 's/,/, /g')"
-    echo "      [f5] .kanban-wt working tree (reports only): $f5_n tracked path(s) uncommitted  ⚠ $f5_list$([ "$f5_n" -le 3 ] || echo " (+$((f5_n - 3)) more)") — a board op was killed or failed mid-write; the next board op refuses with kanban-sync-dirty, and that refusal's Next: says what to do with them (a path outside progress/ was left by a landing or a register-commit.sh cut short) — read from: WORKING TREE at $kwt_dir"
+    f5_list="$f5_list$([ "$f5_n" -le 3 ] || echo " (+$((f5_n - 3)) more)")"
+    if [ "$f5_live" -eq 1 ]; then
+      echo "      [f5] .kanban-wt working tree (reports only): $f5_n tracked path(s) uncommitted: $f5_list — a board op is running (it holds $kwt_main/.kanban-wt.lock) and these are its own; run this again when it has ended — read from: WORKING TREE at $kwt_dir"
+    else
+      echo "      [f5] .kanban-wt working tree$f5_ro: $f5_n tracked path(s) uncommitted  ⚠ $f5_list — a board op was killed or failed mid-write; the next board op refuses with kanban-sync-dirty, and that refusal's Next: says what to do with them (a path outside progress/ was left by a landing or a register-commit.sh cut short) — read from: WORKING TREE at $kwt_dir"
+      if [ "$f5_cut" -eq 1 ]; then drift=1; echo; echo "$f5_hdr"; fi
+    fi
   fi
 elif [ "$kwt_state" = unlinked ]; then
   echo "      [f5] .kanban-wt working tree (reports only): ⚠ NOT READ — git does not know this folder as a worktree, or its folder is gone; [f2] above says which and what to do"
