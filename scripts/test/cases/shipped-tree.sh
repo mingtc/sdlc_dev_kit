@@ -3007,7 +3007,7 @@ KM_ROWS
   [ -n "$recipe" ] || cf "(a2) no commit command could be read from the Next line: $out"
   case "$recipe" in *MSG_OK*) cf "(a2) the printed command uses MSG_OK: $recipe" ;; esac
   case "$recipe" in *"KIT_COMMIT_HAT=PM git commit -m '[PM] "*) : ;; *) cf "(a2) the printed command does not declare a hat and wear its tag: $recipe" ;; esac
-  case "$recipe" in *'process/MANUAL.md'*) : ;; *) cf "(a2) the printed command does not cite the manual: $recipe" ;; esac
+  printf '%s\n' "$out" | grep '^Next: ' | grep -F 'process/MANUAL.md' >/dev/null || cf "(a2) the Next that prints the command does not cite the manual: $out"
   if [ -n "$recipe" ]; then
     local ro rrc; ro="$( cd "$c2" && env -u CLAUDE_PROJECT_DIR -u MSG_OK -u KIT_COMMIT_HAT bash -c "$recipe" 2>&1 )"; rrc=$?
     [ "$rrc" -eq 0 ] || cf "(a2) the printed command failed under the commit hooks (exit $rrc): $(printf '%s' "$ro" | tr '\n' '|' | cut -c1-300)"

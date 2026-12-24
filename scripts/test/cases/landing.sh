@@ -1605,7 +1605,7 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
   printf '%s\n' "$out" | grep -F "Push it:" >/dev/null && cf "(d) a trunk behind the remote is sent a bare push"
   git -C "$SB_WORK" merge -q --no-edit "origin/$SB_TRUNK" >/dev/null 2>&1
   out="$( cd "$SB_WORK" && bash -c '. scripts/lib/push-retry.sh; git_report_ahead_behind "$1" origin "$2"' _ "$SB_WORK" "$SB_TRUNK" 2>&1 )"
-  printf '%s\n' "$out" | grep -F "Push it:" >/dev/null || cf "(d) after the merge the trunk is only ahead and the warning lost its push: $(printf '%s' "$out" | tr '\n' '|')"
+  printf '%s\n' "$out" | grep -E "Push it \(the operator.s act[^)]*\): git push" >/dev/null || cf "(d) after the merge the trunk is only ahead and the warning lost its push: $(printf '%s' "$out" | tr '\n' '|')"
   fi
   teardown
 
