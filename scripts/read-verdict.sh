@@ -31,7 +31,7 @@
 # an ACCEPT still exits 0, and every other status above is unchanged. A deferred landing's expected REFUSE exits 3 too.
 #
 # --branch [<ref>] reads the table as the landing will: code at the branch tip, records at the trunk tip (or the branch's own change)
-# (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev). With no <ref> it is the card's `branch:` as a LOCAL
+# (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev), and refuses code that changed after the verdict (kit_verdict_code_check). With no <ref> it is the card's `branch:` as a LOCAL
 # branch only, exactly as finish-pr.sh resolves it (lib/branch-rev.sh, kit_card_branch_rev with `-`): a branch
 # only the remote has refuses (exit 1, `read-verdict-branch-unresolved`), as the landing would, and its Next names
 # both routes: create the local branch from the remote, or read the pushed tip explicitly with `--branch <remote>/<b>`.
@@ -106,6 +106,8 @@ kit_config_loads "$ROOT/scripts/config.sh"
 . "$ROOT/scripts/lib/qa-gate.sh"
 # shellcheck source=lib/branch-rev.sh
 . "$ROOT/scripts/lib/branch-rev.sh"
+# shellcheck source=lib/push-retry.sh
+. "$ROOT/scripts/lib/push-retry.sh"
 # shellcheck source=lib/hold-output.sh
 . "$ROOT/scripts/lib/hold-output.sh" && kwt_hold_output   # a reader that stops early (`| head -3`) gets its lines and no write error
 
@@ -185,9 +187,16 @@ while IFS= read -r row; do
   printf '  %-14s %s\n' "$(kit_md_row_cell "$row" 1)" "${v:-(blank)}"
 done <<< "$ROWS"
 
+# _rv_landing <rev> — the landing's own read of this table with the branch at <rev>: the table, then whether the branch's code is the code the verdict saw. A slice has no landing of its own.
+_rv_landing() {
+  kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$1" "$TIP" || return   # return-class: relay
+  case "$CARD_PATH" in progress/subtasks/*) return 0 ;; esac
+  kit_verdict_code_check "$ROOT" "$TRUNK_REF" "$ID" "$CARD_PATH" "$(kit_card_field "$CARD" branch)" "$1" "${TRUNK_REF%%/*}" QA
+}
 # The landing gate's own verdict on this table at this tip. The gate records its refusal through
 # kit_refuse; that record goes to the scratch directory, so the project's own is untouched.
-GATE_OUT="$( KIT_PROGRESS_DIR="$SCRATCH/rec" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$READ_REV" "$TIP" 2>&1 )"; GATE_RC=$?
+GATE_OUT="$( KIT_PROGRESS_DIR="$SCRATCH/rec"
+  if [ "$BRANCH_MODE" -eq 1 ]; then _rv_landing "$READ_REV"; else kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$READ_REV" "$TIP"; fi 2>&1 )"; GATE_RC=$?
 if [ "$GATE_RC" -eq 0 ]; then
   echo "landing gate: would ACCEPT this table"
 else
@@ -235,7 +244,7 @@ else
       if git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null \
          || [ "${CARD_PATH%/*}" = progress/qa_complete ] || [ "${CARD_PATH%/*}" = progress/done ] || kit_landed_squash "$ROOT" "$TIP" "$ID" "$CARD_PATH" "$_rv_branch" >/dev/null; then
         :   # merged (or no commit of its own), or landed by a squash and the branch kept: nothing is waiting, the REFUSE is real
-      elif ( KIT_PROGRESS_DIR="$SCRATCH/rec-landing" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$(git -C "$ROOT" rev-parse "${_rv_ref}^{commit}")" "$TIP" ) >/dev/null 2>&1; then
+      elif ( KIT_PROGRESS_DIR="$SCRATCH/rec-landing" _rv_landing "$(git -C "$ROOT" rev-parse "${_rv_ref}^{commit}")" ) >/dev/null 2>&1; then
         echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. What its rows cite is on its branch, and read as the landing reads it the table is accepted, so this REFUSE is expected until the landing merges."
       else
         _rv_show="${_rv_ref#refs/heads/}"; _rv_show="${_rv_show#refs/remotes/}"

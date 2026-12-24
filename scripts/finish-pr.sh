@@ -85,7 +85,7 @@
 # --role <R>: the seat the landing commits as; it wins over FINISH_PR_ROLE (above).
 # --unchecked "<reason>": land although the same-agent check (AGENT_CHECK), or the check that the verdict saw this code (VERDICT_CODE_CHECK), could not run: each prints UNRUNNABLE and refuses otherwise. It needs
 #   a reason (exit 2 without one), writes `<check>: UNCHECKED — <reason>` into the squash body and the card's Activity line so the ledger separates checked from unchecked landings, applies to
-#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, and is a flag, never an environment variable.
+#   UNRUNNABLE only and never waives a same-agent refusal (qa-verdict-same-agent) or code that changed, passes both checks only where the reason names VERDICT_CODE_CHECK, and is a flag, never an environment variable.
 # --discard-dirty: if the kanban worktree has uncommitted tracked changes, discard
 #   them instead of aborting the sync — propagated to the move sub-step. Read move-issue.sh's warning first:
 #   the worktree is shared between lanes (single operator only).
@@ -757,14 +757,16 @@ kit_board_property_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$QA_REA
 #    either side prints AGENT_CHECK: UNRUNNABLE and refuses, unless --unchecked names a reason.
 kit_agent_records_fetch "$MAIN_ROOT" "$KWT_REMOTE"
 kit_agent_landing_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "$QA_READ_FULL" progress "$_hat_decl" "$ROLE" "$UNCHECKED_REASON"
-_unchecked_subject=""; _unchecked_clause=""
+_unchecked_subject=""; _unchecked_clause=""; _vcc_unchecked="$UNCHECKED_REASON"
 if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject=$'\n\n'"AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}"
   _unchecked_clause=" AGENT_CHECK: UNCHECKED — ${KIT_AGENT_CHECK_UNCHECKED_REASON}."
+  # the reason was given for this check; it waives the next one only where it names it
+  case "$UNCHECKED_REASON" in *VERDICT_CODE_CHECK*) ;; *) _vcc_unchecked="" ;; esac
 fi
 
 #    The code that lands is the code the verdict saw (contracts/landing-gate.md § 3). After the same-agent check, whose refusal asks for a new verdict too: one re-read answers both.
-kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$UNCHECKED_REASON"
+kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$_vcc_unchecked"
 if [ "${KIT_VERDICT_CODE_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject="${_unchecked_subject:-$'\n'}"$'\n'"VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
   _unchecked_clause="${_unchecked_clause} VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}."
@@ -1123,7 +1125,7 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
     "         ${ROLE}:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role ${ROLE} --note \"squash conflict: rebase '${BRANCH}' on ${DEFAULT_BRANCH}\"" \
     "         Dev:  rebase it with the line below and resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh --card ${ISSUE_ID}, park ${ISSUE_ID} (./scripts/move-issue.sh ${ISSUE_ID} blocked --role Dev --note \"Blocked: <the question's path>\") and carry on with other work; once the push has landed, move ${ISSUE_ID} to dev_complete:" \
     "               git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'" \
-    "         ${ROLE}, which reads the new tip:  ./scripts/finish-pr.sh ${ISSUE_ID}"
+    "         ${ROLE}, which reads the new tip and, where the code changed, commits its verdict again:  ./scripts/finish-pr.sh ${ISSUE_ID}"
 fi
 
 # ── Empty merge: the branch has no net change vs the trunk. Abort non-zero WITHOUT deleting the
@@ -1228,7 +1230,7 @@ case "$KIT_GATE_CLASS" in
       "Error: pre-merge gate FAILED — refusing to merge '${BRANCH}'." \
       "       It ran on ${_land_what}, the tree that would land: a red there is the branch's own, or the branch with what ${DEFAULT_BRANCH} gained since they parted, which a gate at the branch's tip does not see." \
       "       No squash commit, no push, no branch deletion, no issue advance." \
-      "Next: QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"; Dev brings '${BRANCH}' up to ${DEFAULT_BRANCH} and makes that tree green (a branch only behind ${DEFAULT_BRANCH} and green with it needs nothing), then re-run finish-pr.sh." \
+      "Next: QA sends it back to Dev:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"<what failed>\"; Dev brings '${BRANCH}' up to ${DEFAULT_BRANCH} and makes that tree green (a branch only behind ${DEFAULT_BRANCH} and green with it needs nothing); QA reads what changed and commits its verdict again, then re-run finish-pr.sh." \
       "$_prep_next" ;;
 esac
 
@@ -1332,6 +1334,8 @@ kwt_unlock
 # ── Delete the branch (local unless a worktree holds it, and remote). If the operator's main checkout is sitting
 #    ON the branch (the common "board moves from a feature branch" case), switch it
 #    to the trunk first — the work has landed, so returning to the trunk is correct.
+#    A worktree deleted by hand outside the project folder still holds its branch (a board op leaves its registration: kwt__drop_deleted), so the landing prunes here, and nowhere before it has landed.
+git -C "$MAIN_ROOT" worktree prune >/dev/null 2>&1 || true
 MAIN_HEAD="$(git -C "$MAIN_ROOT" symbolic-ref --short HEAD 2>/dev/null || echo "")"
 if [ "$MAIN_HEAD" = "$BRANCH" ]; then
   if git -C "$MAIN_ROOT" diff --quiet 2>/dev/null && git -C "$MAIN_ROOT" diff --cached --quiet 2>/dev/null; then

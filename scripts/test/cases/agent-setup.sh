@@ -235,6 +235,8 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   printf '%s\n' "$g" | grep 'enabled by:' >/dev/null || cf "(precondition) arm [g] is not enabled: $g"
   printf '%s\n' "$g" | grep 'hooks: ' | grep -v 'git hooks: ' >/dev/null && cf "(e) a wired Antigravity project is reported: $(printf '%s\n' "$g" | grep 'hooks: ')"
   ( . "$SB_WORK/scripts/lib/agent-record.sh" && _kit_agent_hooks_wired "$SB_WORK" ) || cf "(f) the landing reads a wired Antigravity project as unwired"
+  text="$( . "$SB_WORK/scripts/lib/agent-record.sh"; v_agents=""; c="$(git -C "$SB_WORK" rev-parse HEAD)"; kit_agent_claim "$SB_WORK" "$c" leg-1 sess-1; _kit_agent_route "$SB_WORK" "$c" "$SB_PREFIX-432" QA; printf '%s\n' "$who" )"
+  case "$text" in *"with the agent's hooks on"*) : ;; *) cf "(f) a refusal in an Antigravity project does not ask for that agent's hooks: $text" ;; esac
   git -C "$SB_WORK" mv .agents/hooks.json .agents/off.json; _as_push "no hooks"
   g="$(cb_run | _cb_g_section)"
   printf '%s\n' "$g" | grep -F 'hooks: off (`.agents/hooks.json` absent)' >/dev/null || cf "(e) with the form's hook file gone, the line does not name it: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
