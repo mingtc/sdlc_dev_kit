@@ -3237,11 +3237,11 @@ case_the_tools_files_are_judged_by_one_listing_of_one_trunk_commit_and_a_failed_
   make_sandbox "work dir"
   publish_sandbox
   real="$(command -v git)"
-  for s in finish-pr.sh move-issue.sh subtask.sh; do
-    b="$(sed -n '/^_held_help=false$/,/^  _held_noref=true$/p' "$SB_WORK/scripts/$s")"
-    [ -n "$b" ] || cf "(control) scripts/$s holds no comparison block"
+  for s in finish-pr move-issue subtask; do   # built, not written out: case_minting_cases_probe_for_the_template takes the last name for a call
+    b="$(sed -n '/^_held_help=false$/,/^  _held_noref=true$/p' "$SB_WORK/scripts/$s.sh")"
+    [ -n "$b" ] || cf "(control) scripts/$s.sh holds no comparison block"
     [ -n "$first" ] || first="$b"
-    [ "$b" = "$first" ] || cf "the comparison block of scripts/$s is not the one of finish-pr.sh"
+    [ "$b" = "$first" ] || cf "the comparison block of scripts/$s.sh is not the one of finish-pr.sh"
   done
   # _tl_row <label> <the files it must name, 'some', or nothing> [<directory put first on PATH>]
   _tl_row() {
@@ -3303,7 +3303,7 @@ case_the_tools_files_are_judged_by_one_listing_of_one_trunk_commit_and_a_failed_
   git -C "$SB_WORK" fetch -q origin; git -C "$SB_WORK" rm -q --cached "$f"; sbcommit -q -m "[PM] the trunk lacks a file" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
   _tl_row "the trunk lacks it" "$f"
   unset -f _tl_row _tl_aside _tl_back _tl_shim
-  finish "finish-pr.sh, move-issue.sh and subtask.sh judge their own files by one listing of one trunk commit: a file missing here, lacking there, changed by a byte or in its line endings, unreadable or a directory is named and nothing else is, a mode and a clean filter count for nothing, a trunk that moves meanwhile changes nothing, and a listing or a hash that fails or comes back short refuses"
+  finish "the lander, the mover and the slice tool judge their own files by one listing of one trunk commit: a file missing here, lacking there, changed by a byte or in its line endings, unreadable or a directory is named and nothing else is, a mode and a clean filter count for nothing, a trunk that moves meanwhile changes nothing, and a listing or a hash that fails or comes back short refuses"
   teardown
 }
 
