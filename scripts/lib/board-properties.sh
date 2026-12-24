@@ -688,7 +688,7 @@ _bp_entry_spans() {
 # the start of its own line, once, in that order); no OTHER bold-labelled line appears (what
 # catches a stacked, dated amendment or a fourth field without counting them); Why is one
 # paragraph; nothing follows Provenance's own paragraph. SEPARATELY: an entry may have one line more,
-# `**Supersedes.** <id>, <id>`; each id on it is a stamped entry or a retired id. No sentence is read
+# `**Supersedes.** <id>, <id>`; each id on it is another entry, stamped, or a retired id. No sentence is read
 # for a supersession: which of two entries is the old one cannot be told from prose.
 # A WITHDRAWN or WORKING DEFAULT entry states its token at the head of the Ruling field, in the
 # same three fields, so a legally-shaped one reads clean.
@@ -697,11 +697,11 @@ _bp_entry_spans() {
 # restarts or collides after `## Findings`, which is how findings end up outside that section.
 # Neither is recorded for a landing.
 # CANNOT SEE: an entry whose shape passes and whose current ruling is wrong; a supersession told
-# in prose with no Supersedes line; a stamp that is present but false; a Ruling change whose
+# in prose with no Supersedes line; a stamp that is present but false, or older than the supersession; a Ruling change whose
 # added lines carry a stamp word the change does not honour; a Why field that gained ruling-shaped
 # text.
 kit_bp_register_shape() {
-  local tree="$1" q_reg_read=0 q_entries=0 q_answers="" q_claims="" q_sup
+  local tree="$1" q_reg_read=0 q_entries=0 q_answers="" q_claims="" q_sup q_re='^ ? ? ?[*][*]Supersedes[.:]?[*][*][.:]?'
   local qreg_path qreg_mark qreg_shape qreg_file q_spans qid qstart qend qbody
   local r_line w_line p_line r_n w_n p_n q_missing q_extra q_n_extra q_why_body q_after q_trailing qtgt
   local eline efrag
@@ -721,12 +721,12 @@ $(kit_decision_register_retired "$qreg_file" "$qreg_shape")"
       q_entries=$((q_entries+1))
       qbody="$(sed -n "${qstart},${qend}p" "$qreg_file")"
 
-      # The Supersedes line, taken out before the three fields are read: one "<id>|<this entry>" per item.
-      q_sup="$(LC_ALL=C sed -nE 's/^\*\*Supersedes([.:]\*\*|\*\*[.:])//p' <<< "$qbody" | LC_ALL=C tr ',' '\n' | LC_ALL=C sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/\$/|$qid/")"
+      # The Supersedes line, taken out before the three fields are read: one "<this entry>|<id>" per item.
+      q_sup="$(_bp_awk -v re="$q_re" -v q="$qid" 'sub(re,"") { sub(/[[:space:]`.,]+$/,""); n=split($0,a,","); if (!n) n=1
+        for (i=1;i<=n;i++) { gsub(/^[[:space:]`]+|[[:space:]`]+$/,"",a[i]); print q "|" a[i] } }' <<< "$qbody")"
       if [ -n "$q_sup" ]; then
-        q_claims="$q_claims
-$q_sup"
-        qbody="$(LC_ALL=C sed -E '/^\*\*Supersedes([.:]\*\*|\*\*[.:])/d' <<< "$qbody")"
+        q_claims="$q_claims"$'\n'"$q_sup"
+        qbody="$(LC_ALL=C sed -E "/$q_re/d" <<< "$qbody")"
       fi
 
       r_line="$(printf '%s\n' "$qbody" | grep -n '^\*\*Ruling\.\*\*' | head -1 | cut -d: -f1)"
@@ -808,11 +808,10 @@ $qid"
     [ -n "$qreg_path" ] || continue
     [ -f "$tree/$qreg_path" ] && _bp_findings_numbering "$tree/$qreg_path" "$qreg_path"
   done <<< "$(printf '%s\n' "$REGISTERS")"
-  while IFS='|' read -r qtgt qid; do
+  while IFS='|' read -r qid qtgt; do
     [ -n "$qid" ] || continue
-    if [ -z "$qtgt" ] || ! grep -qxF -- "$qtgt" <<< "$q_answers"; then
-      _bp_hit "      ⚠ ${qtgt:-(nothing)} — $qid says it supersedes this (**Supersedes.**), and no declared register holds it stamped or retired. Next: if it still holds in part, write **Amended <YYYY-MM-DD>.** $qid rules <what> inside its Ruling (or another bold stamp: ${_BP_STAMP_WORDS//|/, }); if nothing of it holds, delete it and give it its row under ## Retired ids; if it is no id, correct $qid's line, which holds ids and commas only" "q:$qtgt:unstamped:$qid"
-    fi
+    case "$qtgt" in ''|"$qid") : ;; *) ! grep -qxF -- "$qtgt" <<< "$q_answers" || continue ;; esac
+    _bp_hit "      ⚠ ${qtgt:-(nothing)} — $qid says it supersedes this (**Supersedes.**), and no declared register holds another entry of that id, stamped or retired. Next: if $qid's line is wrong, correct it (older ids and commas only); if this still holds in part, write **Amended <YYYY-MM-DD>.** $qid rules <what> inside its Ruling (or another bold stamp: ${_BP_STAMP_WORDS//|/, }); if nothing of it holds, delete it and put this line, with no bullet before it, under ## Retired ids: \`${qtgt:-<id>}\` — retired <YYYY-MM-DD>; now $qid." "q:$qtgt:unstamped:$qid"
   done <<< "$(printf '%s\n' "$q_claims" | sort -u)"
 
   [ -z "$KIT_BP_HIST_NOTE" ] || [ "$KIT_BP_NHITS" -eq 0 ] || echo "      – $KIT_BP_HIST_NOTE"

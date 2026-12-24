@@ -65,9 +65,10 @@ state token (the THIRD and FOURTH states below) needs no further stamp. *Why:* t
 first writing. A change committed without it stays reported by `check-board.sh --full`, because history is not rewritten; stamp the next change in the entry.
 
 **An entry that supersedes another has one line more, its last: `**Supersedes.** D-NN`** (several: `D-NN, D-NN`; ids and commas only). The entry
-it names is answered for in the same commit: overtaken **in part**, it stays and its stamp says what now rules, `**Amended <YYYY-MM-DD>.** D-NN rules
-<what>`; overtaken **whole**, it is deleted and gets its row under § Retired ids. A landing refuses the line until then. *Why a line:* no script can
-tell from a sentence which of two entries is the old one, so a supersession told in prose alone is checked by nothing.
+it names is answered for in the same commit: overtaken **in part**, it stays and you write what now rules into its Ruling, `**Amended <YYYY-MM-DD>.**
+D-NN rules <what>`; overtaken **whole**, it is deleted and gets its row under § Retired ids. A landing refuses the line while the old entry has neither
+a bold stamp nor a row; it does not read the stamp, so an earlier one satisfies it. *Why a line:* no script can tell from a sentence which of two
+entries is the old one, so a supersession told in prose alone is checked by nothing.
 
 **Ids are stable.** `D-NN` is a permanent handle. When a ruling is removed the id is **retired,
 never reused**, so a citation elsewhere can never silently come to mean something else.
@@ -251,7 +252,8 @@ hedge); a discharging condition carrying no id; and a condition that fired with 
 
 <!-- FORMAT LAW: this section EXISTS from day one, even empty. `<none yet>` is the day-one
      content. An id lands here when its ruling is removed, with one line saying what it used to
-     mean, so a stale citation elsewhere resolves to "retired" instead of to the wrong ruling. -->
+     mean, so a stale citation elsewhere resolves to "retired" instead of to the wrong ruling.
+     Its line opens with the id in backticks, no bullet before it: only such a line is read. -->
 
 `<none yet>` <!-- e.g. `D-NN` — retired <date>; the scope it held moved into D-NN. -->
 

@@ -1467,7 +1467,7 @@ EOF
 # =============================================================================
 case_check_board_register_shape_asks_the_entry_a_supersedes_line_names() {
   cf_reset
-  local want spec e got n=0 t reg old
+  local want spec e got n=0 t reg old row
   t="$(mktemp -d)" || { cf "no scratch directory"; finish "arm (q): the entry a Supersedes line names is the one asked"; return; }
   mkdir -p "$t/requirements"; reg="$t/requirements/DECISIONS.md"
   while IFS= read -r spec; do
@@ -1487,8 +1487,8 @@ case_check_board_register_shape_asks_the_entry_a_supersedes_line_names() {
     # The second declared register is another file with its own shape of id: an old entry may stand there.
     printf '## DEC-4 — old hours\n\n**Ruling.** Nine.\n**Why.** Early.\n**Provenance.** The owner.\n' > "$t/old.md"
     : > "$t/hits"
-    got="$(REGISTERS=$'requirements/DECISIONS.md|### |D-[0-9]+\nold.md|## |DEC-[0-9]+' bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9
-      KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; KIT_BP_HITS_FILE="$2/hits"; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$t" 2>&1 \
+    got="$(REGISTERS=$'requirements/DECISIONS.md|### |D[-/][0-9]+\nold.md|## |DEC-[0-9]+' bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9
+      KIT_BP_HIST_REPO=""; KIT_BP_HIST_RANGE=""; KIT_BP_HITS_FILE="$2/hits"; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$t" 2>&1 | tee "$t/out" \
         | sed -n -e 's/^ *⚠ \(.*\) — [^ ]* says it supersedes this .*/\1/p' -e 's/^ *✓ none.*/none/p' -e '/says it supersedes this/!s/^ *⚠ /OTHER: /p' | tr '\n' ';')"
     [ "$got" = "$want;" ] || cf "[$spec] asks '$got', not '$want;'"
     [ "$want" = none ] || [ -s "$t/hits" ] || cf "[$spec] is reported and not recorded, so a landing would not refuse it"
@@ -1513,10 +1513,23 @@ D-14~D-14=Ten. *Superseded in part by D-16 (2026-12-19).*~D-16=Replaces part of 
 none~D-21=Nine.~D-22=The shop reopens on Monday. Its hours follow D-21.
 none~D-21=Nine.~D-22=Supersedes D-21.
 none~-D-21~D-22=Supersedes D-21.
+none~D-21=Nine. **Amended 2026-12-24.** See D-22.~D-22=Ten.#**Supersedes.** D-21.
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes.** D-21,
+none~D-20=Eight. **Amended 2026-12-24.** See D-22.~-D-21~D-22=Ten.#**Supersedes.** `D-20`, `D-21`.
+D-21~D-21=Nine.~D/22=Ten.#**Supersedes.** D-21
+D-22~D-22=Ten. **Amended 2026-12-24.** At noon.#**Supersedes.** D-22
+D-21~D-21=Nine.~D-22=Ten.#**Supersedes** D-21
+D-21~D-21=Nine.~D-22=Ten.#  **Supersedes.** D-21
 ROWS
-  [ "$n" -eq 20 ] || cf "(control) $n rows were read, not 20"
+  [ "$n" -eq 27 ] || cf "(control) $n rows were read, not 27"
+  # The row the last finding prints for ## Retired ids, pasted as it stands in place of the entry, answers it.
+  row="$(tr '\n' ' ' < "$t/out" | sed -n 's/.* under ## Retired ids: \(`D-21` .*[^ ]\) *$/\1/p')"
+  [ -n "$row" ] || cf "the finding prints no row to put under ## Retired ids: $(cat "$t/out")"
+  printf '### D-22 — hours\n\n**Ruling.** Ten.\n\n**Why.** Early.\n\n**Provenance.** The owner.\n\n**Supersedes.** D-21\n\n## Retired ids\n\n%s\n' "$row" > "$reg"
+  got="$(REGISTERS='requirements/DECISIONS.md|### |D-[0-9]+' bash -c '. "$1/refuse.sh"; . "$1/board-properties.sh" || exit 9; kit_bp_register_shape "$2"' _ "$REAL_SCRIPTS/lib" "$t" 2>&1)"
+  case "$got" in *'✓ none (1 '*) : ;; *) cf "the printed row [$row], pasted, is refused again: $got" ;; esac
   rm -rf "$t"
-  finish "arm (q): each id on an entry's Supersedes line is asked for a bold stamp or a row under Retired ids, wherever either entry stands and in another declared register too, an item that is no such id is named, and no sentence asks for anything"
+  finish "arm (q): each id on an entry's Supersedes line is asked for a bold stamp or a row under Retired ids, wherever either entry stands and in another declared register too, an item that is no such id or is the entry's own is named, the row it prints answers it, and no sentence asks for anything"
 }
 
 # =============================================================================
