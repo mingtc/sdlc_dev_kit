@@ -871,7 +871,8 @@ case_kit_init_stamps_project_md() {
 # CASE — kit-init PUTS THE PROJECT'S README IN PLACE OF THE KIT'S PAGE, AND TOUCHES NO OTHER README.
 # The kit's page here is synthetic (the scaffolding line and a body), so the case has its subject in a project whose README is its own.
 #   (a) the kit's page: README.md is the template without its first comment, the name in, in the initialization commit, and nothing else;
-#       the undo a second run prints, run line by line, puts the kit's page back;
+#       the undo a second run prints, run line by line, puts the kit's page back; (filled) with the page's blanks filled and committed, the revert
+#       stops on it, and the undo pasted whole keeps that page and ends committed, after which kit-init runs again;
 #   (b) any other README, byte for byte as it was, with the line that says so: one of the project's; one that quotes the scaffolding line
 #       inside a longer line; the kit's page with changes in it (it no longer hashes to its manifest row), and that page where it cannot
 #       be compared, with no manifest or no sha256 tool, each run saying so and its Next: naming README.md; a symbolic link; and one in a
@@ -894,7 +895,7 @@ case_kit_init_puts_the_projects_readme_in_place_of_the_kits_and_touches_no_other
   want="$(N="$name" perl -0777 -pe 's/\A<!-- KIT-CLASS.*?-->\n//s; s/<project name>/$ENV{N}/g' "$tpl")"
   case "$want" in "# $name"*) ;; *) _fixture_die "${FUNCNAME[0]}: the template does not open with its name heading behind one KIT-CLASS comment, so the expected page cannot be built" ;; esac
 
-  for row in kits crlf own quoted edited no-manifest no-tool link linked-root none rst no-template; do
+  for row in kits filled crlf own quoted edited no-manifest no-tool link linked-root none rst no-template; do
     kit_init_sandbox
     run="$SB_WORK"
     # only a run with its self-check prints the closing Next:, so one row of each outcome keeps it
@@ -921,7 +922,7 @@ case_kit_init_puts_the_projects_readme_in_place_of_the_kits_and_touches_no_other
     h0="$(cat "$SB_WORK/README.md" 2>/dev/null)"
     _kr_run
     case "$row" in
-      kits|crlf|none)
+      kits|filled|crlf|none)
         [ "$rc" -eq 0 ] || cf "($row) kit-init exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•|rror' | head -3 | tr '\n' '|' | cut -c1-300)"
         [ "$(cat "$SB_WORK/README.md" 2>/dev/null)" = "$want" ] || cf "($row) README.md is not the template with the name in: $(diff <(printf '%s\n' "$want") "$SB_WORK/README.md" 2>&1 | head -4 | tr '\n' '|' | cut -c1-300)"
         [ -z "$(git -C "$SB_WORK" status --porcelain -- README.md)" ] && git -C "$SB_WORK" log -1 --format=%s -- README.md | grep 'initialize the kit' >/dev/null || cf "($row) README.md is not in the initialization commit"
@@ -951,6 +952,18 @@ case_kit_init_puts_the_projects_readme_in_place_of_the_kits_and_touches_no_other
 $(printf '%s\n' "$out" | grep -E '^        (cd|git|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')
 KR_STEPS_EOF
       [ "$(cat "$SB_WORK/README.md")" = "$h0" ] || cf "(undo) after the printed undo README.md is not the kit's page: $(head -3 "$SB_WORK/README.md" | tr '\n' '|')"
+    fi
+    if [ "$row" = filled ] && [ "$rc" -eq 0 ]; then
+      perl -pi -e 's/<[^>!-][^>]*>/my words/g' "$SB_WORK/README.md"; h0="$(cat "$SB_WORK/README.md")"
+      [ "$h0" != "$want" ] || _fixture_die "${FUNCNAME[0]}: the template has no blank to fill, so nothing can conflict"
+      git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "fill the page" -- README.md >/dev/null 2>&1; git -C "$SB_WORK" -c core.hooksPath=/dev/null push -q origin "$SB_TRUNK" >/dev/null 2>&1
+      _kr_run
+      ( cd "$SB_WORK" && bash -c "$(printf '%s\n' "$out" | grep -E '^        (cd|git|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')" ) >"$SB_TMP/kr.out" 2>&1 </dev/null
+      grep 'CONFLICT.*README.md' "$SB_TMP/kr.out" >/dev/null || cf "(filled) (premise) the revert did not stop on README.md: $(tr '\n' '|' < "$SB_TMP/kr.out" | cut -c1-200)"
+      [ -z "$(git -C "$SB_WORK" status --porcelain)" ] && [ "$(cat "$SB_WORK/README.md")" = "$h0" ] && [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$(git -C "$SB_ORIGIN" rev-parse "$SB_TRUNK")" ] \
+        || cf "(filled) the printed undo, pasted whole, did not end committed and pushed with the page as it was: $(tr '\n' '|' < "$SB_TMP/kr.out" | cut -c1-300)"
+      _kr_run
+      [ "$rc" -eq 0 ] || cf "(filled) after the undo kit-init exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•|rror' | head -3 | tr '\n' '|' | cut -c1-300)"
     fi
     teardown
   done

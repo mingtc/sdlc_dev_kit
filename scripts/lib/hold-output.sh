@@ -1,6 +1,6 @@
 # KIT-CLASS: KIT — keeps a script's own output writable after its reader has gone. See process/EXTRACTION.md.
 #   Sourced by scripts/lib/kanban-worktree.sh (so every script that commits to the board has it) and
-#   by scripts/release.sh. Defines kwt_hold_output and nothing else; sourcing it runs nothing.
+#   by scripts/release.sh, and by reports that write line by line (below). Defines kwt_hold_output and nothing else; sourcing it runs nothing.
 #
 # A CLOSED OUTPUT PIPE MUST NOT STOP A SCRIPT BETWEEN TWO OF ITS WRITES TO THE REPOSITORY. A caller
 # that reads `<op> | head -1` closes the pipe after one line, and the op's next write then fails:
@@ -10,6 +10,8 @@
 # script that mutates calls kwt_hold_output before its first write that follows a commit or a
 # lock: its stdout and stderr then go through a drain that copies to the caller until the caller's
 # pipe closes and reads and discards after that. What the caller never read is not shown.
+# A report that writes nothing to the repository calls it for its words alone: where the signal is ignored (an agent's
+# shell), each line after the reader has gone would print `write error: Broken pipe`.
 # Only a pipe or a socket is drained (a terminal or a file does not close under its writer); a
 # stream closed outright (`>&-`) is pointed at /dev/null. Stdout and stderr that are one pipe
 # (`2>&1`) share one drain, which keeps their order. The drain runs with `set +e`: it inherits the

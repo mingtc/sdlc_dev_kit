@@ -851,6 +851,10 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     [ -z "$(git -C "$ROOT" ls-tree --name-only HEAD -- .progress-records 2>/dev/null)" ] || _lv_prco=1
     [ -n "$(git -C "$ROOT" ls-tree --name-only "$_lv_tip" -- .progress-records 2>/dev/null)" ] || [ -z "$_lv_prco" ] || _pr_rm=""
   fi
+  # The page the initialization put in README.md, filled in since: the revert cannot take it back, and stops on it.
+  _lv_page=""; _lv_init="${_lv_shas##* }"
+  if [ -n "$_lv_init" ] && [ -n "$(git -C "$ROOT" show --format= --name-only "$_lv_init" -- README.md 2>/dev/null)" ] \
+     && git -C "$ROOT" cat-file -e "$_lv_ref:README.md" 2>/dev/null && ! git -C "$ROOT" diff --quiet "$_lv_init" "$_lv_ref" -- README.md 2>/dev/null; then _lv_page=1; fi
   if [ -n "$_lv_shas" ]; then
     kit_refuse 1 repository-already-lived \
       "✗ kit-init REFUSES: this repository has already lived." \
@@ -876,6 +880,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_div:+"  This checkout has diverged from ${_lv_div}: bring it up to date first, then run kit-init again for the full list:"} \
       ${_lv_div:+"        git pull --rebase ${REMOTE} ${TRUNK}"} \
       "        git revert --no-commit ${_lv_shas}" \
+      ${_lv_page:+"  README.md has changed since kit-init wrote it, so the revert may stop on it. This step keeps your page:"} \
+      ${_lv_page:+"        ${_lv_top}git checkout HEAD -- README.md"} \
       "        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'" \
       "        git push" \
       "  On a repository that has lived, make the changes by hand."
@@ -1395,7 +1401,9 @@ if [ "$ENABLE_HOOKS" = "true" ]; then
         else say "  $_af: could not be written"; HOOKS_LEFT="$HOOKS_LEFT $_af"; fi ;;
       same)  say "  $_af: already what the kit writes, left alone" ;;
       wired) say "  $_af: yours, and it names every hook command of the kit; left alone" ;;
-      *)     say "  $_af: yours or a link, and left alone"
+      *)     _as="$(kit_aform_other "$ROOT" "$AGENT")"
+             if [ "$_af" = "$KIT_AFORM_REL" ] && [ -n "$_as" ]; then say "  $_as"
+             else say "  $_af: yours or a link, and left alone"; fi
              [ "$_af" = "$KIT_AFORM_REL" ] || HOOKS_LEFT="$HOOKS_LEFT $_af" ;;
     esac
   done

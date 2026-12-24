@@ -344,6 +344,8 @@ cb_staged() { [ -n "$CB_STAGE_DIR" ] || return 1; case "$1" in "$CB_STAGE_DIR"/*
 CB_LOG_DATED_H2='^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
 
 CB_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)/lib"
+# shellcheck source=lib/hold-output.sh
+[ ! -f "$CB_LIB_DIR/hold-output.sh" ] || { . "$CB_LIB_DIR/hold-output.sh"; kwt_hold_output; }   # a reader that stops early gets its lines and no write error
 CB_LIVED_LIB_ERR=""
 # shellcheck source=lib/lived-probe.sh
 if [ ! -f "$CB_LIB_DIR/lived-probe.sh" ] || ! . "$CB_LIB_DIR/lived-probe.sh"; then
@@ -1429,7 +1431,7 @@ else
   f3_none="none for a card in done/ or qa_complete/"; [ -z "$f3_kept" ] || f3_none="none left over"
   if [ -n "$f3_stale" ]; then
     # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing; delete it if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing, or a branch another clone has deleted since. Run git fetch --prune $remote first; then delete one that is still named, if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
     echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, $f3_none  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   fi
@@ -1721,6 +1723,9 @@ else
     if [ "$g_hf" = none ]; then g_hk="$KIT_AFORM_REL says this agent has none"
     elif [ -f "$CB_TREE/$g_hf" ]; then g_hk="\`$g_hf\` wires none of the kit's"
     else g_hk="\`$g_hf\` absent"; fi
+    if [ -f "$CB_TREE/$KIT_AFORM_REL" ] && [ -z "$(kit_aform_get "$CB_TREE/$KIT_AFORM_REL" "hook file")" ]; then
+      g_hk="the hook file line of $KIT_AFORM_REL is blank, so Claude Code's was read: $g_hk"
+    fi
     echo "      hooks: off ($g_hk) — the editor-tool hat gate and the agent's own record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
   fi
   if [ "$g_hp_ok" -eq 1 ]; then
