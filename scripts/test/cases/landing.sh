@@ -324,10 +324,10 @@ case_finish_pr_post_merge_reads_the_landed_trunk() {
 #       neither the worktree nor its directory behind. Its gate leaves a READ-ONLY
 #       directory in that tree, and the landing script must still remove it and reach
 #       its exit.
-#   (E) the landed trunk's verify.sh is NOT EXECUTABLE (the branch drops its bit; the
-#       landing gates from a checkout of the trunk, and the trunk's copy judges the
-#       squash before the merge): COULD NOT RUN, and the machine line says
-#       UNRUNNABLE — not PASS, not FAIL.
+#   (E) the landed trunk's verify.sh is NOT EXECUTABLE (the trunk had lost its bit already;
+#       the branch edits the file, so the trunk's copy judges the squash before the merge, and
+#       a branch that dropped the bit itself is refused: landing-nits.sh): COULD NOT RUN, and
+#       the machine line says UNRUNNABLE — not PASS, not FAIL.
 #   (H) an ENVIRONMENTAL red in the fresh worktree, through the REAL verify.sh: a
 #       green trunk whose one gate needs an ignored deps/ directory the fresh tree
 #       lacks. verify.sh exits 1 and its summary counts one gate that could not run
@@ -404,19 +404,21 @@ case_finish_pr_post_merge_moves_the_gate_checkout() {
 
   # --- (E) the landed trunk's gate cannot run -> COULD NOT RUN / UNRUNNABLE -----
   _fpr_pm_sandbox 953
-  # The BRANCH drops the gate's execute bit: the pre-merge gate runs the trunk's copy, which judges a
-  # branch that changes scripts/verify.sh, so it can run; the landed trunk's copy cannot.
-  git -C "$SB_WORK" checkout -q "$FPR_PM_BR" >/dev/null 2>&1
+  # The TRUNK lost the gate's execute bit after the fork and the branch edits the file: the pre-merge gate runs the trunk's copy,
+  # staged with the bit, so it can run; the landed trunk's copy keeps the trunk's mode and cannot.
   chmod -x "$SB_WORK/scripts/verify.sh"
   git -C "$SB_WORK" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1
-  sbcommit -m "[Dev] $SB_PREFIX-953: the gate loses its execute bit" --quiet >/dev/null 2>&1
-  git -C "$SB_WORK" push -q origin "$FPR_PM_BR" >/dev/null 2>&1
-  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1   # the gate checkout: the trunk, whose gate IS executable
-  [ "$(git -C "$SB_WORK" ls-tree "origin/$FPR_PM_BR" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100644 ] \
-    && [ "$(git -C "$SB_WORK" ls-tree "origin/$SB_TRUNK" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ] \
-    && [ -x "$SB_WORK/scripts/verify.sh" ] \
-    || _control_did_not_run "(E) publish a branch whose gate lost its execute bit over a trunk whose gate has it, gating from a checkout of the trunk"
-  _fpr_pm_run 953
+  sbcommit -m "[PM] the trunk's gate loses its execute bit" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" worktree add -q "$SB_TMP/wt-e" "$FPR_PM_BR" >/dev/null 2>&1   # the gate checkout: the branch, whose gate IS executable
+  echo "# edited on the branch" >> "$SB_TMP/wt-e/scripts/verify.sh"
+  ( SB_WORK="$SB_TMP/wt-e"; git -C "$SB_WORK" add scripts/verify.sh && sbcommit -m "[Dev] $SB_PREFIX-953: edit the gate" --quiet ) >/dev/null 2>&1
+  git -C "$SB_TMP/wt-e" push -q origin "$FPR_PM_BR" >/dev/null 2>&1
+  [ "$(git -C "$SB_WORK" ls-tree "origin/$FPR_PM_BR" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100755 ] \
+    && [ "$(git -C "$SB_WORK" ls-tree "origin/$SB_TRUNK" scripts/verify.sh 2>/dev/null | cut -c1-6)" = 100644 ] \
+    && [ -x "$SB_TMP/wt-e/scripts/verify.sh" ] \
+    || _control_did_not_run "(E) publish a branch that edits an executable gate over a trunk whose gate lost its execute bit, gating from a checkout of the branch"
+  _fpr_pm_run 953 --worktree "$SB_TMP/wt-e"
   if [ "$FPR_PM_RC" -ne 0 ]; then
     cf "(E) the landing did not complete (rc=$FPR_PM_RC) — an unrunnable POST-merge reading must not move the exit code: $(printf '%s' "$FPR_PM_OUT" | tail -6 | tr '\n' '|')"
   else
