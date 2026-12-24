@@ -134,6 +134,33 @@ MKDIR_EOF
 # SIGKILL runs no trap, so the scratch the killed program made under TMPDIR (module.sh's kit-module.*, kit-upgrade.sh's
 # kit-upgrade-*.*, marker-block's mktemp files) is never removed by it; in the sandbox, teardown removes it, where in
 # the machine's temp directory every run of the self-test would add to what is left there.
+# _md_real_kills <write>… — of the kill points given in order, the first, the middle and the last: where a case still makes the kill itself.
+_md_real_kills() { printf '%s\n' "$@" | awk '{ a[NR] = $0 } END { m = int((NR + 1) / 2); print a[1]; if (m > 1) print a[m]; if (NR > m) print a[NR] }'; }
+# _md_same_state <label> <killed tree> <copied tree> — a case failure when they are not one state.
+_md_same_state() {
+  # mktemp's random ending differs between two runs of one program: read as XXXXXX here, and only here
+  _md_state "$2" | sed 's/\(\.kit-mb\.\)[A-Za-z0-9]\{6\}/\1XXXXXX/g' | LC_ALL=C sort > "$SB_TMP/killed.state"
+  _md_state "$3" | sed 's/\(\.kit-mb\.\)[A-Za-z0-9]\{6\}/\1XXXXXX/g' | LC_ALL=C sort > "$SB_TMP/copied.state"
+  [ -s "$SB_TMP/killed.state" ] && cmp -s "$SB_TMP/killed.state" "$SB_TMP/copied.state" \
+    || cf "($1) the state copied before the write is not the one a kill there leaves: $(diff "$SB_TMP/killed.state" "$SB_TMP/copied.state" | grep '^[<>]' | head -4 | tr '\n' '|' | cut -c1-400)"
+}
+# _md_state <tree> — every path with its kind, mode and link target, and every file's bytes, .git included: two trees that print the same are one state to
+# whatever runs next. A lock's holder is left out by name (its files hold the killed process's own pid and start), the lock itself is not. Git's index is read by
+# what it records (mode, blob, stage, path), not by its bytes: they cache each file's inode and times, which any copy changes (_md_take_state refreshes them).
+_md_state() {
+  ( cd "$1" && { find . -exec ls -ld {} + | awk '{ $2 = $3 = $4 = $5 = $6 = $7 = $8 = ""; $1 = substr($1, 1, 10); print }'
+      find . -type f ! -path '*.lock/*' ! -path ./.git/index -exec cksum {} +; git ls-files --stage 2>/dev/null; } | LC_ALL=C sort )
+}
+# _md_take_state <copied tree> <where the killed program ran> — put the copy there, its git index refreshed as the program's own git calls had left it.
+_md_take_state() { rm -rf "$2"; mv "$1" "$2" && { git -C "$2" update-index -q --refresh >/dev/null 2>&1 || true; }; }
+# _md_seen_state <tree> — succeeds when an earlier call was given a tree in the same state (_md_state), so what a rerun over it does is already measured. The caller
+# empties _MD_STATES first and counts what it skips in _MD_SAME.
+_MD_STATES=" " _MD_SAME=0
+_md_seen_state() {
+  local k; k="$(_md_state "$1" | cksum | tr ' ' '-')"
+  case "$_MD_STATES" in *" $k "*) _MD_SAME=$((_MD_SAME + 1)); return 0 ;; esac
+  _MD_STATES="$_MD_STATES$k "; return 1
+}
 _md_kill_tmp() { mkdir -p "$SB_TMP/tmp" && printf '%s' "$SB_TMP/tmp"; }
 # _md_kill_enable <destination suffix> [<module>] — enable under that stand-in, with _md_kill_tmp's TMPDIR; the
 # status is left in _md_rc.
@@ -152,6 +179,9 @@ _md_strays() { find "$1" -path "$1/.git" -prune -o \( -name '*.kit-mod-new' -o -
 # KILL_NTH = 1, 2, 3 … to stop a program before each write in turn; a run that is not killed made fewer writes than that.
 # A KILL_NTH too large to be reached counts the writes of a run without stopping it, and with $KILL_TRACE naming a file
 # each counted call is appended to it as `<number> TAB <command> TAB <arguments>`.
+# With $KILL_IMAGES naming a directory (and $KILL_CP the real cp) the project is copied to <dir>/<n> before the n-th write: the state a kill there would leave, for
+# every n, out of ONE run. The program waits for the call, as it does for the kill, so nothing of it is written meanwhile. A case that reads its kill states from
+# there makes real kills too, at _md_real_kills's writes, and compares them (_md_same_state).
 _md_make_count_shim() {
   local c real
   mkdir -p "$SB_TMP/cshim"
@@ -173,6 +203,7 @@ done
 if [ "$hit" = 1 ] && [ -n "${KILL_NTH:-}" ]; then
   n=$(( $(cat "$KILL_COUNT" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$KILL_COUNT"
   [ -z "${KILL_TRACE:-}" ] || printf '%s\t%s\t%s\n' "$n" "$me" "$*" >> "$KILL_TRACE"
+  [ -z "${KILL_IMAGES:-}" ] || "$KILL_CP" -Rp "$KILL_ROOT" "$KILL_IMAGES/$n" || echo "kill stand-in: could not copy the project before write $n" >&2
   if [ "$n" -eq "$KILL_NTH" ]; then
     . "$(dirname "$0")/kill-walk.sh"
     if kill_marked; then kill -9 $$; fi

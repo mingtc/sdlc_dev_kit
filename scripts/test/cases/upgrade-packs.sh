@@ -328,30 +328,47 @@ case_kit_upgrade_killed_at_every_write_over_a_pack_ends_as_an_uninterrupted_run_
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the kill stand-ins cannot walk the process tree"; teardown; return; }
   _md_make_count_shim
-  local mode run="$SB_TMP/run" clean="$SB_TMP/clean" n total rootp rc
+  local mode run="$SB_TMP/run" clean="$SB_TMP/clean" img="$SB_TMP/images" n total rootp rc reals
+  _upk_kill_run() {   # <case's env for the stand-ins>… — the upgrade of $run, killed or copied by them; status in rc
+    rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"; rc=0
+    ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR TMPDIR="$(_md_kill_tmp)" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" \
+        KILL_COUNT="$SB_TMP/count" KILL_PID_FILE="$SB_TMP/kill-pid" "$@" \
+        bash -c 'echo $$ > "$KILL_PID_FILE"; exec "$@"' _ "$KU_NEW/scripts/kit-upgrade.sh" --into "$run" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
+  }
   for mode in crossing steady edited; do
     _upk_world "$mode" || { _fixture_die "${FUNCNAME[0]}: the fixture world ($mode) was not built."; return; }
     rm -rf "$clean"; cp -R "$KU_T" "$clean"
     _ku_run "clean-$mode" --into "$clean"
     [ "$(_ku_rc "clean-$mode")" = 0 ] || { cf "($mode, control) the uninterrupted upgrade exited $(_ku_rc "clean-$mode"): $(_ku_out "clean-$mode")"; continue; }
-    n=1; total=0
-    while [ "$n" -le 200 ]; do
+    # one run, the project copied before each of its writes
+    rm -rf "$run" "$img"; cp -R "$KU_T" "$run"; mkdir "$img"
+    _upk_kill_run KILL_NTH=999999999 KILL_IMAGES="$img" KILL_CP="$(command -v cp)"
+    [ "$rc" -eq 0 ] || { cf "($mode, control) the copied upgrade exited $rc: $(tr '\n' '|' < "$SB_TMP/killed.out" | cut -c1-300)"; continue; }
+    total="$(cat "$SB_TMP/count")"
+    [ "$total" -ge 5 ] || cf "($mode, control) the kill stand-ins counted only $total write(s), so the enumeration did not reach the writes of the pack's members"
+    [ "$(find "$img" -mindepth 1 -maxdepth 1 | grep -c .)" -eq "$total" ] || cf "($mode, control) $total write(s) counted and $(find "$img" -mindepth 1 -maxdepth 1 | grep -c .) state(s) copied"
+    # the copies are what a kill leaves: a real SIGKILL at the first, the middle and the last write, compared whole
+    reals=0
+    for n in $(_md_real_kills $(seq 1 "$total")); do
       rm -rf "$run"; cp -R "$KU_T" "$run"
-      rootp="$(cd "$run" && pwd -P)"; echo 0 > "$SB_TMP/count"
-      rc=0
-      ( cd "$KU_ELSE" && env -u CLAUDE_PROJECT_DIR -u KIT_PROGRESS_DIR TMPDIR="$(_md_kill_tmp)" PATH="$SB_TMP/cshim:$PATH" KILL_ROOT="$rootp" KILL_NTH="$n" \
-          KILL_COUNT="$SB_TMP/count" KILL_PID_FILE="$SB_TMP/kill-pid" \
-          bash -c 'echo $$ > "$KILL_PID_FILE"; exec "$@"' _ "$KU_NEW/scripts/kit-upgrade.sh" --into "$run" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
-      if [ "$rc" -eq 0 ]; then total=$((n - 1)); break; fi
-      if [ "$rc" -ne 137 ]; then cf "($mode, write $n) exit $rc, want the kill's 137: $(tr '\n' '|' < "$SB_TMP/killed.out" | cut -c1-300)"; n=$((n + 1)); continue; fi
+      _upk_kill_run KILL_NTH="$n"
+      if [ "$rc" -ne 137 ]; then cf "($mode, write $n) exit $rc, want the kill's 137: $(tr '\n' '|' < "$SB_TMP/killed.out" | cut -c1-300)"; continue; fi
+      _md_same_state "$mode, write $n" "$run" "$img/$n"; reals=$((reals + 1))
+    done
+    # each state, run again; one equal to a state already run again (a write that changed nothing) has its answer
+    _MD_STATES=" "; _MD_SAME=0; n=1
+    while [ "$n" -le "$total" ]; do
+      if _md_seen_state "$img/$n"; then n=$((n + 1)); continue; fi
+      _md_take_state "$img/$n" "$run"
       _ku_run "again-$mode" --into "$run"
       if [ "$(_ku_rc "again-$mode")" != 0 ]; then cf "($mode, write $n) running the killed upgrade again exited $(_ku_rc "again-$mode"): $(_ku_out "again-$mode")"; n=$((n + 1)); continue; fi
       diff -r -x .git "$clean" "$run" >/dev/null 2>&1 \
         || cf "($mode, write $n) the project after the rerun differs from an uninterrupted run's: $(diff -rq -x .git "$clean" "$run" 2>&1 | head -2 | tr '\n' '|' | cut -c1-300)"
       n=$((n + 1))
     done
-    [ "$total" -ge 5 ] || cf "($mode, control) the kill stand-ins counted only $total write(s), so the enumeration did not reach the writes of the pack's members"
+    echo "      ($mode: $total write(s), each a kill point; $_MD_SAME left a state equal to an earlier one's, $((total - _MD_SAME)) run again; $reals real kill(s) left the copied state)"
   done
+  unset -f _upk_kill_run
   finish "$L"
   teardown
 }
