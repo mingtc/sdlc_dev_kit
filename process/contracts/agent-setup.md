@@ -59,6 +59,15 @@ The form is `process/AGENT.md`: one line for each fact, `- <name>: <value>`.
 
 With no form, or with that line blank, the hook file is Claude Code's. A path outside the project is not read.
 
+**Unattended runs.** `--unattended` prints the line that launches the agent with nobody watching, and what then holds it; it writes
+nothing, so a session may run it. The unattended profile's `deny` list is the one list for every agent: Claude Code enforces it,
+and for another agent the hooks do, for a command and an edit, only while `KIT_UNATTENDED` is `1`. *Why a hook, and not rules in
+each agent's own form:* those forms match the opening words of a command and cannot say what most of the list says, one of them
+binds attended sessions too, and one sits in a person's own settings. A profile that cannot be read refuses every call but
+`./scripts/ask.sh`, since a list that is not read looks the same as one that is. A command is judged as the shell parts it, and what
+is still not held the command prints. The line sets no `KIT_SESSION_ID`: it would stand before the agent's own
+variable and make its sub-agents one. Allow rules are not applied, since an agent that reads files by command would stand still.
+
 **An agent the kit does not know** gets the form with blanks. The agent fills them and wires its own hook file; the same
 command, run again, says what is still blank and whether the named file runs the kit's hooks.
 
@@ -66,9 +75,10 @@ command, run again, says what is still blank and whether the named file runs the
 
 > One implementation, not the definition.
 
-- `scripts/agent-setup.sh` — KIT-CLASS: KIT. The command: `--print` shows, `--yes` skips the question.
+- `scripts/agent-setup.sh` — KIT-CLASS: KIT. The command: `--print` shows, `--yes` skips the question, `--unattended` prints a launch line.
 - `scripts/lib/agent-form.sh` — KIT-CLASS: KIT. Each agent's text, the form's reader and the writer. `scripts/kit-init.sh`
   writes through it; `scripts/check-board.sh` and `scripts/lib/agent-record.sh` ask it for the hook file.
 - `process/templates/AGENT.template.md` — KIT-CLASS: KIT. The form's shape.
+- `scripts/hooks/unattended-rules.sh` — KIT-CLASS: KIT. Reads the deny list and refuses, under `KIT_UNATTENDED=1`.
 - `scripts/hooks/agent-message.sh` — KIT-CLASS: KIT. What every hook file but Claude Code's calls
   ([role-gate.md](role-gate.md) § 6).
