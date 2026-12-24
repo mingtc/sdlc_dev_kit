@@ -16,15 +16,16 @@
 # whose REFUSE is an evidence pointer or quote that does not resolve on the trunk, and whose `branch:` resolves
 # (lib/branch-rev.sh) and is not merged into the trunk tip, also gets a note. The table is read a second time as the
 # landing reads it (lib/qa-gate.sh _qav_ptr_rev): accepted there, the REFUSE is expected until the landing
-# merges; refused there too, the note says so and names --branch. A merged branch, or none, gets no note; a card in
-# 'dev_complete/' whose branch does not resolve here gets one that says it could not be read.
+# merges; refused there too, the note says so and names --branch. A merged branch, or none, gets no note, nor does
+# a landed card whose branch was kept (in qa_complete/ or done/, or its squash is on the trunk); a card in 'dev_complete/' whose
+# branch does not resolve here gets one that says it could not be read.
 # It writes no board change, in either mode. The gate's would-REFUSE writes no record, with or without
 # --check; the script's own refusals (exit 1) leave the usual refusal record.
 #
 # Exit 0 when it printed, whatever the gate said: a caller that parses the output reads ACCEPT from
 # REFUSE there. It refuses (exit 1) when it cannot read: the card is on no trunk
-# column, more than one file claims the id, the card has no '## QA Verdict' table, or the trunk's
-# files cannot be read (`trunk-unreadable`). A usage error (no id, a surplus argument, an unknown
+# column, more than one file claims the id, the card has no '## QA Verdict' table, the trunk's
+# files cannot be read (`trunk-unreadable`), or scripts/config.sh does not load (`config-seam-unloadable`). A usage error (no id, a surplus argument, an unknown
 # option) exits 2 (finish-pr.sh exits 1 for a missing or surplus id).
 #
 # --check is for a caller that reads the status. It prints exactly what it prints without it, and
@@ -41,7 +42,7 @@
 # `--branch=<ref>`; an id-shaped <ref> needs `--branch=<ref>`); an empty one (`--branch=`, `--branch ''`) is a usage
 # error (exit 2). The output then says `read at <branch>@<sha>`, and the deferred-landing notes are not printed,
 # since the branch is read. A <ref> that resolves to no commit refuses the same way. It fetches nothing.
-# Without --branch the read is the trunk's alone, as before.
+# Without --branch the 'landing gate:' line and the --check status are the trunk's alone; only the notes above read the branch.
 #
 # Usage:   ./scripts/read-verdict.sh [--check] [--branch [<ref>]] <id>
 # Example: ./scripts/read-verdict.sh <PREFIX>-012
@@ -101,8 +102,9 @@ if [ "$#" -ne 1 ] || { case "$ID" in *$'\n'*) true ;; *) false ;; esac; } || ! p
   exit 2   # exit-class: usage
 fi
 
+kit_config_loads "$ROOT/scripts/config.sh"
 # shellcheck source=config.sh
-. "$ROOT/scripts/config.sh" || { echo "read-verdict: scripts/config.sh would not source." >&2; exit 1; }   # exit-class: internal
+. "$ROOT/scripts/config.sh" || { echo "read-verdict: scripts/config.sh would not source." >&2; exit 1; }   # exit-class: internal (an absent file)
 # shellcheck source=lib/qa-gate.sh
 . "$ROOT/scripts/lib/qa-gate.sh"
 # shellcheck source=lib/branch-rev.sh
@@ -231,8 +233,10 @@ else
     # trunk or where the branch changed it) accepts it: a record neither holds, or a line the branch does not have, is refused there too.
     _rv_branch="$(kit_card_field "$CARD" branch)"
     if _rv_ref="$(kit_card_branch_rev "$ROOT" "$_rv_branch" "${TRUNK_REF%%/*}")"; then
-      if git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null; then
-        :   # merged (or no commit of its own): nothing is waiting, the REFUSE is real
+      if git -C "$ROOT" merge-base --is-ancestor "$_rv_ref" "$TIP" 2>/dev/null \
+         || [ "$COLUMN" = qa_complete ] || [ "$COLUMN" = done ] \
+         || kit_landed_squash "$ROOT" "$TIP" "$ID" "$CARD_PATH" "$_rv_branch" >/dev/null; then
+        :   # merged (or no commit of its own), or landed by a squash and the branch kept: nothing is waiting, the REFUSE is real
       elif ( KIT_PROGRESS_DIR="$SCRATCH/rec-landing" kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$(git -C "$ROOT" rev-parse "${_rv_ref}^{commit}")" "$TIP" ) >/dev/null 2>&1; then
         echo "note: ${ID} is in ${COLUMN}/ and its branch ${_rv_branch} is not merged into ${TRUNK_REF}. What its rows cite is on its branch, and read as the landing reads it the table is accepted, so this REFUSE is expected until the landing merges."
       else

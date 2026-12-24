@@ -112,10 +112,11 @@ def split_cells(ln):
 def tool_output_blanked(text):
     """The lines of text, with each `|` line of the QA Verdict section that is indented by one to three spaces left empty when it stands in a
     fence that opens and closes in the section and holds no `|` in column 1: tool output, not a row. None is from a tag, a number, an empty
-    bullet or a line indented less than it right below a table on, where the cut's fences are not the page's (the core's rule, kit_qa_verdict_rows)."""
-    lines, digit, on, live, held, table, lost = text.split('\n'), {}, False, False, [], 0, False
+    bullet or a line indented less than it right below a table on, where the cut's fences are not the page's (the core's rule, kit_qa_verdict_rows).
+    A `## ` line in such a fence, or in a comment, that closes ends no section: it is left empty, and so is what follows it there."""
+    lines, digit, on, live, held, table, lost, skip = text.split('\n'), {}, False, False, [], 0, False, None
     indent = lambda s: len(s) - len(s.lstrip(' \t>'))
-    cdl.cut_comments(text, digit)
+    digit.update((n, 'c') for n in cdl.cut_comments(text, digit)[1])
     for n, ln in enumerate(lines, 1):
         d = digit.get(n)
         if d not in (3, 6, 7):
@@ -128,10 +129,17 @@ def tool_output_blanked(text):
         if re.match(r'^## QA Verdict\s*$', ln):
             on = True
             continue
-        if on and ln.startswith('## '):
-            break
+        if d != skip:
+            skip = None
+        if on and skip is None and ln.startswith('## '):
+            end = next((digit.get(m) for m in range(n + 1, len(lines) + (lines[-1] != '')) if digit.get(m) != d), d)
+            if lost or not (d == 7 and end == 6 or d == 'c' != end):
+                break
+            skip = d
         if not on:
             continue
+        if skip:
+            lines[n - 1] = ''
         if d == 3:
             live, held = not lost, []
         elif d == 7:
@@ -148,7 +156,7 @@ def verdict_rows(text):
     """[[cell, ...]] of the data rows of the card's `## QA Verdict` table."""
     # The rows lib/qa-gate.sh kit_qa_verdict_rows reads, by its rule: a `|` line indented by up to three spaces, and in a table a line
     # with a `|` it does not open with. A blank line, another block's start and a fence end the table. tool_output_blanked says which
-    # indented lines a fence keeps from being rows; one in column 1 is read in a fence too.
+    # indented lines a fence keeps from being rows; one in column 1 is read in a fence too, and starts a table there.
     out, on, table, fence = [], False, False, None
     for ln in tool_output_blanked(text):
         if re.match(r'^## QA Verdict\s*$', ln):
@@ -159,14 +167,14 @@ def verdict_rows(text):
         bare = ln.replace('\\|', 'x')
         row = bool(re.match(r' {0,3}\|', ln))
         m = re.match(r' {0,3}(`{3,}|~{3,})(.*)$', ln)
-        fenced = bool(fence)
+        was = fence
         if fence:
             fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
         elif m and not (m.group(1)[0] == '`' and '`' in m.group(2)):
-            fence, fenced = m.group(1), True
-        if fenced:
+            fence = m.group(1)
+        if fence != was:
             table = False
-        elif row or re.match(r' {0,3}:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?\s*$', bare):
+        elif row or not fence and re.match(r' {0,3}:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?\s*$', bare):
             table = True
         elif not ln.strip() or re.match(r'    | {0,3}(\t|#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t])', ln) or cdl.HR.match(ln) or cdl.html_block(ln.lstrip(' '), True):
             table = False

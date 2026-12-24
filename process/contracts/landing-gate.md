@@ -131,8 +131,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   row and, for a quote, its pointer. Every one of these the table breaks is named in **one** refusal, so the
   table is fixed in one commit: a head line lists their rule ids, each prints its own message and `Next:`, and the
   one record carries the first's rule id; one alone prints as it always has. A missing table, a second QA Verdict heading (any
-  heading whose text starts `QA Verdict`, at any level: `qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone.
-  A `|` line indented by up to three spaces is a row; inside a fence that is closed and holds no `|` in column 1 an indented one is tool output, not a row, unless a tag, a number, an empty bullet or a line indented less than it stands right below a table higher up: put a blank line between. The board move into the reviewed state runs the same check on an
+  heading whose text starts `QA Verdict`, at any level, indented, in bold or underlined too: `qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone.
+  A table in a block quote is not read, and a `## ` line in a closed fence or comment does not end the section. A `|` line indented by up to three spaces is a row; inside a fence that is closed and holds no `|` in column 1 an indented one is tool output, not a row, unless a tag, a number, an empty bullet or a line indented less than it stands right below a table higher up: put a blank line between. The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
   That route loses the pre-merge gate on the tree that lands and the post-merge reading; the move's

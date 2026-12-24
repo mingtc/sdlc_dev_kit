@@ -444,7 +444,7 @@ _qav_ac_ids_then() {
 # '--!>' (a browser's close too, in the raw HTML CommonMark passes it); whether a '<!--' opens one is still decided by
 # '-->', so a '--!>' in text CommonMark shows hides nothing. '<!--!>' and '<!---!>' hold a '--!>': a browser in a
 # comment closes it there and one outside opens one, so the cut reads both as empty ones too. The gate never hides a
-# line a reader sees (the owner's ruling on following CommonMark here, 2026-12-12). A fenced block (_QAV_FENCE_FN's
+# line a reader sees, as CommonMark reads it. A fenced block (_QAV_FENCE_FN's
 # rule) and the frontmatter pass unchanged, so a '<!--' in code opens no comment, and a fence inside a comment opens
 # nothing. So does indented code, which a reader shows literally, comment and all: a line four columns past its
 # container while no paragraph is open and no HTML block runs. A paragraph ends at a blank line, a heading, a break, a
@@ -717,11 +717,12 @@ _qav_ptr_rev() {
 }
 
 # _qav_branch_shows <repo> <path> <rev> <trunk-rev> <range, or N for a name> <pointer's quotes, one a line> — true if a record pointer that does
-# not hold at <trunk-rev> holds at <rev>, and <rev>'s own commits (merge base to <rev>) changed <path>. A pointer holds when the path is a file,
+# not hold at <trunk-rev> holds at <rev>, and <rev>'s own commits (merge base to <rev>) changed <path>'s content. A pointer holds when the path is a file,
 # the range is in it (or the name, the first quote, occurs once) and every quote given is found there and is long enough or the whole range:
 # _qav_cell_events gives a `test` or `file:line` row's quotes together, and in a row of another kind asks for each alone, then for none.
-# <rev> given as `HEAD` is the pre-commit hook's check of a hand move, which lands no branch: never true.
-_qav_ptr_holds() {   # <repo> <rev> <path> <range|N> <quotes>
+# <rev> given as `HEAD` is the pre-commit hook's check of a hand move, which lands no branch: never true. A 7th argument passes a quote that is
+# there and too short: a row that owes its quotes is refused for that by name, and not as a pointer that does not resolve.
+_qav_ptr_holds() {   # <repo> <rev> <path> <range|N> <quotes> [short]
   local _lo _hi _n _q _first=1
   [ "$(git -C "$1" cat-file -t "${2}:${3}" 2>/dev/null)" = blob ] || return 1   # return-class: predicate
   if [ "$4" != N ]; then
@@ -736,17 +737,19 @@ _qav_ptr_holds() {   # <repo> <rev> <path> <range|N> <quotes>
       _lo="${_n#* }"; _hi="$_lo"; _first=0
     fi
     _qav_quote_in_range "$1" "$2" "$3" "$_lo" "$_hi" "$_q" || return 1   # return-class: predicate
+    [ -z "${6:-}" ] || continue
     _q="$(_qav_squeeze "$_q")"
     [ "${#_q}" -ge "$KIT_QAV_MIN_QUOTE" ] || [ "$(_qav_range_text "$1" "$2" "$3" "$_lo" "$_hi")" = "$_q" ] || return 1   # return-class: predicate
   done <<< "$5"
 }
 _qav_branch_shows() {
-  local _base _rc=0
+  local _base
   [ "$3" != HEAD ] && [ "${_qav_hand:-0}" -eq 0 ] || return 1   # return-class: predicate
   ! _qav_ptr_holds "$1" "$4" "$2" "$5" "$6" || return 1   # return-class: predicate
   _base="$(git -C "$1" merge-base "$4" "$3" 2>/dev/null)" || return 1   # return-class: predicate
-  GIT_LITERAL_PATHSPECS=1 git -C "$1" diff --quiet "$_base" "$3" -- "$2" >/dev/null 2>&1 || _rc=$?
-  [ "$_rc" -eq 1 ] && _qav_ptr_holds "$1" "$3" "$2" "$5" "$6"
+  # the file's content, not its mode: a chmod alone changes no line of it
+  [ "$(git -C "$1" rev-parse --verify --quiet "${_base}:${2}")" != "$(git -C "$1" rev-parse --verify --quiet "${3}:${2}")" ] \
+    && _qav_ptr_holds "$1" "$3" "$2" "$5" "$6" "${7:-}"
 }
 
 # _qav_cell_events <repo> <rev> <cell> [<kind> [<trunk-rev> <code globs>]] — <cell> read left to right, one event per line, in the order
@@ -771,7 +774,7 @@ _qav_cell_events() {
     case "/$1/" in */./*|*/../*) return 0 ;; esac
     _qs="${3:-}${3:+$'\n'}$(printf '%s\n' "$_all" | LC_ALL=C awk -v n="$_at" 'NR > n { if (!/^Q /) exit; print substr($0, 3) }')"
     case "$kind" in
-      test|file:line) if _qav_branch_shows "$repo" "$1" "$tip" "$trunk" "$2" "$_qs"; then rev="$tip"; _ok=OKB; fi; return 0 ;;
+      test|file:line) if _qav_branch_shows "$repo" "$1" "$tip" "$trunk" "$2" "$_qs" short; then rev="$tip"; _ok=OKB; fi; return 0 ;;
     esac
     # A row of another kind owes no quote, so one may be a note: the tip is asked for each quote alone (a line the gate re-read, for the
     # observed row), then for the path and the range alone.
@@ -1347,7 +1350,7 @@ $KIT_GATE_PREP_TAIL"
 # kit_qa_verdict_rows <card-file> — the '## QA Verdict' table's data rows, one per line, each printed from its first '|': a row a
 # reader of the rendered card sees as one is read. That is a '|' line indented by up to three spaces, and, in a table (below a '|'
 # line or a separator row, up to a blank line, a line indented by four or a tab, or a heading, quote, list, thematic break, fence or HTML block), a
-# line that holds a '|' and does not open with one, printed with the '|' it lacks. Without the header row (its first cell 'AC id', any case) and without a row whose EVERY cell is a
+# line that holds a '|' and does not open with one, printed with the '|' it lacks. A table in a block quote is not read. Without the header row (its first cell 'AC id', any case) and without a row whose EVERY cell is a
 # separator (':?-+:?', so an aligned '|:---|:---:|' too) or blank. A row with anything else in it is a data row, its id cell
 # a lone '-' included: a filter on the first cell alone dropped a FAIL row whose id was '-', unread. Empty when the card has
 # no such section. The one extraction of those rows: the landing check and read-verdict.sh both read them here.
@@ -1355,30 +1358,34 @@ $KIT_GATE_PREP_TAIL"
 # comment cut reads (_qav_cut_flags, which knows quotes, lists, HTML blocks and comments), as tool output under a list item is, when that
 # fence opens and closes in the section and holds no '|' in column 1. The cut takes a table for a paragraph, so it takes for its text what starts a
 # block right below one on the page: a tag, a number, an empty bullet, or a line indented less than it that is no bullet. From there on, in the
-# section or above it, no fence hides a row. Anything less certain is read: a FAIL row the page shows is never dropped.
+# section or above it, no fence hides a row. A `## ` line ends the section, but not one inside such a fence, or inside a comment, that closes below
+# it: the lines from there to its end are not read, and the rows after it are. One in an HTML block ends it. In the section and outside a quote,
+# anything less certain is read.
 kit_qa_verdict_rows() {
   local card
   card="$(cat "$1" || true)"
   printf '%s\n' "$card" | KQR_FX="$(_qav_cut_flags "$card")" LC_ALL=C awk '
       BEGIN { fx = ENVIRON["KQR_FX"] }
+      function shut(i, c,    d) { do d = substr(fx, ++i, 1); while (d == c); return d != "" && (c == "c" || d == "6") }   # the fence or comment line i is in closes
       { v = substr(fx, NR, 1) }   # 3 opens a fence, 7 is inside it, 6 closes it
       v !~ /[367]/ {
         if (/^[ \t\r>]*$/) table = 0
         else if (table && (/^[ \t>]*([0-9<]|[-*+][ \t\r]*$)/ || (match($0, /[^ \t>]/) < table && !/^[ \t>]*[-*+][ \t]/))) lost = 1
         else if (/^[-|:>[:space:]]*$/ && /[|:]/) { s = $0; gsub(/\t/, "    ", s); table = match(s, /[^ >]/) } }   # the row under the header, by its indent
       /^## QA Verdict[[:space:]]*$/ { f = 1; next }
-      f && /^## / { over = 1 }   # and read on: an exit here ends the printf above by SIGPIPE on a card longer than a pipe, and the landing with it
+      v != skip { skip = "" }
+      f && !over && /^## / { if (!lost && v ~ /[7c]/ && shut(NR, v)) skip = v; else over = 1 }   # and read on: an exit here ends the printf above by SIGPIPE on a card longer than a pipe, and the landing with it
       !f || over { next }
-      { L[++n] = $0 }
+      { L[++n] = (skip == "" ? $0 : "") }
       v == "3" { open = !lost; top = 0; nh = 0 }
       v == "7" { if (/^[|]/) top = 1; else if (/^ ? ? ?[|]/) H[++nh] = n }
       v == "6" { if (open && !top) for (i = 1; i <= nh; i++) L[H[i]] = "" }
       v != "3" && v != "7" { open = 0 }
       END { for (i = 1; i <= n; i++) print L[i] }' \
     | LC_ALL=C awk "$_QAV_FENCE_FN$_QAV_HTML_FN"'
-      { b = $0; sub(/\r$/, "", b); gsub(/\\[|]/, "x", b); row = (b ~ /^ ? ? ?[|]/); fenced = fence_skip(b, 3); t = (row || t) && !fenced }
+      { b = $0; sub(/\r$/, "", b); gsub(/\\[|]/, "x", b); row = (b ~ /^ ? ? ?[|]/); was = fch; fenced = fence_skip(b, 3); t = (row || t) && fch == was }
       !row && !fenced && b ~ /^ ? ? ?:?-+:?[ \t]*([|][ \t]*:?-+:?[ \t]*)+[|]?[ \t\r]*$/ { t = 1; next }
-      !row && (fenced || /^[ \t\r]*$/ || /^(    | ? ? ?\t)/ || /^ ? ? ?(#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t])/ || is_hr(b) || html_start(b)) { t = 0 }
+      !row && (/^[ \t\r]*$/ || /^(    | ? ? ?\t)/ || /^ ? ? ?(#+[ \t]|>|[-*+][ \t]|[0-9]+[.)][ \t])/ || is_hr(b) || html_start(b)) { t = 0 }
       !row && t && b ~ /[|]/ { row = 1; sub(/^ */, "| ") }
       row { sub(/^ +/, ""); print }' \
     | LC_ALL=C awk '{
@@ -1511,16 +1518,19 @@ kit_qa_verdict_check() {
 
   # ONE TABLE. Both readers take the first '## QA Verdict' and stop at a heading, so a second table was read in part or not at all,
   # whatever it said. Counted on the raw lines, as both readers read them: a fenced or commented heading counts too (fails closed).
-  # A heading at any level whose text starts 'QA Verdict' counts ('### QA Verdict', '## QA Verdict (re-review)'). Under another `## `
+  # A heading at any level whose text starts 'QA Verdict' counts ('### QA Verdict', '## QA Verdict (re-review)'), as the page shows one: indented
+  # by up to three spaces, in bold, or underlined. Under another `## `
   # heading the table went unread (the readers stop at that heading; lib/agent-record.sh's, before it read the exact heading too, could
   # take it for the section). A `### QA Verdict` nested in the section was read in full with the first table, and is refused now too:
   # fail-closed, and the Next says how to keep one table.
-  _qav_heads="$(LC_ALL=C awk '/^#+[ \t]+QA Verdict/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
+  _qav_heads="$(LC_ALL=C awk '
+    { l = (/^ ? ? ?#+[ \t]+[*_]*QA Verdict/ ? NR : u && /^ ? ? ?(=+|-+)[ \t\r]*$/ ? NR - 1 : 0); u = /^ ? ? ?[*_]*QA Verdict/ }
+    l { printf "%s%s", (n++ ? ", " : ""), l }' "$src")"
   case "$_qav_heads" in
     *,*) kit_refuse 1 qa-verdict-heading-duplicate \
       "Error: ${issue_id} has more than one QA Verdict heading (lines ${_qav_heads}): the gate reads one table, under '## QA Verdict', and a second is read in part or not at all." \
       "       (.claude/roles/qa.md step 4.)" \
-      "Next: keep one table: merge the rows into the '## QA Verdict' section, one row per AC id (a re-review rewrites its rows, it does not add a table), and remove the other heading. A heading at any level whose text starts 'QA Verdict' is counted, on every line, a fenced or commented one included ('### QA Verdict', '## QA Verdict (re-review)'): a card that quotes one writes it without the leading '#'s. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: keep one table: merge the rows into the '## QA Verdict' section, one row per AC id (a re-review rewrites its rows, it does not add a table), and remove the other heading. A heading at any level whose text starts 'QA Verdict' is counted, indented, in bold, underlined, fenced or commented too ('### QA Verdict', '## QA Verdict (re-review)'): a card that quotes one writes it without the leading '#'s or the line under it. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED." ;;
   esac
 
@@ -1870,7 +1880,7 @@ kit_qa_verdict_check() {
       "       Give an AC row a test or file:line pointer with a verbatim quote, or end a row of another kind with the path:line of the code that shows the AC met and a verbatim quote of it, e.g. 'src/add.js:12 \"return a + b\"'." \
       "       (.claude/roles/qa.md step 4.)" \
       ${_qav_unread:+"       Quoted pointers in rows of another kind that did not count: ${_qav_unread}."} \
-      "Next: read the line that shows the behaviour of one AC and cite it, with a quote of the length qa.md step 4 gives, found on that line: as the pointer of a test or file:line row, or after the existing pointer of a row of another kind (the pointer cell may end '; <path>:<line> \"<quote>\"'); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: read the line that shows the behaviour of one AC and cite it, with a quote of the length qa.md step 4 gives, found on that line (a spike with no code on the trunk cites a line of its findings; a table of ruling rows, the question file's line with the answer): as the pointer of a test or file:line row, or after the existing pointer of a row of another kind (the pointer cell may end '; <path>:<line> \"<quote>\"'); commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
