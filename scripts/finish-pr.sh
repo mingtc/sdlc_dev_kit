@@ -902,13 +902,13 @@ if [ "$ALLOW_STUB" != "true" ]; then
         _gate_next="Next: ${DEFAULT_BRANCH} holds scripts/verify.sh and the gate checkout '$GATE_WORKTREE' does not, and '${BRANCH}' did not delete it. Gate from a worktree that has it:
         ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>"
         ! git -C "$GATE_WORKTREE" cat-file -e HEAD:scripts/verify.sh 2>/dev/null || _gate_next="$_gate_next
-  or restore the committed copy in this one, then re-run:
+  or restore the committed copy in this one (a staged edit of it is dropped), then re-run:
         ${_gate_cd}
         git checkout HEAD -- scripts/verify.sh"
       fi
     elif [ -n "$_gate_noexec" ]; then
-      # The routes are printed as  cd <checkout>  and then a bare git command, the spelling the unattended profile allows (it allows no  git -C  form), and
-      # `git add --chmod=+x` records the bit for a tracked and an untracked file alike, and under core.fileMode=false. Which route: a link names its target; a
+      # The routes print  cd <checkout>  and a bare git command, each a call of its own: the unattended profile allows no  git -C  form, and the harness runs a  cd  inside its working
+      # directories without a rule. `git add --chmod=+x` records the bit, tracked or not, and under core.fileMode=false. Which route: a link names its target; a
       # HEAD that records 100755 lost the bit in this checkout; otherwise the bit is committed where the gate checkout's HEAD is: on the card's branch, a
       # commit there; on any other ref (the main checkout is often on the trunk), a commit on the trunk is the operator's act, or, when the branch tip already
       # records the bit, gating from a checkout of the branch.
@@ -926,7 +926,7 @@ if [ "$ALLOW_STUB" != "true" ]; then
   this checkout (an unpack, a copy). Do NOT write a new runner over it; restore the committed copy, which brings the bit back (and drops any
   edit to the file):
         ${_gate_cd}
-        git checkout -- scripts/verify.sh
+        git checkout HEAD -- scripts/verify.sh
   ${_gate_fm} Then re-run ./scripts/finish-pr.sh ${ISSUE_ID}."
       elif [ -n "$_gate_on" ] && [ "$_gate_on" = "$BRANCH" ]; then
         # The pre-commit hook refuses a commit whose every path is metadata on a branch, and scripts/verify.sh is metadata where that checkout's
@@ -977,9 +977,11 @@ if [ "$ALLOW_STUB" != "true" ]; then
         ./scripts/kit-init.sh --prefix <P> --trunk <B> --gate-command '<your test command>'
       (kit-init REFUSES a repository that has already lived; if yours has, write it.)"
     else
+      _gate_back=", or restore the
+      committed copy with  git checkout HEAD -- scripts/verify.sh  run there"
+      case "$_gate_err" in "NOT TRACKED"*) _gate_back="" ;; esac   # its HEAD holds none
       _gate_next="Next: land ${ISSUE_ID} one of two conforming ways:
-    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it, or restore the
-      committed copy with  git checkout -- scripts/verify.sh  run there), then re-run
+    • make scripts/verify.sh committed and unmodified in the gate checkout '$GATE_WORKTREE' (commit it${_gate_back}), then re-run
     • or gate against a worktree that holds it that way:
         ./scripts/finish-pr.sh ${ISSUE_ID} --worktree <path-to-a-worktree-with-a-committed-scripts/verify.sh>
   Either way, the post-merge check then reads ${DEFAULT_BRANCH} at the landed commit: the gate
