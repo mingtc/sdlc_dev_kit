@@ -487,9 +487,9 @@ is the Dev's act. `finish-pr.sh` refuses code that changed after the verdict unt
    - **FAIL on AC** — one or more AC bullets unmet. Move the issue back to `in_progress` with a
      note listing the unmet AC; Dev resumes on the same branch.
    - **FAIL on regression** — a previously-green **test** broke, at any severity (a red suite), or
-     shipped behavior the suite does not cover broke **at `Blocker` or `Critical` severity**. **File a
-     bug** (`./scripts/new-bug.sh`), link it via `discovered_in`, and move the issue back. A
-     `Major`/`Minor` break in uncovered behavior does not fail the review: file it the same way and
+     shipped behavior the suite does not cover broke **at `Blocker` or `Critical` severity**. Move
+     the issue back; which fault gets a bug card: `.claude/roles/qa.md` § Bug filing format. A
+     `Major`/`Minor` break in uncovered behavior does not fail the review: file it and
      PASS, citing it in the landing note; PM decides defer-or-fix.
    - **PASS-with-AC-correction.** The implementation is **right** and the
      AC's own **illustration** is **wrong**: the code does the correct thing, and the example
