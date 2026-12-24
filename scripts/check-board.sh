@@ -1562,7 +1562,7 @@ F6_ROWS
   else
     echo "      [f6] linked worktrees (reports only): $f6_n read, $f6_dirty hold uncommitted work, none where an arm would read it: $f6_list$([ "$f6_dirty" -le 3 ] || echo " (+$((f6_dirty - 3)) more)") — a live lane's own work in progress reads the same"
   fi
-  [ -z "$f6_gone" ] || echo "           NOT READ, no folder there: $f6_gone — moved with the project, it may hold uncommitted work:  git worktree repair <its path now>  (never in a copy whose original is still there: it takes the original's worktrees); deleted:  git worktree remove <that path>"
+  [ -z "$f6_gone" ] || echo "           ↳ NOT READ, no folder there: $f6_gone — moved with the project, it may hold uncommitted work:  git worktree repair <its path now>  (never in a copy whose original is still there: it takes the original's worktrees); deleted:  git worktree remove <that path>"
 fi
 # END [f5]
 
