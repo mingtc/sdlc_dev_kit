@@ -572,6 +572,11 @@ RI_ROWS
   cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[0]}: (c) the prose line was not planted"
   _ri_gate
   [ "$rc" -eq 0 ] || cf "(c) a line of prose with a pipe above the table is read as a row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # (h) the verdict check alone, as read-verdict.sh runs it, refuses a heading a comment of the criteria section holds
+  perl -0pe 's/^(## Acceptance Criteria[^\n]*\n)/$1\n<!-- note\n## Old\n-->\n/m' "$f" > "$c"
+  cmp -s "$f" "$c" && _fixture_die "${FUNCNAME[0]}: (h) the comment was not planted"
+  _ri_gate
+  case "$rc:$out" in 0:*) cf "(h) a '## ' line inside a comment of the criteria passed the verdict check" ;; *"with a '## ' heading inside it"*) : ;; *) cf "(h) the hidden heading is not what is refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
   perl -ne 'if (/^## /) { $q = /^## QA Verdict\s*$/ } if ($q && /^\|/) { s/^\|\s*//; s/\s*\|\s*$/\n/ } print' "$f" > "$c"
   grep -E '^AC1 \| PASS ' "$c" >/dev/null || _fixture_die "${FUNCNAME[0]}: (d) the table did not lose its outer pipes"
   _ri_gate
