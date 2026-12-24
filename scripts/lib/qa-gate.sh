@@ -1338,7 +1338,7 @@ $KIT_GATE_PREP_TAIL"
          "Next: fix what the gate needs to start (its summary names it: a command it could not execute, the runner itself, or the trunk's POST_MERGE_PREP), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
     *) kit_refuse 1 qa-complete-gate-failed \
          "Error: the trunk's quick gate FAILED at ${tip:0:9} — ${id} cannot move to qa_complete/." \
-         "       No finish-pr.sh landing gated this card (a change squash-merged by hand, or a commit made direct to the trunk), so the gate on the trunk tip is the measurement, and it is red: moving the card would record it as reviewed and landed over a red trunk." \
+         "       No finish-pr.sh landing vouches for this move (a squash made by hand, a commit made direct to the trunk, or a landing cut short before its own move), so the gate on the trunk tip is the measurement, and it is red: moving the card would record it as reviewed and landed over a red trunk." \
          "Next: fix the trunk (code: a fix branch that ./scripts/finish-pr.sh lands; other files: a corrective commit through ./scripts/register-commit.sh), then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. A branch that has not landed yet goes through ./scripts/finish-pr.sh ${id}, which gates it before the merge. NOTHING WAS CHANGED." \
          "$(kit_prep_hint "$role" "the trunk" "re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}")" ;;
   esac

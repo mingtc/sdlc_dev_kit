@@ -95,7 +95,7 @@
 #                    a second lane — a parallel worker, an orchestrated tranche, a
 #                    background job that also moves cards — it can destroy work you
 #                    never saw.
-#   --landed-at <sha>  Normally passed by finish-pr.sh (its route; by hand only where its Next: says so), on a
+#   --landed-at <sha>  Normally passed by finish-pr.sh (by hand only in the recovery it prints after its checks), on a
 #                    move to qa_complete: the squash commit it just
 #                    landed after checking the branch. The `## QA Verdict` and AC-drift checks are skipped for
 #                    that move (a refusal after the squash would leave the code merged with the card still
@@ -404,7 +404,7 @@ fi
 if [ -n "$SQUASH" ] && [ -n "$LANDED_AT" ]; then
   kit_refuse 1 squash-with-landed-at \
     "Error: --squash and --landed-at both name a landing: --landed-at is finish-pr.sh's route and skips the checks, --squash runs them." \
-    "Next: re-run with --squash <sha> alone (or with --landed-at alone where finish-pr.sh's own Next: says so)."
+    "Next: re-run with --squash <sha> alone (or with --landed-at alone where the recovery finish-pr.sh printed after its own checks gives it)."
 fi
 
 # A NOTE IS ONE LINE: it becomes ONE Activity bullet, and a second line of it was written as a second bullet (a forged entry under another role and date, or a
@@ -731,14 +731,14 @@ else
       # One of the card's landings above, by its full sha: an older landing of a re-cut card, another card's squash and a non-ancestor are not.
       if [ -z "$_mv_landed" ] || ! printf '%s\n' "$_mv_cands" | awk -F'\t' -v h="$_mv_landed" '$1 == h { f = 1 } END { exit !f }'; then
         _mv_err=("Error: --landed-at '${LANDED_AT}' is not one of ${ISSUE_ID}'s squash commits on ${_mv_trunk} since it entered ${SRC_FOLDER}/, so the QA Verdict check was not skipped." \
-          "       --landed-at is finish-pr.sh's route (by hand only where its own Next: says so); the sha is verified either way.")
+          "       --landed-at is finish-pr.sh's route (by hand only in the recovery it prints after its own checks); the sha is verified either way.")
         [ -z "$_mv_shallow" ] || _mv_err+=("$_mv_shallow")
         kit_refuse 1 landed-at-unverified "${_mv_err[@]}" \
           "Next: drop --landed-at: the move then finds the card's squash itself and runs every check (two or more are refused, each printed with its --squash line). If the table is not filled yet, fill it and commit it to the trunk with ./scripts/register-commit.sh first. NOTHING WAS CHANGED."
       fi
       _mv_qa_check="skipped-landed-at:${_mv_landed:0:12}"
       _mv_landed_at="given:${_mv_landed:0:12}"
-      echo "QA Verdict check skipped — finish-pr.sh checked ${ISSUE_ID}'s branch before landing ${_mv_landed:0:12}."
+      echo "QA Verdict check skipped: --landed-at says finish-pr.sh ran it before landing ${_mv_landed:0:12}. The AC-drift check and the trunk gate are not run again either."
     fi
   fi
 
@@ -789,7 +789,7 @@ else
   # finish-pr.sh runs the same checks (kit_move_checks) BEFORE its squash, so the skip below skips a
   # check that has already answered, not one that never runs.
   if [ -n "$LANDED_AT" ]; then
-    echo "Move checks skipped — finish-pr.sh ran them before landing ${ISSUE_ID}; a refusal now would leave the code merged and the card in dev_complete/."
+    echo "Move checks skipped: --landed-at says finish-pr.sh ran them before landing ${ISSUE_ID}. A refusal now would leave the code merged and the card in dev_complete/."
   else
     kit_move_checks "$MAIN_ROOT" "refs/remotes/$KWT_REMOTE/$DEFAULT_BRANCH" "$ISSUE_ID" "$SRC_FOLDER" "$TARGET" "$ROLE" "$SRC"
   fi

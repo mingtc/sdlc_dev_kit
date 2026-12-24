@@ -595,9 +595,9 @@ _branch_missing_next() {
     BM_NEXT="Next: pass --branch <name> naming the local branch, or create it from the remote with  git fetch ${KWT_REMOTE} '${BRANCH}:${BRANCH}'  and re-run."
   elif [ -n "$_bm_sha" ]; then
     BM_ERR="Error: local branch '$BRANCH' is gone, and ${ISSUE_ID} has already landed: ${_bm_sha:0:9} on ${KWT_REMOTE}/${DEFAULT_BRANCH} is its squash commit."
-    BM_NEXT="Next: ${ISSUE_ID} has already landed: ${_bm_sha:0:9} on ${KWT_REMOTE}/${DEFAULT_BRANCH} is its squash commit, and '${BRANCH}' is gone here and on ${KWT_REMOTE}. A landing cut short after its branch delete leaves this state. Record it (the mover checks the sha):  ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${_bm_sha} --note '<what the review found>'"
+    BM_NEXT="Next: ${ISSUE_ID} has already landed: ${_bm_sha:0:9} on ${KWT_REMOTE}/${DEFAULT_BRANCH} is its squash commit, and '${BRANCH}' is gone here and on ${KWT_REMOTE}. A landing cut short after its branch delete leaves this state, and so does a squash made by hand. Record it (the move reads the QA Verdict, AC drift, the trunk gate and the project's move checks, not who gave the verdict or on which code):  ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --squash ${_bm_sha} --note '<what the review found>'"
   elif [ "$_bm_rc" -eq 2 ]; then
-    BM_NEXT="Next: ${KWT_REMOTE} has no '${BRANCH}' either, so this card has no code to land. If Dev never pushed it, send the card back:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"no branch: <what happened>\"  or pass --branch <name> for the branch that holds the work."
+    BM_NEXT="Next: ${KWT_REMOTE} has no '${BRANCH}' either, so this card has no code to land. If Dev never pushed it, send the card back:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role $ROLE --note \"no branch: <what happened>\"  or pass --branch <name> for the branch that holds the work. If its work is on ${DEFAULT_BRANCH} under another subject, record that:  ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --note '<what the review found>'"
   fi
 }
 
@@ -664,13 +664,17 @@ _stk_refuse_if_squashed() {
       if [ -n "$t_pid" ] && [ "$cand_pid" = "$t_pid" ]; then
         # The tip itself is the squash: the branch has landed, and a landing cut short after its push leaves exactly this.
         if [ "$cand" = "$QA_READ_FULL" ]; then
+          # --squash, never --landed-at: this runs before any check of the branch, and a squash on the trunk does not show who made it. The mover takes only a
+          # sha it reads as this card's squash, so a commit under another subject is recorded by the bare move.
+          _stk_sq=""
+          ! kit_landed_squashes "$MAIN_ROOT" "$_stk_trunk" "$ISSUE_ID" "progress/dev_complete/$(basename "$SRC")" 2>/dev/null | awk -F'\t' -v h="$t" '$1 == h { f = 1 } END { exit !f }' || _stk_sq=" --squash ${t}"
           # kit-route: git branch -D => the operator's act, named so in this Next:
           # kit-route: git push ${KWT_REMOTE} --delete => the operator's act, named so in this Next:
           kit_refuse 1 branch-already-landed \
             "Error: '${BRANCH}' has already landed on ${DEFAULT_BRANCH} (as ${t:0:9}): its whole diff is that commit." \
-            "       A landing cut short after its push leaves this state: the commit is on ${DEFAULT_BRANCH} and the card is still in dev_complete/." \
-            "Next: record the landing, then delete '${BRANCH}' if it is still there:" \
-            "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE} --landed-at ${t} --note '<what the review found>'" \
+            "       A landing cut short after its push leaves this state, and so does a squash made by hand: the commit is on ${DEFAULT_BRANCH} and the card is still in dev_complete/." \
+            "Next: record the landing (the move reads the QA Verdict, AC drift, the trunk gate and the project's move checks, not who gave the verdict or on which code), then delete '${BRANCH}' if it is still there:" \
+            "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE}${_stk_sq} --note '<what the review found>'" \
             "       Deleting it here is the operator's act, and deleting it on ${KWT_REMOTE} is the operator's act too: file both through ./scripts/ask.sh and carry on:" \
             "         git branch -D '${BRANCH}'" \
             "         git push ${KWT_REMOTE} --delete '${BRANCH}'" \
