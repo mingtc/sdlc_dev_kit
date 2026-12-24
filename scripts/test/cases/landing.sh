@@ -4468,12 +4468,12 @@ case_move_to_qa_complete_without_a_landing_runs_the_gate_on_the_trunk_tip() {
   _mvg_marker red "[QA] $ida: squash-merge by hand"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 701
-  _mvg_refused "(a) hand squash-merge, red trunk" 701 "$ida-hand.md" "FAILED" "a fix branch that ./scripts/finish-pr.sh lands"
+  _mvg_refused "(a) hand squash-merge, red trunk" 701 "$ida-hand.md" "FAILED" "(code: a fix branch that "
   # (b) a branchless card closed after a direct red commit.
   _mvg_marker red "[Dev] $idb: direct red change"
   origin_fetch_or_die; tip0="$(git -C "$W" rev-parse "origin/$SB_TRUNK")"
   _mvg_run 702
-  _mvg_refused "(b) direct-to-trunk, red trunk" 702 "$idb-direct.md" "FAILED" "a fix branch that ./scripts/finish-pr.sh lands"
+  _mvg_refused "(b) direct-to-trunk, red trunk" 702 "$idb-direct.md" "FAILED" "(code: a fix branch that "
 
   # (d) a command in the seam's variable is ignored without the allow flag: the red still refuses.
   _mvg_run 704 MOVE_ISSUE_GATE_CMD=true
