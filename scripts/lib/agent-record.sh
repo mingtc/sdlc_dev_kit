@@ -46,7 +46,7 @@
 #     Refuses (kit_refuse 1 qa-verdict-same-agent) when the name of the QA-verdict commit is one of the names of a code commit
 #     (<trunk-rev>..<branch>). The QA-verdict commit is the newest commit on <trunk-rev> that changed the card's `## QA Verdict`
 #     section; the card is <card-root>/<column>/<card-id>-*.md, found by id in each tree (<card-root> defaults to `progress`; a
-#     slice's is `progress/subtasks/<parent>`). Names of two kinds are not compared: there, and where a commit has no name, it prints
+#     slice's is `progress/subtasks/<parent>`). Names of two kinds are not compared, but for a variable's against another session's process (_kit_agent_apart): there, and where a commit has no name, it prints
 #     `AGENT_CHECK: UNRUNNABLE — <why>` and REFUSES (kit_refuse 1 agent-check-unrunnable), never a pass. The one way past that is the
 #     8th argument, the reason of `--unchecked "<reason>"`: the landing goes on, prints `AGENT_CHECK: UNCHECKED — <reason>` and sets
 #     KIT_AGENT_CHECK_UNCHECKED_USED=1 so the caller writes the reason into the squash body and the card's Activity line. It never waives
@@ -265,7 +265,7 @@ _kit_agent_own_identity() {
 }
 
 # _kit_agent_kind <identity line> — how a git record names its commit's session: `process` (its lineage key), `own` (an agent's own variable), `kit` (KIT_SESSION_ID) or `unstable` (no name). Two kinds never
-# match as text, so a variable set partway through a card would make one session two: they are not compared.
+# match as text, so a variable set partway through a card would make one session two: _kit_agent_apart says which two can be told apart.
 _kit_agent_kind() {
   local name rest
   case "$1" in *" session=unstable") echo unstable; return 0 ;; "agent=git session="[0-9]*@*@*) echo process; return 0 ;; esac
