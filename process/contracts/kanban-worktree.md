@@ -33,6 +33,7 @@ whole payload.
   temporarily, not "safely", not with a promise to switch back.
   *Why:* the interrupted case is the common case; a tool that borrows a workspace and dies
   half-way has destroyed work its user never offered it.
+  A landing alone may move a clean checkout, off the branch it deletes or to the landed commit, and says so.
 - **Board publication happens in a SEPARATE checkout of the same repository, pinned to the
   trunk.** It is machine state, excluded from the repository's own tracked content.
   *Why:* if the publication area were tracked, every board change would show up as a change to
@@ -184,7 +185,7 @@ whole payload.
 1. The operation's commit exists **on the trunk of the publication remote** — its identifier is
    printed.
 2. The operator's workspace is **byte-identical** to before, unless it was unambiguously safe to
-   bring forward, in which case the report says it was brought forward. The local trunk ref moves only
+   bring forward, in which case the report says it was brought forward, or a landing moved it (§ 2). The local trunk ref moves only
    when the remote's trunk descends from it, with its old value named: a local trunk holding commits the
    remote lacks stays where it is, and the report says so.
 3. The lock is **released**, including on failure.

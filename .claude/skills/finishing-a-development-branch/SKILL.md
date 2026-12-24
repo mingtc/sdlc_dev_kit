@@ -32,7 +32,7 @@ flavor, its adapter says so and names the command; absent that, do not create a 
 
 ### Step 1: Verify Tests
 
-**Before presenting options, verify tests pass:** run the project's declared test/gate command (the adapter names it).
+**Before presenting options, verify tests pass:** run the project's declared test/gate command (`PROJECT.md` names it).
 
 **If tests fail:**
 ```
@@ -129,7 +129,7 @@ Nothing else does, and an empty `.worktrees/<branch>` lingers.
 
 **No forge PR.** The handoff is the pushed branch plus the board move. If the project's adapter
 declares the optional forge flavor, it names the command; otherwise creating a PR splits the review
-record across two places, and the one the process reads is the item's own activity log.
+record across two places, and the one the process reads is the item's `## QA Verdict` table.
 
 #### Option 2: Keep As-Is
 

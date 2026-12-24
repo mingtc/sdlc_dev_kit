@@ -208,7 +208,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 ## 4. WHAT GREEN MEANS
 
 1. The **pre-merge re-check ran and passed**, and its verdict is shown — not summarised as "ok";
-   the **full review gate** has its own evidence, in the item's activity log, from the review.
+   the **full review gate** has its own evidence, in the item's `## QA Verdict` table, from the review.
 2. The branch is **collapsed into exactly one trunk commit**, whose identifier is printed.
 3. The trunk commit is **published**, and the branch is retired everywhere it existed — or, where a
    delete was refused, did not stick or was withheld from a worktree holding the branch, the survivor

@@ -128,7 +128,7 @@ cd "$path"
 
 ## Step 2: Project Setup
 
-Prefer the project's own declared setup command (the adapter names it — commonly a
+Prefer the project's own declared setup command (`PROJECT.md` names it — commonly a
 `setup.sh` at the repo root). If there is none, auto-detect from the dependency manifest
 present. The project's declared setup wins when it exists; the rest are examples across ecosystems, not exhaustive:
 
@@ -143,7 +143,7 @@ if [ -f requirements.txt ];  then pip install -r requirements.txt; fi
 
 ## Step 3: Verify Clean Baseline
 
-Run the project's declared test/gate command (the adapter names it) to ensure workspace starts clean.
+Run the project's declared test/gate command (`PROJECT.md` names it) to ensure workspace starts clean.
 
 **If tests fail:** Report failures, ask whether to proceed or investigate, or you cannot tell a new bug from one that was there.
 

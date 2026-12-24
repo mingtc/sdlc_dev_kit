@@ -22,8 +22,7 @@ What the kit ships, enabled or not; nothing here is read by a harness. Each row 
 | `design` | Evergreen screen designs beside the PRDs: the rules for where they live and how a story and a card cite them, and a Designer role to keep them true. | python3 (required), node (optional), chrome (optional), claude-code (optional), claude-ai-login (agent check). An agent draws on the canvas, and runs `/design-pull` and `/design-publish`, only in Claude Code signed in to claude.ai. With any other agent the rules, the checkers and the token tools work, and so does the renderer once it has the design runtime; a person can draw there by hand, but only a Claude Code session takes it into the repo. |
 
 **Asked for something a disabled module provides, an agent says which module does it, what it needs, and offers to
-enable it. It never enables one on its own:** enabling is the person's yes, recorded as a register entry the way the
-consent for the Claude Code hooks is.
+enable it. It never enables one on its own:** enabling is the person's yes, recorded as a register entry.
 
 ## Using a module
 

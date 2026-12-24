@@ -104,7 +104,7 @@ if [ "$LIST" = false ]; then
     "Next: re-run naming exactly one target; $(basename "$0") --list shows the classes the ladder declares."
 
   [ -n "$MODEL" ]  || kit_refuse 2 no-model  "Error: --model <id> is required." "Next: re-run with --model <id>, the product name exactly as you were given it — never guessed here. If you were not given one, the choice is the owner's: stop and hand off."
-  [ -n "$EFFORT" ] || kit_refuse 2 no-effort "Error: --effort <tier> is required." "Next: re-run with --effort <tier>, spelled as the ladder in the Orchestrator's § Model & effort contract spells its tiers. If you were not given one, the choice is the owner's: stop and hand off."
+  [ -n "$EFFORT" ] || kit_refuse 2 no-effort "Error: --effort <tier> is required." "Next: re-run with --effort <tier>, spelled as the ladder in process/MODELS.md spells its tiers. If you were not given one, the choice is the owner's: stop and hand off."
   for _v in "$MODEL" "$EFFORT"; do
     case "$_v" in
       ''|[!A-Za-z0-9]*|*[!]A-Za-z0-9._:/@[-]*)

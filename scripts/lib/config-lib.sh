@@ -8,8 +8,8 @@
 # PRD_PREFIX, PROJECT_NAME, QA_COMPLETE_THRESHOLD, CODE_GLOBS, TEST_GLOBS and POST_MERGE_PREP, and the optional MUTANT_CMD
 # (not in that file as shipped: undeclared leaves the mutant lever off; dev/evidence/README.md is its home). The kit
 # ships that file unchanged and an upgrade never replaces it; this file is the kit's and an upgrade does.
-# `scripts/kit-init.sh` fills ISSUE_PREFIX and PROJECT_NAME there on day one, and PRD_PREFIX when
-# given --prd-prefix; after that, edit them there. A change takes effect on the next invocation;
+# `scripts/kit-init.sh` fills ISSUE_PREFIX and PROJECT_NAME there on day one, PRD_PREFIX when
+# given --prd-prefix and POST_MERGE_PREP when given --prep-command; after that, edit them there. A change takes effect on the next invocation;
 # existing files are NOT renamed. A knob added later gets its default HERE (`: "${KNOB:=default}"`),
 # so the project's file never changes shape.
 #

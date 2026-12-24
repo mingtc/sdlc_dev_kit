@@ -77,7 +77,7 @@ conversation with the PM. One person per side; the architect is a succession of 
 ## Delegation patterns
 
 > **Nesting constraint:** how deep agents nest is the harness's limit; on the harness measured
-> (2026-10-07, `.claude/skills/orchestrate/SKILL.md`) it was two spawns deep below the top-level
+> (2026-10-07) it was two spawns deep below the top-level
 > session; the harness's pages now say three layers. Plan as if agents the seat spawns cannot spawn
 > subagents of their own — one level deep — unless the seat has measured otherwise on its own
 > harness. Fresh-eyes isolation therefore comes from the seat's own level (Pattern B) or an
@@ -85,7 +85,7 @@ conversation with the PM. One person per side; the architect is a succession of 
 > complexity and states the choice (and why) in the plan it presents.
 
 - **Pattern A — direct** (simple batches; TIER-1 docs/process chores): spawn one agent to run
-  `/orchestrate`. It wears Dev/QA inline (no context isolation) — a labelled exception to the
+  `/orchestrate` (`.claude/skills/orchestrate/SKILL.md`). It wears Dev/QA inline (no context isolation) — a labelled exception to the
   orchestrator never wearing a worker's hat (MANUAL § Roles as hats), acceptable only where the
   AC are mechanical / grep-verifiable (stated in the plan) and the card has no branch (the landing
   refuses an author's verdict, `qa-verdict-same-agent`), and its run report says it ran inline. The seat reviews its run report, verifies independently,

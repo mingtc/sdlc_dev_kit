@@ -32,8 +32,8 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   need not be the same.* § 4 already requires a line per reading; this adds that a reading which
   cannot move the verdict says so where it is read. In the shipped implementation the **current
   section** being over threshold decides and the **whole file** being over threshold reports only —
-  a deliberate asymmetry, because rotating answers the section and cannot shrink the accumulated
-  file, so a deciding whole-file reading would be a finding with no operation that clears it.
+  a deliberate asymmetry, because the section is the bound a rotation is judged against, and the
+  whole file is a second, wider question.
   A reader of this sheet would otherwise take a hard invariant to be hard in both of its readings.
 - **4 — Identifier integrity across EVERY state and EVERY identifier space the process
   maintains — each space named separately, and each skipped one skipped with its own reason.**

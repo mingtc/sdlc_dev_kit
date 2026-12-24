@@ -8,7 +8,7 @@ kind (`.claude/roles/qa.md` step 4) as `<path> <full blob sha>`. The card's dire
 **Who commits what, and when — stated here once.** QA cites an image by its blob sha and never takes one, and reads one only where the card or the brief opts in (below)
 (`.claude/agents/qa-worker.md`). A human or the orchestrator compares the images, and QA records their result on the row, unless the cell check that reads the row states otherwise.
 **A card may opt in to QA reading an image**, by naming it as read by the reviewer (in the card, or in the brief that dispatches QA); the row's pointer then carries a quoted note of what the reviewer saw. The ban is the default because a read costs quota; an owner's screenshot is binding evidence, and a row resting on a description of it reviewed nothing. **No brief carries the seat's description of an image to a fresh-eyes leg**: the leg reads the image itself, or its row says it did not.
-A file is committed in one place, by Dev or the project's tooling, and which place depends on whether a QA row will cite it:
+A file is committed in one place, by Dev, QA or the project's tooling, and which place depends on whether a QA row will cite it:
 
 - **A file an `artifact` row will cite** (a build screenshot included) goes to the trunk, below.
 - **Any other evidence Dev produces for its card** (probe output, a log, a record a manual check read) is committed on the
@@ -51,8 +51,8 @@ that width. To shoot a page at a phone width, put it in a frame of that size and
 <iframe src="<the page's path or URL>"></iframe>
 ```
 
-**The PNG is opened once before its verdict counts:** nothing else would show a crop. A dispatched leg reads no image, so its PNG
-gets the Orchestrator's look (`.claude/roles/orchestrator.md` § QA fresh-eyes rule); otherwise open it yourself before committing.
+**The PNG is opened once before its verdict counts:** nothing else would show a crop. A dispatched leg takes no screenshot and reads
+no image: a PNG the project's tooling makes for its card gets the Orchestrator's look (`.claude/roles/orchestrator.md` § QA fresh-eyes rule); otherwise open it yourself before committing.
 
 ## Mutants — what QA writes so the landing can run the boundary
 
