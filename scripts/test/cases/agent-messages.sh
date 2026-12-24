@@ -254,7 +254,7 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
 #   the same words inside a command's text: allowed; (c2) quotes, continued lines, here-documents, assignments, wrappers and `$( )` are read as a shell reads them;
 #   (f) the project's own copy of the profile is the one read, (f2) in any layout of the same JSON; (g) a profile with no list that can be read: every call but the refusal's own ask.sh is refused, and `--unattended` too;
 #   (h) Codex's stop on a question (typed): blocked once, in the form it reads, and only unattended; a stop on a statement: allowed; Antigravity's (recorded shape): allowed, with a line that says it holds no reply;
-#   (i) `agent-setup.sh --unattended`: the launch line of each agent, alone on its line, nothing written, and with no KIT_SESSION_ID in it, which would name an agent's sub-agents as one.
+#   (i) `agent-setup.sh --unattended`: the launch line of each agent, alone on its line, nothing written, and with no KIT_SESSION_ID in it, which would name an agent's sub-agents as one; Claude's passes the project's own copy of the profile where there is one.
 # =============================================================================
 _ur_js() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }'; }
 _ur_call() {   # <agent> <command>
@@ -361,6 +361,11 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
     case "$out" in *KIT_SESSION_ID*) cf "(i) ${a%%:*}: the launch line sets KIT_SESSION_ID" ;; esac
   done
   [ "$(git -C "$SB_WORK" status --porcelain)" = "$r" ] || cf "(i) --unattended wrote a file"
+  x="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended claude 2>&1 | sed -n 1p )"
+  case "$x" in *"--settings .claude/settings.unattended.json.example "*) : ;; *) cf "(i) claude, no copy of the profile: $x" ;; esac
+  cp "$SB_WORK/.claude/settings.unattended.json.example" "$SB_WORK/.claude/settings.unattended.json"
+  x="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended claude 2>&1 | sed -n 1p )"
+  case "$x" in *"--settings .claude/settings.unattended.json "*) : ;; *) cf "(i) claude, the project's own copy of the profile is not the one launched: $x" ;; esac
   finish "$L"
   teardown
 }
