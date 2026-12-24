@@ -2994,9 +2994,10 @@ kit_verdict_code_check() {
     "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason; where that reason passes AGENT_CHECK too, it names VERDICT_CODE_CHECK. NOTHING WAS CHANGED."
 }
 
-# _vcc_stated <verdict section> — the section without where its evidence stands: each `path:line` and `path:"name"`, each quotation, and the blanks, `;` and `-` that move with them. Every other word is the verdict's.
+# _vcc_stated <verdict section> — the section without where its evidence stands: each `path:line` and `path:"name"`, each quotation, an `and` before a pointer, and all punctuation and blanks. Every other word is the verdict's.
+# The quotations go first, leaving one `"`: a quoted `word:12` is no pointer.
 _vcc_stated() {
-  printf '%s\n' "$1" | LC_ALL=C sed -E 's/\\"//g; s/[^[:space:]|`]*:([0-9]+(-[0-9]+)?|"[^"]*")//g; s/"[^"]*"//g; s/[[:space:];-]//g'
+  printf '%s\n' "$1" | LC_ALL=C sed -E 's/\\"|`//g; s/"[^"]*"/"/g; s/([[:space:]]and[[:space:]]+)?[^[:space:]|]*:([0-9]+(-[0-9]+)?|")//g; s/—//g; s/[[:space:][:punct:]]//g'
 }
 
 # _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.
