@@ -775,7 +775,9 @@ if [ ${#LIVED[@]} -gt 0 ]; then
   _lv_shas="${_lv_shas% }"
   # A scratch card this checkout's HEAD does not hold (a run cut off between writing it and committing it) is out of the
   # revert's reach, and one in the index would join the undo's commit. One a run took out of the index, cut off before
-  # that commit, makes the revert conflict. So the steps for both come before every other step.
+  # that commit, makes the revert conflict. So the steps for both come before every other step, the owner's own commit
+  # included: it would take the card, or its removal, with it. No remark behind a command, and no apostrophe in the prose
+  # between two: an interactive zsh reads no # as a comment, and a quote it opens swallows the lines pasted after it.
   _lv_card=""; _lv_top='cd "$(git rev-parse --show-toplevel)" && '
   for _p in ${STATUS_FOLDERS[@]+"${STATUS_FOLDERS[@]}"}; do
     for _f in "$ROOT/progress/$_p/"*"-${SCRATCH_NUM}-${SCRATCH_SLUG}.md"; do
@@ -794,11 +796,14 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       "  worse than no initializer — and a half-stamped repository is worse still, so" \
       "  there is no resume path." \
       "Next: do not initialize this repository. If this is a re-run you meant to make, or an earlier run was cut off" \
-      "  after its commits, undo every commit kit-init made, then run it again (the undo commits what is staged, so commit or unstage work of yours first):" \
-      ${_lv_card:+"        ${_lv_top}git rm -q -f --cached --ignore-unmatch --$_lv_card && rm -f --$_lv_card   # the self-check's scratch card, not committed"} \
-      ${_lv_gone:+"        ${_lv_top}git checkout HEAD -- $(kit_shq "$_lv_gone")   # the self-check's scratch card, its removal not committed"} \
+      "  after its commits, undo every commit kit-init made, then run it again:" \
+      ${_lv_card:+"  The scratch card of the self-check is here and not committed. Delete it before any other step:"} \
+      ${_lv_card:+"        ${_lv_top}git rm -q -f --cached --ignore-unmatch --$_lv_card && rm -f --$_lv_card"} \
+      ${_lv_gone:+"  The scratch card of the self-check is removed and its removal not committed. Put it back before any other step:"} \
+      ${_lv_gone:+"        ${_lv_top}git checkout HEAD -- $(kit_shq "$_lv_gone")"} \
       ${_lv_ff:+${_lv_fetch:+"        ${_lv_fetchcmd}"}} \
       ${_lv_ff:+"        git merge --ff-only ${_lv_ff}"} \
+      "  The steps below commit what is staged and push every commit of this branch, so commit or unstage work of yours now:" \
       ${_pr_rm:+"  .progress-records/ is tracked, and git refuses the steps below over a change in it, so untrack it first${_pr_only}:"} \
       ${_pr_rm:+"        $_pr_rm"} \
       ${_lv_div:+"  This checkout has diverged from ${_lv_div}: bring it up to date first, then run kit-init again for the full list:"} \

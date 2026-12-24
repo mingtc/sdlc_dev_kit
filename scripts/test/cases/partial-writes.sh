@@ -503,16 +503,18 @@ case_kit_init_killed_after_its_commits_names_every_commit_to_revert() {
 # CASE — kit-init.sh CUT OFF AROUND A COMMIT OF ITS SCRATCH CARD: the refusal's printed steps, run as printed, let the re-run complete.
 # Rows: (written) the card is on disk and in no index; (staged) it is in the index and in no commit, so a revert leaves it and the
 # undo's commit would take it; (removed) it is out of the index and still in HEAD, so a revert of its moves conflicts. In each the
-# undo's commit holds no scratch card, and an uncommitted file of the owner's is as it was.
+# undo's commit holds no scratch card, and an uncommitted file of the owner's is as it was. The owner has a file staged too, with the
+# card's own bytes (git reads the pair as a rename), and commits it, by a plain commit, where the steps say to: the walk goes line by
+# line, prose included. No printed command carries a remark: an interactive zsh reads no # as a comment.
 # =============================================================================
 case_kit_init_cut_off_around_a_commit_of_its_scratch_card_prints_an_undo_that_runs() {
   cf_reset
-  local L="kit-init.sh, over a run cut off with its scratch card written, staged, or removed and not committed, prints steps that, run as printed, commit no scratch card, leave an uncommitted file of the owner's and let the re-run complete"
+  local L="kit-init.sh, over a run cut off with its scratch card written, staged, or removed and not committed, prints steps that, run as printed and in the order printed, the owner's staged work committed where they say, commit no scratch card, leave an uncommitted file of the owner's and let the re-run complete; no command carries a # remark"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   publish_sandbox
-  local out rc row step steps mint card
+  local out rc row step steps mint card said
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
   for row in written staged removed; do
@@ -528,15 +530,27 @@ case_kit_init_cut_off_around_a_commit_of_its_scratch_card_prints_an_undo_that_ru
     fi
     git -C "$SB_WORK" push -q -f origin "HEAD:$SB_TRUNK" >/dev/null 2>&1
     printf 'mine\n' > "$SB_WORK/owner-note.txt"
+    git -C "$SB_WORK" show "$mint:$card" > "$SB_WORK/owner-staged-$row.md"
+    [ "$row" != removed ] || git -C "$SB_WORK" show "HEAD:progress/dev_complete/${card##*/}" > "$SB_WORK/owner-staged-$row.md"
+    git -C "$SB_WORK" add "owner-staged-$row.md"
     rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
     printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "($row) the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-    steps="$(printf '%s\n' "$out" | grep -E '^        (cd|git|rm|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')"
+    steps="$(printf '%s\n' "$out" | sed -n '/^Next: /,$p' | grep -E '^        (cd|git|rm|[A-Z_]+=[^ ]+ git) |commit or unstage' | sed 's/^ *//')"; said=""
+    printf '%s\n' "$steps" | grep ' # ' >/dev/null && cf "($row) a printed command carries a remark, which an interactive zsh runs: $(printf '%s\n' "$steps" | grep ' # ' | tr '\n' '|')"
     [ -n "$steps" ] || { cf "($row) the refusal prints no command: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"; break; }
     while IFS= read -r step; do
+      case "$step" in *"commit or unstage"*)
+        [ -z "$said" ] || continue
+        said=1; ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[Dev] work of mine" ) >"$SB_TMP/step.out" 2>&1 || cf "($row) the owner's commit failed where the steps ask for it: $(tr '\n' '|' < "$SB_TMP/step.out" | cut -c1-300)"
+        continue ;;
+      esac
       ( cd "$SB_WORK/scripts" && bash -c "$step" ) >"$SB_TMP/step.out" 2>&1 </dev/null || cf "($row) the printed step failed: $step — $(tr '\n' '|' < "$SB_TMP/step.out" | cut -c1-300)"
     done <<KI_CUT_EOF
 $steps
 KI_CUT_EOF
+    [ -n "$said" ] || cf "($row) the steps do not say to commit or unstage work of the owner's"
+    git -C "$SB_WORK" cat-file -e "HEAD:owner-staged-$row.md" 2>/dev/null || cf "($row) the owner's own commit is not in HEAD"
+    git -C "$SB_WORK" show --format= --name-only HEAD | grep -F owner-staged >/dev/null && cf "($row) the undo's commit took the owner's staged file"
     [ -z "$(git -C "$SB_WORK" ls-tree -r --name-only HEAD -- progress | grep -F "${card##*/}")" ] || cf "($row) the undo's commit holds the scratch card"
     [ "$(cat "$SB_WORK/owner-note.txt" 2>/dev/null)" = mine ] || cf "($row) the printed steps took an uncommitted file of the owner's"
     rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?

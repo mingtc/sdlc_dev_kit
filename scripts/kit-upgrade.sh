@@ -1748,7 +1748,8 @@ made_here() {
 #   removed    an untracked file that was absent before this run, or that the project did not have and holds what this upgrade writes
 #              there. An untracked file it had (a project that ignores .claude/) has no copy in git, and is left.
 #              So is the library scripts/config.sh reads, where that file is left for the edit it holds: without it no script starts.
-#   said       every changed tracked file not put back, and every untracked one that holds this upgrade's bytes and is left.
+#   said       every changed tracked file of the kit's or an enabled module's not put back, and every untracked one that holds this
+#              upgrade's bytes and is left. Not a deleted file, nor one no kit ships: an upgrade wrote neither.
 # undo_record_ours — status 0 when process/MODULES differs from the index by nothing but `pending` sections of enabled modules: the
 # rows an upgrade records before a module's files, which no enable or disable writes. This run's or an earlier, killed one's.
 undo_record_ours() {
@@ -1772,7 +1773,7 @@ undo_mod_wrote() {
   done < <(printf '%s' "$MOD_LIVE")
 }
 undo_cmd() {
-  local p ours="" added="" left="" tracked wrote news had modw
+  local p ours="" added="" left="" tracked wrote news had modw kits
   tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
   modw="$NL$(undo_mod_wrote)$NL"
   wrote="$modw$(undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
@@ -1781,9 +1782,11 @@ undo_cmd() {
   had="$NL$( { printf '%s\n' ${WRITE[@]+"${WRITE[@]}"}
       [ ! -f "$OLD_MAN" ] || printf '%s\n' "$JOINED" | awk -F'\t' '$2 != "-" && $3 != "" && $2 != $3 { print $1 }'
       printf '%s' "$MOD_LIVE" | while IFS= read -r p; do _kit_mod_rows_of "$p" module; done | awk '{ print $3 }'; } )$NL"
+  kits="$had$(printf '%s\n' "$JOINED" | cut -f1)${NL}process/MODULES$NL"
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" && ! git -C "$TGT" show ":$p" 2>/dev/null | kit_mb_any - || { left="$left    $p$NL"; continue; } ;; esac
+    case "$wrote" in *"$NL$p$NL"*) ;; *) made_here "$p" && ! git -C "$TGT" show ":$p" 2>/dev/null | kit_mb_any - || {
+      case "$kits" in *"$NL$p$NL"*) [ ! -e "$TGT/$p" ] || left="$left    $p$NL" ;; esac; continue; } ;; esac
     ours="$ours $(kit_shq "$p")"
   done < <(git -C "$TGT" -c core.quotePath=false diff --name-only 2>/dev/null)
   while IFS= read -r p; do
