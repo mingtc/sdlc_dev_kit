@@ -99,8 +99,8 @@
 # The gate checkout (the main one, or --worktree's) must hold a committed, unmodified scripts/verify.sh, and need not be
 # on the branch: the gate reads a fresh tree of the squash being landed. A decomposed
 # issue's subtasks (progress/subtasks/<ID>/) must all be in qa_complete/ or declined/; and this
-# script, the mover it runs, check-board.sh, every hook under scripts/githooks/ and scripts/hooks/, and
-# every library they source must be byte-identical to <trunk>'s committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
+# script, the mover it runs, every library either sources, check-board.sh, and every hook under scripts/githooks/
+# and scripts/hooks/ must be byte-identical to <trunk>'s committed copy (the list is `_held_files` in this script), with no override (a branch that changes one, or
 # was forked before <trunk>'s copy last changed, lands from the main checkout on <trunk>, with
 # --worktree). Otherwise this refuses before anything moves.
 #
@@ -139,6 +139,7 @@ hooks/require-role.sh
 hooks/session-start.sh
 hooks/stop-ask.sh
 lib/addon-check.sh
+lib/agent-form.sh
 lib/agent-record.sh
 lib/attrib-trailer.sh
 lib/board-properties.sh

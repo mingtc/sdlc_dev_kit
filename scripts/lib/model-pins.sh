@@ -53,14 +53,14 @@ kit_model_claude_dir() {
 }
 
 # kit_model_ladder_cell <ladder file> <ladder label> <model|effort> — the first backticked
-# token of that cell in the label's row; nothing when the row is absent or the cell still reads
+# token of that cell in the label's row (however the row's opening `| **` is spaced); nothing when the row is absent or the cell still reads
 # `<fill in…>`. The label matches as a prefix inside the bold span ("XS / mechanical (any role)").
 # A token that holds a pipe written `\|` is read whole, as `a | b`.
 kit_model_ladder_cell() {
   local col=3
   [ "$3" = effort ] && col=4
-  awk -v want="| **$2" -v col="$col" "$BP_AWK_CELLS"'
-    index($0, want) == 1 {
+  LC_ALL=C awk -v want="| **$2" -v col="$col" "$BP_AWK_CELLS"'
+    { l = $0 } sub(/^\|[[:space:]]*/, "| ", l) && index(l, want) == 1 {
       bp_cells($0, f)
       c = f[col]
       if (match(c, /`[^`]*`/)) { v = substr(c, RSTART + 1, RLENGTH - 2); if (v !~ /^<fill in/) print v }
@@ -168,7 +168,7 @@ kit_model_blank_rows() {
   orch="$cdir/roles/orchestrator.md"
   lad="$1/$KIT_MODEL_LADDER_REL"
   [ -n "$cdir" ] || return 0
-  if [ -f "$orch" ] && awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\| \*\*/ { f = 1 } END { exit !f }' "$orch"; then
+  if [ -f "$orch" ] && LC_ALL=C awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\|[[:space:]]*\*\*/ { f = 1 } END { exit !f }' "$orch"; then
     echo "      ⚠ ladder rows still stand in ${orch#"$1"/} § Model & effort contract; they belong in $KIT_MODEL_LADDER_REL, and set-models.sh refuses until they move (kit-upgrade.sh moves them; reports only)"
   fi
   [ -f "$lad" ] || return 0
@@ -178,10 +178,11 @@ kit_model_blank_rows() {
     label="$(kit_model_class_label "$class")"
     skip="${skip:+$skip|}$label"
   done
-  n="$(awk -v skip="$skip" '
+  n="$(LC_ALL=C awk -v skip="$skip" '
     BEGIN { k = split(skip, L, "|") }
     /^\|/ && /<fill in/ && !/DECLARED NONE([^A-Za-z0-9_]|$)/ {
-      for (i = 1; i <= k; i++) if (index($0, "| **" L[i]) == 1) next
+      l = $0; sub(/^\|[[:space:]]*/, "| ", l)
+      for (i = 1; i <= k; i++) if (index(l, "| **" L[i]) == 1) next
       c++
     }
     END { print c + 0 }' "$lad")"

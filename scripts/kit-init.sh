@@ -15,8 +15,8 @@
 #   3. BOARD       — the status folders with their .gitkeep files, the
 #                    progress.md skeleton, the ARCHIVE.md stub, the .gitignore
 #                    entries the kanban worktree needs.
-#   4. HOOKS       — git config core.hooksPath scripts/githooks; unless --no-hooks, also copy
-#                    .claude/settings.json.example to .claude/settings.json (the Claude Code hooks).
+#   4. HOOKS       — git config core.hooksPath scripts/githooks; unless --no-hooks, also write
+#                    the agent's hook file (Claude Code: .claude/settings.json) and process/AGENT.md.
 #                    Then, with --with, the modules named there are enabled
 #                    (scripts/module.sh enable), so they arrive in the commit below.
 #   5. COMMIT+PUSH — the initialized tree reaches the trunk, because the board
@@ -77,8 +77,8 @@ PREFIX_PLACEHOLDER='<PREFIX>'
 KIT_INIT_ROLE_DEFAULT='PM'
 SELF_ROLE="${KIT_INIT_ROLE:-$KIT_INIT_ROLE_DEFAULT}"
 
-PREFIX=""; TRUNK=""; PRD_PREFIX_NEW=""; ROLES_NEW=""; GATE_CMD=""; GATE_GIVEN=0; PREP_CMD=""; PREP_GIVEN=0; RUN_SELFCHECK=true; ENABLE_HOOKS=true; HOOKS_EXPLICIT=false; HOOKS_DIFFER=false; WITH_NEW=""
-PROJECT_NAME_NEW=""
+PREFIX=""; TRUNK=""; PRD_PREFIX_NEW=""; ROLES_NEW=""; GATE_CMD=""; GATE_GIVEN=0; PREP_CMD=""; PREP_GIVEN=0; RUN_SELFCHECK=true; ENABLE_HOOKS=true; WITH_NEW=""
+PROJECT_NAME_NEW=""; AGENT=""; AGENT_WHY=""
 
 usage() {
   cat <<'EOF'
@@ -162,16 +162,20 @@ Options:
                       member of the role set in force, or the run is refused before
                       anything is written. Set it when your project wears another hat
                       before any role is declared, or declares a set without that one.
-  --no-hooks          Leave the Claude Code hooks off: nothing is copied, and the closing
-                      output names the human's own command. By default the hooks are WIRED:
-                      .claude/settings.json.example is copied to .claude/settings.json,
-                      committed with the rest, because the landing's same-agent check, which
+  --agent <name>      The coding agent this project runs under: claude, codex (not tested with a live
+                      session) or antigravity, whose hook file is written, or any other name, which
+                      gets process/AGENT.md with blanks for that agent to fill. Default: the agent
+                      an existing process/AGENT.md names; else the one whose session this run is
+                      in; else claude. The run prints which, and why.
+  --no-hooks          Leave the agent's hooks off: neither its files nor process/AGENT.md is written,
+                      and the closing output names the human's own command. By default the hooks are WIRED:
+                      the files ./scripts/agent-setup.sh --print <name> shows are written and committed
+                      with the rest, because the landing's same-agent check, which
                       holds the Dev -> QA boundary for a branch landed through finish-pr.sh,
-                      needs them. A .claude/settings.json that exists and
-                      differs from the example is the project's own: it is never overwritten, the
-                      run finishes, and the closing output says to merge the example's hooks into it.
+                      needs them. One that exists and differs is the project's own: it is
+                      never overwritten, the run finishes, and the closing output says how to merge.
   --enable-hooks      Accepted, and what the default already does (a README or a persona that
-                      names it keeps working). Refused only if the example is missing.
+                      names it keeps working).
   --with <M>[,<M>]    Also enable the named optional modules (modules/<M>/), after the seams are
                       stamped and before the initialization commit, so they arrive in it. The flag
                       may be given more than once. Each name is checked in the preflight, by the
@@ -313,8 +317,9 @@ while [ $# -gt 0 ]; do
     --gate-command)   need_val "$@"; GATE_CMD="$2"; GATE_GIVEN=1; shift 2 ;;
     --prep-command)   need_val "$@"; PREP_CMD="$2"; PREP_GIVEN=1; shift 2 ;;
     --skip-self-check) RUN_SELFCHECK=false; shift ;;
-    --enable-hooks)   ENABLE_HOOKS=true; HOOKS_EXPLICIT=true; shift ;;
+    --enable-hooks)   ENABLE_HOOKS=true; shift ;;
     --no-hooks)       ENABLE_HOOKS=false; shift ;;
+    --agent)          need_val "$@"; AGENT="$2"; shift 2 ;;
     --with)           need_val "$@"; WITH_NEW="${WITH_NEW:+$WITH_NEW,}$2"; shift 2 ;;
     # An unrecognised option exits 2; a surplus positional exits 1 (issue-creation.md § 3).
     -*) echo "Error: unknown option: $1" >&2; echo "Try --help." >&2; exit 2 ;;   # exit-class: usage
@@ -392,19 +397,31 @@ if [ -z "$PROJECT_NAME_NEW" ] && ! validate_project_name "$(basename "$ROOT")" "
   pf "with no --project-name the project name is this directory's, which cannot be stamped (above) — pass --project-name <N>."
 fi
 
-# The hooks are wired by default (--no-hooks leaves them off). The copy never overwrites a settings file that differs: that file is the project's own, the run finishes, and the closing output says
-# to merge. An explicit --enable-hooks with the example missing is refused (there is nothing to copy); by default a tree without the example goes without hooks, as one that deleted it intends.
-if [ "$ENABLE_HOOKS" = "true" ]; then
-  if [ ! -f "$ROOT/.claude/settings.json.example" ]; then
-    if [ "$HOOKS_EXPLICIT" = "true" ]; then
-      pf "--enable-hooks: .claude/settings.json.example is missing, so there is nothing to copy. Restore it:  git checkout -- .claude/settings.json.example"
-    else
-      ENABLE_HOOKS=false
-    fi
-  elif [ -e "$ROOT/.claude/settings.json" ] && ! cmp -s "$ROOT/.claude/settings.json.example" "$ROOT/.claude/settings.json"; then
-    HOOKS_DIFFER=true
+# The agent, and the state of each file its wiring needs. The hooks are on by default; a file that differs is the project's own and is never overwritten.
+# This runs inside an agent's session as often as not, so it does not refuse one, as scripts/agent-setup.sh does: a person asked for day one.
+# shellcheck source=lib/agent-record.sh
+if [ ! -f "$SCRIPT_DIR/lib/agent-record.sh" ] || ! . "$SCRIPT_DIR/lib/agent-record.sh" || ! command -v kit_aform_put >/dev/null 2>&1; then
+  pf "scripts/lib/agent-record.sh or scripts/lib/agent-form.sh is missing — kit-init wires the agent's hooks through them. Restore them:  git checkout -- scripts/lib/agent-record.sh scripts/lib/agent-form.sh"
+  ENABLE_HOOKS=false; AGENT="${AGENT:-claude}"
+  kit_aform_files() { :; }
+elif [ -z "$AGENT" ]; then
+  AGENT="$(kit_aform_get "$ROOT/$KIT_AFORM_REL" agent)"
+  if [ -n "$AGENT" ]; then AGENT_WHY="$KIT_AFORM_REL names it"
+  else
+    _ag_in="$(kit_aform_sessions)"; _ag_one="${_ag_in%%$'\n'*}"
+    if [ -n "$_ag_in" ]; then
+      AGENT="${_ag_one%% *}"; AGENT_WHY="${_ag_one#* } is set, so this is one of its sessions"
+      [ "$_ag_in" = "$_ag_one" ] || AGENT_WHY="$AGENT_WHY; so are $(printf '%s\n' "$_ag_in" | sed 1d | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $2 }'): --agent <name> chooses"
+    else AGENT=claude; AGENT_WHY="the default: no agent's session was found"; fi
   fi
+else
+  AGENT_WHY="--agent"
 fi
+AGENT_FILES=(); HOOKS_LEFT=""
+case "$AGENT" in
+  *[!a-z0-9-]*|-*) pf "--agent '$AGENT' is not a name: lower-case letters, digits and '-' (claude, codex, antigravity, or your agent's own)." ;;
+  *) while IFS= read -r _af; do AGENT_FILES+=("$_af"); done <<< "$(kit_aform_files "$AGENT")" ;;
+esac
 
 # --- the copy-list minimum ---
 COPY_LIST=(
@@ -591,7 +608,7 @@ fi
 # Every refusal, this script's included, appends to .progress-records/ (lib/progress-record.sh). Tracked, each append is an unstaged
 # change, and this script's own push stops on it AFTER stamping. An ignore rule does not reach a tracked file, so it is asked of the index.
 # The already-lived refusal below prints the same command before its rebase and its revert, which git refuses over that change, and after
-# its fast-forward, which a new commit would make impossible.
+# its fast-forward, which a new commit would make impossible; so before that merge it puts the folder back as committed.
 _pr_rm=""; _pr_only=""
 if [ -n "$(git -C "$ROOT" ls-files -- .progress-records 2>/dev/null)" ]; then
   _pr_rm='cd "$(git rev-parse --show-toplevel)" && git rm -r -q -f --cached -- .progress-records'
@@ -611,6 +628,13 @@ fi
 # whatever kit-init later creates inside it.
 # THE LIST IS DECLARED ONCE, here, and § 5 reads it.
 KIT_COMMIT_PATHS=(scripts .claude progress progress.md ARCHIVE.md .gitignore process requirements dev PROJECT.md)
+# An agent's file outside those (.codex, .agents) is committed by its own name, unless the project ignores it.
+if [ "$ENABLE_HOOKS" = "true" ]; then
+  for _af in ${AGENT_FILES[@]+"${AGENT_FILES[@]}"}; do
+    case "$_af" in .claude/*|process/*) continue ;; esac
+    git -C "$ROOT" check-ignore -q -- "$_af" 2>/dev/null || KIT_COMMIT_PATHS+=("$_af")
+  done
+fi
 if git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
   _kc_present=()
   for _p in "${KIT_COMMIT_PATHS[@]}"; do [ -e "$ROOT/$_p" ] && _kc_present+=("$_p"); done
@@ -645,14 +669,12 @@ fi
 # --- the adopter's OWN untracked files under the paths § 5 commits ---
 # The filter is a function, never a `case` inside `$( … )`: macOS's bash 3.2 reads the first `)` of a pattern as the end of the command substitution
 # and the run dies in preflight with a syntax error and no refusal.
-_untracked_not_ours() {  # names on stdin → the names that are not one of the two files the initializer itself edits or copies
-  local _f
+_untracked_not_ours() {  # names on stdin → the names that are not a file the initializer itself edits or writes
+  local _f _g _ours
   while IFS= read -r _f; do
-    case "$_f" in
-      (.gitignore) continue ;;
-      (.claude/settings.json) [ -f "$ROOT/.claude/settings.json.example" ] && cmp -s "$ROOT/$_f" "$ROOT/.claude/settings.json.example" && continue ;;
-    esac
-    printf '%s\n' "$_f"
+    _ours=""; [ "$_f" != .gitignore ] || _ours=1
+    for _g in ${AGENT_FILES[@]+"${AGENT_FILES[@]}"}; do [ "$_f" != "$_g" ] || [ "$(kit_aform_state "$ROOT" "$AGENT" "$_f")" != same ] || _ours=1; done
+    [ -n "$_ours" ] || printf '%s\n' "$_f"
   done
 }
 # § 5 stages those paths with `git add -A`, so an untracked, non-ignored file the adopter left there would be committed and pushed with
@@ -660,8 +682,8 @@ _untracked_not_ours() {  # names on stdin → the names that are not one of the 
 # files; ignored files are not the commit's and are not asked about. (A shipped kit path left uncommitted is the check above's.)
 if [ -z "${UNCOMMITTED_KIT:-}" ] && git -C "$ROOT" rev-parse --verify --quiet HEAD >/dev/null 2>&1 && [ ${#_kc_present[@]} -gt 0 ]; then
   _own_untracked="$(git -C "$ROOT" -c core.quotePath=off ls-files --others --exclude-standard -- "${_kc_present[@]}" 2>/dev/null || true)"
-  # Two files are the initializer's own to commit and are not asked about: `.gitignore` (it adds the entries the kit needs and commits the file),
-  # and `.claude/settings.json` when it is byte-equal to the example (what --enable-hooks would make; a differing one is the project's own).
+  # Some files are the initializer's own to commit and are not asked about: `.gitignore` (it adds the entries the kit needs and commits the file),
+  # and an agent file that is byte-equal to what this run would write (scripts/agent-setup.sh run first; a differing one is the project's own).
   _own_untracked="$(printf '%s\n' "$_own_untracked" | _untracked_not_ours)"
   if [ -n "$_own_untracked" ]; then
     _ou_n="$(printf '%s\n' "$_own_untracked" | wc -l | tr -d ' ')"
@@ -789,6 +811,13 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     done
   done
   _lv_gone="$(git -C "$ROOT" diff --cached --no-renames --name-only --diff-filter=D HEAD -- "progress/*-${SCRATCH_NUM}-${SCRATCH_SLUG}.md" 2>/dev/null || true)"
+  # The merge comes before the untrack command: git refuses it over a changed record the trunk's commits change too. After it the
+  # folder is what the trunk's tip holds, so where that tip has untracked it the command has nothing to do.
+  _lv_prco=""
+  if [ -n "$_lv_ff" ] && [ -n "$_pr_rm" ]; then
+    [ -z "$(git -C "$ROOT" ls-tree --name-only HEAD -- .progress-records 2>/dev/null)" ] || _lv_prco=1
+    [ -n "$(git -C "$ROOT" ls-tree --name-only "$_lv_tip" -- .progress-records 2>/dev/null)" ] || [ -z "$_lv_prco" ] || _pr_rm=""
+  fi
   if [ -n "$_lv_shas" ]; then
     kit_refuse 1 repository-already-lived \
       "✗ kit-init REFUSES: this repository has already lived." \
@@ -805,6 +834,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_gone:+"  The scratch card of the self-check is removed and its removal not committed. Put it back before any other step:"} \
       ${_lv_gone:+"        ${_lv_top}git checkout HEAD -- $(kit_shq "$_lv_gone")"} \
       ${_lv_ff:+${_lv_fetch:+"        ${_lv_fetchcmd}"}} \
+      ${_lv_prco:+"  .progress-records/ is tracked, and a change in it can stop the merge below, so put it back as committed first, which drops the records added since:"} \
+      ${_lv_prco:+"        ${_lv_top}git checkout -q HEAD -- .progress-records"} \
       ${_lv_ff:+"        git merge --ff-only ${_lv_ff}"} \
       "  The steps below commit what is staged and push every commit of this branch, so commit or unstage work of yours now:" \
       ${_pr_rm:+"  .progress-records/ is tracked, and git refuses the steps below over a change in it, so untrack it first${_pr_only}:"} \
@@ -904,7 +935,9 @@ WITH_NAMES=()
 if [ -n "$WITH_NEW" ]; then
   _with_own="progress.md ARCHIVE.md ${KIT_HAT_FILE_REL:-}"
   for _wd in ${BOARD_FOLDERS[@]+"${BOARD_FOLDERS[@]}"}; do _with_own="$_with_own progress/$_wd/.gitkeep"; done
-  [ "$ENABLE_HOOKS" != "true" ] || [ -e "$ROOT/.claude/settings.json" ] || _with_own="$_with_own .claude/settings.json"
+  if [ "$ENABLE_HOOKS" = "true" ]; then
+    for _af in ${AGENT_FILES[@]+"${AGENT_FILES[@]}"}; do [ -e "$ROOT/$_af" ] || _with_own="$_with_own $_af"; done
+  fi
   [ "$GATE_MODE" != "write" ] || _with_own="$_with_own scripts/verify.sh"
   _with_tmp="$(mktemp -d "${TMPDIR:-/tmp}/kit-init-with.XXXXXX")" || { echo "Error: could not make a scratch directory." >&2; exit 1; }   # exit-class: internal
   if [ ! -x "$SCRIPT_DIR/module.sh" ] || [ ! -f "$SCRIPT_DIR/lib/modules.sh" ] || [ ! -f "$SCRIPT_DIR/lib/marker-block.sh" ] || [ ! -f "$SCRIPT_DIR/lib/card-head.sh" ] || [ ! -f "$SCRIPT_DIR/lib/pack-overlay.sh" ]; then
@@ -1306,18 +1339,20 @@ git -C "$ROOT" config core.hooksPath scripts/githooks
 say "  core.hooksPath = scripts/githooks  (proven below by a real rejected commit)"
 [ -z "$_hp" ] || say "$_hp"
 
-# The Claude Code hooks are separate from the git hooks above. The copy is made unless --no-hooks (or a tree without the example) said otherwise.
+# The agent's hooks are separate from the git hooks above. They are written unless --no-hooks said otherwise, by the library scripts/agent-setup.sh writes them with.
 if [ "$ENABLE_HOOKS" = "true" ]; then
-  if [ -e "$ROOT/.claude/settings.json" ]; then
-    if [ "$HOOKS_DIFFER" = "true" ]; then
-      say "  .claude/settings.json: differs from the example — it is yours and was left alone (the hooks are not wired by this run)"
-    else
-      say "  .claude/settings.json: already identical to the example — left alone"
-    fi
-  else
-    cp "$ROOT/.claude/settings.json.example" "$ROOT/.claude/settings.json"
-    say "  .claude/settings.json: copied from the example — the Claude Code hooks are on from the next session"
-  fi
+  say "  agent: $AGENT ($AGENT_WHY)"
+  for _af in "${AGENT_FILES[@]}"; do
+    case "$(kit_aform_state "$ROOT" "$AGENT" "$_af")" in
+      absent)
+        if kit_aform_put "$ROOT" "$AGENT" "$_af"; then say "  $_af: written"
+        else say "  $_af: could not be written"; HOOKS_LEFT="$HOOKS_LEFT $_af"; fi ;;
+      same)  say "  $_af: already what the kit writes, left alone" ;;
+      wired) say "  $_af: yours, and it names every hook command of the kit; left alone" ;;
+      *)     say "  $_af: yours or a link, and left alone"
+             [ "$_af" = "$KIT_AFORM_REL" ] || HOOKS_LEFT="$HOOKS_LEFT $_af" ;;
+    esac
+  done
 fi
 
 # The modules named by --with, enabled through the one program that enables them. The seams are stamped by now,
@@ -1336,20 +1371,20 @@ if [ ${#WITH_NAMES[@]} -gt 0 ]; then
   say "  modules enabled: ${WITH_NAMES[*]} (recorded in process/MODULES; committed with the rest below)"
 fi
 
-# The closing words about the Claude Code hooks, printed on every successful exit.
+# The closing words about the agent's hooks, printed on every successful exit.
 hooks_note() {
-  if [ "$HOOKS_DIFFER" = "true" ] && [ -e "$ROOT/.claude/settings.json" ]; then
-    say ""
-    say "  .claude/settings.json is yours and differs from .claude/settings.json.example, so this run did not wire the Claude Code hooks."
-    say "  To turn them on, in your own terminal, at the project root, merge the example's hook entries into your file (diff .claude/settings.json.example .claude/settings.json shows them), then restart the session."
-    return 0
-  fi
-  [ ! -e "$ROOT/.claude/settings.json" ] || return 0
-  [ -f "$ROOT/.claude/settings.json.example" ] || return 0
   say ""
-  say "  The Claude Code hooks are OFF. To turn them on, in your own terminal, at the project root:"
-  say "      cp .claude/settings.json.example .claude/settings.json"
-  say "  then restart the session — or approve the prompt, if an interactive session shows one."
+  if [ "$ENABLE_HOOKS" != "true" ]; then
+    say "  The agent's hooks are OFF. To turn them on, in your own terminal, at the project root:"
+    say "      ./scripts/agent-setup.sh $AGENT"
+    say "  then restart the session — or approve the prompt, if an interactive session shows one."
+  elif [ -n "$HOOKS_LEFT" ]; then
+    say "  Not all of $AGENT's hooks are wired by this run:$HOOKS_LEFT"
+    say "  In your own terminal, at the project root, run ./scripts/agent-setup.sh $AGENT: it writes what is missing, and shows what to merge into a file of yours. Then restart the session."
+  else
+    say "  For $AGENT's hooks you must still do this:"
+    kit_aform_after "$ROOT" "$AGENT" | sed 's/^/      /'
+  fi
 }
 
 # =============================================================================

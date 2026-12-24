@@ -8,14 +8,8 @@ be is the same rule as how it was OBTAINED, and it binds any claim whose scope c
 evidence — the negative being the worst case and the one the title names.
 § A is the transferable pattern; § B is where **your** project records its own instance.
 
-**Why this is its own sheet, not a section of [`supersession.md`](supersession.md).** The two are
-neighbours and cite each other, but they govern different moments and are looked up by different
-people: supersession governs **amending** a claim once new evidence arrives (a PM/seat act, at
-ruling time); this governs **making** a claim in the first place (an implementer act at authoring
-time, a reviewer act at review time). Folding this into § A of a sheet titled *supersession* would
-bury the authoring-time rule under a heading nobody reads while writing a spike verdict — and the
-rule's whole value is being remembered **before** the sentence ships. Separate sheet, mutual
-pointer.
+Read this sheet while **making** a claim; [`supersession.md`](supersession.md) governs **amending** one
+once new evidence arrives.
 
 **What it operationalises.** `verification-before-completion` — *prove work before claiming done* —
 applied in the **negative** direction, which that skill does not cover. A claim that something is

@@ -131,7 +131,7 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
   skipping the review cost a forgery, not to make forgery impossible.
 - **A commit no hook saw** (`git commit-tree` with `update-ref`, which leaves no reflog entry; or one made outside the
   harness where `core.hooksPath` is not `scripts/githooks`) has no record, so the check is UNRUNNABLE for it. One made in a
-  terminal with the githooks on has the git record, unless `git am` made it: git runs no `post-commit` for that.
+  terminal with the githooks on has the git record, unless `git am` or `git rebase --apply` made it: git runs no `post-commit` for either.
 - **A forge that squashes or rebases on merge** changes the shas the records name.
 - **A human committing while an agent's Bash call is open** is recorded as that agent unless the
   agent also commits it — the same limit overlapping calls have, without the second claim.
@@ -157,8 +157,8 @@ into `refs/kit-agent-remote/`, which is read together with the local record. The
 
 > One implementation, not the definition.
 
-- `scripts/hooks/agent-record.sh` — KIT-CLASS: KIT. Wired in
-  [`.claude/settings.json.example`](../../.claude/settings.json.example) as PreToolUse(Bash)
+- `scripts/hooks/agent-record.sh` — KIT-CLASS: KIT. Wired by
+  `scripts/agent-setup.sh` ([agent-setup.md](agent-setup.md)); for Claude Code as PreToolUse(Bash)
   `agent-record.sh pre` and as PostToolUse(Bash) and PostToolUseFailure(Bash)
   `agent-record.sh post`. `pre` snapshots every branch and remote-tracking tip and every worktree's
   HEAD under the git directory, keyed by the call's id; `post` diffs against it.

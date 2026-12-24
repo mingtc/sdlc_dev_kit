@@ -716,6 +716,7 @@ if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
 fi
 
 echo "── release.sh preflight for $TAG (trunk: $DEFAULT_BRANCH, remote: $REMOTE)"
+echo "   Not checked here: after a round of findings the PM owes the pre-cut sweep first (process/hygiene-checklist.md § Before a cut)."
 
 # ── Preflight 2 (gate a), third check: HEAD IS THE PUBLISHED TRUNK'S TIP. ────
 # (`contracts/release-ritual.md` § 2: the PUBLISHED trunk.) A clean checkout on the trunk can

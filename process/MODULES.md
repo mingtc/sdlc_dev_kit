@@ -13,8 +13,8 @@ loads until it does.
 
 ## The catalogue
 
-What the kit ships, enabled or not; nothing here is read by a harness. The words in a row are the manifest's (its `purpose`, and the ids of its requirements or `declares nothing`), save any closing sentences on what a missing requirement costs, and
-`./scripts/module.sh list` prints them from the manifests. A module's placed files are the live copy and its directory is only what `enable` copies from, so a project may delete the directory after enabling and keep its row (`disable` reads the record, and the self-test reads the deletion as intended once the project has finished day one).
+What the kit ships, enabled or not; nothing here is read by a harness. Each row is copied from the module's manifest, which
+`./scripts/module.sh list` prints, save any closing sentences on what a missing requirement costs. A module's placed files are the live copy and its directory is only what `enable` copies from, so a project may delete the directory after enabling and keep its row (`disable` reads the record, and the self-test reads the deletion as intended once the project has finished day one).
 
 | Module | What it enables | What it needs |
 |---|---|---|

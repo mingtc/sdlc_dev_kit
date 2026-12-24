@@ -145,6 +145,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _held_files="
 check-board.sh
 lib/addon-check.sh
+lib/agent-form.sh
 lib/agent-record.sh
 lib/attrib-trailer.sh
 lib/board-properties.sh
@@ -674,7 +675,7 @@ else
       if [ -n "$SQUASH" ]; then
         # The landing a seat named from the refusal above: one of the card's own squashes, by its full sha, and every check still runs.
         _mv_h="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${SQUASH}^{commit}" 2>/dev/null || true)"
-        _mv_s="$(printf '%s\n' "$_mv_cands" | awk -F'\t' -v h="$_mv_h" 'h != "" && $1 == h { print $2; exit }')"
+        _mv_s="$(awk -F'\t' -v h="$_mv_h" 'h != "" && $1 == h { print $2; exit }' <<< "$_mv_cands")"
         if [ -z "$_mv_s" ]; then
           _mv_err=("Error: --squash '${SQUASH}' is not one of ${ISSUE_ID}'s squash commits on ${_mv_trunk} since it entered ${SRC_FOLDER}/.")
           [ -z "$_mv_shallow" ] || _mv_err+=("$_mv_shallow")

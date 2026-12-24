@@ -38,23 +38,17 @@ case_kit_init_refuses_the_adopters_untracked_files_in_the_paths_it_commits_and_n
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || cf "(b) an untracked file outside the committed paths refused the run (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" ls-files --error-unmatch zz-notes-outside-the-paths.txt >/dev/null 2>&1 && cf "(b) the init commit holds a file outside its paths"
-  # (c) the initializer's own two files are not the adopter's: an untracked .gitignore, and a settings.json equal to the example, are not refused;
-  # (d) a settings.json that differs from the example is the project's own and is named.
+  # (c) the initializer's own two files are not the adopter's: an untracked .gitignore, and a settings.json equal to what it writes, are not refused;
+  # (d) a settings.json that differs is the project's own and is named.
   teardown
-  if [ ! -f "$REAL_REPO_ROOT/.claude/settings.json.example" ]; then
-    finish "$L — NOT COVERED on this tree: rows (c) and (d) need .claude/settings.json.example, which it does not carry"
-    return
-  fi
   kit_init_sandbox
-  cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json.example" 2>/dev/null || true
   publish_sandbox
   printf '%s\n' '.env' > "$SB_WORK/.gitignore"
-  [ ! -f "$SB_WORK/.claude/settings.json.example" ] || cp "$SB_WORK/.claude/settings.json.example" "$SB_WORK/.claude/settings.json"
+  ( . "$SB_WORK/scripts/lib/agent-form.sh" && kit_aform_put "$SB_WORK" claude .claude/settings.json ) || _fixture_die "init-nits: Claude's settings file could not be written"
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
-  [ "$rc" -eq 0 ] || cf "(c) an untracked .gitignore and a settings.json equal to the example refused the run (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$rc" -eq 0 ] || cf "(c) an untracked .gitignore and a settings.json equal to what it writes refused the run (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   teardown
   kit_init_sandbox
-  cp "$REAL_REPO_ROOT/.claude/settings.json.example" "$SB_WORK/.claude/settings.json.example" 2>/dev/null || true
   publish_sandbox
   printf '{"mine": true}\n' > "$SB_WORK/.claude/settings.json"
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
@@ -551,15 +545,17 @@ case_setup_wires_no_hooks_from_a_kit_below_the_repository_root() {
 # CASE — check-board.sh IN NO GIT REPOSITORY SAYS SO AND NAMES git init.
 # A report about a folder with no repository reads nothing; its arms skip one by one and no line says why.
 # Rows: (a) a copy of the scripts in a folder that is no repository: the header says so and names git init;
+# (a3) arm [v] compares the folder's scripts/ with the manifest, where git has no list to give it;
 # (b) control: in the sandbox's repository, no such line.
 # =============================================================================
 case_check_board_in_no_repository_names_git_init() {
   cf_reset
-  local L="check-board.sh run from a folder that is no git repository says so in its header and names git init, and a repository's report has no such line"
+  local L="check-board.sh run from a folder that is no git repository says so in its header and names git init, its arm [v] still compares scripts/ with the manifest, and a repository's report has no such line"
   make_sandbox
   publish_sandbox
   local loose="$SB_TMP/loose" out
-  mkdir -p "$loose"; cp -R "$SB_WORK/scripts" "$loose/scripts"
+  mkdir -p "$loose/process"; cp -R "$SB_WORK/scripts" "$loose/scripts"
+  printf '%s\n' "0  scripts/check-board.sh  KIT  -" "0  scripts/listed-but-gone.sh  KIT  -" > "$loose/process/KIT-MANIFEST"
   if git -C "$loose" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     cf "(control) the scratch directory is inside a repository, so (a) has no subject"
   else
@@ -570,6 +566,12 @@ case_check_board_in_no_repository_names_git_init() {
   # (a2) the arms do read the folder's files, so the header does not say they read nothing
   [ -z "${out:-}" ] || printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' | grep -F "this folder's files only" >/dev/null \
     || cf "(a2) the header does not say what the arms read in a folder with no repository: $(printf '%s' "$out" | sed -n '1,6p' | tr '\n' '|' | cut -c1-400)"
+  if [ -n "${out:-}" ]; then
+    local v; v="$(printf '%s\n' "$out" | awk '/^\[v\]/ { on = 1 } on && /^$/ { on = 0 } on')"
+    printf '%s\n' "$v" | grep -F 'scripts/listed-but-gone.sh — listed in process/KIT-MANIFEST but not' >/dev/null \
+      || cf "(a3) arm [v] did not compare the folder's scripts/ with the manifest: $(printf '%s' "$v" | tr '\n' '|' | cut -c1-400)"
+    case "$v" in *"DID NOT RUN"*) cf "(a3) arm [v] says it did not run where there is no repository: $(printf '%s' "$v" | tr '\n' '|' | cut -c1-400)" ;; esac
+  fi
   out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh 2>&1 )"
   printf '%s\n' "$out" | grep -F 'NOT A GIT REPOSITORY' >/dev/null && cf "(b) a repository's report says it is no repository"
   finish "$L"

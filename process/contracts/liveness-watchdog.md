@@ -55,8 +55,8 @@ your answer to the absence half is *N/A*, the answer is wrong — there is no pr
   *Why:* the measured failure was not a hang. Work stopped, the party who would have noticed was
   the party who had stopped, and a ritual scoped to long runs had nothing to say about it.
 - **THE ABSENCE SIGNAL IS THE NEWEST COMMIT ACROSS ALL REFS ON THE REMOTE — never `HEAD`, and
-  never the checkout.** Read it with `git ls-remote` and take the newest committer date across
-  every head.
+  never the checkout.** List the heads with `git ls-remote`, which gives ids and no
+  dates, fetch those commits, and take the newest committer date among them.
   *Why:* `HEAD` is one branch in one worktree. In a process that moves work between refs
   constantly, a probe on the checked-out tip measures one lane of a road: hours since `HEAD`
   moved can be a minute since anything moved. A monitor keyed on `HEAD` reports a dead project that

@@ -18,27 +18,29 @@ _hn_commit_msg() {
 # CASE — THE ATTRIBUTION REFUSAL NAMES THE SETTING THAT STOPS THE HARNESS ADDING THE TRAILER.
 # The harness's default commit trailer is what rule (2) refuses, and the refusal said "configure your harness not to
 # add it" without naming how: the shipped settings example carried no such key, so a project that adopted the kit
-# was refused on its first agent commit with nowhere to look. The example now carries the key, and the refusal names it.
-#   (a) the shipped settings example sets `attribution.commit` and `attribution.pr` to empty strings;
+# was refused on its first agent commit with nowhere to look. The file agent-setup.sh writes carries the key, and the refusal names it.
+#   (a) the settings agent-setup.sh writes for Claude Code set `attribution.commit` and `attribution.pr` to empty strings;
 #   (b) the refusal's Next: line names `attribution` and the settings file it goes in.
 # =============================================================================
 case_the_attribution_refusal_names_the_setting_that_stops_the_trailer() {
   cf_reset
-  local L="the shipped settings example turns the harness's commit and PR attribution off, and the trailer refusal names that setting in its Next: line"
+  local L="the settings agent-setup.sh writes turn the harness's commit and PR attribution off, and the trailer refusal names that setting in its Next: line"
   make_sandbox
-  local hook="$SB_WORK/scripts/githooks/commit-msg" ex="$REAL_REPO_ROOT/.claude/settings.json.example" out rc="" hn_out="" role
+  local hook="$SB_WORK/scripts/githooks/commit-msg" ex="" out rc="" hn_out="" role
   if [ ! -x "$hook" ]; then skp "$L" "scripts/githooks/commit-msg absent"; teardown; return; fi
   # THE CANONICAL EXPRESSION, byte-identical to lib/role-set.sh's _kit_role_base. FALLBACK POLICY HERE: _fixture_die (the role is
   # derived to build the message under test, so an unreadable hook leaves nothing to assert).
   role="$(sed -n "s/^ROLE_PREFIXES='\(.*\)'/\1/p" "$hook" | head -1)"; role="${role%%|*}"
   [ -n "$role" ] || _fixture_die "hook-nits.sh: could not derive a role from the hook's ROLE_PREFIXES"
-  if [ ! -f "$ex" ]; then
-    cf "(a) .claude/settings.json.example is not in the shipped tree"
+  ex="$SB_TMP/settings.json"
+  ( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && kit_aform_text "$REAL_REPO_ROOT" claude .claude/settings.json ) > "$ex" 2>/dev/null
+  if [ ! -s "$ex" ]; then
+    cf "(a) scripts/lib/agent-form.sh prints no settings file for Claude Code"
   elif command -v python3 >/dev/null 2>&1; then
     python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); a=d.get("attribution"); assert isinstance(a,dict) and a.get("commit")=="" and a.get("pr")==""' "$ex" >/dev/null 2>&1 \
-      || cf "(a) the settings example does not set attribution.commit and attribution.pr to empty strings"
+      || cf "(a) the settings do not set attribution.commit and attribution.pr to empty strings"
   else
-    grep -F '"attribution"' "$ex" >/dev/null || cf "(a) the settings example has no \"attribution\" key"
+    grep -F '"attribution"' "$ex" >/dev/null || cf "(a) the settings have no \"attribution\" key"
   fi
   _hn_commit_msg "$hook" "$(printf '[%s] a subject\n\nCo-Authored-By: Claude <noreply@anthropic.com>' "$role")"
   out="$hn_out"
@@ -234,7 +236,7 @@ case_the_day_one_command_blocks_hold_no_remark() {
     case "$got" in *"N"$'\t'"0") cf "$f: no command block read under \"$h\": the heading or the block moved, so nothing here is checked" ;; esac
     ! grep '^R' <<< "$got" >/dev/null || cf "$f holds a remark in a command block: $(grep '^R' <<< "$got" | cut -f2- | head -3 | tr '\t\n' ' |' | cut -c1-240). Put it in the prose above the block"
   done <<'DAY_ONE_EOF'
-README.md|## Get it
+README.md|## Install
 README.md|## Day one, the mechanical version
 process/GIT-HOSTING.md|## 3.
 process/GIT-HOSTING.md|### 4.3

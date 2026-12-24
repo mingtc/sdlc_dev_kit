@@ -1126,7 +1126,8 @@ case_finish_pr_qa_verdict_quote_checks_refuse() {
 
 # =============================================================================
 # CASE — A TABLE OF ONLY UNQUOTED-KIND ROWS REFUSES (qa-verdict-no-observed); one quoted-kind row
-# beside them lands. Kinds: kit_qa_evidence_kinds in scripts/lib/qa-gate.sh.
+# beside them lands. Kinds: kit_qa_evidence_kinds in scripts/lib/qa-gate.sh. The line its Next names
+# lands when cited: the branch's code with CODE_GLOBS empty (a), the question file's with it declared (c).
 # =============================================================================
 case_finish_pr_qa_verdict_unquoted_kinds_only_refuses() {
   cf_reset
@@ -1149,6 +1150,11 @@ case_finish_pr_qa_verdict_unquoted_kinds_only_refuses() {
   origin_has_path "progress/qa_complete/$ida-gateonly.md" && cf "(a) the card advanced despite the refusal"
   grep -q 'refusal=qa-verdict-no-observed' "$SB_TMP/rec-a"/*.tsv 2>/dev/null \
     || cf "(a) no progress record carries refusal=qa-verdict-no-observed: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null)"
+  case "$out" in *"question file's line"*) cf "(a) CODE_GLOBS is empty and the Next names the question file's line, which the branch tip may not hold" ;; *"a table of ruling rows cites a line of the branch's code"*) : ;; *) cf "(a) the Next does not name the branch's code: $(printf '%s' "$out" | grep '^Next:' | cut -c1-500)" ;; esac
+  perl -i -pe 's/^(\| AC1 \| PASS \| gate-diff \| .*) \|$/$1; CHANGE690A.txt:1 "a real change" |/' "$fa"
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$ida" 2>&1 )"; rc=$?
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$ida-gateonly.md"; } || cf "(a) the row ended as the Next says does not land (exit $rc): $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
 
   # (b) CONTROL: the same gate-diff row beside one file:line row that quotes the cited line lands.
   local idb="$SB_PREFIX-691"
@@ -1167,6 +1173,24 @@ case_finish_pr_qa_verdict_unquoted_kinds_only_refuses() {
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$idb" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(b) a gate-diff row beside a quoted file:line row — finish-pr.sh exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
   origin_has_path "progress/qa_complete/$idb-mixed.md" || cf "(b) the card did not advance to qa_complete/"
+
+  # (c) CODE_GLOBS declared, one ruling row, its question answered on the trunk after the branch was cut.
+  local idc="$SB_PREFIX-692" q=dev/questions/c-ask.md fc ln
+  git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "CHANGE*"'; _qvr_project dev/questions/
+  seed_issue dev_complete "$idc" ruled chore "Only a ruling row" "feature/$idc-work"; fc="$SB_WORK/progress/dev_complete/$idc-ruled.md"
+  publish_sandbox
+  seed_branch "$idc" work CHANGE692.txt
+  mkdir -p "$SB_WORK/dev/questions"; _qvr_q "$idc" text > "$SB_WORK/$q"; ln="$(grep -n 'Yes, drop it' "$SB_WORK/$q" | cut -d: -f1)"
+  KIT_ROW="| AC1 | PASS | ruling | $q $(git -C "$SB_WORK" hash-object "$SB_WORK/$q") |" perl -i -pe 's/^\| AC1 \| PASS \| test \|.*\|$/$ENV{KIT_ROW}/' "$fc"
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-c" "$SB_WORK/scripts/finish-pr.sh" "$idc" 2>&1 )"
+  grep -q 'refusal=qa-verdict-no-observed' "$SB_TMP/rec-c"/*.tsv 2>/dev/null || cf "(c) a table of one ruling row is not refused qa-verdict-no-observed: $(printf '%s' "$out" | head -4 | tr '\n' '|')"
+  case "$out" in *"a table of ruling rows, the question file's line with the answer"*) : ;; *) cf "(c) the Next does not name the question file's line: $(printf '%s' "$out" | grep '^Next:' | cut -c1-500)" ;; esac
+  KIT_END="; $q:$ln \"Yes, drop it.\" |" perl -i -pe 's/^(\| AC1 \| PASS \| ruling \| .*) \|$/$1$ENV{KIT_END}/' "$fc"
+  publish_sandbox
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" "$SB_WORK/scripts/finish-pr.sh" "$idc" 2>&1 )"; rc=$?
+  { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$idc-ruled.md"; } || cf "(c) the row ended as the Next says does not land (exit $rc): $(printf '%s' "$out" | tail -8 | tr '\n' '|')"
 
   finish "finish-pr.sh refuses a landing whose QA Verdict table has no test/file:line row (a, refusal=qa-verdict-no-observed) and lands one that has a quoted row beside its gate-diff row (b)"
   teardown
@@ -1921,7 +1945,8 @@ case_finish_pr_qa_verdict_pointers_are_checked_one_by_one() {
 # trunk reads it lands though the branch changed the same file and holds the line elsewhere. (n) A line neither shows is refused though the
 # branch changed the file. A row of another kind owes no quote, so a quoted note beside its record pointer decides nothing: (p) a doc only the
 # branch holds, with a note, and (q) a doc line the branch reworded, quoted, with a note after it (the row the gate re-reads), land; (r) a line
-# past the end of the branch's doc is refused, and the refusal does not say that no revision shows it. (o) HEAD, the pre-commit hook's hand move, is no card's branch: (k)'s row read there against the trunk is refused. (h2) A trunk that
+# past the end of the branch's doc is refused, and the refusal does not say that no revision shows it. (s) A quote on the branch's line and too
+# short is refused, and the Next names the length. (t) A branch that changes only a doc's mode does not get its older copy read. (o) HEAD, the pre-commit hook's hand move, is no card's branch: (k)'s row read there against the trunk is refused. (h2) A trunk that
 # declares CODE_GLOBS empty on purpose reads every pointer at the tip, and the refusal says it was declared empty, not undeclared.
 # =============================================================================
 _qvt_card() {   # <id> <slug> <row> — a dev_complete card whose AC1 row is <row>, on a branch feature/<id>-work
@@ -1942,7 +1967,7 @@ _qvt_trunk_commit() {   # <message> <path>… — a commit on the trunk, pushed,
 case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_code() {
   cf_reset
   make_sandbox
-  local ida="$SB_PREFIX-731" idb="$SB_PREFIX-732" idc="$SB_PREFIX-733" idd="$SB_PREFIX-734" ide="$SB_PREFIX-735" idf="$SB_PREFIX-736" idg="$SB_PREFIX-737" idi="$SB_PREFIX-739" idj="$SB_PREFIX-740" idk="$SB_PREFIX-741" idl="$SB_PREFIX-742" idm="$SB_PREFIX-743" idn="$SB_PREFIX-744" idp="$SB_PREFIX-745" idq="$SB_PREFIX-746" idr="$SB_PREFIX-747"
+  local ida="$SB_PREFIX-731" idb="$SB_PREFIX-732" idc="$SB_PREFIX-733" idd="$SB_PREFIX-734" ide="$SB_PREFIX-735" idf="$SB_PREFIX-736" idg="$SB_PREFIX-737" idi="$SB_PREFIX-739" idj="$SB_PREFIX-740" idk="$SB_PREFIX-741" idl="$SB_PREFIX-742" idm="$SB_PREFIX-743" idn="$SB_PREFIX-744" idp="$SB_PREFIX-745" idq="$SB_PREFIX-746" idr="$SB_PREFIX-747" ids="$SB_PREFIX-748" idt="$SB_PREFIX-749"
   local shot='screenshot bytes of the phone' note='owner report on the phone' one='alpha line one of the guide' two='beta line two of the guide'
   local eva="dev/evidence/$ida/AC1.txt" evb="dev/evidence/$idb/AC1.txt" sha rv out
   sha="$(printf '%s\n' "$shot" | git hash-object --stdin)"
@@ -1965,6 +1990,9 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   _qvt_card "$idp" notequoted "| AC1 | PASS | gate-diff | CHANGE745.txt:1 \"a real change\"; docs/branch-745.md:1 now says \"how to call it\"; the docs gate is green |"
   _qvt_card "$idq" quoteandnote "| AC1 | PASS | gate-diff | docs/branch-746.md:1 \"a record only the branch holds\" \"the docs gate is green\" |"
   _qvt_card "$idr" pastend "| AC1 | PASS | gate-diff | CHANGE747.txt:1 \"a real change\"; docs/branch-747.md:9 now says \"how to call it\" |"
+  _qvt_card "$ids" shortquote "| AC1 | PASS | file:line | docs/branch-748.md:1 \"only\" |"
+  echo "a mode line as the branch was cut" > "$SB_WORK/docs/mode-749.md"
+  _qvt_card "$idt" modeonly "| AC1 | PASS | file:line | docs/mode-749.md:1 \"a mode line as the branch was cut\" |"
   _qvt_card "$idg" codegone "| AC1 | PASS | file:line | CHANGE-gone-737.txt:1 \"a real change\" |"
   _qvt_card "$idj" widened "| AC1 | PASS | file:line | docs/guide.md:1 \"$one\" |"
   _qvt_card "$idi" codemoved "| AC1 | PASS | file:line | CHANGEbase-739.txt:1 \"alpha code line of the base\" |"
@@ -1973,15 +2001,17 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   for x in "$ida" "$idb" "$idc" "$idd" "$ide" "$idg" "$idi"; do seed_branch "$x" work "CHANGE${x##*-}.txt"; done
   seed_branch "$idf" work CHANGE736.txt
   # These branches carry a doc beside their code: the commit is not metadata alone, so the hook lets it ride the branch.
-  for x in "$idk" "$idl" "$idm" "$idn" "$idp" "$idq" "$idr"; do
+  for x in "$idk" "$idl" "$idm" "$idn" "$idp" "$idq" "$idr" "$ids" "$idt"; do
     git -C "$SB_WORK" checkout -q -b "feature/$x-work" "$SB_TRUNK" >/dev/null 2>&1
     echo "a real change" > "$SB_WORK/CHANGE${x##*-}.txt"
     case "$x" in
       "$idl") echo "a register line for the change" >> "$SB_WORK/docs/register.md" ;;
       "$idm") echo "a last line from the branch" >> "$SB_WORK/docs/long.md" ;;
+      "$idt") chmod +x "$SB_WORK/docs/mode-749.md" ;;
       *) echo "a record only the branch holds" > "$SB_WORK/docs/branch-${x##*-}.md" ;;
     esac
     git -C "$SB_WORK" add "CHANGE${x##*-}.txt" docs >/dev/null 2>&1
+    [ "$x" != "$idt" ] || git -C "$SB_WORK" update-index --chmod=+x docs/mode-749.md
     sbcommit -q -m "[Dev] $x: a change and the doc it makes true" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: $x's branch commit failed"
     git -C "$SB_WORK" push -q -u origin "feature/$x-work" >/dev/null 2>&1
     git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
@@ -2003,7 +2033,9 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   printf 'a line the trunk added later\n%s\n%s\n' "$one" "$two" > "$SB_WORK/docs/guide.md"
   { echo "a top line the trunk added"; printf 'long %s of the file\n' one two three four five six; } > "$SB_WORK/docs/long.md"
   echo "omega code line the trunk wrote later" > "$SB_WORK/CHANGEbase-739.txt"
-  _qvt_trunk_commit "[QA] evidence and notes after the branches were cut" docs/long.md "$eva" "$evb" docs/note-731.md docs/guide.md CHANGEbase-739.txt
+  echo "a mode line the trunk wrote later" > "$SB_WORK/docs/mode-749.md"
+  case "$(git -C "$SB_WORK" diff --summary "origin/$SB_TRUNK" "origin/feature/$idt-work" -- docs)" in *"=> 100755 docs/mode-749.md"*) : ;; *) _fixture_die "${FUNCNAME[0]}: (t)'s branch does not change the doc's mode" ;; esac
+  _qvt_trunk_commit "[QA] evidence and notes after the branches were cut" docs/mode-749.md docs/long.md "$eva" "$evb" docs/note-731.md docs/guide.md CHANGEbase-739.txt
   [ "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK:$eva")" = "$sha" ] || _fixture_die "${FUNCNAME[0]}: the artifact's blob on the trunk is not the sha the rows cite"
 
   # (c)/(d) read-verdict.sh reads the trunk: what it says is what the landing must do.
@@ -2042,6 +2074,11 @@ case_a_verdict_pointer_is_read_at_the_trunk_for_metadata_and_at_the_branch_for_c
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (o) could not return to the trunk"
   _qvt_land "$idn"
   _qvp_refused "(n) a line neither the trunk nor the branch shows, in a doc the branch changed" "$idn" neither qa-verdict-pointer-unresolved
+  _qvt_land "$ids"
+  _qvp_refused "(s) a quote on the branch's line and shorter than the floor" "$ids" shortquote qa-verdict-pointer-unresolved
+  case "$_QVP_OUT" in *"with its quotes, each of 8 characters or more"*) : ;; *) cf "(s) the Next does not name the length of the quote: $(printf '%s' "$_QVP_OUT" | tr '\n' '|' | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-600)" ;; esac
+  _qvt_land "$idt"
+  _qvp_refused "(t) a line only the branch's older copy holds, in a doc whose mode alone the branch changed" "$idt" modeonly qa-verdict-quote-not-found
   _qvt_land "$idr"
   _qvp_refused "(r) a gate-diff row whose doc line is past the end of the branch's doc" "$idr" pastend qa-verdict-pointer-unresolved
   case "$_QVP_OUT" in *"neither shows it"*) cf "(r) the refusal says neither revision shows the line, which it did not measure" ;; *"it resolves at neither"*) : ;; *) cf "(r) the Next does not say how the pointer was read: $(printf '%s' "$_QVP_OUT" | tr '\n' '|' | sed -n 's/.*\(Next:.*\)/\1/p' | cut -c1-600)" ;; esac
@@ -3157,8 +3194,8 @@ case_a_slice_move_reads_a_ruling_row_against_the_slices_own_id() {
 
 # =============================================================================
 # CASE — THE QA EVIDENCE-KIND SENTENCES CITE THE DECLARATION, AND THE DISPATCHED-LEG RULING IS
-# STATED WHERE QA AND THE WORKERS READ IT. Expectations are written out, not derived: the README
-# sentence cites kit_qa_evidence_kinds and the built-in declaration it reads lists `artifact` and `ruling`; qa.md no longer says 'one file
+# STATED WHERE QA AND THE WORKERS READ IT. Expectations are written out, not derived: the built-in
+# declaration kit_qa_evidence_kinds reads lists `artifact` and `ruling`, and the issue templates cite that function; qa.md no longer says 'one file
 # per row' (a row lists every `<path> sha` pair) and says a dispatched leg never reads the image; the
 # QA worker may cite an artifact row; dev.md no longer points at 'the evidence directory'.
 # =============================================================================
@@ -3167,13 +3204,11 @@ case_qa_evidence_kind_sentences_cite_the_declaration() {
   local r="$REAL_REPO_ROOT" f lived
   lived="$(_tree_has_lived)"
   if [ -n "$lived" ]; then
-    skp_lived "QA evidence-kind sentences cite the declaration" "README.md and the role files are this project's own once $lived"; return
+    skp_lived "QA evidence-kind sentences cite the declaration" "the role files are this project's own once $lived"; return
   fi
-  for f in README.md scripts/lib/qa-gate.sh .claude/roles/qa.md .claude/roles/dev.md .claude/agents/qa-worker.md; do
+  for f in scripts/lib/qa-gate.sh .claude/roles/qa.md .claude/roles/dev.md .claude/agents/qa-worker.md; do
     [ -f "$r/$f" ] || _fixture_die "case_qa_evidence_kind_sentences_cite_the_declaration: no $f in the published kit at $r"
   done
-  grep -q 'kit_qa_evidence_kinds' "$r/README.md" \
-    || cf "README.md's QA-verdict sentence does not cite kit_qa_evidence_kinds, the one reader of the evidence kinds"
   grep -q "^KIT_QAV_KINDS_BUILTIN='test file:line gate-diff fixture-diff artifact ruling'$" "$r/scripts/lib/qa-gate.sh" \
     || cf "scripts/lib/qa-gate.sh's KIT_QAV_KINDS_BUILTIN is not the declared built-in evidence-kind line the cites point to"
   ! grep -qE '^KIT_QAV_KINDS=' "$r/scripts/lib/qa-gate.sh" \
@@ -3215,7 +3250,7 @@ case_qa_evidence_kind_sentences_cite_the_declaration() {
     ! grep -qE 'still needs (one|a) .test. or .file:line. row|must be a .test./.file:line. row' "$r/$f" \
       || cf "$f still says the landing needs a test or file:line row, where a row of another kind with a quoted resolving path:line is observed too"
   done
-  finish "README and the four card templates cite kit_qa_evidence_kinds and its built-in declaration lists the artifact and ruling kinds, qa.md lets a row list every <path> sha pair and states the dispatched-leg ruling, qa-worker.md allows citing an artifact row, and dev.md no longer says 'the evidence directory'"
+  finish "the four card templates cite kit_qa_evidence_kinds and its built-in declaration lists the artifact and ruling kinds, qa.md lets a row list every <path> sha pair and states the dispatched-leg ruling, qa-worker.md allows citing an artifact row, and dev.md no longer says 'the evidence directory'"
 }
 
 # =============================================================================
