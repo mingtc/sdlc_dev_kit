@@ -80,6 +80,10 @@
 # The hat file's path is named in a refusal below; lib/hat-file.sh is its one definition. Sourcing it twice is harmless.
 # shellcheck source=hat-file.sh
 [ -r "$(dirname "${BASH_SOURCE[0]}")/hat-file.sh" ] && . "$(dirname "${BASH_SOURCE[0]}")/hat-file.sh"
+# Which file wires the hooks is the form's to say (process/AGENT.md), and lib/agent-form.sh is its one reader.
+# shellcheck source=agent-form.sh
+[ -r "$(dirname "${BASH_SOURCE[0]}")/agent-form.sh" ] && . "$(dirname "${BASH_SOURCE[0]}")/agent-form.sh"
+_kit_agent_hooks_wired() { command -v kit_aform_wired >/dev/null 2>&1 && kit_aform_wired "$1" agent-record.sh; }   # <repo> — the record hook is in the project's hook file
 
 # THE AGENTS' OWN SESSION VARIABLES, one row an agent: its name here, the variable that holds its session's id, the one that holds its leg's (a dispatched agent's; `-` where its legs share the session's), and how
 # the row is known, with the date: `live` (seen in a commit's hook under that agent) or `source` (read, not tried). A variable that is absent falls through to the process lineage; one that names a session and
@@ -446,7 +450,7 @@ _kit_agent_route() {
   if [ -n "$leg" ] && [ -z "$agents$dark" ]; then route="have a dispatched QA agent, from the session that committed this verdict, re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk, then re-run the command that refused; or $route"; fi
   already="where a session or agent that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --unchecked \"<reason>\"); the reason is written into the squash body and the card's Activity line"
   later="have the harness export KIT_SESSION_ID per session and KIT_AGENT_ID per dispatched agent from each session's start, before the code (set now, it does not make this session a second one)"
-  [ -z "$claude" ] || later="wire the Claude hooks (in your own terminal, at the project root, copy .claude/settings.json.example to .claude/settings.json, then restart the session) so dispatched legs are told apart, or $later"
+  [ -z "$claude" ] || later="wire the Claude hooks (in your own terminal, at the project root, run ./scripts/agent-setup.sh claude, then restart the session) so dispatched legs are told apart, or $later"
   # kit-route: ./setup.sh --kit-only => the operator's act, named so on this line
   [ -z "$unhooked" ] || [ -z "$dark" ] || later="run ./setup.sh --kit-only (it sets core.hooksPath; the operator's act: file it through ./scripts/ask.sh and carry on), so that git records every commit; then $later"
   later="for the cards after this one, $later"
@@ -467,7 +471,7 @@ _kit_agent_unrunnable() {
     KIT_AGENT_CHECK_UNCHECKED_USED=1; KIT_AGENT_CHECK_UNCHECKED_REASON="the self-test's lenient seam (nothing was checked)"
     echo "AGENT_CHECK: UNCHECKED — $KIT_AGENT_CHECK_UNCHECKED_REASON"; return 0
   fi
-  if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then wired=1; fi
+  if _kit_agent_hooks_wired "$repo"; then wired=1; fi
   _kit_agent_route "$repo" "$shas" "$id" "$role"
   next="Next: $route; or, $already."   # on a line of its own: the census of Next lines reads no assignment inside a case arm
   case "${dark:+dark:}$cause" in
@@ -667,8 +671,8 @@ kit_agent_landing_check() {
     fi
     if [ "$ns_used" = git ]; then
       wired="$later"
-      if [ -f "$repo/.claude/settings.json" ] && grep -q 'agent-record[.]sh' "$repo/.claude/settings.json" 2>/dev/null; then
-        wired="the Claude hooks are wired here, and the git record was read because these commits carry no Claude record: $no_claude (made outside a recorded call: a terminal, a run_in_background call, git commit-tree)"
+      if _kit_agent_hooks_wired "$repo"; then
+        wired="the $([ "$(kit_aform_hook_file "$repo")" = .claude/settings.json ] && echo Claude || echo "agent's") hooks are wired here, and the git record was read because these commits carry no Claude record: $no_claude (made outside a recorded call: a terminal, a run_in_background call, git commit-tree)"
       fi
       kit_refuse 1 qa-verdict-same-agent \
         "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by the same agent, in the same session, that committed code on the branch (tip $tip), as git recorded it: $v_used$cross." \

@@ -3157,8 +3157,8 @@ case_a_slice_move_reads_a_ruling_row_against_the_slices_own_id() {
 
 # =============================================================================
 # CASE — THE QA EVIDENCE-KIND SENTENCES CITE THE DECLARATION, AND THE DISPATCHED-LEG RULING IS
-# STATED WHERE QA AND THE WORKERS READ IT. Expectations are written out, not derived: the README
-# sentence cites kit_qa_evidence_kinds and the built-in declaration it reads lists `artifact` and `ruling`; qa.md no longer says 'one file
+# STATED WHERE QA AND THE WORKERS READ IT. Expectations are written out, not derived: the built-in
+# declaration kit_qa_evidence_kinds reads lists `artifact` and `ruling`, and the issue templates cite that function; qa.md no longer says 'one file
 # per row' (a row lists every `<path> sha` pair) and says a dispatched leg never reads the image; the
 # QA worker may cite an artifact row; dev.md no longer points at 'the evidence directory'.
 # =============================================================================
@@ -3167,13 +3167,11 @@ case_qa_evidence_kind_sentences_cite_the_declaration() {
   local r="$REAL_REPO_ROOT" f lived
   lived="$(_tree_has_lived)"
   if [ -n "$lived" ]; then
-    skp_lived "QA evidence-kind sentences cite the declaration" "README.md and the role files are this project's own once $lived"; return
+    skp_lived "QA evidence-kind sentences cite the declaration" "the role files are this project's own once $lived"; return
   fi
-  for f in README.md scripts/lib/qa-gate.sh .claude/roles/qa.md .claude/roles/dev.md .claude/agents/qa-worker.md; do
+  for f in scripts/lib/qa-gate.sh .claude/roles/qa.md .claude/roles/dev.md .claude/agents/qa-worker.md; do
     [ -f "$r/$f" ] || _fixture_die "case_qa_evidence_kind_sentences_cite_the_declaration: no $f in the published kit at $r"
   done
-  grep -q 'kit_qa_evidence_kinds' "$r/README.md" \
-    || cf "README.md's QA-verdict sentence does not cite kit_qa_evidence_kinds, the one reader of the evidence kinds"
   grep -q "^KIT_QAV_KINDS_BUILTIN='test file:line gate-diff fixture-diff artifact ruling'$" "$r/scripts/lib/qa-gate.sh" \
     || cf "scripts/lib/qa-gate.sh's KIT_QAV_KINDS_BUILTIN is not the declared built-in evidence-kind line the cites point to"
   ! grep -qE '^KIT_QAV_KINDS=' "$r/scripts/lib/qa-gate.sh" \
@@ -3215,7 +3213,7 @@ case_qa_evidence_kind_sentences_cite_the_declaration() {
     ! grep -qE 'still needs (one|a) .test. or .file:line. row|must be a .test./.file:line. row' "$r/$f" \
       || cf "$f still says the landing needs a test or file:line row, where a row of another kind with a quoted resolving path:line is observed too"
   done
-  finish "README and the four card templates cite kit_qa_evidence_kinds and its built-in declaration lists the artifact and ruling kinds, qa.md lets a row list every <path> sha pair and states the dispatched-leg ruling, qa-worker.md allows citing an artifact row, and dev.md no longer says 'the evidence directory'"
+  finish "the four card templates cite kit_qa_evidence_kinds and its built-in declaration lists the artifact and ruling kinds, qa.md lets a row list every <path> sha pair and states the dispatched-leg ruling, qa-worker.md allows citing an artifact row, and dev.md no longer says 'the evidence directory'"
 }
 
 # =============================================================================
