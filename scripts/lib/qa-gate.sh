@@ -1456,11 +1456,13 @@ kit_qa_verdict_check() {
   fi
 
   if [ -n "$_qav_fail_rows" ]; then
+    local _qav_fail_at
+    _qav_fail_at="$(LC_ALL=C awk '/^## /{ s = /^## QA Verdict/ } s && /^[ \t]*\|[^|]*\|[ \t`*]*FAIL_/ { printf "%s%s", (n++ ? ", " : ""), NR }' "$src")"
     kit_refuse 1 qa-verdict-fail \
-      "Error: ${issue_id}'s QA Verdict table has FAIL row(s) on a PASS landing: ${_qav_fail_rows}" \
+      "Error: ${issue_id}'s QA Verdict table has FAIL row(s) on a PASS landing: ${_qav_fail_rows}${_qav_fail_at:+ (line ${_qav_fail_at} of the card)}" \
       "       A row whose own verdict is FAIL_AC or FAIL_REGRESSION cannot ship under an overall PASS." \
       "       (.claude/roles/qa.md step 4, § Definition of Pass vs Fail.)" \
-      "Next: this is not a PASS landing. Record the card's verdict as FAIL_AC or FAIL_REGRESSION and send it back to Dev (.claude/roles/qa.md § Definition of Pass vs Fail); do not change a row's verdict to make it land." \
+      "Next: this is not a PASS landing. Record the card's verdict as FAIL_AC or FAIL_REGRESSION and send it back to Dev (.claude/roles/qa.md § Definition of Pass vs Fail); do not change a row's verdict to make it land. A row left from an earlier review, in a comment too, is read as a row: a re-review rewrites its rows, so remove it if the re-walk has a row for that id (git keeps the old one)." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1485,18 +1487,23 @@ kit_qa_verdict_check() {
   fi
   _qav_table_ids_sorted="$(printf '%s\n' "$_qav_table_ids" | grep -E '.' | sort -u || true)"
   if [ "$_qav_table_ids_sorted" != "$_qav_ac_ids" ] || [ "$_qav_noid" -gt 0 ]; then
-    local _qav_noid_txt="" _qav_noid_next=""
-    _qav_missing="$(comm -23 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted") | tr '\n' ' ')"
-    _qav_extra="$(comm -13 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted") | tr '\n' ' ')"
+    local _qav_noid_txt="" _qav_noid_next="" _qav_at
+    _qav_missing=""
+    while IFS= read -r _qid; do
+      [ -n "$_qid" ] || continue
+      _qav_at="$(_qav_ac_bullet_linenos "$_qav_body" "$_qid")"
+      _qav_missing="${_qav_missing}${_qav_missing:+, }${_qid} (line ${_qav_at%% *})"
+    done <<< "$(comm -23 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted"))"
+    _qav_extra="$(comm -13 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted") | tr '\n' ' ' | sed 's/ $//')"
     if [ "$_qav_noid" -gt 0 ]; then
       _qav_noid_txt="; and ${_qav_noid} row(s) with no AC id (an empty, '-' or '—' id)"
       _qav_noid_next="give each row with no AC id the id it grades, or remove it; "
     fi
     kit_refuse 1 qa-verdict-ac-mismatch \
-      "Error: ${issue_id}'s QA Verdict table's AC ids do not match its AC checklist one for one." \
-      "       Missing from the table: ${_qav_missing:-none}. Extra in the table: ${_qav_extra:-none}${_qav_noid_txt}." \
-      "       (.claude/roles/qa.md step 4.)" \
-      "Next: walk each missing AC and add its row, remove each extra row (a line that is not a row goes after a blank line, and one that opens with a | is indented by four spaces below a blank line); ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
+      "Error: ${issue_id}'s QA Verdict table's AC ids do not match its AC checklist one for one:" \
+      "       Missing from the table: ${_qav_missing:-none}. Extra in the table: ${_qav_extra:-none}${_qav_noid_txt}. (.claude/roles/qa.md step 4.)" \
+      "Next: walk each missing AC and add its row, remove each extra row (a line that is not a row goes after a blank line, and one that opens with a | is indented by four spaces below a blank line); ${_qav_noid_next}commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. An id-shaped checklist bullet anywhere above the table ('- [ ] <word> — …', or with '-' or ':') is read as an AC id, in an HTML comment or a code block too: a plan or task checklist goes below the table, as the template's '## Spec / Plan' is, or drops its box." \
+      ${_qav_missing:+"      A missing AC that is no work of this card (parked in a comment, or an example) gets no row and is not deleted. Three edits, one commit: (1) strike it on its line, '- [ ] ~~<id> — <text>~~ [decision: D-NN]', and leave the comment or code block round it as it is; (2) write the ruling in requirements/DECISIONS.md under the next free id, '### D-NN — <title>' with its **Ruling.**, **Why.** and **Provenance.** paragraphs, the last naming ${issue_id}; (3) name the id in the card's 'forks: [D-NN]'. Then: ./scripts/register-commit.sh --role <role> --message \"<why>\" <the card> requirements/DECISIONS.md. A ruling that is not yours to make is asked for with ./scripts/ask.sh."} \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -1719,7 +1726,7 @@ _qav_refuse_hidden_heading() {
   [ -n "$at" ] || return 0
   kit_refuse 1 forks-ac-heading-hidden \
     "Error: ${2}'s acceptance criteria hold a code block or an HTML comment, opened on line ${at% *}, with a '## ' heading inside it on line ${at#* }: that line ends the section, so what stands below it would go unread." \
-    "Next: end the code block or the comment above line ${at#* }, or write that line without its leading '#'s, commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. NOTHING WAS CHANGED."
+    "Next: go to line ${at% *}: close the comment or the code block it opens where that should end. A '<!--' that is only quoted there is written '&lt;!--', without backticks. A '## ' line meant as text inside the block loses its '#'s; a heading of the card keeps them. An AC reworded since the card left 'todo/' also needs '[decision: D-NN]' on its line and the id in 'forks:'. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. NOTHING WAS CHANGED."
 }
 
 # ── kit_ac_drift_check <card-file> <card-id> <repo> <leave-commit> <leave-path> ────────────────
@@ -1807,7 +1814,7 @@ kit_ac_drift_check() {
       "Error: ${issue_id}'s AC text changed after the card left its 'todo/' column (${leave_commit:0:9}): ${removed} was on the card then and is not now, and no '[decision: D-NN]' citation covers the removal." \
       "       Dropping or renaming an AC is a ruling as much as rewording one — the criterion is frozen once the card leaves 'todo/'." \
       "       (process/MANUAL.md § Execution discipline item 6.)" \
-      "Next: cite the ruling that removed ${removed} in either form: a line in the card's '## Activity' that names it and carries '[decision: D-NN]', or keep the bullet on the card struck through — '- [ ] ~~AC<n> — <text>~~ [decision: D-NN]'. If no entry decided it, record the ruling in the register first (or ask for it: ./scripts/ask.sh --role <role> \"<question>\" --default \"<working default>\"), or restore the AC. Then commit the card to the trunk with ./scripts/register-commit.sh and re-run the command that refused. NOTHING WAS CHANGED."
+      "Next: cite the ruling that removed ${removed} in either form: a line in the card's '## Activity' that names it and carries '[decision: D-NN]', or keep the bullet on the card struck through — '- [ ] ~~AC<n> — <text>~~ [decision: D-NN]' — and name the id in the card's 'forks:' where this card made the ruling. If no entry decided it, record the ruling in the register first (or ask for it: ./scripts/ask.sh --role <role> \"<question>\" --default \"<working default>\"), or restore the AC. Then commit the card to the trunk with ./scripts/register-commit.sh and re-run the command that refused. NOTHING WAS CHANGED."
   fi
   if [ -n "$drift" ]; then
     kit_refuse 1 forks-ac-changed-uncited \

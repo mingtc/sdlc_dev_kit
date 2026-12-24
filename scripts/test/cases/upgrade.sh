@@ -1347,6 +1347,8 @@ case_kit_upgrade_judges_only_a_qa_verdict_that_is_begun() {
   done
   grep -F 'open card KUQ-004 (dev_complete)' "$cl" | grep -F 'qa-verdict-evidence-missing' >/dev/null \
     || cf "the wrongly filled table was not refused: $(grep -F KUQ-004 "$cl" | tr '\n' '|')"
+  grep -E "open card KUQ-004 .*would refuse.*\)\. Next: .*Then mark this$" "$cl" >/dev/null \
+    || cf "the item does not carry the refusal's own Next: $(grep -F KUQ-004 "$cl" | tr '\n' '|')"
   grep -F 'open cards and in-flight slices: 5 read, 1 ' "$SB_TMP/up.out" >/dev/null \
     || cf "the summary does not say five cards were read and one refused: $(grep -F 'open cards' "$SB_TMP/up.out")"
   grep -F '4 open card(s) carry no verdict yet; each is judged at its own landing' "$SB_TMP/up.out" >/dev/null \

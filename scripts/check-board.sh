@@ -1605,7 +1605,7 @@ if [ -n "$CB_LIVED_LIB_ERR" ]; then
   echo "      THIS CHECK DID NOT RUN: $CB_LIVED_LIB_ERR — the already-lived probe this arm"
   echo "      shares with the initializer could not be loaded, so whether this repository has"
   echo "      STARTED was not measured. Nothing here is a statement that the tree is clean."
-  echo "      Restore it:  git checkout -- scripts/lib/lived-probe.sh  (skipped)"
+  echo "      Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/lived-probe.sh) -- scripts/lib/lived-probe.sh  (skipped)"
 elif [ -z "$g_lived" ]; then
   # Not a pass, and worded so an unrun check cannot be read as a clean one.
   echo "      THIS CHECK DID NOT RUN: no sign this repository has started — no stamp receipt, no issue"
@@ -1620,7 +1620,7 @@ else
   g_hp="$(git -C "$REPO_ROOT" config --get core.hooksPath 2>/dev/null || true)"
   case "$g_hp" in scripts/githooks|*/scripts/githooks) g_hp_ok=1 ;; *) g_hp_ok=0 ;; esac
   if ! command -v kit_aform_wired >/dev/null 2>&1; then
-    echo "      hooks: not read — scripts/lib/agent-form.sh is missing. Restore it:  git checkout -- scripts/lib/agent-form.sh"
+    echo "      hooks: not read — scripts/lib/agent-form.sh is missing. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/agent-form.sh) -- scripts/lib/agent-form.sh"
   elif g_odd="$(kit_aform_odd "$CB_TREE")" && [ -n "$g_odd" ]; then
     echo "      hooks: not read — the hook file line of $KIT_AFORM_REL reads \`$g_odd\`, which is neither one path nor \`none\`; write the one path there and nothing after it"
   elif ! kit_aform_wired "$CB_TREE"; then
@@ -2224,8 +2224,8 @@ else
     [ -n "$g_more" ] && g_rep="${g_rep:+$g_rep and }$g_more"
     if [ -n "$g_rep" ]; then
       case "$g_rep" in
-        *" and "*) echo "      → graduation COMPLETE over the classes measured above; the $g_rep lines above are reported only, and are the things left to look at." ;;
-        *)         echo "      → graduation COMPLETE over the classes measured above; the $g_rep line above is reported only, and is the one thing left to look at." ;;
+        *" and "*) echo "      → graduation COMPLETE over the classes measured above; left to look at: the $g_rep lines above (reported only), and AGENTS.md, whose blanks nothing here checks." ;;
+        *)         echo "      → graduation COMPLETE over the classes measured above; left to look at: the $g_rep line above (reported only), and AGENTS.md, whose blanks nothing here checks." ;;
       esac
     else
       echo "      → graduation COMPLETE over the classes measured above; this arm has nothing further to ask."
