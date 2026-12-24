@@ -667,9 +667,9 @@ kwt_unlock() {
   fi
 }
 
-# kwt__registered — true when git lists $KWT as a worktree.
+# kwt__registered — true when $KWT is a linked worktree of this repository. By file, not by the path git lists: a symbolic link at the project's old path keeps that one alive.
 kwt__registered() {
-  git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | grep -xF "worktree $KWT" >/dev/null
+  [ -f "$KWT/.git" ] && [ "$(git -C "$KWT" rev-parse --git-common-dir 2>/dev/null)" -ef "$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null)" ]
 }
 # kwt__relink_moved — after the project folder was renamed or moved, $KWT is on disk and its .git file names a git directory that is gone:
 # the two are linked again, with the commits and changes it holds. A .git file whose git directory still exists in another repository (a
@@ -677,7 +677,7 @@ kwt__registered() {
 # Not `git worktree repair`: it re-points every worktree in the registry, and a copied project's registry still lists the original's.
 kwt__relink_moved() {
   local gd adm old
-  [ -f "$KWT/.git" ] && ! kwt__registered || return 0
+  [ -f "$KWT/.git" ] || return 0
   gd="$(sed -n 's/^gitdir: //p' "$KWT/.git" 2>/dev/null || true)"
   adm="$(git -C "$MAIN_ROOT" rev-parse --absolute-git-dir 2>/dev/null)/worktrees/${gd##*/}"
   # A .git file that already names $adm is this function's own first half, left by a kill: it is finished.
@@ -688,7 +688,7 @@ kwt__relink_moved() {
   { printf 'gitdir: %s\n' "$adm" > "$adm/kit-relink" && mv -f "$adm/kit-relink" "$KWT/.git" \
     && printf '%s\n' "$KWT/.git" > "$adm/kit-relink" && mv -f "$adm/kit-relink" "$adm/gitdir"; } 2>/dev/null || true
   if kwt__registered && git -C "$KWT" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
-    echo "Note: the project folder was renamed or moved since the last board op; the board worktree is linked to it again, with the commits and changes it held." >&2
+    echo "Note: the project folder was renamed or moved since the last board op; the board worktree is linked to it again, with the commits and changes it held. Any other worktree inside the folder needs  git worktree repair <its path>  before the next landing (never in a copy whose original is still there: it takes the original's worktrees)." >&2
   fi
 }
 # kwt__lost_commit — "<HEAD> <path>" of the first registered board worktree whose folder is gone and whose HEAD no ref holds, else nothing.
@@ -702,20 +702,44 @@ kwt__lost_commit() {
   done <<< "$(git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | awk -v b="/${KWT##*/}" '/^worktree /{ w = substr($0, 10); h = "" } /^HEAD /{ h = $2 }
     /^prunable/ && h != "" && substr(w, length(w) - length(b) + 1) == b { print h, w }')"
 }
+# kwt__drop_deleted — drop the registration of each worktree whose folder, inside $MAIN_ROOT, was deleted by hand: it holds its branch, which git then
+# refuses to switch to, check out or delete. Left alone: a folder that is there; a path outside $MAIN_ROOT, which is where a renamed project's own
+# worktrees are listed, or one whose place under $MAIN_ROOT holds a worktree (it moved with the project), for `git worktree repair`; a HEAD no ref
+# holds, which the registration alone keeps; a locked one, which git refuses to remove. By -ef, not by name: a link or another case names the same folder.
+# None goes while $KWT's own registration names a gone folder (a worktree moved into its place): it may be the one $KWT stands on.
+kwt__drop_deleted() {
+  local l w="" h up
+  while IFS= read -r l; do
+    case "$l" in "worktree "*) w="${l#worktree }"; continue ;; "HEAD "*) h="${l#HEAD }" ;; *) continue ;; esac
+    [ ! -e "$w" ] || continue
+    up="$w"
+    while [ -n "$up" ] && ! [ "$up" -ef "$MAIN_ROOT" ]; do
+      case "$up" in */*) up="${up%/*}" ;; *) up="" ;; esac
+      [ ! -e "$MAIN_ROOT${w#"$up"}/.git" ] || up=""
+    done
+    [ -n "$up" ] && [ -n "$(git -C "$MAIN_ROOT" for-each-ref --count=1 --contains "$h" 2>/dev/null)" ] || continue
+    ( cd "$(git -C "$KWT" rev-parse --absolute-git-dir)" && [ -e "$(cat gitdir)" ] ) 2>/dev/null || return 0
+    git -C "$MAIN_ROOT" worktree remove "$w" >/dev/null 2>&1 || true
+  done <<< "$(git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null)"
+}
 
 # ---------------------------------------------------------------------------
-# Bootstrap: ensure $KWT is a registered worktree. Idempotent — a porcelain
-# scan of registered worktrees means a second invocation reuses the existing
-# tree with no error. Created DETACHED at the trunk's tip.
+# Bootstrap: ensure $KWT is a registered worktree. Idempotent: a sound one is
+# reused. Created DETACHED at the trunk's tip.
 # ---------------------------------------------------------------------------
 kwt_bootstrap() {
-  # Prune dead entries before the scan: a worktree directory removed by hand stays registered (prunable), and
-  # reading it as a live tree makes every later op fail. A leftover directory with no registration
-  # (e.g. partial create) blocks `worktree add`; if it still exists un-managed, bail rather than clobber.
+  # Prune only to make the board worktree again: one removed by hand stays registered (prunable), which blocks `worktree add`. Beside a sound
+  # one a prune would also drop the registrations `git worktree repair` can still use after a rename, so only a deleted worktree's goes. A leftover
+  # directory with no registration (e.g. partial create) blocks `worktree add` too: bail rather than clobber.
   # The registration holds the only reference to a commit the board worktree never published, so a renamed or moved project
   # folder is re-linked first, and no prune runs while it would drop such a commit: each run then refuses the same way.
   local _kwt_lost _kwt_aside=""
   kwt__relink_moved
+  if kwt__registered; then
+    kwt__drop_deleted
+    kwt__ensure_detached  # detach-by-construction, not assumed.
+    return $?   # return-class: relay
+  fi
   _kwt_lost="$(kwt__lost_commit)"
   if [ -e "$KWT" ]; then
     # kit-route: mv => the operator's act, named so on this line
@@ -738,10 +762,6 @@ kwt_bootstrap() {
       "      Then re-run, which makes the board worktree again. It does not publish that commit: read it (git show $_kwt_h) and run the command that made it again. To drop the commit instead of keeping it, the operator's act is  git worktree prune"
   fi
   git -C "$MAIN_ROOT" worktree prune 2>/dev/null || true
-  if kwt__registered; then
-    kwt__ensure_detached  # detach-by-construction, not assumed.
-    return $?   # return-class: relay
-  fi
   if [ -e "$KWT" ]; then
     kit_refuse 1 kanban-wt-unregistered \
       "Error: $KWT exists but is not a registered worktree." \
@@ -755,7 +775,7 @@ kwt_bootstrap() {
       kit_refuse 1 kanban-wt-bootstrap-failed \
         "Error: failed to bootstrap kanban worktree at $KWT." \
         "       Neither '$DEFAULT_BRANCH' nor '$KWT_REMOTE/$DEFAULT_BRANCH' could be checked out." \
-        "Next: fetch the trunk (git fetch $KWT_REMOTE) and re-run. If '$DEFAULT_BRANCH' is not your trunk, the trunk warning earlier in this run says how it was chosen; setting it with  git remote set-head $KWT_REMOTE <your-trunk>  is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
+        "Next: fetch the trunk (git fetch $KWT_REMOTE) and re-run. If git worktree list shows $KWT as locked, its folder was deleted under a lock: run  git worktree unlock $(kwt__sq "$KWT")  and re-run. If '$DEFAULT_BRANCH' is not your trunk, the trunk warning earlier in this run says how it was chosen; setting it with  git remote set-head $KWT_REMOTE <your-trunk>  is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
     fi
   fi
   return 0
@@ -1637,7 +1657,7 @@ KWT_FFERR_EOF
     git -C "$MAIN_ROOT" fetch "$KWT_REMOTE" "$DEFAULT_BRANCH" --quiet 2>/dev/null || true
     if git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null \
          | grep -xF "branch refs/heads/$DEFAULT_BRANCH" >/dev/null; then
-      echo "Note: $DEFAULT_BRANCH is checked out in another worktree — its local ref left as-is (pull there when ready)." >&2
+      echo "Note: $DEFAULT_BRANCH is checked out in another worktree — its local ref left as-is (pull there when ready; if that folder is gone,  git worktree remove <its path>  frees the branch)." >&2
     else
       # Moved only when the local trunk holds nothing the remote lacks (it is an ancestor of <remote>/<trunk>), with its
       # old value named so a commit made meanwhile is not overwritten. A local trunk holding commits the remote lacks is

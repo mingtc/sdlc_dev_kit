@@ -25,7 +25,7 @@ your memory of it.
   A `CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it also stops it reading `AGENTS.md`: if one exists
   without the line `@AGENTS.md`, have the human add it.
 - **The agent's hooks are wired by default** by `kit-init.sh` (`--no-hooks` leaves them off). Until its hook file (`process/AGENT.md` names it; `.claude/settings.json` for Claude Code) wires `scripts/hooks/`, the editor-tool hat gate and the
-  agent record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
+  agent's own record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:
   `./scripts/check-board.sh` reads it back (its "git hooks:" line, which a default run prints only as a warning), so do not probe it; in a clone `./setup.sh --kit-only` sets it (`process/MANUAL.md` § The default path is lite says what it wires).
   Turning them on after a `--no-hooks` run is the human's decision, not yours, and the harness will refuse your own write of
   that file. Hand the human this act: in your own terminal, at the project root, run
