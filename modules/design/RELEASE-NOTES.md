@@ -5,6 +5,14 @@ Each release is a `## [X.Y.Z]` section, newest first. An entry under `### Action
 the upgrade checklist of a project that has the module enabled and last took an older version; entries under
 any other heading are not read. Nothing here is read while the module is disabled.
 
+## [0.9.1]
+
+### Changed
+
+- **`slice-asset.py` keeps what you put in an image set.** A run replaced the whole `ios/<name>.imageset/`, so a dark variant or a note there was deleted unnamed. It now replaces its own two files, `<name>.svg` and `Contents.json`, and names every other file as `KEPT`. An entry you added to `Contents.json` is still replaced: add it again after a run.
+- **`slice-asset.py` no longer passes a centre it compared one way only.** A centre three pixels wide or high at a density is named as not compared there, and the run exits 3 when no density compared it. A `--raster` with every pixel transparent is refused (`BAD-RASTER`), a `--chrome` that cannot be run is reported as `RASTER-FAILED`, and a closed stdout no longer stops the run.
+- **A card is no longer refused as `FENCE` for an AC the checks read.** This took a fence line in a comment whose list item had ended.
+
 ## [0.9.0]
 
 ### Action required

@@ -240,8 +240,9 @@ as data**, and every platform's form is generated from those two, never drawn ag
 `python3 scripts/design/slice-asset.py requirements/design/assets/<name>.svg` writes `requirements/design/assets/<name>/`: a web
 `border-image` (`web/<name>.css`, the insets as its slice), an iOS image set whose `Contents.json` holds them as cap insets
 (`ios/<name>.imageset/`), an Android `.9.png` for each density (`android/drawable-<dpi>/`, the insets rounded outward at a fractional
-density so a corner never stretches) and `<name>.slice.json`, which says what it wrote from what. A run replaces all of it: a `.9.png` for a
-density it did not rasterise is removed, and named (`REMOVED`). Commit them with the SVG and its record. Dev copies the form its platform
+density so a corner never stretches) and `<name>.slice.json`, which says what it wrote from what. A run replaces those files only: a
+`.9.png` for a density it did not rasterise is removed, and named (`REMOVED`); any other file in the image set is kept, and named (`KEPT`),
+and the new `Contents.json` does not refer to it. Commit them with the SVG and its record. Dev copies the form its platform
 needs from here, at the card's pin, and never edits it.
 
 It reads the decoration rule on each density's raster, which headless Chrome makes (or `--raster`), and refuses an edge or a centre that

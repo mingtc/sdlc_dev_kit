@@ -1700,7 +1700,9 @@ def hidden_ac(text):
     at = m.end() if m else 0
     body = re.sub(r'[^\n]+', '', text[:at]) + text[at:]   # the frontmatter's lines stay, empty, so a line keeps its number
     lines, opened, fences, *_ = fence_scan(body)
-    seen = {n for n, _ in lines} | cut_comments(body)[1]   # an AC a comment hides is none, whatever its fence
+    read_, within = cut_comments(body)
+    # an AC a comment hides is none, whatever its fence, and one card_facts reads is judged
+    seen = {n for n, _ in lines} | within | {n for n, ln in read_ if CARD_AC.match(ln)}
     for n, ln in enumerate(body.split('\n'), 1):
         ln = HTML_COMMENT.sub('', ln)
         am = CARD_AC.match(ln)
