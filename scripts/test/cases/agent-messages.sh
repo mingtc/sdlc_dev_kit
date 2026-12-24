@@ -307,12 +307,15 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
   n=0
   for x in 'git commit -m "Fix a; tidy b" --no-verify' "git commit -m 'a & b | c' --no-verify" $'git commit -m "one\n\ntwo; three" --no-verify' $'git push origin feature/x \\\n  --force' $'git commit -m "$(cat <<\'EOF\'\nFix (a); don\'t\nEOF\n)" --no-verify' \
            'FOO=1 git push --force' 'FOO="a b" BAR=2 git push -f' 'if MSG_OK=1 git commit -m x; then :; fi' 'time git push --force' 'timeout -k 5 30s git push --force' 'x="$(git push --force)"' 'echo `git push --force`' \
-           'if true; then git push --force; fi' 'git push $(echo origin) --force' 'git push 2>&1 --force' "git  push  '--force'" $'cat <<EOF\ndon\'t\nEOF\ngit push --force' $'# don\'t\ngit push --force' $'echo $((1<<2))\ngit push --force'; do
+           'if true; then git push --force; fi' 'git push $(echo origin) --force' 'git push 2>&1 --force' "git  push  '--force'" $'cat <<EOF\ndon\'t\nEOF\ngit push --force' $'# don\'t\ngit push --force' $'echo $((1<<2))\ngit push --force' \
+           'git branch | xargs -I {} git push origin --delete {}' 'env -u X git push --force' 'timeout --signal KILL 30 git push --force' 'sudo -u me git push --force' 'export MSG_OK=1 && git commit -m x' 'git push -d origin x'; do
     n=$((n + 1)); a=codex; [ $((n % 2)) -eq 0 ] || a=antigravity; _ur_call "$a" "$x"; _ur_refused "c2: $x" "$a"
   done
   for x in 'git commit -m "Fix a; tidy b"' $'git commit -m "$(cat <<\'EOF\'\nStop it; don\'t\ngit push --force\nEOF\n)"' $'cat > notes.md <<EOF\ngit push --force\nEOF' 'echo "a (b; git push --force"' 'ls 2>&1 | tail -3' '# git push --force'; do
     n=$((n + 1)); a=codex; [ $((n % 2)) -eq 0 ] || a=antigravity; _ur_call "$a" "$x"; _ur_passed "c2: $x" "$a"
   done
+  _ur_call codex 'git commit -m "Drop the -n option"'; case "$AM_ERR" in *"say it in other words"*) : ;; *) cf "(c2) a message that names a flag is refused with no hint: $AM_ERR" ;; esac
+  _ur_call antigravity 'git status' $',"BypassSandbox":\n true'; _ur_refused "e: over two lines" antigravity
   _ur_call antigravity 'git status' ',"BypassSandbox":true'; _ur_refused e antigravity
   case "$AM_OUT" in *sandbox*) : ;; *) cf "(e) the refusal does not name the sandbox: $AM_OUT" ;; esac
   _ur_call antigravity 'git status' ',"BypassSandbox":false'; _ur_passed "e: false" antigravity

@@ -7,7 +7,7 @@
 #
 # THE COMMANDS OF A CALL are cut from its text as a shell reads it: quotes and escapes are taken off, a mark inside them parts nothing, a continued line is one line, `$( )`, backticks and `( )` are commands of their own,
 # a remark and a here-document's body are none. A command that opens with an assignment, a word such as `if` or a wrapper such as `timeout` is judged as written and again without it.
-# NOT HELD: a command inside another program's text (`bash -c`, `eval`, a script, a here-document a shell reads), an option before git's subcommand (`git -C <dir> push`), a variable that holds the word, and a file written by a command.
+# NOT HELD: a command inside another program's text (`bash -c`, `eval`, a script, a here-document a shell reads), an option before git's subcommand (`git -C <dir> push`), a variable that holds the word, a function defined and called on one line, and a file written by a command.
 #
 # Exit 0 allows; 2 refuses, with the reason on stderr.
 set -uo pipefail
@@ -33,7 +33,7 @@ _commands() {   # the call's text on stdin → its commands, one per line
       while (1) {
         sub(/^[ \t]+/, "", s); if (s == "") return
         t = s; gsub(/\001/, " ", t); print t
-        t = s; if (!sub(/^([A-Za-z_][A-Za-z0-9_]*\+?=[^ \t]*|if|then|elif|else|while|until|do|!|\{|(time|timeout|nice|nohup|stdbuf|command|exec|env|xargs)([ \t]+(-[^ \t]*|[0-9.]+[smhd]?))*)[ \t]+/, "", s)) return
+        t = s; if (!sub(/^([A-Za-z_][A-Za-z0-9_]*\+?=[^ \t]*|if|then|elif|else|while|until|do|!|\{|export|(time|timeout|nice|nohup|stdbuf|command|exec|env|xargs|sudo)([ \t]+((-[Iusdag]|--signal|--unset|--user)[ \t]+[^ \t]+|-[^ \t]*|[0-9.]+[smhd]?))*)[ \t]+/, "", s)) return
       }
     }
     function body(at,  k, end, line) {   # the place after the here-documents that begin at <at>; <at> where one has no end
@@ -103,7 +103,9 @@ while IFS= read -r rule; do
       text="${text//[\"\']/}"
       while IFS= read -r one; do
         [ -n "$one" ] || continue
-        case "$text" in *[!*]:\*|*[!*:]:\*) [[ "$one" == "${text%:\*}" || "$one" == "${text%:\*}"[[:space:]]* ]] ;; *) [[ "$one" == $text ]] ;; esac && _refuse "\`$one\` matches the rule $rule of $profile"
+        case "$text" in *[!*]:\*|*[!*:]:\*) [[ "$one" == "${text%:\*}" || "$one" == "${text%:\*}"[[:space:]]* ]] ;; *) [[ "$one" == $text ]] ;; esac || continue
+        why=""; case "$one" in "git commit"*) why=" (a rule reads the message too: where only the message names the flag, say it in other words)" ;; esac
+        _refuse "\`$one\` matches the rule $rule of $profile$why"
       done <<< "$commands" ;;
     "Edit("*) [ -n "$path" ] || continue
       # A path with a folder in it, or that opens with ./, is the project's root's; `**/` and a bare name are any folder's.
