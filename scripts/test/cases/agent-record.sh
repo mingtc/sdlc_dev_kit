@@ -1912,7 +1912,7 @@ case_a_newline_in_unchecked_is_refused_before_anything_moves() {
 # =============================================================================
 case_the_hooks_verify_line_binds_only_what_every_project_has() {
   cf_reset
-  local L="the release notes' Verify line for the hooks passes with no .claude/settings.json when core.hooksPath is scripts/githooks and post-commit is executable, and fails when either is missing"
+  local L="the release notes' Verify line for the hooks passes with no .claude/settings.json when core.hooksPath is scripts/githooks, or a full path to it, and post-commit is executable, and fails when either is missing"
   local line d rc
   [ -n "$(notes_files)" ] || { skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
   line="$(notes_verify_line '- **On Claude Code, turn the hooks on')" || line=""
@@ -1928,6 +1928,14 @@ case_the_hooks_verify_line_binds_only_what_every_project_has() {
   git -C "$d" config core.hooksPath scripts/githooks; chmod -x "$d/scripts/githooks/post-commit"
   rc=0; ( cd "$d" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
   [ "$rc" -ne 0 ] || cf "(c) a post-commit that is not executable passed the line"
+  chmod +x "$d/scripts/githooks/post-commit"
+  # A full path to the same folder runs the same hooks, and check-board.sh [g] reads it as wired; one whose folder is gone runs none.
+  git -C "$d" config core.hooksPath "$d/scripts/githooks"
+  rc=0; ( cd "$d" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) core.hooksPath as a full path to scripts/githooks failed the line (exit $rc)"
+  git -C "$d" config core.hooksPath "$d/gone/scripts/githooks"
+  rc=0; ( cd "$d" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || cf "(e) a full path to a folder that is not there passed the line"
   finish "$L"
 }
 

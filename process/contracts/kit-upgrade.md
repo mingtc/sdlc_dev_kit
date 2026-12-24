@@ -80,9 +80,11 @@ made its own**, and without the upgrade's unfinished part living only in somebod
 - **A new kit file carrying the scaffolding sentinel is never written over a project's own copy of
   that path that has graduated past it** (no sentinel there): neither replace nor add. The checklist
   gets one item instead: `git mv -f CLAUDE.md AGENTS.md` when the path is `AGENTS.md` and the
-  project's adapter is still `CLAUDE.md`, otherwise "kept, not replaced".
+  project's adapter is still `CLAUDE.md`, otherwise "kept, not replaced". Where the template the project made its
+  `AGENTS.md` or `README.md` from changed, the item, or one of its own, prints the command that shows the change.
   *Why:* scaffolding re-arriving in a finished project tells the next agent to start over, and the
-  sentinel, not the filename, is what marks scaffolding.
+  sentinel, not the filename, is what marks scaffolding. The upgrade replaces the template in silence, so without
+  the command the project's own file keeps what the template dropped.
 - **Everything left to do is written down before the run ends**: one checklist item per Action
   required entry newer than the tree's version, one per merge, removal or kept scaffolding path (the files an add-on's deleted directory leaves, and the files that moved into a pack, are one item each, not one per file), one
   per open card the new kit's checks would refuse or whose branch lacks the trunk, one per thing an
