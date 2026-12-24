@@ -11,6 +11,15 @@ release's own notes, which this file does not carry: `process/KIT-RELEASE-NOTES.
 (`project-kit-vX.Y.Z.zip`, from where you downloaded this one). Your project's git history also holds the notes of
 every version it has had.
 
+## [0.15.0] — 2026-12-14
+
+### Action required
+
+- **If you launch unattended sessions with a copy of the unattended profile, add `"Bash(git ls-tree:*)"` to its `allow` list.** `process/contracts/board-mover.md` names `git ls-tree` as the board's pre-flight tree read, and unattended sessions compose it from that sentence; the profile did not allow it, so every such read was refused and many sessions ended on the refusal. `git ls-tree` only reads. The shipped `.claude/settings.unattended.json.example` now holds the rule; a copy you edited or launch with does not until you add it.
+  Verify: ( for f in .claude/settings.unattended.json.example .claude/settings.unattended.json; do [ -f "$f" ] || continue; grep -qF -- '"Bash(git ls-tree:*)"' "$f" || { echo "$f lacks Bash(git ls-tree:*)"; exit 1; }; done )
+- **If you keep a copy of the unattended profile, add `"Edit(scripts/run-it.probes)"` to its deny list.** The shipped profile now denies an edit of the probe list beside `scripts/run-it.sh`, so a session cannot widen the probes it runs; a copy made earlier lacks the rule, and a project that keeps keyed probes in that file would let its sessions edit them. Add the one line next to `"Edit(scripts/run-it.sh)"`. A project with no copy of the profile has nothing to do.
+  Verify: ( for f in .claude/settings.unattended.json.example .claude/settings.unattended.json; do [ -f "$f" ] || continue; grep -qF -- '"Edit(scripts/run-it.probes)"' "$f" || { echo "$f lacks Edit(scripts/run-it.probes)"; exit 1; }; done )
+
 ## [0.14.6] — 2026-12-11
 
 ### Action required
