@@ -380,7 +380,7 @@ is the Dev's act.
    behaviour is outside this rule.
    <!-- RULE-COPIES:BEGIN — deliberate copies of the behaviour-describing AC rule; the self-test holds them.
    key: prose describing code behaviour
-   copies: .claude/roles/qa.md .claude/templates/ISSUE.template.md .claude/workflows/wave-runner.js .claude/workflows/tranche-runner.js
+   copies: .claude/roles/qa.md .claude/templates/ISSUE.template.md
    RULE-COPIES:END -->
    - **HUMAN_NEEDED — a question to a human, never a PASS.** QA could not decide whether an AC is
      met: the behaviour needs an environment the tree cannot exercise (a device, production data, an
@@ -398,8 +398,8 @@ is the Dev's act.
    back. A green unit suite alone is not a PASS for that surface.
 6. **QA decides. THIS LIST IS THE AUTHORING SITE FOR THE VERDICT VOCABULARY** — the members of the table below, each
    with a stable token, **plus a separate and orthogonal statement about whether the change
-   landed.** Every schema, runner and report that carries a verdict **copies this list** (the self-test
-   holds the runners' copies to it), so change it here first.
+   landed.** Every brief and report that carries a verdict **copies this list** (the self-test
+   holds the leg brief's copy to it), so change it here first.
 
    | Verdict | Token |
    |---|---|
@@ -444,12 +444,12 @@ is the Dev's act.
    **A review leg that returns no verdict is the same precondition failure, one layer out.** When
    an orchestrated run's review leg — of the issue, or of its **park** — comes back with nothing
    (the agent returned nothing: it died or was skipped) or with a value outside the tokens above,
-   the **last** review formed no verdict. The runner reports **`NO_VERDICT`** (§ The RUN-OUTCOME vocabulary, below) and halts.
+   the **last** review formed no verdict. The Orchestrator records **`NO_VERDICT`** (§ The RUN-OUTCOME vocabulary, below) and halts the run.
    It does not spend the fix round on it, and it never files it as `FAILED_AFTER_FIX_ROUND` — or,
    for a park, as `PARK_UNVERIFIED` — both of which assert a FAIL that was never formed. The issue
    (or the park) is unreviewed as it now stands: the next move is a review, not a fix. **A reviewer
-   that stops on a precondition failure says so in the structured result itself:** a runner's review
-   schema carries an optional `precondition_failure` field, beside which `verdict` is optional.
+   that stops on a precondition failure says so in its report:** `precondition_failure` names it, and
+   `verdict` is left out.
    A reply that names one is `NO_VERDICT` whatever token came with it — the precondition failure
    says no verdict was possible, so a token beside it was invented to fill a slot. It is a separate
    field and not a token, so the table above stays the whole verdict vocabulary.
@@ -494,7 +494,7 @@ is the Dev's act.
      reviewer's correction.
      <!-- RULE-COPIES:BEGIN — deliberate copies of this verdict's precondition; the self-test holds them.
      key: checked the fact yourself against a citable source
-     copies: .claude/roles/qa.md .claude/workflows/wave-runner.js .claude/workflows/tranche-runner.js
+     copies: .claude/roles/qa.md
      RULE-COPIES:END -->
    - **HUMAN_NEEDED.** QA could not decide whether an AC is met: a question to a human, never a PASS (step 4).
 7. **Archive.** When `qa_complete/` accumulates, `./scripts/archive.sh --apply` sweeps issues
@@ -504,8 +504,8 @@ is the Dev's act.
 
 ### The RUN-OUTCOME vocabulary (an orchestrated run's summary of one leg)
 
-**THIS LIST IS THE AUTHORING SITE FOR THE RUN-OUTCOME VOCABULARY.** Every runner and every report
-that carries an outcome **copies this list** (the self-test holds the runners' copies to it). It is placed here, as
+**THIS LIST IS THE AUTHORING SITE FOR THE RUN-OUTCOME VOCABULARY.** The Orchestrator records one of
+these for each issue, and every text that carries an outcome **copies this list** (the self-test holds the kit's own to it). It is placed here, as
 a sibling of the verdict table above, because an outcome is **composed from** a verdict and a
 landing — not because the handoff produces one. The handoff produces the two inputs; an orchestrator
 produces this.
@@ -517,10 +517,10 @@ produces this.
 | `PARKED_OK` | — | parked, **and the park itself was verified** |
 | `PARK_UNVERIFIED` | — | parked, park not verifiable as written — the LAST park review returned a FAIL verdict — halts |
 | `FAILED_AFTER_FIX_ROUND` | verdict FAIL · the one fix round did not bring a passing verdict (a second FAIL, or a fix Dev that answered `blocked`) | failed, and the one fix round did not cure it — parks, the run continues |
-| `BLOCKED_DEV` | — | Dev could not proceed and the issue is not parkable — parks, the run continues |
+| `BLOCKED_DEV` | — | Dev could not proceed and left no park to review (a missing predecessor, a mis-scoped card) — the run continues |
 | `HUMAN_NEEDED` | verdict `HUMAN_NEEDED` · no landing | the last review leg returned the token: the issue parks, the question goes in the run report and the run continues; the fix round is NOT spent and it is not filed as `FAILED_AFTER_FIX_ROUND` |
 | `NO_VERDICT` | no verdict formed — step 6's precondition failure, not a verdict · no landing | the last review leg — of the issue or of its park — returned nothing, a value outside the tokens above, a named `precondition_failure`, a PASS with no OBSERVED claim behind it, or a report still waiting on a child: **unreviewed, not failed** — halts |
-| `LEG_ABORTED` | — | a leg's call THREW — the run's token budget ran out, or the call was refused — or a Dev leg returned nothing (or a status outside its schema), before the issue reached an outcome: **state unknown, not failed** — halts |
+| `LEG_ABORTED` | — | a leg did not start or was cut off — a budget ran out, the call was refused — or a Dev leg returned nothing (or a status outside its brief's), before the issue reached an outcome: **state unknown, not failed** — halts |
 
 **`LANDED` and `LAND_READY` are both a passing verdict** (`PASS` or `PASS_AC_CORRECTED`) and differ only in whether the landing happened.
 That is why a gate treats both as success, and it is the composition rule that makes the next
@@ -532,57 +532,34 @@ sentence enforceable:
 
 **`NO_VERDICT` is composed from the ABSENCE of a verdict, and that is not a second verdict
 vocabulary** — it encodes no verdict at all. It is step 6's precondition failure (*"halts before a
-verdict is formed, reported as itself"*) surfacing at the outcome layer, where a runner otherwise
+verdict is formed, reported as itself"*) surfacing at the outcome layer, which otherwise
 had only `FAILED_AFTER_FIX_ROUND` — composed from a verdict FAIL — to spend on it, and filing it there
 asserted a FAIL verdict that was never formed. So the test above is met rather than waived: the composition is
 *no verdict · no landing*, and the thing it names already exists in step 6.
 
 **A fix Dev that answers `blocked` leaves the issue `FAILED_AFTER_FIX_ROUND`, not `BLOCKED_DEV`**
-(one that returns nothing, or a status outside its schema, is `LEG_ABORTED`, below). The issue holds a
+(one that returns nothing, or a status outside its brief's, is `LEG_ABORTED`, below). The issue holds a
 formed FAIL verdict and has spent its one fix round; there is no second
-(`process/doctrine/fix-execution.md` § A.5c). `BLOCKED_DEV` says the issue is not parkable, which a
-fix Dev's report cannot make true, and the record already carries that Dev's reply.
+(`process/doctrine/fix-execution.md` § A.5c). `BLOCKED_DEV` is for an issue with no verdict yet.
 
 **`LEG_ABORTED` is not `NO_VERDICT`, and the difference is what the next move is.** `NO_VERDICT` is
 about the issue: its last review leg came back and graded nothing, so the next move is a review.
-`LEG_ABORTED` is about the run: a leg's call **threw** — any leg, Dev or review — which the runtime
-does once the turn's token budget is spent, or a **Dev** leg returned nothing (skipped, or dead on a
-terminal error). Either way the issue is in whatever state that leg left it, possibly half-done, and
+`LEG_ABORTED` is about the run: a leg — any leg, Dev or review — **could not start or was cut off**
+(a spent budget, a refused call), or a **Dev** leg returned nothing. Either way the issue is in whatever state that leg left it, possibly half-done, and
 the next move is to inspect the issue and resume the run, not to review it. A Dev leg that returned
 nothing is not `BLOCKED_DEV`: that is a status Dev *reports*, and this Dev reported nothing.
-It is marked "—" because it is composed from no review verdict and no landing: the leg that threw,
-or the Dev leg that returned nothing, reported nothing. **A throw from the runner's own code is not a leg aborting**: it is a defect in
-the runner, and the run fails loudly rather than filing it as an outcome. (What the runtime raises
-at the agent call itself — a budget ceiling, a refused call, or a schema it cannot satisfy — is
-filed as `LEG_ABORTED`, since it surfaces there; the record's `error` says which.) **Both halt, and no
-runner ever drops an issue:** one outcome per dispatched issue is the invariant a run report stands
-on. A runner that loses an issue (a thrown leg filtered out of its results) judges the wave by what
-was left, and reports green over work nobody finished.
+It is marked "—" because it is composed from no review verdict and no landing. **Both halt, and no
+issue is ever dropped:** one outcome per dispatched issue is the invariant a run report stands
+on; a run that loses one reports green over work nobody finished.
 
-**What a runner returns for each issue, and why the free text rides on every outcome.** Each record
-is `{ id, outcome, … }`, plus the fields its outcome needs: `error` on `LEG_ABORTED`, the replies
-of the legs that decided it on a failure or a park (`dev`, `qa`, `park`), and `qa_evidence` and
-`gates` on `LANDED` and `LAND_READY`, with `post_merge_gate` on `LANDED`. **Every record with an outcome also carries `leg_notes`**: one entry per leg
-that replied, in call order — `{ leg, summary, deviations, notes, premise_refuted,
-precondition_failure, observed, inferred, not_checked }`, each field present only when the leg filled it. It is on the success path
-on purpose: a caveat, a surprise or a kit finding reported on a success must reach the orchestrator,
-and `premise_refuted`, the axis that exists so a PASS/landed issue can say what it learned, belongs on
-the one outcome it was designed for. A
-leg that threw or returned nothing adds no entry; the legs before it keep theirs.
-
-**Why this needed ratifying rather than living in the runners.** The orchestration runtime grants
-those files no imports (a child workflow can pass data, at a cost the kit declines), so the vocabulary
-is **hand-copied** into each one. A guard can
-hold the copies equal to each other, and that is worth having — but two copies agreeing is not the
-same as either being right, and a pair that drifts together drifts silently. An authority outside
-both is the only thing that makes the guard a *pin* rather than a *comparison*.
+**The run report carries each leg's caveats, on every outcome.** A caveat, a surprise or a kit finding
+reported on a success must reach the report too, and `premise_refuted` belongs on the one outcome it was
+designed for.
 
 ### The leg-report contract (every dispatched leg's report types its claims)
 
-**THIS SECTION IS THE AUTHORING SITE FOR THE LEG-REPORT CONTRACT.** The runners' schemas, the leaf-worker
-definitions, the orchestrate skill, the orchestrator role doc and the orchestration doctrine project it by
-citation; none restates it. It governs the final report of every leg an Orchestrator dispatches, whether a
-runner's structured result or the free text of a leg started with the Agent tool.
+**THIS SECTION IS THE AUTHORING SITE FOR THE LEG-REPORT CONTRACT.** Every text a leg or
+its dispatcher reads cites it; none restates it. It governs the final report of every leg an Orchestrator dispatches.
 
 **Every claim in the report is one of three kinds:**
 
@@ -595,24 +572,23 @@ runner's structured result or the free text of a leg started with the Agent tool
 **Promotion.** An Orchestrator promotes a verdict to an outcome or a board move only when an OBSERVED claim
 backs it. INFERRED and NOT CHECKED claims go to the run report and decide nothing. A PASS with no well-formed
 OBSERVED claim is not a PASS — step 6 defines PASS as every AC passing *with evidence* — so it is filed
-`NO_VERDICT`, which already means no verdict was formed; no outcome is added. A runner enforces this for
+`NO_VERDICT`, which already means no verdict was formed; no outcome is added. It holds for
 every PASS, an issue's or a park's; a FAIL promotes nothing and is not held to it.
 
 **A verdict travels by artifact, never by the author's relay.** The verdict is what the card's committed
 `## QA Verdict` table says on the trunk, and `finish-pr.sh` checks that table at landing; a leg's reply only
-points at it. A Workflow script has no file access, so a runner receives the reply and cannot read the card:
-the Orchestrator reads the card from the trunk before promoting, with `./scripts/read-verdict.sh <id>`
+points at it. The Orchestrator reads the card from the trunk before promoting, with `./scripts/read-verdict.sh <id>`
 (`.claude/skills/orchestrate/SKILL.md` § Procedure, step 3). The reviewer is never the leg that wrote the change, and
 `finish-pr.sh` refuses a verdict committed by the same agent, in the same session, as the code
 ([`contracts/agent-record.md`](contracts/agent-record.md)).
 
 **A leg that dispatches waits for every child.** A structured report carries `children`: `none` (it
-dispatched nothing) or `all_returned` (every child has returned and its answer is in this report). There is
-no waiting value, and a reply without one of the two is a leg that returned nothing: `NO_VERDICT` for a
+dispatched nothing) or `all_returned` (every child has returned and its answer is in this report). A reply
+with neither is a leg that returned nothing: `NO_VERDICT` for a
 review leg, `LEG_ABORTED` for a Dev leg. In a free-text report, "awaiting completion" is not a final report.
 
-**What this does not catch.** The runner checks that a claim is typed and shaped like its proof, not that
-the command ran or the quote is there. For a PASS that reaches the trunk, the landing gate resolves each
+**What this does not catch.** No script reads a leg's report: the Orchestrator applies this contract, and
+nothing refuses a claim that is untyped or false. For a PASS that reaches the trunk, the landing gate resolves each
 `test`/`file:line` row's pointer and quote, code at the branch, a record at the trunk first; nothing resolves a claim that never
 reaches a `## QA Verdict` row.
 
@@ -693,7 +669,7 @@ fresh branch by default, not the trunk: a metadata edit made there has nowhere d
 bare `git commit` would land it on that branch instead of the trunk. `scripts/register-commit.sh`
 is the route — it reads the edit out of that checkout and lands it on the trunk through the
 standing kanban worktree, the same machinery `move-issue.sh` uses for a board move, and never
-commits in the linked checkout itself. A new file's copy there it clears; for an edited one it prints the
+commits in the linked checkout itself. A new file's copy there, still as it landed, it clears; for any other it prints the
 command that does: run it, or that copy rides the branch's next code commit. Once `scripts/config.sh`'s `CODE_GLOBS` is declared (empty means
 unenforced, and nothing is refused), `scripts/githooks/pre-commit` refuses a metadata-only
 commit made this way (bar the two named below) and names both routes: the trunk, or the code commit the metadata describes
@@ -864,9 +840,8 @@ open-ended *"whenever something goes wrong"* trigger.
    an adopted project). An *Action required* item that could not be applied as written is an entry.
 4. **M4: closing an orchestrated run.** During a run **the orchestrator is the only writer**:
    parallel legs would mint the same `K-NN` twice. It collects every `kit-finding:` line from the
-   legs' `progress.md` entries, as well as anything a leg's report names — every record a runner
-   returns carries each leg's free text as `leg_notes` (§ The RUN-OUTCOME vocabulary) — and writes
-   the entries. **The `progress.md` lines stay the record:** a runner's return lives only as long as
+   legs' `progress.md` entries, as well as anything a leg's report names, and writes
+   the entries. **The `progress.md` lines stay the record:** a leg's report lives only as long as
    the orchestrator's session, and a line in the trunk's `progress.md` outlives it. The run report
    carries the same `kit-feedback:` line.
 5. **M5: a kit refusal, `⚠` finding or hook denial you did not clear by doing what it printed**:

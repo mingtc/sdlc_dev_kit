@@ -7,8 +7,8 @@
 
 # =============================================================================
 # CASE — set-models.sh WRITES AN ID EXACTLY AS GIVEN OR REFUSES IT; AND PINS ONLY THE FRONTMATTER.
-# The ids it can write exactly are letters, digits and . _ : / [ ] -; anything else (an apostrophe that
-# breaks the runner's JavaScript, a backslash awk interprets, a `|` that adds a column to the ladder's
+# The ids it can write exactly are letters, digits and . _ : / [ ] -; anything else (an apostrophe,
+# a backslash awk interprets, a `|` that adds a column to the ladder's
 # table row, a space) is refused with exit 2 and nothing is written. A body line that starts with
 # `model:` is prose, not the pin.
 # =============================================================================
@@ -29,8 +29,8 @@ case_set_models_writes_an_id_as_given_or_refuses_it_and_pins_only_the_frontmatte
     diff -r -x model-pins.record "$snap" "$SB_WORK/.claude" >/dev/null 2>&1 || cf "($row) the refused call changed .claude/: $(diff -r -x model-pins.record "$snap" "$SB_WORK/.claude" 2>&1 | head -3 | tr '\n' '|' | cut -c1-200)"
     cmp -s "$SB_TMP/ladder.before" "$lad" || cf "($row) the refused call changed process/MODELS.md"
   done <<'SM_ROWS'
-apostrophe;--runners;it's;high
-backslash;--runners;m;a\b
+apostrophe;--class dev;it's;high
+backslash;--class dev;m;a\b
 pipe;--class dev;a&b|c\d;high
 space-effort;--class dev;claude-x;hi gh
 space-model;--class dev;claude x;high

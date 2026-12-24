@@ -138,6 +138,7 @@ hooks/agent-record.sh
 hooks/require-role.sh
 hooks/session-start.sh
 hooks/stop-ask.sh
+hooks/unattended-rules.sh
 lib/addon-check.sh
 lib/agent-form.sh
 lib/agent-record.sh

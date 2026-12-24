@@ -98,8 +98,9 @@ user-rejected, and it tells the session what a refusal means and how to carry on
   block names [`scripts/ask.sh`](../../scripts/ask.sh) and the working-default shape it needs.
   *Why:* a block with no instruction produces a second, differently-worded unaddressed question
   rather than a filed one.
-- **It is opt-in, launched deliberately, never the default every project copies.** It ships only
-  in the unattended profile, activated by being passed at launch.
+- **It is opt-in, launched deliberately, never the default every project copies.** The unattended
+  profile wires it, activated by being passed at launch, and Codex's hook file does, through `agent-message.sh`, which calls it only while `KIT_UNATTENDED` is `1`; there it judges the
+  question alone, since Codex's log holds no refusal row it knows. Antigravity's stop message holds no reply, so nothing is judged.
   *Why:* the same block is wrong for an attended session — a human mid-conversation is not
   helped by having their own question bounced back at them.
 - **On any payload it cannot parse, it ALLOWS.** A missing or unreadable field is read as nothing

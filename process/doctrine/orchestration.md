@@ -108,7 +108,7 @@ re-checked between issues.
 **The binding statement is the orchestrator role doc's § The pause law.** The rationale, which is
 what this sheet is for: a run that stops is a run that costs a human a context switch, and the
 overwhelming majority of mid-run surprises do not need one. So **the stop list is closed and short**:
-the events below, and the runner outcomes the role doc names beside them. Everything else is *parked and
+the events below, and the outcomes the role doc names beside them. Everything else is *parked and
 passed*:
 
 1. An **unresolved fork about what to build**, on an issue that **cannot be parked** (one that can

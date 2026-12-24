@@ -15,6 +15,7 @@
 #   kit_aform_state <root> <agent> <path>  one word: absent, same, wired (differs and holds every part), differs, or blocked (a link or a file stands in the way)
 #   kit_aform_missing <root> <agent> <path>  the parts a `differs` file lacks
 #   kit_aform_put <root> <agent> <path>  writes an absent file, whole or not at all; never one that exists
+#   kit_aform_unattended <root> <agent>  the line that launches it with nobody watching, and what is then held
 #   kit_aform_after <root> <agent>       what the person must still do
 #   kit_aform_blanks <form>              the names of the lines not filled in
 
@@ -133,13 +134,15 @@ AFORM_EOF
       {
         "matcher": "^apply_patch$",
         "hooks": [
-          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" codex require-role.sh", "timeout": 30 }
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" codex require-role.sh", "timeout": 30 },
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" codex unattended-rules.sh edit", "timeout": 30 }
         ]
       },
       {
         "matcher": "^Bash$",
         "hooks": [
-          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" codex agent-record.sh pre", "timeout": 30 }
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" codex agent-record.sh pre", "timeout": 30 },
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" codex unattended-rules.sh command", "timeout": 30 }
         ]
       }
     ],
@@ -155,6 +158,13 @@ AFORM_EOF
       {
         "hooks": [
           { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" codex session-start.sh", "timeout": 30 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" codex stop-ask.sh", "timeout": 30 }
         ]
       }
     ]
@@ -179,7 +189,8 @@ AFORM_EOF
       {
         "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|sed_file|notebook_edit",
         "hooks": [
-          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" antigravity require-role.sh", "timeout": 30 }
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" antigravity require-role.sh", "timeout": 30 },
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" antigravity unattended-rules.sh edit", "timeout": 30 }
         ]
       }
     ]
@@ -189,7 +200,8 @@ AFORM_EOF
       {
         "matcher": "run_command",
         "hooks": [
-          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" antigravity agent-record.sh pre", "timeout": 30 }
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" antigravity agent-record.sh pre", "timeout": 30 },
+          { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh\" antigravity unattended-rules.sh command", "timeout": 30 }
         ]
       }
     ],
@@ -296,6 +308,35 @@ kit_aform_put() {
   { kit_aform_text "$@" > "$tmp"; } 2>/dev/null && mv "$tmp" "$f" 2>/dev/null && return 0
   rm -f "$tmp" 2>/dev/null
   return 1   # return-class: internal
+}
+
+# How that agent is launched with nobody watching, and what then holds it. Nothing is written: Claude's rules are its profile, and another agent's hook file has the hooks that read the same rules.
+kit_aform_unattended() {   # <root> <agent>; 1, with the profile's path, where that holds no deny list or no launch line
+  local ask='Read .claude/skills/start/SKILL.md and do what it says.' p=.claude/settings.unattended.json line deny
+  [ -f "$1/$p" ] || p="$p.example"
+  line="$( { kit_json_get _LAUNCH_LINE < "$1/.claude/settings.unattended.json.example"; } 2>/dev/null)"
+  deny="$( { kit_json_get 'permissions.deny.[]' < "$1/$p"; } 2>/dev/null)" || deny=""   # a file cut off is no list, though a part of one can be read
+  case "$deny" in *"Bash("*) ;; *) echo "$p"; return 1 ;; esac   # return-class: predicate
+  case "$2" in
+    # The key holds the command, three blanks, and what to know about it, which no shell can read.
+    claude) [ -n "$line" ] || { echo .claude/settings.unattended.json.example; return 1; }   # return-class: predicate
+      printf '%s\n\nPut your own numbers for <turns> and <dollars> before you run it. %s\n' "${line%%   *}" "${line#*   }"; return 0 ;;
+    codex) echo "KIT_UNATTENDED=1 codex exec \"$ask\"" ;;
+    antigravity) echo "KIT_UNATTENDED=1 agy -p \"$ask\"" ;;
+    *) echo "The kit knows no launch line for $2. It must set KIT_UNATTENDED=1, and before each command and edit $2's hook file must run scripts/hooks/agent-message.sh with unattended-rules.sh."; return 0 ;;
+  esac
+  cat <<AFORM_EOF
+
+Not tried in a live unattended run.
+Do first what ./scripts/agent-setup.sh $2 says is yours to do: with an untrusted hook, or a permission that is missing, the run is not held or stands still.
+All of this holds only if $2 hands KIT_UNATTENDED on to its hooks. Have such a run try git push --dry-run --force first, which changes nothing: the kit must refuse it.
+Held: the kit's hooks refuse what the deny list of $p names, for a command and for an edit$([ "$2" != antigravity ] || printf ', and a command that asks to leave the sandbox').
+Not held: a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks and that list among them; a denied command inside another
+  program's text (bash -c, eval, a script, a one-line function) or behind an option of git's own (git -C); and any command the list does not name, which is the sandbox's to stop.
+Not seen: a call the agent itself refused$([ "$2" != antigravity ] || printf ', and a reply that ends on a question').
+No limit: the kit knows no flag that ends the run. Set one in whatever starts it.
+Judge the run by git log and the board, never by its exit status or its last words.
+AFORM_EOF
 }
 
 kit_aform_after() {

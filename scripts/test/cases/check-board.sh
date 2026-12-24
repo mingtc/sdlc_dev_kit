@@ -5796,10 +5796,7 @@ case_prd_coverage_names_a_card_with_neither() {
 
 # =============================================================================
 # CASE — arm [g] flags a TEST_GLOBS entry that matches no file.
-#
-# The consumers (the ablation rule) match each entry with `case` against repository paths; an
-# entry nothing matches enforces nothing. One live entry and one dead one: the dead one is
-# named, the live one is not; with only the live one the line reads clean.
+# One live entry and one dead one: the dead one is named, the live one is not; with only the live one the line reads clean.
 # =============================================================================
 case_check_board_fill_arm_flags_a_test_glob_that_matches_no_file() {
   cf_reset
@@ -5829,7 +5826,7 @@ case_check_board_fill_arm_flags_a_test_glob_that_matches_no_file() {
   printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" \
     >> "$SB_WORK/scripts/config.sh"
   _cb_g_fill_glob_array CODE_GLOBS '  # DECLARED EMPTY -- fixture (CODE_GLOBS).'
-  mkdir -p "$SB_WORK/tests"; printf '# a test\n' > "$SB_WORK/tests/a.test.sh"
+  mkdir -p "$SB_WORK/tests"; printf '# a test\n' > "$SB_WORK/tests/$GQ_E.test.sh"   # a name git would quote
   _cb_g_fill_glob_array TEST_GLOBS '  "tests/*"'
   publish_sandbox
   out="$(cb_run)"
@@ -7035,7 +7032,8 @@ case_check_board_scripts_against_the_manifest_holds_for_a_packed_member() {
 #   command: a ⚠ saying to name the script in the row; (template) the template's two-span row, its first span filled: ✓;
 #   (copymiss) a copy without its rule: a ⚠ naming the rule;
 #   (mode) the script not executable: a ⚠; (named) the row names ./scripts/run-it.sh, which is absent: a ⚠; (reader) the arm's own awk
-#   exits 2: DID NOT RUN, no ✓, and a verdict that is not clean (process/contracts/drift-report.md item 7).
+#   exits 2: DID NOT RUN, no ✓, and a verdict that is not clean (process/contracts/drift-report.md item 7);
+#   (other) a form that names another agent: a skipped line that says what holds it, no ⚠.
 # =============================================================================
 _cb_w_row() {  # <Run it cell>: rewrite PROJECT.md's Run it row
   awk -v c="$1" -F'|' 'BEGIN { OFS = "|" } $2 ~ /^[ \t]*Run it[ \t]*$/ { print "| Run it | " c " |"; next } { print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
@@ -7122,6 +7120,11 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'Run it is `go run ./cmd/svc`,' >/dev/null || cf "(bold) a row whose label is bold is not read: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   awk '{ sub(/^[|] [*][*]Run it[*][*] [|]/, "| Run it |"); print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
+  # (other) the form names another agent, which reads no allow list: skipped, by its name, with no ⚠
+  mkdir -p "$SB_WORK/process"; printf '%s\n' '- agent: codex' > "$SB_WORK/process/AGENT.md"; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  case "$sec" in *⚠*) cf "(other) a run under Codex is compared with Claude Code's allow list: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)" ;; *"held by its deny list"*"is not seen"*skipped*) : ;; *) cf "(other) the arm does not say what holds a Codex run: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)" ;; esac
+  rm -f "$SB_WORK/process/AGENT.md"
   # (reader) the arm's own awk exits 2: it says DID NOT RUN, prints no ✓, and the verdict is not clean
   _cb_w_row '`go run ./cmd/svc`'; _cb_republish
   _nr_shim_awk_for "$SB_TMP/shim-w" 'Run it['
