@@ -8,8 +8,7 @@ this file is the *history*.
 ## What goes here
 
 - **PM** appends strategic decisions only (chose option X over Y, killed an idea,
-  reordered the roadmap). Routine issue creation does **not** belong here:
-  `progress/todo/` shows it.
+  reordered the roadmap), not routine issue creation: `progress/todo/` shows it.
 - **Dev** appends per-session work entries: decisions made, deviations from the
   plan, tests skipped or marked expected-failure with reasons, anything QA needs
   to know.

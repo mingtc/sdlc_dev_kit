@@ -129,7 +129,7 @@ Land this section and `## Ablation` per that table (the mover never reads your c
 <2-4 bullets — the why, not a file-by-file diff>
 
 ### How to review locally
-1. Branch `<branch>`, worktree `<path, or none>`
+1. Branch `<branch>`, worktree `<path or none>`
 2. <project's setup / run command — see PROJECT.md>
 3. <steps QA can follow>
 
