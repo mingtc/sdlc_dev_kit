@@ -730,7 +730,7 @@ case_a_card_filled_after_its_move_lands_and_no_line_another_session_wrote_is_los
 
   # Another session adds a line between the two blanks.
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK" >/dev/null 2>&1
-  awk '{ print } /^Broken: /{ print "Run it on <host> only, says the other session." }' "$SB_WORK/$f" > "$SB_TMP/cfl.md" && cp "$SB_TMP/cfl.md" "$SB_WORK/$f"
+  awk '/^Red line: /{ print "Run it on <host> only, says the other session." } { print }' "$SB_WORK/$f" > "$SB_TMP/cfl.md" && cp "$SB_TMP/cfl.md" "$SB_WORK/$f"
   sbcommit -am "[PM] $id: a line beside the blank" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
   origin_file_contains "$f" '^Run it on <host>' || _fixture_die "${FUNCNAME[0]}: the other session's line did not reach the trunk."
   cp "$SB_TMP/before.md" "$leg/$f"
