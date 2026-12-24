@@ -205,7 +205,7 @@ kit_pm_channel_token() {
     function ispath(f) { return f ~ /\// && plain(f) && tolower(f) != "n/a" }
     function word(f) { f = tolower(f); return f == "or" || f == "and" || f == "else" || f == "also" || f == "&" || f == "+" }
     function intro(k) {
-      return $k !~ /[A-Za-z0-9]/ || $k ~ /[:,;.)]$/ || tolower(c[k]) ~ /^(in|into|inside|within|under|at|to|from|via|on|is|are|the|a|see|use|folder|directory|dir|path)$/
+      return tolower(c[k]) ~ /^(in|into|inside|within|under|at|to|from|via|on|is|are|the|a|see|use|folder|directory|dir|path)$/ || $k ~ /[:,;.)]$/ || $k !~ /[A-Za-z0-9]/
     }
     {
       gsub(/“|”|‘/, "\""); gsub(/\/—/, "/ — "); gsub(/\/–/, "/ – ")
