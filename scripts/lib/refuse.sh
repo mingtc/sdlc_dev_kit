@@ -172,12 +172,16 @@ kit_refuse_flush() {
 
 # kit_config_loads <scripts/config.sh> — called before a script sources the seam: refuses a file that is there and does not
 # load, with the shell's own words, so an edit gone wrong is never reported as a missing file. An absent file is the caller's
-# refusal. It is tried in a subshell because bash 3.2 ends the script inside a `.` that meets a syntax error.
+# refusal. It is tried in a subshell because bash 3.2 ends the script inside a `.` that meets a syntax error or, under `set -e`, a
+# command that fails. The try is the caller's own read, its `set -e` and its `||` included, so it stops where that read would.
 kit_config_loads() {
-  local err rc
+  local err rc e=""
   [ -f "$1" ] || return 0
-  err="$( { ( . "$1" ) >/dev/null; } 2>&1 )" && return 0
-  rc=$?; [ -n "$err" ] || err="nothing: the file ended with status $rc and printed no error."
+  case "$-" in *e*) e=1; set +e ;; esac
+  err="$( { ( [ -z "$e" ] || set -e; . "$1" || exit $? ) >/dev/null; } 2>&1 )"; rc=$?
+  [ -z "$e" ] || set -e
+  [ "$rc" -ne 0 ] || return 0
+  [ -n "$err" ] || err="nothing: a command in it ended with status $rc and printed no error."
   kit_refuse 1 config-seam-unloadable \
     "Error: scripts/config.sh is there and does not load, so its values cannot be read (process/contracts/config-seam.md). The shell says:" \
     "$(printf '%s\n' "$err" | sed 's/^/       /')" \

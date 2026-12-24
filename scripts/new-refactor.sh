@@ -42,12 +42,12 @@ usage() {
 # A leading '-' is never a name: as new-issue.sh states (issue-creation.md § 3).
 for _a in "$@"; do
   case "$_a" in
-    -h|--help) [ -f "$CONFIG" ] && . "$CONFIG" || true; usage; exit 0 ;;
+    -h|--help) ( . "$CONFIG" ) >/dev/null 2>&1 && . "$CONFIG" || true; usage; exit 0 ;;
   esac
 done
 case "${1:-}" in
   -*) echo "Error: '$1' is not a <slug> — a leading '-' is never a name." >&2
-      [ -f "$CONFIG" ] && . "$CONFIG" || true   # the seam, for the usage text alone: one usage() prints one form
+      ( . "$CONFIG" ) >/dev/null 2>&1 && . "$CONFIG" || true   # the seam, for the usage text alone: one usage() prints one form
       usage >&2
       exit 2 ;;   # exit-class: usage
 esac
