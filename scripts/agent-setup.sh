@@ -57,7 +57,7 @@ esac
 if [ -z "${KIT_AGENT_TABLE:-}" ] || ! command -v kit_aform_put >/dev/null 2>&1 || [ ! -f "$ROOT/$KIT_AFORM_TEMPLATE" ]; then
   kit_refuse 1 agent-setup-kit-file-missing \
     "Error: scripts/lib/agent-record.sh, scripts/lib/agent-form.sh or process/templates/AGENT.template.md is missing, so nothing can be written." \
-    "Next: git checkout -- scripts/lib/agent-record.sh scripts/lib/agent-form.sh process/templates/AGENT.template.md" \
+    "Next: for f in scripts/lib/agent-record.sh scripts/lib/agent-form.sh process/templates/AGENT.template.md; do git checkout \$(git log -1 --format=%h --diff-filter=d -- \$f) -- \$f; done" \
     "       NOTHING WAS CHANGED."
 fi
 
@@ -65,7 +65,7 @@ if [ -n "$UNATTENDED" ]; then
   . "$SCRIPT_DIR/lib/hook-json.sh" 2>/dev/null
   OUT="$(kit_aform_unattended "$ROOT" "$AGENT")" || kit_refuse 1 agent-setup-no-deny-list \
     "Error: ${OUT:-the unattended profile} is missing, or its deny list or launch line cannot be read, so nothing would hold a run that nobody watches." \
-    "Next: a person restores it, then runs this again: git checkout -- ${OUT:-.claude/settings.unattended.json.example}" \
+    "Next: a person restores it, then runs this again: git checkout \$(git log -1 --format=%h --diff-filter=d -- ${OUT:-.claude/settings.unattended.json.example}) -- ${OUT:-.claude/settings.unattended.json.example}" \
     "       NOTHING WAS CHANGED."
   printf '%s\n' "$OUT"; exit 0
 fi

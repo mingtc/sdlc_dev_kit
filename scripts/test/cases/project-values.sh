@@ -258,8 +258,9 @@ ROWS
 # CASE — A scripts/config.sh THAT IS THERE AND DOES NOT LOAD IS SAID TO BE THAT, NEVER "missing". The two need opposite acts: a missing
 # file is restored, and restoring one with a fault in it discards the edit that holds the fault.
 # Rows, for every script that carries the guarded source: with a syntax error, and with lib/config-lib.sh gone, it refuses, shows the
-# shell's own words, says neither "is missing." of config.sh nor a `git checkout -- scripts/config.sh`, and leaves the file's bytes; with
-# the file gone (the control) it still says missing and names that restore.
+# shell's own words, says neither "is missing." of config.sh nor a `git checkout … -- scripts/config.sh`, and leaves the file's bytes; with
+# the file gone (the control) it still says missing and names that restore, and the command printed brings the file back whether its deletion was committed or not.
+# No script that says a file is missing prints `git checkout -- <it>`, which fails once the deletion is committed, unless it names the release zip too.
 # =============================================================================
 case_a_config_that_does_not_load_is_not_called_missing() {
   cf_reset
@@ -280,7 +281,7 @@ case_a_config_that_does_not_load_is_not_called_missing() {
       printf '%s' "$out" | grep -F "$2" >/dev/null || cf "($1) $s does not show the shell's own words ($2): $out"
       printf '%s' "$out" | grep -F 'Next: ' >/dev/null || cf "($1) $s names no Next: step: $out"
       printf '%s' "$out" | grep -F 'scripts/config.sh is missing.' >/dev/null && cf "($1) $s calls the file missing: $out"
-      printf '%s' "$out" | grep -F 'git checkout -- scripts/config.sh' >/dev/null && cf "($1) $s prints a command that discards the edit: $out"
+      printf '%s' "$out" | grep -E 'git checkout .*-- scripts/config\.sh' >/dev/null && cf "($1) $s prints a command that discards the edit: $out"
     }
     { cat "$SB_TMP/config.good"; printf 'if then\n'; } > "$cfg"; sum="$(cksum < "$cfg")"
     _cl_run; _cl_judge "syntax error" 'syntax error near unexpected token'
@@ -303,10 +304,21 @@ case_a_config_that_does_not_load_is_not_called_missing() {
     _cl_run; _cl_judge "library gone" 'scripts/lib/config-lib.sh is missing or broken'
     cp "$SB_TMP/config-lib.good" "$lib"; rm -f "$cfg"
     _cl_run
-    [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'scripts/config.sh is missing.' >/dev/null && printf '%s' "$out" | grep -F 'git checkout -- scripts/config.sh' >/dev/null \
+    [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'scripts/config.sh is missing.' >/dev/null && printf '%s' "$out" | grep -F -- '-- scripts/config.sh)' >/dev/null \
       || cf "(control) $s, with the file gone, does not call it missing and name its restore (rc $rc): $out"
     cp "$SB_TMP/config.good" "$cfg"
   done
+  local cmd state
+  sbcommit -q -m "seed" --allow-empty >/dev/null 2>&1; git -C "$SB_WORK" add -f scripts/config.sh; sbcommit -q -m "the config" >/dev/null 2>&1
+  for state in "deleted here" "deletion committed"; do
+    rm -f "$cfg"; [ "$state" = "deleted here" ] || { git -C "$SB_WORK" add -u scripts; sbcommit -q -m "drop the config" >/dev/null 2>&1; }
+    out="$( cd "$SB_WORK" && ./scripts/next-id.sh 2>&1 )"; cmd="$(printf '%s\n' "$out" | sed -n 's/^Next: restore it (\(.*\)) — the way back.*/\1/p')"
+    [ -n "$cmd" ] || cf "($state) next-id.sh prints no restore command: $out"
+    out="$( cd "$SB_WORK" && eval "$cmd" 2>&1 )" && cmp -s "$cfg" "$SB_TMP/config.good" || cf "($state) the printed restore did not bring scripts/config.sh back: $cmd: $out"
+    [ -f "$cfg" ] || cp "$SB_TMP/config.good" "$cfg"
+  done
+  out="$(cd "$REAL_SCRIPTS" && grep -rnE 'missing|estore (it|them)' . --include='*.sh' --exclude-dir=test | grep -F 'git checkout -- scripts/' | grep -vE 'release zip|the kit.s copy|does not name')"
+  [ -z "$out" ] || cf "a restore printed for a missing file fails once its deletion is committed: $(printf '%s' "$out" | cut -c1-200 | tr '\n' '|')"
   unset -f _cl_run _cl_judge
   finish "$L ($n script(s))"
   teardown

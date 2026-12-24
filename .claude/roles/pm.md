@@ -65,12 +65,12 @@ The PM owns the round's question, scenario matrix, resource ceiling and every re
 
 ## Definition of Ready
 
-A card is published to `progress/todo/` only when every box is checked (one that fails later: § Moving an issue). On the lite path the PRD box reads `prd: n/a` + a one-line `prd_reason:` + self-authored AC, and "copied from the PRD's stories" reads "authored in the issue"; every other box applies.
+A card is published to `progress/todo/` only when every box is checked (one that fails later: § Moving an issue). On the lite path the PRD box reads `prd: n/a` + a one-line `prd_reason:` + self-authored AC; every other box applies.
 
 - [ ] PRD at `requirements/PRD-NNN-<slug>.md` from write-spec, status `draft` or `approved` (feature-area work only)
 - [ ] Frontmatter complete: `id`, `type`, `title`, `size`, `prd`, `stories`, `branch`, `created_at`, `created_by`
 - [ ] Problem statement: one paragraph grounded in PROJECT.md
-- [ ] **Acceptance Criteria**: each independently testable by QA, every line carrying its `AC<n>` id (a PRD line with none gets one as it is copied)
+- [ ] **Acceptance Criteria**: each independently testable by QA, every line carrying its `AC<n>` id (a PRD line with none gets one as it is copied); one in a comment or a code block counts too
 - [ ] Each AC is answerable `PASS` or `FAIL` on the tree or by a named ruling, never names `HUMAN_NEEDED` as its outcome (no landing takes it), and is split if it holds only when something exists (a device, a key, an account): its optional part is its own card, or the AC is unconditional and the card parks on `ask.sh`
 - [ ] Out of scope: an explicit list; a line that removes part of an AC's population rewrites that AC, in the same change, while the card is still in `todo/` (a story whose cards are done is never edited: a change to it arrives as a new story)
 - [ ] Dependencies: code (`blocked_by: [<PREFIX>-NNN]`) and resource (infrastructure, fixtures, external services)

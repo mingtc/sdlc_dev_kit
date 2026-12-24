@@ -186,11 +186,11 @@ there is one runner, one order and one summary* is the contract.
 
 ## 7. BRINGING THE RUNNER BACK
 
-`finish-pr.sh` refuses a landing whose gate checkout holds no committed, unmodified, executable `scripts/verify.sh`
-(`landing-gate-unusable`), and one that would leave the trunk without a runner (`premerge-gate-runner-absent`). Never write a new
-runner over one that is there: its gates go with it. The gate checkout is the one the refusal names, the main one or `--worktree`'s.
-What its commit holds decides the row; run there (for `premerge-gate-runner-absent`, in a checkout of the card's branch).
-It prints the mode, the type, the id and the size:
+`finish-pr.sh` refuses a landing whose gate checkout holds no committed, unmodified, executable `scripts/verify.sh`: it prints "the
+landing gate is `MISSING`", `NOT EXECUTABLE`, `NOT TRACKED` or `LOCALLY MODIFIED`. It refuses one that would leave the trunk without a
+runner: "pre-merge gate COULD NOT RUN". Never write a new runner over one that is there: its gates go with it. The gate checkout is
+the one the refusal names, the main one or `--worktree`'s. What its commit holds decides the row; run there (after "pre-merge gate
+COULD NOT RUN", in a checkout of the card's branch). It prints the mode, the type, the id and the size:
 
 ```sh
 git ls-tree -l HEAD -- scripts/verify.sh
@@ -198,8 +198,8 @@ git ls-tree -l HEAD -- scripts/verify.sh
 
 | It prints | Do this |
 |---|---|
-| `100755`, refused `landing-gate-unusable`: the file is missing, edited, or lost its bit in this checkout only | **(a)** in that checkout; an edit of the file is dropped, so land one you want on a branch first |
-| `100755`, refused `premerge-gate-runner-absent`: `<trunk>`'s runner changed after the branch was cut (`git fetch origin`, then the same command with `origin/<trunk>` for `HEAD`) | **(f)** if it prints `100644` there; **(g)**, then **(f)**, if it prints nothing or size `0` there |
+| `100755`, and the refusal says "the landing gate is …": the file is missing, edited, or lost its bit in this checkout only | **(a)** in that checkout; an edit of the file is dropped, so land one you want on a branch first |
+| `100755`, and it says "pre-merge gate COULD NOT RUN": `<trunk>`'s runner changed after the branch was cut (`git fetch origin`, then the same command with `origin/<trunk>` for `HEAD`) | **(f)** if it prints `100644` there; **(g)**, then **(f)**, if it prints nothing or size `0` there |
 | size `0`: an empty file | **(c)** if the branch emptied it; if it is empty on `<trunk>` too, **(g)**, then **(f)** |
 | `100644`: committed without its executable bit | **(b)** on the card's branch; **(f)** where the branch's commit holds the bit and `<trunk>`'s does not |
 | `120000`: a link | (a) if the link itself is missing or edited; otherwise the row that fits the file it names, with that file's path in the commands |

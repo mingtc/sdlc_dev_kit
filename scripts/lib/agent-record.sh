@@ -428,7 +428,7 @@ _kit_agent_route() {
   done <<< "$shas"
   if [ -n "$kit0" ] && [ -n "$own0" ]; then cross=1; dark="${dark}${dark:+ }$own0"; odd=", or named another way than the rest with no process beside it"; fi
   [ -n "$bare" ] || { dark=""; agents=1; }
-  hat="${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout -- scripts/lib/hat-file.sh)}"
+  hat="${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh)}"
   if [ -n "$role" ]; then land="then land it from there, with the $role hat declared (\"$role $id\" in $hat)"; else land="then re-run the command that refused"; fi
   if [ -n "$agents" ] && [ -n "$shas" ]; then
     who="a dispatched QA agent, or a fresh session, with the $(_kit_agent_hooks_of "$repo") hooks on,"
@@ -547,7 +547,7 @@ kit_agent_landing_check() {
         kit_refuse 1 qa-verdict-seat-hat \
           "Error: ${id}'s QA verdict (commit ${verdict:0:9}) was committed by a session's own thread, this one or another ($v_agents), and this session's declared hat is '$hat', not '$role'." \
           "       A verdict the seat wrote itself and then landed is the checker being the author under another name." \
-          "Next: if THIS session is the reviewing one, declare the $role hat first (write \"$role $id\" to ${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout -- scripts/lib/hat-file.sh)}, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session$a. Otherwise the review is still owed: $route." \
+          "Next: if THIS session is the reviewing one, declare the $role hat first (write \"$role $id\" to ${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh)}, before the next change) and run the landing again; a verdict a separate $role session wrote is landed by that $role session$a. Otherwise the review is still owed: $route." \
           "       NOTHING WAS CHANGED." ;;
     esac
   fi

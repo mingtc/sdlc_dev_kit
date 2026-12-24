@@ -199,7 +199,7 @@ INDEX="$HISTORY_DIR/INDEX.md"
 { [ -f "$SCRIPT_DIR/lib/lived-probe.sh" ] && . "$SCRIPT_DIR/lib/lived-probe.sh" && [ -n "${KIT_LOG_HEADING_ERE:-}" ]; } \
   || kit_refuse 1 lived-probe-missing \
        "Error: scripts/lib/lived-probe.sh is missing or declares no KIT_LOG_HEADING_ERE — it declares the '## Log' heading this script splits on. Nothing was written." \
-       "Next: restore scripts/lib/lived-probe.sh (git checkout -- scripts/lib/lived-probe.sh), then re-run."
+       "Next: restore scripts/lib/lived-probe.sh (git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/lived-probe.sh) -- scripts/lib/lived-probe.sh), then re-run."
 # EVERYTHING --apply WRITES MUST BE WRITABLE, asked before the first write (the tag, the chunk, the index): a run
 # that fails on the last one leaves a chunk the re-run then refuses as existing.
 if [ "$DRY_RUN" != "true" ]; then

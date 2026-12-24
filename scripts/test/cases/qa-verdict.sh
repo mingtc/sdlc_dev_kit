@@ -325,6 +325,21 @@ case_the_qa_verdict_reader_compares_a_token_by_equality_keeps_every_row_and_read
     case "$out" in *"has FAIL row(s) on a PASS landing:"*) : ;; *) cf "(b) the FAIL_REGRESSION row with the id '$x' is not refused as a FAIL row: $(_qr_one)" ;; esac
     case "$out" in *"row(s) with no AC id"*) : ;; *) cf "(b) the mismatch refusal does not name the row with the id '$x' as one with no AC id: $(_qr_one)" ;; esac
   done
+  # (b2) an earlier review's FAIL row left in a comment under the PASS table: refused, and the line it stands on is named
+  _qr_add "s/^(\\| AC1 \\| PASS \\|[^\\n]*\\|)\$/\$1\\n\\n<!-- the first review\\n| AC1 | FAIL_AC | test | ARCHIVE.md:1 $row |\\n-->/m"
+  x="$(grep -n '^| AC1 | FAIL_AC |' "$c" | cut -d: -f1)"; [ -n "$x" ] || _fixture_die "${FUNCNAME[0]}: (b2) not planted"
+  _qr_gate "$c"
+  case "$out" in *"on a PASS landing: AC1"*"(line $x of the card)"*"in a comment too"*) : ;; *) cf "(b2) the FAIL row in the comment is not refused with its line $x: $(_qr_one)" ;; esac
+
+  # (b3) a criterion in a comment, and in a code block, with no row: the refusal names its line, and the route it prints passes the count
+  for x in '<!--~-->' '```~```'; do
+    _qr_add "s/(- \\[ \\] AC1 — [^\\n]*\\n)/\$1${x%~*}\\n- [ ] AC2 — a later one.\\n${x#*~}\\n/"
+    _qr_gate "$c"
+    case "$out" in *"Missing from the table: AC2 (line $(grep -n '^- \[ \] AC2 — a later one' "$c" | cut -d: -f1)). Extra in the table: none."*"in an HTML comment or a code block too"*"strike it on its line, '- [ ] ~~<id> — <text>~~ [decision: D-NN]'"*"requirements/DECISIONS.md"*"'forks: [D-NN]'"*) : ;;
+      *) cf "(b3) AC2 inside $x is not refused with its line and the whole way out (exit $rc): $out" ;; esac
+    perl -0pi -e 's/AC2 — a later one\./~~AC2 — a later one.~~ [decision: D-01]/' "$c"
+    _qr_gate "$c"; [ "$rc" -eq 0 ] || cf "(b3) AC2 inside $x, struck as the refusal says, is still refused: $(_qr_one)"
+  done
   # at the reader: the dash row is kept; an all-separator, an aligned and an all-blank row are skipped, and so is the header
   printf '%s\n' '# a card' '' '## QA Verdict' '' '| AC id | verdict | evidence kind | evidence pointer |' '|---|---|---|---|' '|:---|:---:|---:|---|' \
     '| AC1 | PASS | test | `x` |' '| - | FAIL_AC | test | `y` |' '|  |  |  |  |' '| shadow-check | — | — | `z` |' '' '## Next' > "$c"
@@ -1366,7 +1381,7 @@ case_qa_gate_ac_bullet_block_is_the_list_item() {
 # =============================================================================
 # CASE — A '## ' LINE A FENCE HOLDS IN THE CRITERIA SECTION IS REFUSED BEFORE THE MERGE, AND A FENCE ANYWHERE ELSE STOPS NOTHING.
 # (a) a fence nothing closes in AC1's item, so the next heading stands inside it: refused forks-ac-heading-hidden, naming the line the
-# fence opened on, its Next: saying to end the code block; (b) a fence under '## Context' that nothing closes, a traceback pasted at column 0
+# fence opened on, its Next: sending the reader to that line; (b) a fence under '## Context' that nothing closes, a traceback pasted at column 0
 # in it: lands, since a fence hides nothing. (The shapes themselves are rows of case_the_freeze_and_the_count_read_a_card_as_it_stands.)
 # RED FIRST: (a) lands with no guard; (b) is refused while an unclosed fence is a refusal of its own.
 # =============================================================================
@@ -1384,7 +1399,7 @@ case_finish_pr_refuses_a_heading_a_fence_holds_in_the_criteria() {
   seed_branch "$id" work CHANGE860.txt
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec-a" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(a) a fence that holds the next heading landed — finish-pr.sh exited 0"
-  case "$out" in *"opened on line $n"*"Next: end the code block"*) : ;; *) cf "(a) the refusal does not name line $n and say to end the code block: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"opened on line $n"*"Next: go to line $n: close"*) : ;; *) cf "(a) the refusal does not name line $n and send the reader there: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
   grep -q 'refusal=forks-ac-heading-hidden' "$SB_TMP/rec-a"/*.tsv 2>/dev/null \
     || cf "(a) no progress record carries refusal=forks-ac-heading-hidden: $(cat "$SB_TMP/rec-a"/*.tsv 2>/dev/null | cut -c1-200)"
   origin_has_path "CHANGE860.txt" && cf "(a) the branch was merged before the refusal"
@@ -1402,7 +1417,7 @@ case_finish_pr_refuses_a_heading_a_fence_holds_in_the_criteria() {
   [ "$rc" -eq 0 ] || cf "(b) an unclosed fence under '## Context' stopped the landing — finish-pr.sh exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_has_path "progress/qa_complete/$id-ctxopen.md" || cf "(b) the card did not advance to qa_complete/"
   teardown
-  finish "a '## ' line inside a code fence of the criteria section is refused before the merge, naming the line the fence opened on, with a Next: to end the code block and a countable refusal=forks-ac-heading-hidden (a); a fence nothing closes under another heading hides nothing and lands (b)"
+  finish "a '## ' line inside a code fence of the criteria section is refused before the merge, naming the line the fence opened on, with a Next: that goes to that line and a countable refusal=forks-ac-heading-hidden (a); a fence nothing closes under another heading hides nothing and lands (b)"
 }
 
 # =============================================================================

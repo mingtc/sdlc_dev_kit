@@ -2899,6 +2899,7 @@ case_check_board_graduation_reads_the_readme_and_reports_the_corpus_and_setup() 
     if [ "$done_" = yes ]; then printf '%s\n' "$sec" | grep 'graduation COMPLETE' >/dev/null || cf "($row) [g] is not COMPLETE: $(printf '%s\n' "$sec" | grep -E '⚠|→' | cut -c1-200)"
     else printf '%s\n' "$sec" | grep 'day one is not finished\.' >/dev/null || cf "($row) [g] does not hold day one open: $(printf '%s\n' "$sec" | grep '→' | cut -c1-200)"; fi
     if [ "$warn" = yes ]; then printf '%s\n' "$sec" | grep -E "$want" | grep -F '⚠' >/dev/null || cf "($row) no ⚠ line matching '$want': $(printf '%s\n' "$sec" | grep -E 'README|CORPUS|setup' | cut -c1-200)"
+      [ "$done_" != yes ] || printf '%s\n' "$sec" | grep 'graduation COMPLETE.*left to look at:.*AGENTS\.md' >/dev/null || cf "($row) the verdict line does not name AGENTS.md, whose blanks nothing checks, beside what is left: $(printf '%s\n' "$sec" | grep '→' | cut -c1-250)"
     else
       printf '%s\n' "$sec" | grep -E "$want" | grep -F '✓' >/dev/null || cf "($row) no ✓ line matching '$want': $(printf '%s\n' "$sec" | grep -E 'README|CORPUS|setup' | cut -c1-200)"
       printf '%s\n' "$sec" | grep -E '^      (CORPUS.md|setup.sh):' >/dev/null && cf "($row) a filled CORPUS.md or setup.sh is reported: $(printf '%s\n' "$sec" | grep -E '^      (CORPUS.md|setup.sh):' | cut -c1-200)"

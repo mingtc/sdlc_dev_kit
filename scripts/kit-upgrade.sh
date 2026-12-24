@@ -242,7 +242,7 @@ finish_module_records() {
 }
 
 # ── THE NEW KIT'S LANDING CHECKS over the project's open cards ─────────────────
-# lc_run fills LC_REFUSED ("<id>|<column>|<rule ids>|<first message line>"), LC_UNCHECKED
+# lc_run fills LC_REFUSED ("<id>|<column>|<rule ids>|(<first message line>). <its Next: line>"), LC_UNCHECKED
 # ("<id>|<column>|<why>"), LC_DIDNOT (a check's own "did not run" lines) and LC_NOTE (why no card
 # could be checked at all), LC_NO_VERDICT (cards whose QA Verdict was not judged: no verdict cell is
 # filled yet), LC_NOT_DEVCOMPLETE (cards outside dev_complete, whose Ablation is not judged),
@@ -277,6 +277,9 @@ lc_probe() {
     LC_MSG="$(awk 'NR == 1 { if (!sub(/^Error: /, "")) exit; m = $0; if (m !~ /:$/) exit; next }
       /^[[:space:]]+[^[:space:]]/ { sub(/^[[:space:]]+/, ""); if (++n <= 3) m = m (n > 1 ? "; " : " ") $0; next } { exit }
       END { if (n > 3) m = m "; and more"; if (m != "") print m }' "$LC_TMP/err")"; [ -n "$LC_MSG" ] || LC_MSG="the check exited $rc without a message"
+    # The check's own Next: goes with it (the first refusal's, with the lines that go on from it), so an item says how to mend the card.
+    LC_MSG="($LC_MSG). $(awk '/^Next: / { on = 1 } /^Error: / { if (on) exit } on { sub(/^ +/, ""); end = sub(/ *NOTHING WAS CHANGED\.$/, ""); printf "%s ", $0; if (end) exit }' "$LC_TMP/err" \
+      | sed -E 's/,? (then|and) re-run the command that refused//g; s/ +$//')"
   fi
 }
 # lc_begun <card> — whether QA has begun to fill the card's QA Verdict table, by the new kit's own reader.
@@ -883,12 +886,12 @@ if [ "$FINISH" = true ]; then
     refused_lines=()
     for l in "${LC_REFUSED[@]}"; do
       IFS='|' read -r r_id r_col r_rules r_msg <<< "$l"
-      refused_lines+=("  $r_id ($r_col): $r_rules — $r_msg")
+      refused_lines+=("  $r_id ($r_col): $r_rules $r_msg")
     done
     kit_refuse 1 upgrade-open-card-refused \
       "Error: ${#LC_REFUSED[@]} open card(s) in $TGT would be refused by the new kit's landing checks; process/KIT-VERSION is stamped only when none would be." \
       "${refused_lines[@]}" \
-      "Next: fix each card above (its landing is refused the same way, and a slice's move to dev_complete/), then run --finish again."
+      "Next: mend each card above as its own line says (its landing is refused the same way, and a slice's move to dev_complete/), then run --finish again."
   fi
   [ -z "$LC_NOTE" ] || [ "$LC_CARDS" -eq 0 ] || echo "  open cards were not checked: $LC_NOTE"
   lc_report
@@ -1949,7 +1952,7 @@ MODNAMES_EOF
     echo; echo "## Open cards"; echo
     for l in ${LC_REFUSED[@]+"${LC_REFUSED[@]}"}; do
       IFS='|' read -r r_id r_col r_rules r_msg <<< "$l"
-      echo "- [ ] open card $r_id ($r_col) — the new kit's landing checks would refuse it: $r_rules ($r_msg); fix the card, then mark this"
+      echo "- [ ] open card $r_id ($r_col) — the new kit's landing checks would refuse it: $r_rules $r_msg Then mark this"
     done
     for l in ${LC_UNCHECKED[@]+"${LC_UNCHECKED[@]}"}; do
       IFS='|' read -r r_id r_col r_why <<< "$l"

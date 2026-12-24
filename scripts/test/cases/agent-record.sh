@@ -551,7 +551,7 @@ case_the_seat_hat_refusal_names_the_hat_file_library_and_its_restore_route_when_
   [ "$rc" -eq 1 ] || cf "(a) the library alone (no hat-file.sh beside it) did not refuse the seat's verdict: exit $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'Next:' | grep -F 'declare the QA hat first' >/dev/null || cf "(a) (control) the refusal's Next is not the seat-hat one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'scripts/lib/hat-file.sh' >/dev/null || cf "(a) the Next does not name scripts/lib/hat-file.sh by its path when the library failed to load: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
-  printf '%s\n' "$out" | grep -F 'git checkout -- scripts/lib/hat-file.sh' >/dev/null || cf "(a) the Next does not give the route that restores scripts/lib/hat-file.sh"
+  printf '%s\n' "$out" | grep -F -- '-- scripts/lib/hat-file.sh)' >/dev/null || cf "(a) the Next does not give the route that restores scripts/lib/hat-file.sh"
   # the healthy tree: hat-file.sh beside it, so the path is named, and no word about a library that failed to load
   cp "$SB_WORK/scripts/lib/hat-file.sh" "$d/hat-file.sh"
   rc=0; out="$( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh && . "$1/agent-record.sh" && kit_agent_landing_check "$2" "origin/$3" "$4" "$5" progress Orchestrator QA' _ "$d" "$SB_WORK" "$SB_TRUNK" "$id" "$br" 2>&1 )" || rc=$?

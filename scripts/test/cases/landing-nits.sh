@@ -392,6 +392,9 @@ _rbk_refused() {   # <row> <refusal id> [<the word of the fact>]
   { [ "$rc" -eq 1 ] && grep -q "refusal=$2" "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null; } || cf "($1) not refused as $2 (rc=$rc): $(_gdr_tail)"
   case "$out" in *"${3:-}"*) : ;; *) cf "($1) the refusal does not say $3: $(_gdr_tail)" ;; esac
   [ "$(printf '%s\n' "$out" | sed -n '/^Next:/,$p' | grep -c .)" = 1 ] && printf '%s\n' "$out" | grep '^Next:.*process/contracts/verify-gate.md § 7' >/dev/null || cf "($1) the refusal does not end in one Next that names § 7: $(_gdr_tail)"
+  local w="the landing gate is"; [ "$2" = landing-gate-unusable ] || w="pre-merge gate COULD NOT RUN"
+  case "$out" in *"$w"*) : ;; *) cf "($1) the refusal does not say '$w'" ;; esac
+  for w in "$w" $([ "$2" != landing-gate-unusable ] || printf '%s' "${3// /_}"); do sed -n '/^## 7\. /,$p' "$REAL_REPO_ROOT/process/contracts/verify-gate.md" | grep -F "${w//_/ }" >/dev/null || cf "($1) § 7 does not hold '${w//_/ }', the words on the terminal"; done
   origin_has_path "progress/dev_complete/$id-back.md" || cf "($1) the card left dev_complete/"
 }
 _rbk_landed() { { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-back.md"; } || cf "($1) the landing after the restore did not land (rc=$rc): $(_gdr_tail)"; }

@@ -2191,7 +2191,7 @@ case_the_freeze_and_the_count_read_a_card_as_it_stands() {
   out="$(_ac_run "$one" "$one"$'\n\n## Test plan\n\n<!-- c -->'"$two" - yes)"
   _ac_want h "$out" 1 "<!-- c -->$two" "cannot grade one for one"
   out="$(_ac_run "$one" "$one"$'\n'"$f"$'\n## Old notes\n'"$f"$'\n'"$login" - yes)"
-  _ac_want i "$out" 1 "with a '## ' heading inside it" "Next: end the code block or the comment above line"
+  _ac_want i "$out" 1 "with a '## ' heading inside it" "opened on line 6," "Next: go to line 6: close" "'&lt;!--', without backticks"
   out="$(_ac_run "$one" "$one"$'\n<!--\n## Old notes\n-->\n'"$login" - yes)"
   _ac_want j "$out" 1 "with a '## ' heading inside it"
   out="$(_ac_run "$one" "$one"$'\n<!-- a\n--> x <!-- b\n## Old notes\n-->\n'"$login" - yes)"

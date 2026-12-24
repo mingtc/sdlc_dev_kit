@@ -402,7 +402,7 @@ fi
 # This runs inside an agent's session as often as not, so it does not refuse one, as scripts/agent-setup.sh does: a person asked for day one.
 # shellcheck source=lib/agent-record.sh
 if [ ! -f "$SCRIPT_DIR/lib/agent-record.sh" ] || ! . "$SCRIPT_DIR/lib/agent-record.sh" || ! command -v kit_aform_put >/dev/null 2>&1; then
-  pf "scripts/lib/agent-record.sh or scripts/lib/agent-form.sh is missing — kit-init wires the agent's hooks through them. Restore them:  git checkout -- scripts/lib/agent-record.sh scripts/lib/agent-form.sh"
+  pf "scripts/lib/agent-record.sh or scripts/lib/agent-form.sh is missing — kit-init wires the agent's hooks through them. Restore them:  for f in scripts/lib/agent-record.sh scripts/lib/agent-form.sh; do git checkout \$(git log -1 --format=%h --diff-filter=d -- \$f) -- \$f; done"
   ENABLE_HOOKS=false; AGENT="${AGENT:-claude}"
   kit_aform_files() { :; }
 elif [ -z "$AGENT" ]; then
@@ -447,26 +447,26 @@ fi
 # carry its own second default), and as a `pf`, inside the NOTHING WAS WRITTEN refusal.
 # shellcheck source=lib/push-retry.sh
 if [ ! -f "$SCRIPT_DIR/lib/push-retry.sh" ] || ! . "$SCRIPT_DIR/lib/push-retry.sh"; then
-  pf "scripts/lib/push-retry.sh is missing — kit-init publishes its initialization commits through that file's git_push_with_retry, and will not fall back to a single unretried push. Restore it:  git checkout -- scripts/lib/push-retry.sh (This check sees ABSENCE only — an unsourceable file aborts before this message.)"
+  pf "scripts/lib/push-retry.sh is missing — kit-init publishes its initialization commits through that file's git_push_with_retry, and will not fall back to a single unretried push. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/push-retry.sh) -- scripts/lib/push-retry.sh (This check sees ABSENCE only — an unsourceable file aborts before this message.)"
 elif ! command -v git_push_with_retry >/dev/null 2>&1; then
   pf "scripts/lib/push-retry.sh sourced, but git_push_with_retry is NOT DEFINED — the file is present and loadable and no longer provides what kit-init calls."
 fi
 
 # shellcheck source=lib/lived-probe.sh
 if [ ! -f "$SCRIPT_DIR/lib/lived-probe.sh" ] || ! . "$SCRIPT_DIR/lib/lived-probe.sh"; then
-  pf "scripts/lib/lived-probe.sh is missing — kit-init decides whether this repository has ALREADY LIVED through that file, and will not initialize a tree it cannot prove is unlived. Restore it:  git checkout -- scripts/lib/lived-probe.sh (This check sees ABSENCE only — an unsourceable file aborts before this message.)"
+  pf "scripts/lib/lived-probe.sh is missing — kit-init decides whether this repository has ALREADY LIVED through that file, and will not initialize a tree it cannot prove is unlived. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/lived-probe.sh) -- scripts/lib/lived-probe.sh (This check sees ABSENCE only — an unsourceable file aborts before this message.)"
 elif ! command -v kit_lived_signals >/dev/null 2>&1; then
   pf "scripts/lib/lived-probe.sh sourced, but kit_lived_signals is NOT DEFINED — the file is present and loadable and no longer provides what kit-init calls."
 fi
 
 # shellcheck source=lib/card-field.sh
 if [ ! -f "$SCRIPT_DIR/lib/card-field.sh" ] || ! . "$SCRIPT_DIR/lib/card-field.sh"; then
-  pf "scripts/lib/card-field.sh is missing or did not load — kit-init reads the scratch card's id through it and will not read it another way. Restore it:  git checkout -- scripts/lib/card-field.sh"
+  pf "scripts/lib/card-field.sh is missing or did not load — kit-init reads the scratch card's id through it and will not read it another way. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/card-field.sh) -- scripts/lib/card-field.sh"
 fi
 
 # shellcheck source=lib/hat-file.sh
 if [ ! -f "$SCRIPT_DIR/lib/hat-file.sh" ] || ! . "$SCRIPT_DIR/lib/hat-file.sh" || [ -z "${KIT_HAT_FILE_REL:-}" ] || [ -z "${KIT_HAT_ENV:-}" ]; then
-  pf "scripts/lib/hat-file.sh is missing or declares no KIT_HAT_FILE_REL or KIT_HAT_ENV — kit-init gitignores the hat file and declares its commits' hat from the names in that file and will not guess either. Restore it:  git checkout -- scripts/lib/hat-file.sh"
+  pf "scripts/lib/hat-file.sh is missing or declares no KIT_HAT_FILE_REL or KIT_HAT_ENV — kit-init gitignores the hat file and declares its commits' hat from the names in that file and will not guess either. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh"
 fi
 
 # The lifecycle: the status folders and the board's directories (the set plus history/) are
@@ -474,7 +474,7 @@ fi
 # creation, against an expectation DERIVED from the array below.
 # shellcheck source=lib/status-folders.sh
 if [ ! -f "$SCRIPT_DIR/lib/status-folders.sh" ] || ! . "$SCRIPT_DIR/lib/status-folders.sh" || [ -z "${KIT_STATUS_FOLDERS:-}" ] || [ -z "${KIT_BOARD_DIRS:-}" ]; then
-  pf "scripts/lib/status-folders.sh is missing or declares no KIT_STATUS_FOLDERS or KIT_BOARD_DIRS — kit-init creates the board from the names in that file and will not guess them. Restore it:  git checkout -- scripts/lib/status-folders.sh"
+  pf "scripts/lib/status-folders.sh is missing or declares no KIT_STATUS_FOLDERS or KIT_BOARD_DIRS — kit-init creates the board from the names in that file and will not guess them. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/status-folders.sh) -- scripts/lib/status-folders.sh"
 else
   IFS='|' read -r -a STATUS_FOLDERS <<< "$KIT_STATUS_FOLDERS"
   IFS='|' read -r -a BOARD_FOLDERS <<< "$KIT_BOARD_DIRS"
@@ -979,7 +979,7 @@ if [ -n "$WITH_NEW" ]; then
   [ "$GATE_MODE" != "write" ] || _with_own="$_with_own scripts/verify.sh"
   _with_tmp="$(mktemp -d "${TMPDIR:-/tmp}/kit-init-with.XXXXXX")" || { echo "Error: could not make a scratch directory." >&2; exit 1; }   # exit-class: internal
   if [ ! -x "$SCRIPT_DIR/module.sh" ] || [ ! -f "$SCRIPT_DIR/lib/modules.sh" ] || [ ! -f "$SCRIPT_DIR/lib/marker-block.sh" ] || [ ! -f "$SCRIPT_DIR/lib/card-head.sh" ] || [ ! -f "$SCRIPT_DIR/lib/pack-overlay.sh" ]; then
-    pf "--with: scripts/module.sh, scripts/lib/modules.sh, scripts/lib/marker-block.sh, scripts/lib/card-head.sh or scripts/lib/pack-overlay.sh is missing, so no module can be enabled. Restore them:  git checkout -- scripts/module.sh scripts/lib/modules.sh scripts/lib/marker-block.sh scripts/lib/card-head.sh scripts/lib/pack-overlay.sh"
+    pf "--with: scripts/module.sh, scripts/lib/modules.sh, scripts/lib/marker-block.sh, scripts/lib/card-head.sh or scripts/lib/pack-overlay.sh is missing, so no module can be enabled. Restore them:  for f in scripts/module.sh scripts/lib/modules.sh scripts/lib/marker-block.sh scripts/lib/card-head.sh scripts/lib/pack-overlay.sh; do git checkout \$(git log -1 --format=%h --diff-filter=d -- \$f) -- \$f; done"
   else
     # `read -a` drops a trailing empty element, so the stray comma is looked for in the string itself.
     case ",$WITH_NEW," in *,,*) pf "--with '$WITH_NEW' names an empty module (a stray comma)." ;; esac
