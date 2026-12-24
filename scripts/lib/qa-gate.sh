@@ -1726,7 +1726,7 @@ _qav_refuse_hidden_heading() {
   [ -n "$at" ] || return 0
   kit_refuse 1 forks-ac-heading-hidden \
     "Error: ${2}'s acceptance criteria hold a code block or an HTML comment, opened on line ${at% *}, with a '## ' heading inside it on line ${at#* }: that line ends the section, so what stands below it would go unread." \
-    "Next: go to line ${at% *}: close the comment or the code block it opens where that should end. A '<!--' that is only quoted there is written '&lt;!--', without backticks. A '## ' line meant as text inside the block loses its '#'s; a heading of the card keeps them. An AC reworded since the card left 'todo/' also needs '[decision: D-NN]' on its line and the id in 'forks:'. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. NOTHING WAS CHANGED."
+    "Next: go to line ${at% *}: close the comment or the code block it opens where that should end. A '<!--' that is only quoted there is written '&lt;!--', without backticks. A '## ' line meant as text inside the block loses its '#'s; a heading of the card keeps them. An AC reworded since the card left 'todo/' also needs '[decision: D-NN]' on its line, the id in 'forks:' and the ruling in requirements/DECISIONS.md. Commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused. NOTHING WAS CHANGED."
 }
 
 # ── kit_ac_drift_check <card-file> <card-id> <repo> <leave-commit> <leave-path> ────────────────
