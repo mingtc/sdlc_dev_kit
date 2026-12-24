@@ -2672,7 +2672,7 @@ done
 # THE PRD TRAIL (advisory, part of this arm; never sets `drift`, and a read that fails here only drops the line it would
 # have printed: it never turns the count above into DID NOT RUN). A PRD is on the trail once it lists a change ticket in
 # `pending_changes:` or holds a line under `## Changes`; a PRD with neither draws nothing, and a ticket with no `prd_at:`
-# draws a line only once its PRD is on the trail. Six findings, one derived report:
+# draws a line only once its PRD is on the trail. Its findings, and one derived report:
 #   a listed change ticket that has landed;  a listed id that names no card in any column;  an open `changes_prd:` ticket its PRD does not list;
 #   an open implementing ticket whose `prd_at:` is behind the PRD's latest version;  one whose `prd_at:` names a commit that never changed the PRD's file;
 #   an open one naming a PRD and no `prd_at:`;
@@ -2757,7 +2757,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
         for f in "$CB_TREE/progress/$col/$m_tid".md "$CB_TREE/progress/$col/$m_tid"-*.md; do
           [ -e "$f" ] || continue
           m_seen=1
-          case " $m_landed_cols " in *" $col "*) m_trail_add "      ⚠ $m_rid lists $m_tid in pending_changes:, but that ticket is in $col/ — remove it there and add its line under ## Changes" ;; esac
+          case " $m_landed_cols " in *" $col "*) m_trail_add "      ⚠ $m_rid lists $m_tid in pending_changes:, but that ticket is in $col/ — remove it there; if it landed, add its line under ## Changes" ;; esac
         done
       done
       [ "$m_seen" -eq 1 ] || m_trail_add "      ⚠ $m_rid lists $m_tid in pending_changes:, but no card of that id is in any column — remove it there, or find the card it named"
@@ -3459,7 +3459,7 @@ else
         # kit-route: chmod +x scripts/run-it.sh => the operator's act, named so on this line
         w_find="scripts/run-it.sh is not executable, so the profile's ./scripts/run-it.sh cannot run it. Next: the operator's act (the unattended profile allows no chmod and no edit of this script): chmod +x scripts/run-it.sh and commit the mode"
       elif [ "$(w_allows ./scripts/run-it.sh)" != yes ]; then
-        w_find="$w_pn does not allow ./scripts/run-it.sh. Next: add \"Bash(./scripts/run-it.sh)\" to its allow list and \"Edit(scripts/run-it.sh)\" to its deny list, as the shipped .claude/settings.unattended.json.example holds them"
+        w_find="$w_pn does not allow ./scripts/run-it.sh. Next: add \"Bash(./scripts/run-it.sh)\" to its allow list and \"Edit(scripts/run-it.sh)\" and \"Edit(scripts/run-it.probes)\" to its deny list, as the shipped .claude/settings.unattended.json.example holds them"
       else
         case "$w_cmd" in
           ''|'<'*|none|./scripts/run-it.sh) w_ok="scripts/run-it.sh is there and executable, and $w_pn allows ./scripts/run-it.sh" ;;

@@ -40,13 +40,10 @@ instruments are **committed**, under [`../scripts/hygiene/`](../scripts/hygiene/
 written down here is a list of **shapes**, kept honest by two ratchet rules and one reserved
 uninstructed lane.
 
-**This file fails no build.** It is not a guard, not a gate, and not a doctrine sheet — the
-doctrine table in [`MANUAL.md`](MANUAL.md) is scoped to `process/doctrine/` and its directory
-listing is its own count, so a row for this file there would falsify that claim. Several files
-point in — `MANUAL.md`, `EXTRACTION.md`, `contracts/release-ritual.md`,
-[`doctrine/staleness.md`](doctrine/staleness.md) § D and the adapter template among them; derive
-the set with `grep -rl hygiene-checklist` rather than trusting a count written here, in the file
-whose own subject is staleness.
+**This file fails no build.** It is not a guard, not a gate, and not a doctrine sheet. Several files
+point in — [`MANUAL.md`](MANUAL.md), `EXTRACTION.md`, `contracts/release-ritual.md`,
+[`doctrine/staleness.md`](doctrine/staleness.md) § D among them; derive
+the set with `grep -rl hygiene-checklist`.
 
 ## The two ratchet rules
 
@@ -87,18 +84,17 @@ is the thing this checklist's own rules ban:
 
 ## The cadence — ADVISORY, and here is the negative stated
 
-Run a pass at an **era boundary** (an arc closing, a doctrine round, a seat succession) **or
-roughly every fifth release**. **Seat-triggered, never automatic, and NEVER a release gate.**
+The PM runs a pass **when a cut owes the pre-cut sweep** (below). **Seat-triggered, never
+automatic, and NEVER a release gate.**
 
-**That is the CADENCE, and it is what nothing depends on.** Neither the release ritual nor the gate
+**Nothing depends on that cadence.** Neither the release ritual nor the gate
 runner calls any of the hygiene instruments in this file, and no cut depends on a periodic pass
-having run. The instruments are **advisory, never a gate**.
+having run.
 
 **The pre-cut sweep below is the exception, and it is not one of them.** It is a **required step** of
 the release ritual where the slate came from a round — `contracts/release-ritual.md` § 2 requires it
 with a named owner before the version is written, and **§ 3 refuses a cut without it**. *Required is
-not automated: no script arm decides it, for the reason the sweep's own section gives.* **Read the
-two sentences together or the first one reads as covering the second.**
+not automated: no script arm decides it, for the reason the sweep's own section gives.*
 
 ## Before a cut — the pre-cut sweep (MANDATORY when the slate came from a round)
 
@@ -186,13 +182,13 @@ that produced it**, and a re-measurement **PREPENDS** rather than replaces
 ### 4. Giant-file growth
 
 - **What it looks like in the tree:** a document too large to consult, with no index into it.
-- **Instrument:** your drift report's **whole-file** arm. A section-size check (shape 5) does not
-  measure the file. The **rule** half is already
-  written:
+- **Instrument:** your drift report's **whole-file** arm for `progress.md`, the one file it measures;
+  `wc -c` for any other. A section-size check (shape 5) does not
+  measure the file. The **rule** half:
   [`doctrine/lookup-tables.md`](doctrine/lookup-tables.md), which is what an index into such a file
   has to satisfy.
 - **Evidence date + source:** `<date>` — `<the file, its byte size, and whether an index exists>`.
-- **Retire condition:** retire when the whole-file arm measures the whole file **and** a lookup
+- **Retire condition:** retire when the whole-file arm measures every such document **and** a lookup
   table exists for every document above the threshold — the shape then has a guard and a rule, and
   belongs to neither hand nor instrument.
 
