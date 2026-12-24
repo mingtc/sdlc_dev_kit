@@ -18,6 +18,9 @@
 # into a table above it: a comment line inside a table ends the table in a renderer.
 #
 #   kit_mb_has <file> <id>                           status 0 if the block is present
+#   kit_mb_any <file>                                status 0 if some block is present, whatever its id: a BEGIN line and,
+#                                                    below it, its END line, each the whole line. A file that only names
+#                                                    the marker, as this one does, holds none
 #   kit_mb_insert <file> <id> <slot> <content-file>  add the block before the slot; replace its
 #                                                    content if it is already there
 #   kit_mb_remove <file> <id>                        remove the block; a no-op when absent
@@ -122,6 +125,14 @@ _kit_mb_precheck() {
 
 kit_mb_has() {
   [ -f "$1" ] && [ "$(_kit_mb_state "$1" "$2")" = one ]
+}
+
+kit_mb_any() {
+  awk '
+    { l = $0; sub(/\r$/, "", l) }
+    l !~ /^<!-- KIT-MODULE:[A-Za-z0-9:-]+ (BEGIN|END) -->$/ && l !~ /^# KIT-MODULE:[A-Za-z0-9:-]+ (BEGIN|END)$/ { next }
+    { sub(/^(<!--|#) KIT-MODULE:/, "", l); split(l, w, " "); if (w[2] == "BEGIN") b[w[1]] = 1; else if (w[1] in b) f = 1 }
+    END { exit !f }' "$1"
 }
 
 kit_mb_insert() {

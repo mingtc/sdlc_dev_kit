@@ -2630,37 +2630,107 @@ case_an_upgrade_takes_the_module_lock_an_enable_takes() {
 # A disable takes the module's block out of its host, which leaves the host byte for byte as the kit ships it. The undo reads a file
 # that holds the kit's bytes as the upgrade's own write, so it put the committed copy back, block and all, while process/MODULES stayed
 # without the module; the next enable was then refused over the block. Walked to the end: enable, commit, disable, an upgrade that
-# fails on a read-only file, the printed undo, enable again.
+# fails on a read-only file, the printed undo, enable again. Rows: (recorded) process/MODULES is committed with the host; (no
+# record) git holds the host with its block and no record of the module. Of what it leaves, the undo names the host, and neither
+# the files the disable removed nor a file of the owner's no kit ships: an upgrade wrote none of those.
 # =============================================================================
 case_the_undo_of_a_failed_upgrade_keeps_a_disable_that_is_not_committed() {
   cf_reset
   local L="the undo a failed kit-upgrade.sh prints leaves an uncommitted module.sh disable whole: the host file it took a block out of stays without it, and the module enables again"
   _mu_subject_ok || { finish "$L"; return; }
-  local why cmd host ro=modules/example/qa-cell.d/50-example.sh
+  local why cmd host row says ro=modules/example/qa-cell.d/50-example.sh
   why="$(_mu_example_reason)"; if [ -n "$why" ]; then skp "$L" "$why"; return; fi
   if _pw_is_root; then cf "the case cannot run as root, where a read-only file is still writable"; finish "$L"; return; fi
-  _mu_pair
-  _mu_new_version
-  _md_mod disable example
-  [ "$_md_rc" -eq 0 ] || cf "(premise) the disable exited $_md_rc: $_md_out"
-  cp "$SB_WORK/PROJECT.md" "$MU_NEW/PROJECT.md"   # the kit's own copy is the host without the block
-  printf '%s  PROJECT.md  -\n' "$(_mu_sha "$MU_NEW/PROJECT.md")" >> "$MU_NEW/process/KIT-MANIFEST"
-  printf '%s  PROJECT.md  -\n' "$(_mu_sha "$MU_NEW/PROJECT.md")" >> "$SB_WORK/process/KIT-MANIFEST"
-  git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "the manifest" -- process/KIT-MANIFEST >/dev/null 2>&1
-  git -C "$SB_WORK" show HEAD:PROJECT.md | grep 'KIT-MODULE:example.* BEGIN' >/dev/null || cf "(premise) the committed PROJECT.md holds no block of the module"
-  host="$(cat "$SB_WORK/PROJECT.md")"
-  chmod a-w "$SB_WORK/$ro"
-  _mu_up "$SB_WORK"
-  chmod u+w "$SB_WORK/$ro"
-  [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-write-failed)" -eq 1 ] || cf "(premise) the upgrade was not refused upgrade-write-failed ($_mu_rc): $(_mu_flat 500)"
-  cmd="$(printf '%s\n' "$_mu_out" | grep '^  cd ')"
-  [ -n "$cmd" ] || cf "the refusal prints no undo command: $(_mu_flat 500)"
-  ( cd "$MU_ELSE" && bash -c "${cmd:-false}" ) >"$SB_TMP/undo.out" 2>&1 || cf "the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300)"
-  git -C "$SB_WORK" diff --quiet -- modules || cf "the printed undo left a kit file the upgrade wrote: $(git -C "$SB_WORK" status --porcelain -- modules | tr '\n' '|' | cut -c1-300)"
-  [ "$(cat "$SB_WORK/PROJECT.md")" = "$host" ] || cf "the printed undo put back the block the disable took out of PROJECT.md, from: $(printf '%s' "$cmd" | cut -c1-400)"
-  grep -F 'module example ' "$SB_WORK/process/MODULES" >/dev/null 2>&1 && cf "the printed undo put the disabled module back into process/MODULES"
-  _md_mod enable example
-  [ "$_md_rc" -eq 0 ] || cf "after the printed undo the module does not enable again ($_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+  for row in recorded "no record"; do
+    _mu_pair
+    _mu_new_version
+    printf 'theirs\n' > "$SB_WORK/owner.txt"; git -C "$SB_WORK" add owner.txt; git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "a file of the owner's" >/dev/null 2>&1
+    printf 'edited\n' > "$SB_WORK/owner.txt"
+    if [ "$row" = "no record" ]; then
+      git -C "$SB_WORK" rm -q --cached process/MODULES >/dev/null 2>&1; echo process/MODULES >> "$SB_WORK/.git/info/exclude"
+      git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "no record" >/dev/null 2>&1
+    fi
+    _md_mod disable example
+    [ "$_md_rc" -eq 0 ] || cf "($row) (premise) the disable exited $_md_rc: $_md_out"
+    cp "$SB_WORK/PROJECT.md" "$MU_NEW/PROJECT.md"   # the kit's own copy is the host without the block
+    printf '%s  PROJECT.md  -\n' "$(_mu_sha "$MU_NEW/PROJECT.md")" >> "$MU_NEW/process/KIT-MANIFEST"
+    printf '%s  PROJECT.md  -\n' "$(_mu_sha "$MU_NEW/PROJECT.md")" >> "$SB_WORK/process/KIT-MANIFEST"
+    git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "the manifest" -- process/KIT-MANIFEST >/dev/null 2>&1
+    git -C "$SB_WORK" show HEAD:PROJECT.md | grep 'KIT-MODULE:example.* BEGIN' >/dev/null || cf "($row) (premise) the committed PROJECT.md holds no block of the module"
+    host="$(cat "$SB_WORK/PROJECT.md")"
+    chmod a-w "$SB_WORK/$ro"
+    _mu_up "$SB_WORK"
+    chmod u+w "$SB_WORK/$ro"
+    [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-write-failed)" -eq 1 ] || cf "($row) (premise) the upgrade was not refused upgrade-write-failed ($_mu_rc): $(_mu_flat 500)"
+    cmd="$(printf '%s\n' "$_mu_out" | grep '^  cd ')"
+    [ -n "$cmd" ] || cf "($row) the refusal prints no undo command: $(_mu_flat 500)"
+    ( cd "$MU_ELSE" && bash -c "${cmd:-false}" ) >"$SB_TMP/undo.out" 2>&1 || cf "($row) the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300)"
+    git -C "$SB_WORK" diff --quiet -- modules || cf "($row) the printed undo left a kit file the upgrade wrote: $(git -C "$SB_WORK" status --porcelain -- modules | tr '\n' '|' | cut -c1-300)"
+    [ "$(cat "$SB_WORK/PROJECT.md")" = "$host" ] || cf "($row) the printed undo put back the block the disable took out of PROJECT.md, from: $(printf '%s' "$cmd" | cut -c1-400)"
+    grep -F 'module example ' "$SB_WORK/process/MODULES" >/dev/null 2>&1 && cf "($row) the printed undo put the disabled module back into process/MODULES"
+    says="$(printf '%s\n' "$_mu_out" | sed '1,/^  It leaves these/d' | sed -n 's/^    //p' | tr '\n' ' ')"
+    [ "$says" = "PROJECT.md " ] || cf "($row) the undo names '$says' as left, want 'PROJECT.md '"
+    [ "$(cat "$SB_WORK/owner.txt")" = edited ] || cf "($row) the printed undo took the owner's edit of a file no kit ships"
+    _md_mod enable example
+    [ "$_md_rc" -eq 0 ] || cf "($row) after the printed undo the module does not enable again ($_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+    teardown
+  done
   finish "$L"
-  teardown
+}
+
+# =============================================================================
+# CASE — THE UNDO PRINTED AFTER TWO FAILED UPGRADES PUTS AN ENABLED MODULE'S FILES BACK WITH ITS RECORD.
+# The first run writes the module's files, its block and its new file; the second finds them current and writes none of them. An
+# undo that put back process/MODULES alone left files the record does not name, which a disable then keeps as the project's edits.
+# Rows: (committed) every path is back, the new file is gone and the undo names nothing left; (ignored) a project that ignores
+# .claude/ has no copy there to put back: the file the module had is named and kept, the one the run added is removed; (edited) the
+# owner changed a module file and the module's block between the two runs: both edits are kept, and both files are named.
+# =============================================================================
+case_the_undo_after_two_failed_upgrades_puts_an_enabled_modules_files_back() {
+  cf_reset
+  local L="the undo a kit-upgrade.sh prints after a second failed run puts back an enabled module's files and block and removes the file the first run added, so the module disables whole; a module file git holds no copy of, and an owner's edit since to a module file or to its block, is kept and named"
+  _mu_subject_ok || { finish "$L"; return; }
+  local why cmd row n before says sk=.claude/skills/example-skill
+  why="$(_mu_example_reason)"; if [ -n "$why" ]; then skp "$L" "$why"; return; fi
+  for row in committed ignored edited; do
+    _mu_pair
+    _mu_new_version
+    if [ "$row" = ignored ]; then
+      printf '.claude/\n' >> "$SB_WORK/.gitignore"; git -C "$SB_WORK" rm -rq --cached .claude >/dev/null 2>&1
+      git -C "$SB_WORK" add -A >/dev/null 2>&1; git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "ignore .claude" >/dev/null 2>&1
+    fi
+    before="$(git -C "$SB_WORK" status --porcelain --untracked-files=all)"
+    mkdir -p "$SB_WORK/process/UPGRADE-CHECKLIST.md.new"
+    for n in 1 2; do
+      _mu_up "$SB_WORK"
+      [ "$_mu_rc" -eq 1 ] && [ "$(_mu_recs upgrade-write-failed)" -eq 1 ] || cf "($row) (premise) run $n was not refused upgrade-write-failed ($_mu_rc): $(_mu_flat 500)"
+      [ "$row$n" = edited1 ] || continue
+      printf 'a line of ours\n' >> "$SB_WORK/$sk/SKILL.md"; cp "$SB_WORK/$sk/SKILL.md" "$SB_TMP/ours-skill"
+      sed 's/(a revised toy)/(a revised toy, ours)/' "$SB_WORK/PROJECT.md" > "$SB_TMP/ours-host" && cat "$SB_TMP/ours-host" > "$SB_WORK/PROJECT.md"
+      grep -F '(a revised toy, ours)' "$SB_WORK/PROJECT.md" >/dev/null || cf "($row) (premise) the block was not edited"
+    done
+    [ -f "$SB_WORK/$sk/NOTES.md" ] && grep -F 'a revised toy' "$SB_WORK/PROJECT.md" >/dev/null || cf "($row) (premise) the first run did not write the module's new file and block"
+    cmd="$(printf '%s\n' "$_mu_out" | grep '^  cd ')"
+    [ -n "$cmd" ] || cf "($row) the refusal prints no undo command: $(_mu_flat 500)"
+    ( cd "$MU_ELSE" && bash -c "${cmd:-false}" ) >"$SB_TMP/undo.out" 2>&1 || cf "($row) the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300)"
+    [ "$row" = edited ] || [ "$(git -C "$SB_WORK" status --porcelain --untracked-files=all)" = "$before" ] \
+      || cf "($row) after the printed undo the tree is not as it was: $(git -C "$SB_WORK" status --porcelain --untracked-files=all | tr '\n' '|' | cut -c1-300)"
+    [ ! -e "$SB_WORK/$sk/NOTES.md" ] || cf "($row) the printed undo left the module file the first run added"
+    says="$(printf '%s\n' "$_mu_out" | sed '1,/^  It leaves these/d' | sed -n 's/^    //p' | tr '\n' ' ')"
+    if [ "$row" = committed ]; then
+      [ -z "$says" ] || cf "($row) the undo names files it leaves: $says"
+      _md_mod disable example
+      [ "$_md_rc" -eq 0 ] && ! printf '%s\n' "$_md_out" | grep -F KEPT >/dev/null || cf "($row) after the printed undo the module does not disable whole ($_md_rc): $(printf '%s' "$_md_out" | tr '\n' '|' | cut -c1-300)"
+    elif [ "$row" = edited ]; then
+      cmp -s "$SB_TMP/ours-skill" "$SB_WORK/$sk/SKILL.md" || cf "($row) the printed undo took the owner's edit of $sk/SKILL.md"
+      cmp -s "$SB_TMP/ours-host" "$SB_WORK/PROJECT.md" || cf "($row) the printed undo took the owner's edit of the module's block in PROJECT.md"
+      for n in "$sk/SKILL.md" PROJECT.md; do case " $says" in *" $n "*) ;; *) cf "($row) the undo does not name $n, which holds the owner's edit: '$says'" ;; esac; done
+    else
+      [ -f "$SB_WORK/$sk/SKILL.md" ] || cf "($row) the printed undo deleted $sk/SKILL.md, which git holds no copy of"
+      case " $says" in *" $sk/SKILL.md "*) ;; *) cf "($row) the undo does not name $sk/SKILL.md, left at the new version: '$says'" ;; esac
+      case " $says" in *" PROJECT.md "*) cf "($row) the undo names PROJECT.md, which it puts back" ;; esac
+    fi
+    teardown
+  done
+  finish "$L"
 }
