@@ -246,7 +246,7 @@ version control by the initializer, not left for each actor to discover
 - If `check-board.sh` arm `[c]` reports `progress.md` over its rotation threshold, rotate it with
   `./scripts/archive-progress.sh --milestone <name> --keep-last <N> --apply` (without `--apply` it previews; `--help` has the other knife):
   whoever's close sees it over does it. The hygiene pass
-  ([`hygiene-checklist.md`](hygiene-checklist.md)) is the PM's, at the pre-cut sweep's cadence.
+  ([`hygiene-checklist.md`](hygiene-checklist.md)) is the PM's, run by hand and once before a release.
 - **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** answer § Kit feedback's session-close questions (M2) and end your `progress.md` entry with the line it gives; a dispatched leg puts its `kit-finding:` lines there instead (M1).
 
 ## Kanban rules
@@ -977,8 +977,8 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`generality.md`](doctrine/generality.md) | **When one consumer's request may become everyone's rule** — the questions asked before a request changes shipped behaviour; the load-bearing one is the **flip-flop test**: *would the opposite request be equally reasonable from a different consumer?* If yes it is a **setting**, answered by a declared seam with a default. § A.6 forbids wiring any of it as a gate. | Here |
 
 Neighbours of the doctrine directory, deliberately outside it:
-[`hygiene-checklist.md`](hygiene-checklist.md) (the shapes a periodic hygiene pass looks for, and
-the instruments that look — **the periodic cadence is advisory; the pre-cut sweep in it is
+[`hygiene-checklist.md`](hygiene-checklist.md) (the hygiene pass, in which four
+readers walk your documents — **advisory; the pre-cut sweep in it is
 MANDATORY when the slate came from a round**), [`GIT-HOSTING.md`](GIT-HOSTING.md) (the
 local-only-to-hosted spectrum), [`UPGRADE-SEAT.md`](UPGRADE-SEAT.md) (the brief for the seat that
 applies a kit upgrade) and [`MODULES.md`](MODULES.md) (what an optional module is, enabling and
