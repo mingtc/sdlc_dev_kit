@@ -2033,7 +2033,7 @@ _up_tool_route() {
 }
 case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives() {
   cf_reset
-  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" skill c k d s tools ctl entries ep en
+  local f="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" t="$REAL_REPO_ROOT" skill c k d s tools ctl entries ep en words
   skill="$t/.claude/skills/start/SKILL.md"
   [ -f "$f" ] || _fixture_die "case_the_unattended_profile_allows_or_names_every_command_the_start_skill_gives: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
   [ -f "$skill" ] || { skp "the unattended profile covers the start skill's commands" ".claude/skills/start/SKILL.md is absent from this tree"; return; }
@@ -2121,6 +2121,9 @@ EOF
     done <<EOF
 $(_up_prefix_spans "$ep")
 EOF
+    # A verdict or an outcome of process/MANUAL.md's own tables is spelled like a variable and is no setting.
+    words="$( { _verdict_tokens_manual "$REAL_REPO_ROOT/process/MANUAL.md"; _lg_outcomes_manual "$REAL_REPO_ROOT/process/MANUAL.md"; } )"
+    [ -n "$words" ] || { cf "(instrument) process/MANUAL.md's verdict and outcome tables read as empty"; words=' '; }
     # a setting named in a span of one word has an allowed route, given in a bullet that names it (the start skill's own bullet), or is the operator's launch environment and the skill says so
     while IFS= read -r c; do
       [ -n "$c" ] || continue
@@ -2140,7 +2143,7 @@ EOF
       _up_block_has "$ep" "$c" "$k" || cf "(f) no bullet of the start skill names both the setting \`$c\` and \`$k\`, the allowed command that reads it, so a session invents its own read"
       case "$k" in *"$c"*) : ;; *) _up_block_has "$ep" "$c" 'do not probe' || cf "(f) the bullet that names the setting \`$c\` does not tell the reader not to probe it: \`$k\` is not a direct read, so a session reads it its own way" ;; esac
     done <<EOF
-$(_up_settings "$ep")
+$(_up_settings "$ep" | grep -vxF -e "$words")
 EOF
     # a tool the skill tells the session to call is gated like a command
     while IFS= read -r c; do
@@ -3051,7 +3054,7 @@ case_the_unattended_profile_lets_a_dev_edit_env_example_and_denies_the_secret_fi
 #   (a) orchestrate's unattended leg paragraph (the one that bans `cd <dir>;`) names the `isolation` option and `worktree`;
 #   (b) dev.md's isolate step gives `git switch --no-track -c <branch> <remote>/<trunk>` for such a leg, and that command, blanks filled, is allowed;
 #   (c) the ban stands: `git -C <dir> add`, `cd <dir> && git add` and `git --git-dir` are not allowed;
-#   (d) the two Workflow runners the kit ships pass the option on every Dev leg and brief it to branch, commit and detach in its copy.
+#   (d) the leg brief has the Dev leg branch in its copy and detach at the end.
 # =============================================================================
 case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_profile_allows() {
   cf_reset
@@ -3073,20 +3076,12 @@ case_an_unattended_dev_leg_runs_git_in_its_own_working_copy_with_spellings_the_p
   for c in 'git -C .worktrees/feature/TST-901-probe add src/a.go' 'cd .worktrees/feature/TST-901-probe && git add src/a.go' 'git --git-dir=.worktrees/x/.git add src/a.go'; do
     d="$(_up_bash "$f" "$c")"; [ "$d" != allowed ] || cf "(c) the profile allows \`$c\`, a route the cd / git -C ban closes"
   done
-  # (d) the runners the kit ships do it: every Dev leg's provision passes the isolate argument, provision sets opts.isolation, and the
-  #     CODE PATH brief branches with git switch --no-track -c and ends with git switch --detach (an isolated copy keeps the branch checked out after
-  #     the leg, so QA's git switch would fail); a /tmp worktree instruction stays only inside text marked attended only.
-  local r rn
-  for r in "$t"/.claude/workflows/tranche-runner.js "$t"/.claude/workflows/wave-runner.js; do
-    rn="${r##*/}"
-    [ -f "$r" ] || { cf "(d) $rn is absent from .claude/workflows/"; continue; }
-    grep -F "opts.isolation = 'worktree'" "$r" >/dev/null || cf "(d) $rn's provision sets no opts.isolation"
-    n="$(grep -cE 'provision\(`dev' "$r" || true)"; c="$(grep -E 'provision\(`dev' "$r" | grep -cF 'DEV_SCHEMA, !issue.docsPath)' || true)"
-    { [ "$n" -gt 0 ] && [ "$n" = "$c" ]; } || cf "(d) $rn: $c of $n Dev legs' provision calls pass the isolate argument"
-    grep -F 'CODE PATH:' "$r" | grep -F 'git switch --no-track -c ${issue.branch}' | grep -F 'git switch --detach' >/dev/null || cf "(d) $rn's CODE PATH brief does not branch with git switch --no-track -c and end with git switch --detach"
-    awk '/\/tmp\/wt-/ && !seen { print; exit } /attended only/ { seen = 1 }' "$r" | grep . >/dev/null && cf "(d) $rn tells a leg to make a /tmp worktree outside text marked attended only"
-  done
-  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and both shipped runners do it with switch --no-track -c and a closing detach; dev.md's isolate step branches there with git switch --no-track -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
+  # (d) the leg brief does it: its Dev leg branches in its own copy with that spelling and ends detached, since a copy that keeps the branch
+  #     checked out makes QA's git switch fail
+  c="$(awk '/^## Dev leg/ { on = 1; next } on && /^## / { exit } on' "$t/process/templates/leg-brief.template.md" 2>/dev/null)"
+  printf '%s\n' "$c" | grep -F 'in your own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`' >/dev/null || cf "(d) the leg brief's Dev leg does not branch in its own working copy with git switch --no-track -c"
+  printf '%s\n' "$c" | grep -F 'Last, `git switch --detach`' >/dev/null || cf "(d) the leg brief's Dev leg does not end with git switch --detach"
+  finish "orchestrate dispatches an unattended Dev leg with isolation set to worktree, and the leg brief has it branch with switch --no-track -c and detach at the end; dev.md's isolate step branches there with git switch --no-track -c, the profile allows that and the leg's plain git, and allows no git -C, cd compound or --git-dir"
 }
 
 # =============================================================================

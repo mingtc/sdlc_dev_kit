@@ -3,37 +3,33 @@
 # Contract: process/contracts/model-provisioning-seam.md.
 #
 # A model is set in several places (process/doctrine/model-provisioning.md § B.1): the leaf-worker
-# pins (.claude/agents/*.md frontmatter), the ladder row (process/MODELS.md, the project's own file; the
-# contract it fills is .claude/roles/orchestrator.md § Model & effort contract) and, for an UNTYPED leg,
-# the workflow runners' defaultModel/defaultEffort.
-# --class writes a class's (model, effort) pair to its pin(s) and its ladder row at once; --all also
-# writes both runners' fallback. So the ladder and what is pinned never disagree, and in one run only
-# --all leaves all three agreeing. A parked role's pin is edited by hand.
+# pins (.claude/agents/*.md frontmatter) and the ladder row (process/MODELS.md, the project's own file; the
+# contract it fills is .claude/roles/orchestrator.md § Model & effort contract).
+# --class writes a class's (model, effort) pair to its pin(s) and its ladder row at once, --all every
+# class's, so the ladder and what is pinned never disagree. A parked role's pin is edited by hand.
 #
 # Usage:
 #   ./scripts/set-models.sh --class <class> --model <id> --effort <tier>
 #   ./scripts/set-models.sh --all           --model <id> --effort <tier>
-#   ./scripts/set-models.sh --runners       --model <id> --effort <tier>
 #   ./scripts/set-models.sh --list
 #
 # --class <class>  one work class, spelled as the slug `--list` prints (not the ladder row's name). Rewrites that
 #                  class's leaf-worker pin file(s) (where one exists for the class) and its ladder
 #                  row. Refuses a class the ladder does not carry a row for.
-# --all            every class the ladder declares, to the SAME (model, effort) pair, and the
-#                  runner defaults with it — the whole-fleet re-provisioning that leaves the ladder,
-#                  the pins and the runners agreeing. A class whose optional pin file the project
+# --all            every class the ladder declares, to the SAME (model, effort) pair: the whole-fleet
+#                  re-provisioning. A class whose optional pin file the project
 #                  removed (the Refactorer's) is skipped: its ladder row is removed while it
 #                  is still blank and left once filled, and a line says which. A definition the ladder carries no row for (a
 #                  parked role's, or one you added) is off this script's ladder entirely and is never
 #                  touched by --all or --class; re-provision it by editing its pin by hand.
-# --runners        only defaultModel/defaultEffort in both workflow runners — the fallback for a
-#                  leg with no leaf-worker type, which the ladder has no row of its own for.
+# --runners        refused by name (runners-target-removed): the kit ships no batch runner, so there is no
+#                  third place to write.
 # --list           print the classes the ladder declares, and exit. Read-only.
 # -h, --help       this text.
 #
 # --class, --all and --list read process/MODELS.md and refuse, before any write, when it is missing or holds no
 # ladder row (ladder-home-missing), or while orchestrator.md's § Model & effort contract still holds ladder rows
-# (ladder-unmoved: the rows of a kit older than the move, which kit-upgrade.sh moves); --runners reads no ladder.
+# (ladder-unmoved: the rows of a kit older than the move, which kit-upgrade.sh moves).
 #
 # Every file it will write is checked for shape and writability before the first write, so those refusals change
 # nothing. A write that fails anyway (a full disk) refuses as pin-write-failed and names the writes already made;
@@ -51,8 +47,7 @@
 # Model ids are written EXACTLY as given — this script never hard-codes one (EXTRACTION.md, "NO
 # LEAF-WORKER DEFINITION NAMES A VENDOR'S MODEL"). It writes only what you pass, and refuses (exit 2) an id it could not
 # write as given: one that does not start with a letter or digit, or holds anything but letters, digits
-# and . _ : / @ [ ] - (an apostrophe breaks the runner's JavaScript, a backslash is read by awk, a `|`
-# adds a column to the ladder's table row).
+# and . _ : / @ [ ] - (a backslash is read by awk, a `|` adds a column to the ladder's table row).
 #
 # Every refusal leaves a progress record (refusal=<rule-id>) where the project has one to write to.
 # Exit 2: a usage error, as scripts/finish-pr.sh's exit table defines it. Exit 1: any other
@@ -83,7 +78,7 @@ need_val() {
 # option or a missing value is a USAGE error and must exit 2 naming it, regardless of whether this
 # tree even has a .claude/ to look in. Reading the environment before parsing would make a bad flag
 # on an unadopted tree read as "no .claude/", which names the wrong problem at the wrong status.
-LIST=false; CLASS=""; MODEL=""; EFFORT=""; DO_ALL=false; DO_RUNNERS=false
+LIST=false; CLASS=""; MODEL=""; EFFORT=""; DO_ALL=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --list)    LIST=true; shift ;;
@@ -91,19 +86,20 @@ while [ $# -gt 0 ]; do
     --model)   need_val "$@"; MODEL="$2"; shift 2 ;;
     --effort)  need_val "$@"; EFFORT="$2"; shift 2 ;;
     --all)     DO_ALL=true; shift ;;
-    --runners) DO_RUNNERS=true; shift ;;
+    --runners) kit_refuse 2 runners-target-removed \
+      "Error: --runners is gone: the kit no longer ships the batch runners whose default it set." \
+      "Next: drop this call. A leg with no worker type takes the model and effort its dispatch names (.claude/skills/orchestrate/SKILL.md, Step 3); to set the pins and the ladder, re-run with --class <class> or --all. A runner file you still use is yours: edit its defaultModel and defaultEffort lines by hand." ;;
     -*) kit_refuse 2 unknown-option "Error: unknown option: $1" "Next: run $(basename "$0") --help, then re-run with one of the options it lists." ;;
-    *)  kit_refuse 1 unexpected-argument "Error: unexpected argument: $1" "Next: re-run naming a target with --class <class>, --all or --runners." ;;
+    *)  kit_refuse 1 unexpected-argument "Error: unexpected argument: $1" "Next: re-run naming a target with --class <class> or --all." ;;
   esac
 done
 
 if [ "$LIST" = false ]; then
   _n_targets=0
   $DO_ALL     && _n_targets=$((_n_targets + 1))
-  $DO_RUNNERS && _n_targets=$((_n_targets + 1))
   [ -n "$CLASS" ] && _n_targets=$((_n_targets + 1))
   [ "$_n_targets" -eq 1 ] || kit_refuse 2 exactly-one-target \
-    "Error: name exactly one of --class <class>, --all or --runners (or --list)." \
+    "Error: name exactly one of --class <class> or --all (or --list)." \
     "Next: re-run naming exactly one target; $(basename "$0") --list shows the classes the ladder declares."
 
   [ -n "$MODEL" ]  || kit_refuse 2 no-model  "Error: --model <id> is required." "Next: re-run with --model <id>, the product name exactly as you were given it — never guessed here. If you were not given one, the choice is the owner's: stop and hand off."
@@ -113,7 +109,7 @@ if [ "$LIST" = false ]; then
       ''|[!A-Za-z0-9]*|*[!]A-Za-z0-9._:/@[-]*)
         kit_refuse 2 id-shape \
           "Error: '$_v' cannot be written as given: an id starts with a letter or digit and holds only letters, digits and . _ : / @ [ ] -." \
-          "Next: re-run with --model and --effort spelled as the product spells them; if the real id has another character, stop and hand off — it would be written into a JavaScript string, a table cell and a YAML line." ;;
+          "Next: re-run with --model and --effort spelled as the product spells them; if the real id has another character, stop and hand off — it would be written into a table cell and a YAML line." ;;
     esac
   done
 fi
@@ -121,7 +117,7 @@ fi
 # ── NOW THE ENVIRONMENT: every argument is well-formed, so a refusal past this point is about
 #    THIS TREE, never about the command line. LOCATE THE PROJECT'S HARNESS DIRECTORY: _claude/
 #    in a tree where it is still disarmed (the unarmed kit), .claude/ on every adopted tree.
-#    Both are checked, as scripts/test/cases/runners.sh's own case does, so this script runs
+#    Both are checked, as scripts/test/cases/models.sh's own case does, so this script runs
 #    against either.
 CLAUDE_DIR=""
 for _d in "$ROOT/.claude" "$ROOT/_claude"; do
@@ -134,25 +130,22 @@ done
 AGENTS_DIR="$CLAUDE_DIR/agents"
 ORCH_DOC="$CLAUDE_DIR/roles/orchestrator.md"
 LADDER="$ROOT/process/MODELS.md"   # the ladder's rows: the project's own file, which kit-upgrade.sh never replaces once filled
-RUNNERS=("$CLAUDE_DIR/workflows/wave-runner.js" "$CLAUDE_DIR/workflows/tranche-runner.js")   # an array: a path may hold a space
 
 [ -f "$ORCH_DOC" ] || kit_refuse 1 no-orchestrator-doc \
   "Error: $ORCH_DOC does not exist." \
   "Next: restore $ORCH_DOC from version control or the release zip, then re-run. The Orchestrator's § Model & effort contract holds the ladder's contract and its effort rider; without that file the rider cannot be read."
 
-# ── THE LADDER'S HOME: process/MODELS.md holds the rows; the role doc holds none. --runners reads no ladder.
+# ── THE LADDER'S HOME: process/MODELS.md holds the rows; the role doc holds none.
 #    Rows still in the role doc are a tree a kit before the move left (kit-upgrade.sh moves them): refused, so two
 #    tables never both stand. Checked before the rider and every write.
-if [ "$DO_RUNNERS" = false ]; then
-  if awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\| \*\*/ { f = 1 } END { exit !f }' "$ORCH_DOC"; then
-    kit_refuse 1 ladder-unmoved \
-      "Error: $ORCH_DOC § Model & effort contract still holds ladder rows; the ladder's rows live in process/MODELS.md, this project's own file." \
-      "Next: $( [ -f "$LADDER" ] || printf 'restore process/MODELS.md from the release zip first (it ships the blank ladder); then ' )move each ladder row (a line starting '| **' in that section) into process/MODELS.md in place of its row for the same class, delete them and their table from $ORCH_DOC, then re-run; kit-upgrade.sh makes this move when it takes a kit that ships process/MODELS.md."
-  fi
-  [ -f "$LADDER" ] && grep -qE '^\| \*\*' "$LADDER" || kit_refuse 1 ladder-home-missing \
-    "Error: $LADDER $( [ -f "$LADDER" ] && echo "holds no ladder row" || echo "does not exist" ): it is the ladder's home, one row per work class." \
-    "Next: restore process/MODELS.md from version control, or from the release zip (it ships the blank ladder), then re-run."
+if awk '/^## / { s = ($0 ~ /^## Model & effort contract/) } s && /^\| \*\*/ { f = 1 } END { exit !f }' "$ORCH_DOC"; then
+  kit_refuse 1 ladder-unmoved \
+    "Error: $ORCH_DOC § Model & effort contract still holds ladder rows; the ladder's rows live in process/MODELS.md, this project's own file." \
+    "Next: $( [ -f "$LADDER" ] || printf 'restore process/MODELS.md from the release zip first (it ships the blank ladder); then ' )move each ladder row (a line starting '| **' in that section) into process/MODELS.md in place of its row for the same class, delete them and their table from $ORCH_DOC, then re-run; kit-upgrade.sh makes this move when it takes a kit that ships process/MODELS.md."
 fi
+[ -f "$LADDER" ] && grep -qE '^\| \*\*' "$LADDER" || kit_refuse 1 ladder-home-missing \
+  "Error: $LADDER $( [ -f "$LADDER" ] && echo "holds no ladder row" || echo "does not exist" ): it is the ladder's home, one row per work class." \
+  "Next: restore process/MODELS.md from version control, or from the release zip (it ships the blank ladder), then re-run."
 
 # ── THE EFFORT: the ladder's effort rider (the `- Never `<effort>` effort` line of orchestrator.md § Model &
 #    effort contract) names the one effort the ladder forbids (kit_model_effort_rider); --effort is refused when it is
@@ -303,48 +296,6 @@ kit_set_ladder_row() {
   ' "$LADDER" > "$LADDER.new" && mv "$LADDER.new" "$LADDER" || kit_write_failed "$LADDER"
 }
 
-# kit_check_runners — refuse a runner that is missing or has no fallback of the recognised shape.
-# Writes nothing.
-kit_check_runners() {
-  local rf
-  for rf in "${RUNNERS[@]}"; do
-    [ -f "$rf" ] || kit_refuse 1 runner-file-missing "Error: $rf does not exist." "Next: restore $rf from version control or the release zip, then re-run."
-    grep -qE "defaultModel:.*\|\|" "$rf" && grep -qE "defaultEffort:.*\|\|" "$rf" \
-      || kit_refuse 1 runner-shape-unrecognised "Error: $rf has no defaultModel/defaultEffort fallback of the recognised shape." "Next: restore its 'defaultModel:' and 'defaultEffort:' fallback lines from version control or the release zip, then re-run."
-    kit_check_writable "$rf"
-  done
-}
-
-# kit_set_runners — defaultModel/defaultEffort in both workflow runners. `'…'` is the shape both
-# runners already use (ARGS.defaultModel || 'opus'); rewritten as single-quoted JS string literals,
-# by LITERAL substring replacement (awk: the kit's floor is git + bash, no perl), never a
-# regex — a model id or the line's own quoting needs no escaping this way.
-# Each matched line ends "... || '<value>',": the value is everything between the LAST TWO single
-# quotes on the line, found from the right so the rule preceding it (ARGS.defaultModel/Effort)
-# never has to be re-matched inside the replacement.
-kit_set_runners() {
-  local rf
-  for rf in "${RUNNERS[@]}"; do
-    awk -v m="$MODEL" -v e="$EFFORT" -v q="'" '
-      function last_quoted_replace(line, val,    n, i, q1, q2) {
-        n = length(line)
-        q2 = 0
-        for (i = n; i >= 1; i--) { if (substr(line, i, 1) == q) { q2 = i; break } }
-        if (q2 == 0) return line
-        q1 = 0
-        for (i = q2 - 1; i >= 1; i--) { if (substr(line, i, 1) == q) { q1 = i; break } }
-        if (q1 == 0) return line
-        return substr(line, 1, q1) val substr(line, q2)
-      }
-      {
-        if (index($0, "defaultModel:") > 0 && index($0, "ARGS.defaultModel") > 0) $0 = last_quoted_replace($0, m)
-        else if (index($0, "defaultEffort:") > 0 && index($0, "ARGS.defaultEffort") > 0) $0 = last_quoted_replace($0, e)
-        print
-      }
-    ' "$rf" > "$rf.new" && mv "$rf.new" "$rf" || kit_write_failed "$rf"
-  done
-}
-
 # kit_class_removed <class> — succeeds when the class's pin file is optional and absent: the project
 # removed that role, so the class is off its ladder by design. Any other missing pin is damage and
 # kit_check_pin refuses it.
@@ -403,10 +354,6 @@ if [ -n "$CLASS" ]; then
     echo "set-models: '${CLASS}' has no leaf-worker pin file — ladder row updated only." >&2
   fi
   echo "set-models: ${CLASS} -> model=${MODEL} effort=${EFFORT} (ladder row, and pin file $( [ -n "$pin" ] && echo "$pin" || echo "n/a" ))"
-elif [ "$DO_RUNNERS" = true ]; then
-  kit_check_runners
-  kit_set_runners
-  echo "set-models: runner default -> model=${MODEL} effort=${EFFORT} (both workflow runners)"
 else
   # THE CARVE-OUT IS STRUCTURAL, NOT A RUNTIME CHECK: a definition with no ladder row has no class key in
   # lib/model-pins.sh's table, so --all's loop over $ALL_CLASSES never reaches its pin file, and no --class
@@ -417,14 +364,12 @@ else
   done
   # shellcheck disable=SC2086
   kit_plan $_in_ladder
-  kit_check_runners
   for _c in $PLANNED; do
     label="$(kit_model_class_label "$_c")"
     pin="$(kit_model_class_pin "$_c")"
     kit_set_ladder_row "$label"
     [ -z "$pin" ] || kit_set_pin "$pin"
   done
-  kit_set_runners
   kit_say_skipped
-  echo "set-models: ladder classes set (${PLANNED# }) -> model=${MODEL} effort=${EFFORT}, and the runner default"
+  echo "set-models: ladder classes set (${PLANNED# }) -> model=${MODEL} effort=${EFFORT}"
 fi
