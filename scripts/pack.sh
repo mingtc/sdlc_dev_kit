@@ -207,6 +207,8 @@ paths_collide() {
 
 case "$CMD" in
   list)
+    # shellcheck source=lib/hold-output.sh
+    . "$SCRIPT_DIR/lib/hold-output.sh" && kwt_hold_output   # a reader that stops early gets its lines and no write error
     names="$(pack_names)"
     if [ -z "$names" ]; then echo "packs: none ($PACK_DIR/ holds no $PACK_EXT file)."
     else
@@ -320,7 +322,7 @@ case "$CMD" in
       printf '%s: removed %s member(s) byte-equal to the pack'"'"'s copy; kept %s.\n' "$ARG" "$removed" "$nkept"
       [ "$nkept" -eq 0 ] || printf 'KEPT (edited, replaced or tracked by git; they are the project'"'"'s now):%s\n' "$kept"
       [ "$rec_tracked" -eq 0 ] || echo "The record $PACK_DIR/$ARG.wrote is tracked by git, so it stays."
-      echo "Nothing is committed. Next: review, then commit the removal."
+      echo "Nothing is committed, and there is no removal to commit: a file git tracks is never removed."
     fi ;;
 esac
 exit 0

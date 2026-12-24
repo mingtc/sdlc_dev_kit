@@ -133,7 +133,8 @@ case_agent_setup_refuses_inside_an_agents_session() {
 #   (d) killed after the first of two files: one whole file, no form; the next run writes the rest and leaves no scratch file;
 #   (b3) a link to a file that holds every hook is read, never written through; (b4) a hook command with the project's full path in it is the same command;
 #   (e) a config.toml of the project's own is unchanged and the lines it lacks are printed, a line in a comment being no line;
-#   (f) a form that names another agent is unchanged, and it is said.
+#   (f) a form that names another agent is unchanged, and it is said;
+#   (g) what a person must still do names the file to merge or to unlink before the restart, and a file that is wired is not named there.
 # =============================================================================
 case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   cf_reset
@@ -145,6 +146,8 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   case "$AS_OUT" in *"NOT WIRED: .claude/settings.json"*'"attribution"'*) : ;; *) cf "(a) the file is not said to be unwired, with what it lacks: $(_as_said)" ;; esac
   [ "$(printf '%s\n' "$AS_OUT" | sed -n '/It lacks:/,/^Merge/p' | grep -c 'scripts/hooks/')" -ge 4 ] || cf "(a) the hooks it lacks are not all listed"
   [ -f "$SB_WORK/process/AGENT.md" ] || cf "(a) the form was not written"
+  _as_todo() { printf '%s\n' "$AS_OUT" | sed -n '/^What you must still do:/,$p'; }
+  [ "$(_as_todo | sed -n 2p | grep -F 'First ' | grep -cF '.claude/settings.json')" -eq 1 ] || cf "(g) with the hooks not merged, the first step left is not that file: $(_as_todo | tr '\n' '|' | cut -c1-300)"
   _as_text claude .claude/settings.json | sed 's/session-start\.sh/mine.sh/' > "$s"
   _as --yes claude
   [ "$(printf '%s\n' "$AS_OUT" | sed -n '/It lacks:/,/^Merge/p' | grep -c 'scripts/hooks/')" -eq 1 ] || cf "(a2) with one hook missing, the list is not that hook alone: $(_as_said)"
@@ -152,6 +155,7 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   _as --yes claude
   case "$AS_OUT" in *"NOT WIRED"*) cf "(b) a file that holds every part is said to be unwired: $(_as_said)" ;; esac
   [ "$(cksum < "$s")" = "$sum" ] || cf "(b) the file was changed"
+  _as_todo | grep -F 'First ' >/dev/null && cf "(g) a file that is wired is named as still to be done: $(_as_todo | tr '\n' '|' | cut -c1-300)"
   real="$(tr -d '\n' < "$s")"; printf '%s\n' "$real" > "$s"
   _as --yes claude
   case "$AS_OUT" in *"NOT WIRED"*) cf "(b2) the same file on one line is said to be unwired: $(_as_said)" ;; esac
@@ -172,6 +176,7 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   _as --yes codex
   [ -z "$(ls -A "$SB_TMP/outside")" ] || cf "(c) it wrote through a link, outside the project: $(ls -A "$SB_TMP/outside" | tr '\n' ' ')"
   case "$AS_OUT" in *"NOT WRITTEN: .codex/hooks.json"*) : ;; *) cf "(c) it does not say the file was not written: $(_as_said)" ;; esac
+  _as_todo | grep 'First .* \.codex/hooks\.json' >/dev/null || cf "(g) a file behind a link is not named as still to be done: $(_as_todo | tr '\n' '|' | cut -c1-300)"
   teardown
   _as_setup; mkdir "$SB_TMP/outside" "$SB_WORK/.codex"; ln -s "$SB_TMP/outside/h.json" "$SB_WORK/.codex/hooks.json"
   printf '# default_permissions = "kit"\nmodel = "mine"\n' > "$SB_WORK/.codex/config.toml"; sum="$(cksum < "$SB_WORK/.codex/config.toml")"
@@ -190,14 +195,14 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   _as --yes codex
   [ "$AS_RC" -eq 0 ] && [ -f "$SB_WORK/.codex/config.toml" ] && [ -f "$SB_WORK/process/AGENT.md" ] || cf "(d) the next run did not finish it (exit $AS_RC)"
   [ -z "$(find "$SB_WORK/.codex" "$SB_WORK/process" -name '*.agent-setup')" ] || cf "(d) a scratch file is left"
-  teardown
+  teardown; unset -f _as_todo
   finish "$L"
 }
 
 # =============================================================================
 # CASE — AN AGENT THE KIT DOES NOT KNOW GETS THE BLANK FORM, AND THE NEXT RUN READS IT; THE BOARD AND THE LANDING READ THE HOOK FILE IT NAMES.
-#   (a) an unknown name: the form alone, with blanks, the name filled in, the variable too where the table has one; (b) a second run names the blanks; (c) filled in: the named file is read, absent, then wired; (d) one outside the project is said and not read;
-#   (e) check-board [g]: a wired Antigravity project is not `hooks: off`; its file gone, it is, by that name; a form that says none says so (no form, which reads Claude's: case_check_board_graduation_reports_hooks_off);
+#   (a) an unknown name: the form alone, with blanks, the name filled in, the variable too where the table has one; (b) a second run names the blanks; (c) filled in: the named file is read, absent, then wired, after the words that a name with no row in the message table goes unchecked; (d) one outside the project is said and not read;
+#   (e) check-board [g]: a wired Antigravity project is not `hooks: off`; its file gone, it is, by that name; a form that says none says so; one whose line is blank, that Claude's file was read for it (no form, which reads Claude's: case_check_board_graduation_reports_hooks_off);
 #   (f) the landing's own question reads the same file; (h) a hook-file line that is neither one path nor `none` is refused by its words, and the board names it, not a file that is absent.
 # =============================================================================
 case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
@@ -216,6 +221,7 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   mkdir "$SB_WORK/.opencode"; printf 'run("scripts/hooks/agent-message.sh")\n' > "$SB_WORK/.opencode/kit.js"
   _as opencode </dev/null
   case "$AS_OUT" in *".opencode/kit.js runs the kit's hooks"*) : ;; *) cf "(c) a wired hook file is not read as such: $(_as_said)" ;; esac
+  case "$AS_OUT" in *"scripts/hooks/agent-message.sh"*"unchecked"*"row"*"opencode"*"runs the kit's hooks"*) : ;; *) cf "(c) it says the hooks run and not first that a name with no row in the table goes unchecked, and what to do: $(_as_said)" ;; esac
   text="$(sed 's|^- hook file: .*|- hook file: ../out.js|' "$form")"; printf '%s\n' "$text" > "$form"
   _as opencode </dev/null
   case "$AS_OUT" in *"outside the project (../out.js)"*) : ;; *) cf "(d) a hook file outside the project is not said to be one: $(_as_said)" ;; esac
@@ -246,6 +252,9 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
   text="$(sed 's/^- hook file: .*/- hook file: none/' "$form")"; printf '%s\n' "$text" > "$form"; _as_push "none"
   g="$(cb_run | _cb_g_section)"
   printf '%s\n' "$g" | grep -F 'hooks: off (process/AGENT.md says this agent has none)' >/dev/null || cf "(e) a form that says none is not reported as such: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
+  text="$(sed 's/^- hook file: .*/- hook file: <the project file>/' "$form")"; printf '%s\n' "$text" > "$form"; _as_push "blank"
+  g="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$g" | grep -F 'hooks: off (the hook file line of process/AGENT.md is blank' >/dev/null || cf "(e) a form whose hook file line is blank is not named: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"
   teardown
   finish "$L"
 }
@@ -253,7 +262,7 @@ case_the_form_names_the_hook_file_the_board_and_the_landing_read() {
 # =============================================================================
 # CASE — kit-init.sh PICKS THE AGENT: THE FLAG, THE FORM, THE SESSION'S VARIABLE, CLAUDE; AND SAYS WHICH AND WHY.
 #   (a) --agent antigravity: its file and the form on the trunk, Claude's not made; (b) a codex session: codex, and the closing output says what is left; (c) two agents' variables: the first, and --agent is named;
-#   (d) agent-setup.sh run first, its files not committed: not refused as untracked files, and the form's agent is taken; (e) --no-hooks writes neither file nor form; (f) a name with a slash: refused, nothing written;
+#   (d) agent-setup.sh run first, its files not committed: not refused as untracked files, and the form's agent is taken; (d2) a form that names another agent than the flag: said, with the way to change; (e) --no-hooks writes neither file nor form; (f) a name with a slash: refused, nothing written;
 #   (g) a folder it cannot write: the run finishes and names the command; (h) .codex ignored by the project: the run finishes.
 # =============================================================================
 case_kit_init_picks_the_agent_and_says_which_and_why() {
@@ -277,6 +286,10 @@ case_kit_init_picks_the_agent_and_says_which_and_why() {
   _hk_run
   [ "$_hk_rc" -eq 0 ] && origin_has_path .agents/hooks.json || cf "(d) after agent-setup.sh the run exited $_hk_rc or its file is not on the trunk: $(printf '%s\n' "$_hk_out" | tail -5 | tr '\n' '|')"
   case "$_hk_out" in *"agent: antigravity (process/AGENT.md names it)"*) : ;; *) cf "(d) the form's agent was not taken" ;; esac
+  teardown
+  _hk_sandbox; ( cd "$SB_WORK" && ./scripts/agent-setup.sh --yes claude ) >/dev/null 2>&1 || _fixture_die "agent-setup.sh did not run in the kit-init sandbox"
+  _as_push "Claude's wiring"; _hk_run --agent codex
+  case "$_hk_out" in *"process/AGENT.md describes claude, not codex"*"To change over, "*"./scripts/agent-setup.sh codex"*) : ;; *) cf "(d2) over a form of another agent the run does not say so, with the way to change: $(printf '%s\n' "$_hk_out" | grep 'AGENT.md' | tr '\n' '|')" ;; esac
   teardown
   _hk_sandbox; _hk_run --no-hooks --agent codex
   [ "$_hk_rc" -eq 0 ] && [ ! -e "$SB_WORK/.codex" ] && [ ! -e "$SB_WORK/process/AGENT.md" ] || cf "(e) --no-hooks exited $_hk_rc or wrote an agent's file"
