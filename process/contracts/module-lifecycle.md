@@ -32,7 +32,7 @@ what "enabled" and "disabled" must mean.
   the module's would make disable delete it.
 - **Enable refuses a point whose reader this project's copy of the kit lacks.** For each extension point the
   module uses, the file that reads it is checked first; one that does not read it is named, with the file to
-  merge, and nothing is changed.
+  merge, and nothing is changed. An absent one that `process/KIT-MANIFEST` marks `DELETE-IF-UNUSED` is not lacking.
   *Why:* a check that is placed and never run reads as armed. A project on an older kit gets that silently
   unless the lifecycle asks.
 - **A module's requirements are checked before the kit writes anything, by commands the manifest declares.** Each
