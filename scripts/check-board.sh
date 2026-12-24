@@ -2236,7 +2236,7 @@ else
   echo "      measured: $g_measured member(s)/class(es)$( [ -n "$g_unmeasured" ] && printf '; could not measure: %s' "$g_unmeasured" )$( [ "$g_skip" -gt 0 ] && printf '; skipped %s staged file(s) in %s/' "$g_skip" "$CB_STAGE_DIR" )"
   # STILL CANNOT CATCH: a blank filled with plausible nonsense reads as measured-and-clean here,
   # the same as a blank filled with the adopter's real answer — no mechanism here reads MEANING.
-  echo "      (still cannot catch: a blank filled with plausible nonsense — this arm reads SHAPE, not truth)"
+  echo "      (still cannot catch: a blank left in AGENTS.md, or one filled with plausible nonsense — this arm reads SHAPE, not truth)"
   if [ "$g_measured" -eq 0 ]; then
     # REFUSING COMPLETE OVER ZERO. A tree that is "lived" enough to
     # enable this check but where every class above came back unmeasured (an absent PROJECT.md AND

@@ -2,8 +2,8 @@
 <!--
   HOW TO USE THIS FILE: copy it to the repository root as AGENTS.md, replacing the bootstrap stub. If your agent does not
   read AGENTS.md by itself, give it one line in the file it does read: "Read AGENTS.md first and follow it." (in a CLAUDE.md: @AGENTS.md). Never copy this file there. Fill every <angle-bracket> blank; delete every
-  HTML comment and the KIT-CLASS line (your adapter is PROJECT-class). Only check-board's [g] reads it, for a blank left
-  from this file; read the rest as a stranger would. Keep it SHORT: it routes, it never restates process/MANUAL.md, and
+  HTML comment and the KIT-CLASS line (your adapter is PROJECT-class). Nothing checks the blanks: read the file as a
+  stranger would. Keep it SHORT: it routes, it never restates process/MANUAL.md, and
   every line is paid by every session. Links are written for the repository root, where this file lands.
 -->
 
