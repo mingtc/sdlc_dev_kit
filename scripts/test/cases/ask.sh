@@ -315,7 +315,8 @@ case_ask_principal_phrase_is_normalised() {
       || cf "principal '$phrase': no refusal=ask-role-is-principal record: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
   done
   # The same seat as a person fills the line without the span: quoted, with a remark in parentheses or in a comment.
-  for phrase in '"PM"' '`"PM"`' 'PM <!-- wakes at 9 -->' '`PM` <!-- wakes at 9 -->' 'the PM (Sam)' '**PM** (Sam), see `process/MANUAL.md`' 'Sam (`PM`)' 'Sam, the `PM`'; do
+  for phrase in '"PM"' '`"PM"`' 'PM <!-- wakes at 9 -->' '`PM` <!-- wakes at 9 -->' 'the PM (Sam)' '**PM** (Sam), see `process/MANUAL.md`' 'Sam (`PM`)' 'Sam, the `PM`' \
+    'PM, Sam' 'PM - Sam' 'PM—Sam' 'Sam (PM)' 'Sam (the PM), wakes at 9' 'PM: Sam' 'Sam/PM' '“PM”'; do
     n=$((n+1))
     printf '# PROJECT.md\n\n- **`principal:`** %s\n- **Their channel:** `dev/questions/`\n' "$phrase" > "$SB_WORK/PROJECT.md"
     out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role PM "q?" --default "d" 2>&1 )"; rc=$?
@@ -331,6 +332,11 @@ case_ask_principal_phrase_is_normalised() {
   _ask_pm_section 'nobody: Dev works from the recorded default' 'dev/questions/' > "$SB_WORK/PROJECT.md"
   out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-c2" ./scripts/ask.sh --role Dev "q2?" --default "d" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(control) --role Dev against a 'nobody: …' principal exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  for phrase in 'nobody (Dev, QA and PM work from the default)' 'no one: Dev, QA work on' 'none (Dev, QA)' 'PM (not QA, Dev)'; do
+    n=$((n+1)); _ask_pm_section "$phrase" 'dev/questions/' > "$SB_WORK/PROJECT.md"
+    out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role Dev "q$n?" --default "d" 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] || cf "(control) --role Dev against principal '$phrase', which does not name Dev, exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  done
 
   finish "ask.sh reads a principal written as a phrase ('the PM role', 'The PM Seat', 'PM role.') as the PM seat and refuses --role PM, and a different asker, or a 'nobody: …' principal, still asks"
   teardown
@@ -425,6 +431,23 @@ d dev/questions|[dev/questions/](dev/questions/), one file per question
 d dev/questions|one file per question in [the questions folder](dev/questions/)
 d dev/questions|`dev/questions/`, e-mail/Slack
 d dev/questions|dev/questions/ and PRs/issues
+d dev/questions|in `dev/questions/` (not `docs/here/`)
+d dev/questions|`dev/questions/`, then `docs/here/` once answered
+d dev/questions|one file per question in `dev/questions/`, read by PM/QA
+d dev/questions|one file per question in `dev/questions/`; answers by e-mail/Slack
+d dev/questions|The `dev/questions/` directory, checked daily/weekly
+d dev/questions|in `dev/questions/`, template process/contracts/ask.md
+d dev/questions|in dev/questions/, read by PM/QA
+d dev/questions|The PM/owner reads `dev/questions/`
+d dev/questions|PM and/or Sam in `dev/questions/`
+d dev/questions|Not https://chat.example.com/room/ but `dev/questions/`
+d dev/questions|dev/questions, one file per question; answers in docs/here/
+d dev/questions|dev/questions — one per file, answers in docs/here/
+d dev/questions|in dev/questions (not docs/here/)
+d dev/questions|“dev/questions/”, one file per question
+d dev/questions|‘dev/questions/’
+d dev/questions|dev/questions/—one per file
+d new/place|new/place/
 f notes/questions.md|`notes/questions.md`
 f notes/empty-questions.md|notes/empty-questions.md
 f notes/new.md|notes/new.md
@@ -435,6 +458,27 @@ x|`docs/here`, or `dev/questions/`
 x|`dev/questions/*.md`
 x|`dev/questions/<date>-ask.md`
 x|dev/questions/{a,b}/
+x|Dev/QA questions go in `dev/questions/`
+x|Dev/QA questions: `dev/questions/`
+x|dev/QA questions are in docs/here/
+x|docs/questions to the owner/
+x|dev/questions landing in docs/here/
+x|in `dev/questions`, answered in `docs/here/`
+x|in `dev/questions/`, never `docs/here/`
+x|dev/questions/ and then docs/here/
+x|dev/questions or in docs/here/
+x|in dev/questions and docs/here/
+x|in dev/questions landing in docs/here/
+x|not docs/here/ but dev/questions/
+x|Slack/Teams
+x|github.com/x/y/issues
+x|GitHub issues (x/y)
+x|fresh/place
+x|dev/questions—one per file
+x|my notes/questions/
+x|`my notes/questions/`, one file per question
+x|in `docs/my questions/`
+x|docs/my notes/questions/
 x|`docs/my questions/`
 x|docs/my old questions/ (one file per question)
 x|`scripts/move-issue.sh`
@@ -446,7 +490,7 @@ x|n/a
 x|the team's chat room
 x|https://chat.example.com/room/
 ROWS
-  finish "ask.sh reads the channel line as PROJECT.md writes it: the directory it opens with, in backticks or not, with a trailing slash or not and any remark after it, or the one directory it holds; it refuses a line that names two directories, none, a bare name that is not here or an address, never appends to a file that holds no question, and shows the line to write"
+  finish "ask.sh reads the channel line as PROJECT.md writes it: the directory it opens with, in backticks or not, with a trailing slash or not and any remark after it, or the one directory it holds; it refuses a line that names two directories, none, one whose name holds a space, a bare name or a first folder that is not here or an address, never appends to a file that holds no question, and shows the line to write"
   teardown
 }
 

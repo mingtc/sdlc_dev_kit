@@ -32,11 +32,11 @@
 #   <path>...   One or more paths, relative to your checkout's root, whose CURRENT ON-DISK
 #               CONTENT (tracked or not, staged or not — this reads the working tree, not the
 #               index) is what lands, with an executable bit you changed since your HEAD's
-#               merge base with the trunk (the bit `git add` would record: the index's under
-#               core.fileMode=false). A path absent from your checkout but present on the trunk
-#               is REFUSED unless the call passes --delete. Every path must be metadata: this
-#               script does not itself check the code-vs-metadata split (your adapter's own list
-#               does that); it is the route for the metadata side, not a bypass for the code side.
+#               merge base with the trunk (the file's, or one you staged with git add --chmod;
+#               the index's under core.fileMode=false). A path absent from your checkout but
+#               present on the trunk is REFUSED unless the call passes --delete. Every path must
+#               be metadata: this script does not itself check the code-vs-metadata split (your
+#               adapter's own list does that); it is the route for the metadata side, not a bypass for the code side.
 #
 # --delete    Takes every named path that is absent from your checkout as a deletion from the
 #              trunk, and prints a `Deleted:` line naming them. Without it such a path is refused,
@@ -58,6 +58,8 @@
 #   - It will not invent content: a path that does not exist ANYWHERE (not in your checkout, not
 #     on the trunk) is refused rather than silently skipped. Every path is checked before any is
 #     staged, so a refusal leaves the kanban worktree as it found it.
+#   - It will not land through a symbolic link (exit 1, nothing changed): a path that is one, or passes
+#     through one, in your checkout (register-path-is-link) or on the trunk (register-path-through-link).
 #   - It will not delete what you did not say to delete (exit 1, refusal register-path-absent, nothing
 #     changed): a path your checkout lacks and the trunk holds. Bring the trunk's copy into your checkout
 #     and re-apply your edit, or pass --delete if removing it is meant. A card present under another
@@ -583,15 +585,15 @@ done
 
 # A PATH WITH A SYMBOLIC LINK FOR ANY PART OF IT is refused: a copy would write through the link, to wherever it
 # leads (inside the worktree or out of it), and git refuses to stage it beyond a link.
-_rc_link_part() {   # <rel> <final-ok> — status 0 when a directory above <rel> in $KWT is a link, or <rel> itself is and <final-ok> is not 1
-  local acc="$KWT" part rest="$1"
+_rc_link_part() {   # <root> <rel> <final-ok> — status 0 when a directory above <rel> in <root> is a link, or <rel> itself is and <final-ok> is not 1
+  local acc="$1" part rest="$2"
   while [ -n "$rest" ]; do
     part="${rest%%/*}"
     if [ "$part" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
     [ -n "$part" ] || continue
     acc="$acc/$part"
     if [ -L "$acc" ]; then
-      [ -z "$rest" ] && [ "${2:-0}" = 1 ] || return 0
+      [ -z "$rest" ] && [ "${3:-0}" = 1 ] || return 0
     fi
   done
   return 1
@@ -599,7 +601,7 @@ _rc_link_part() {   # <rel> <final-ok> — status 0 when a directory above <rel>
 for rel in "${PATHS[@]}"; do
   # A path absent from the caller is a deletion (--delete), which removes a tracked link itself and follows nothing.
   _rc_fok=0; { [ -e "$CALLER_ROOT/$rel" ] || [ -L "$CALLER_ROOT/$rel" ]; } || _rc_fok=1
-  if _rc_link_part "$rel" "$_rc_fok"; then
+  if _rc_link_part "$KWT" "$rel" "$_rc_fok"; then
     kit_refuse 1 register-path-through-link \
       "Error: '$rel' is, or passes through, a symbolic link on the trunk, so landing it would write where the link leads, not at that path. Nothing was changed." \
       "Next: name the real file or directory the link points to; to delete a link itself, remove it from your checkout and name its path with --delete."
@@ -610,10 +612,10 @@ done
 # file this user cannot read, a path the trunk's .gitignore covers. Asked here, before the first copy.
 for rel in "${PATHS[@]}"; do
   src="$CALLER_ROOT/$rel"
-  if [ -L "$src" ]; then
+  if { [ -e "$src" ] || [ -L "$src" ]; } && _rc_link_part "$CALLER_ROOT" "$rel"; then
     kit_refuse 1 register-path-is-link \
-      "Error: '$rel' is a symbolic link in your checkout, and this script lands a file's bytes: the trunk would get a copy of what the link leads to in place of the link. Nothing was changed on the trunk." \
-      "Next: name the file it leads to, if that is what you changed. A link itself lands as a commit made by hand on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on)."
+      "Error: '$rel' is, or passes through, a symbolic link in your checkout, and this script lands a file's bytes: the trunk would get a copy of what the link leads to at that path. Nothing was changed on the trunk." \
+      "Next: name the file it leads to, by its own path, if that is what you changed; a file outside this checkout is copied into it first. A link itself lands as a commit made by hand on the trunk (the operator's act: file it through ./scripts/ask.sh and carry on)."
   fi
   [ -e "$src" ] || continue
   if [ -d "$src" ]; then
@@ -660,15 +662,15 @@ _rc_mode_of() {   # <repo> <tree-ish> <rel> — the mode that tree records for <
 }
 UNBIT=()   # the paths whose executable bit this call takes off the trunk: named after the landing, never in silence
 _rc_want_mode() {   # <rel> — prints 100755 or 100644 when the caller changed the bit (or the trunk lacks the file), else nothing
-  local c h
+  local c h i
+  i="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; i="${i%% *}"
   if [ "$_rc_fm" = false ]; then
-    c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
-    [ "$c" = 100755 ] || c=100644
-  elif [ -x "$CALLER_ROOT/$1" ]; then c=100755
+    c="$i"; [ "$c" = 100755 ] || c=100644
   else
-    # A bit staged and not yet on the file (`git add --chmod=+x`, the spelling the kit's refusals print) is a bit the caller set.
-    c="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" ls-files -s -- "$1" 2>/dev/null)"; c="${c%% *}"
-    [ "$c" = 100755 ] && [ "$(_rc_mode_of "$CALLER_ROOT" HEAD "$1")" != 100755 ] || c=100644
+    c=100644; [ ! -x "$CALLER_ROOT/$1" ] || c=100755
+    # A bit staged and not on the file (`git add --chmod=+x`, the spelling the kit's refusals print, or -x) is a bit the caller set.
+    h="$(_rc_mode_of "$CALLER_ROOT" HEAD "$1")"
+    case "$i:$h" in 100755:100755) ;; 100755:*|100644:100755) c="$i" ;; esac
   fi
   if [ ! -e "$KWT/$1" ] && [ ! -L "$KWT/$1" ]; then printf '%s' "$c"; return 0; fi
   h="$(_rc_mode_of "$CALLER_ROOT" "${BASE:-HEAD}" "$1")"

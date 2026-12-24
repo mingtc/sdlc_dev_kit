@@ -40,7 +40,7 @@ kit_pm_field() {
       gsub(/[*_ \t\r]+$/, "", v)
       if (match(v, /^`[^`]*`/)) {
         span = substr(v, 2, RLENGTH - 2); rest = substr(v, RLENGTH + 1)
-        if (!(span ~ /\// && rest ~ /^[ \t]*([,;]|or |and |else |then |also |& |[+] )[^\/]*\//)) v = span
+        if (!(span ~ /\// && rest ~ /^[ \t]*([,;]|or |and |else |also |& |[+] )[^\/]*\//)) v = span
       }
       print unquote(v)
       exit
@@ -179,57 +179,75 @@ kit_answer_present() {
 #   PROJECT.md asks for a directory, and people write a remark after it ("dev/questions/, one dated file per
 #   question"), so:
 #     - a value that OPENS with a path names that path, and what follows is a remark, unless what follows
-#       offers a second path ending in `/` ("a/ or b/"): then it names neither. One with a space in it
-#       ("docs/my questions/") is given back whole too;
+#       offers a second path ending in `/` ("a/ or b/"): then it names neither. ("a/, then b/" names the first.)
+#       Where the first has no closing `/`, any later path that has one makes it neither ("Dev/QA questions go in
+#       `dev/questions/`", "docs/my questions/"), unless punctuation or a parenthesis follows the first at once.
 #     - a value that opens with other words names the one directory (a path ending in `/`) it holds, else the
-#       one path it holds; with two of them it names neither;
+#       one path it holds; with two of them it names neither. A path in parentheses counts only where none
+#       stands outside them. A path with no closing `/` before the directory is a second one, unless it is bare and
+#       the directory stands in backticks ("the PM/owner reads `dev/questions/`"); after it, a remark ("read by PM/QA").
+#     - a space may be part of a folder's name ("my notes/questions/"), so after other words that one path is read
+#       only in backticks or quotes, or where the word before it introduces a path ("in", "the"; intro() has the
+#       list) or is punctuation; else the line names none.
 #     - a value with no path in it names its first word where that word stands alone (or before a comma or a
 #       parenthesis) or ends in .md, .markdown or .txt, and holds no character a path is not read with.
-#   Quotes, backticks, parentheses and closing punctuation around a word are dropped; a URL and `n/a` are no path.
+#   Quotes (straight or curly), backticks, parentheses and closing punctuation around a word are dropped, and a dash
+#   joined to a path's closing `/` opens the remark; a URL and `n/a` are no path.
 #   A Markdown link `[text](target)` is read as its target.
 #   scripts/ask.sh (which writes there) and check-board.sh's answered-question arm (which reads there) both call
 #   this, so the two cannot name different places.
 kit_pm_channel_token() {
   printf '%s\n' "$1" | awk '
     function clean(f) {
-      gsub(/^[`"\047(*]+/, "", f); gsub(/[`"\047)*,;:]+$/, "", f)
+      gsub(/^[`"\047(*]+/, "", f); gsub(/([`"\047)*,;:]|’)+$/, "", f)
       if (f ~ /[^.]\.$/) f = substr(f, 1, length(f) - 1)
-      gsub(/[`"\047)*]+$/, "", f)
+      gsub(/([`"\047)*]|’)+$/, "", f)
       return f
     }
     function plain(f) { return f !~ /[]<>|?*"`:\\(){}[]/ && f !~ /^[@#]/ }
     function ispath(f) { return f ~ /\// && plain(f) && tolower(f) != "n/a" }
-    function word(f) { f = tolower(f); return f == "or" || f == "and" || f == "else" || f == "then" || f == "also" || f == "&" || f == "+" }
+    function word(f) { f = tolower(f); return f == "or" || f == "and" || f == "else" || f == "also" || f == "&" || f == "+" }
+    function intro(k) {
+      return tolower(c[k]) ~ /^(in|into|inside|within|under|at|to|from|via|on|is|are|the|a|see|use|folder|directory|dir|path)$/ || $k ~ /[:,;.)]$/ || $k !~ /[A-Za-z0-9]/
+    }
     {
+      gsub(/“|”|‘/, "\""); gsub(/\/—/, "/ — "); gsub(/\/–/, "/ – ")
       while (match($0, /\[[^][]*\]\([^() \t]*\)/)) {
         a = substr($0, RSTART, RLENGTH - 1); sub(/^[^]]*\]\(/, "", a)
-        $0 = substr($0, 1, RSTART - 1) a substr($0, RSTART + RLENGTH)
+        $0 = substr($0, 1, RSTART - 1) "`" a "`" substr($0, RSTART + RLENGTH)
       }
       for (i = 1; i <= NF; i++) c[i] = clean($i)
       if (ispath(c[1])) {
-        if (c[1] !~ /\/$/ && $0 ~ /^[^(,;:]*\/[`"\047]*([.]?|[ \t]*[(,;].*)$/) { print $0; exit }
-        for (j = 2; j <= NF && word(c[j]); j++) ;
+        if (c[1] !~ /\/$/ && $1 !~ /[,;:][`"\047)]*$/ && $2 !~ /^\(/ && ($2 ~ /[A-Za-z0-9]/ || word($2)))
+          for (j = 2; j <= NF; j++) if (c[j] ~ /\/$/) { print $0; exit }
+        for (j = 2; j <= NF && (word(c[j]) || (j > 2 && c[j] == "then")); j++) ;
         if (j <= NF && (j > 2 || $1 ~ /[,;][`"\047)]*$/) && ispath(c[j]) && c[j] ~ /\/$/ && c[j] != c[1]) print $0
         else print c[1]
         exit
       }
-      for (i = 1; i <= NF; i++) if (ispath(c[i]) && !(c[i] in seen)) {
-        seen[c[i]] = 1; np++; p = c[i]
-        if (c[i] ~ /\/$/) { nd++; d = c[i] }
+      for (i = 1; i <= NF; i++) {
+        if ($i ~ /^\(/) paren = 1
+        if (ispath(c[i])) { n[paren + 0]++; at[i] = paren + 0 }
+        if ($i ~ /\)[`"\047,;:.]*$/) paren = 0
       }
-      if (nd == 1) print d
-      else if (nd == 0 && np == 1) print p
+      for (i = 1; i <= NF; i++) if ((i in at) && at[i] == (n[0] ? 0 : 1) && !(c[i] in seen)) {
+        seen[c[i]] = 1; np++; tick = ($i ~ /^[("\047*]*`[^`]+`/)
+        if (c[i] ~ /\/$/) { nd++; d = i; dtick = tick } else { p = i; if (!nd && c[i] !~ /[.][^\/]*$/) rival[tick + 0] = 1 }
+      }
+      if (nd == 1) ok = !(1 in rival) && (dtick || !(0 in rival)); else { ok = (nd == 0 && np == 1); d = p }
+      if (ok && ($d ~ /^[`"\047(]/ || intro(d - 1))) print c[d]
       else if (np == 0 && plain(c[1]) && (NF == 1 || $1 ~ /,$/ || $2 ~ /^\(/ || c[1] ~ /\.(md|markdown|txt)$/)) print c[1]
       else print $0
       exit
     }'
 }
 
-# kit_pm_channel_class <token> <tree|blob|"">
+# kit_pm_channel_class <token> <tree|blob|under|"">
 #   The ONE reading of what a channel token is, for every caller; the second word says what the token names where
-#   the caller looks (a directory, a file, or nothing there). Prints the repo-relative path without a trailing `/`
-#   and returns 0 for a directory: a token ending in `/`, one that names a directory, or a path that is not there
-#   yet and has no extension (PROJECT.md asks for a directory). Otherwise prints a reason and returns 2 when it is
+#   the caller looks: a directory, a file, nothing yet under a first folder that is there, or nothing at all. Prints
+#   the repo-relative path without a trailing `/` and returns 0 for a directory: a token ending in `/`, one that names
+#   a directory, or a path that is not there yet, has no extension and has its first folder there (PROJECT.md asks for
+#   a directory; `Slack/Teams` has the shape of one and no such folder). Otherwise prints a reason and returns 2 when it is
 #   one file holding several questions (it names a file, or is not there and ends in .md, .markdown or .txt), or 1
 #   when it names no one path inside the repository.
 kit_pm_channel_class() {
@@ -239,7 +257,7 @@ kit_pm_channel_class() {
   case "$low" in
     ''|n/a|n/a/|none|nobody) printf 'the question channel (%s) names no path\n' "$tok"; return 1 ;;   # return-class: predicate
     *[[:space:]]*) printf 'the question channel line (%s) names no path, or more than one, so none is read from it\n' "$tok"; return 1 ;;   # return-class: predicate
-    *[]\[\<\>\|\?\*\"\`\(\)\{\}]*) printf 'the question channel (%s) holds a character no path is read with\n' "$tok"; return 1 ;;   # return-class: predicate
+    *—*|*[]\[\<\>\|\?\*\"\`\(\)\{\}]*) printf 'the question channel (%s) holds a character no path is read with\n' "$tok"; return 1 ;;   # return-class: predicate
     /*|..|../*|*/../*|*/..) printf 'the declared channel (%s) is not a path inside the repository\n' "$tok"; return 1 ;;   # return-class: predicate
     *://*) printf 'the declared channel (%s) is an address, not a path inside the repository\n' "$tok"; return 1 ;;   # return-class: predicate
     */) printf '%s\n' "${tok%/}"; return 0 ;;
@@ -249,7 +267,11 @@ kit_pm_channel_class() {
     case "$low" in
       *.md|*.markdown|*.txt) : ;;
       *.*|[!/]*) case "$low" in
-          */*) case "${low##*/}" in *.*) : ;; *) printf '%s\n' "$tok"; return 0 ;; esac ;;
+          */*) case "$kind:${low##*/}" in
+              *:*.*) : ;;
+              under:*) printf '%s\n' "$tok"; return 0 ;;
+              *) printf 'the question channel (%s) starts in a folder that is not here, and has no closing slash to say it is a directory\n' "$tok"; return 1 ;;   # return-class: predicate
+            esac ;;
         esac
         printf 'the question channel (%s) is a name that is not here, and nothing says whether it is a directory\n' "$tok"; return 1 ;;   # return-class: predicate
     esac
@@ -262,8 +284,8 @@ kit_pm_channel_class() {
 #   kit_pm_channel_class over the tree at <root>: prints the repo-relative directory and returns 0, or prints a
 #   reason and returns 1 (no one path inside the repository) or 2 (one file).
 kit_pm_channel_dir() {
-  local kind=""
-  if [ -d "$1/$2" ]; then kind=tree; elif [ -e "$1/$2" ]; then kind=blob; fi
+  local kind="" top="${2#./}"
+  if [ -d "$1/$2" ]; then kind=tree; elif [ -e "$1/$2" ]; then kind=blob; elif [ -d "$1/${top%%/*}" ]; then kind=under; fi
   kit_pm_channel_class "$2" "$kind"
 }
 

@@ -1006,6 +1006,7 @@ _qav_ruling_events() {
   if ! kit_pm_blank "$line"; then
     ctok="$(kit_pm_channel_token "$line")"
     kind="$(git -C "$repo" cat-file -t "${trunk}:${ctok%/}" 2>/dev/null || true)"
+    if [ -z "$kind" ]; then why="${ctok#./}"; if [ "$(git -C "$repo" cat-file -t "${trunk}:${why%%/*}" 2>/dev/null || true)" = tree ]; then kind=under; fi; fi
     wrc=0; why="$(kit_pm_channel_class "$ctok" "$kind")" || wrc=$?
     case "$wrc" in 0) chan_dir="$why" ;; 2) chan_file="$ctok" ;; *) chan_bad="$why" ;; esac
   fi

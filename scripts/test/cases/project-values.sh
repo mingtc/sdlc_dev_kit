@@ -212,6 +212,8 @@ ROWS
 {src,lib}/*
 [0]='src/*'
 'src/*
+"src/*"# the app
+'src/*'# DECLARED NONE
 ROWS
   printf 'CODE_GLOBS="src/*"\n' > "$d/c.sh"; got="$(_ga_read "$d/c.sh")"
   [ "$got" = 'U|CODE_GLOBS="src/*"' ] || cf "(b) a plain string in place of the array is not named as unread: '$got'"

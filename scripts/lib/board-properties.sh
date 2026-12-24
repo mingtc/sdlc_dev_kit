@@ -814,7 +814,7 @@ $qtgt $qid"
       q_by="$(printf '%s\n' "$q_reopeners" | _bp_awk -v t="$qtgt" '$1==t{print $2}' | sort -u | tr '\n' ' ')"
       qk=()
       for qby_one in $q_by; do qk+=("q:$qtgt:unstamped:$qby_one"); done
-      _bp_hit "      ⚠ $qtgt — reopened or superseded by ${q_by}but carries no stamp of its own (pm.md: \"a ruling is not done until the predecessor carries its stamp, in the same change\")" "${qk[@]}"
+      _bp_hit "      ⚠ $qtgt — reopened or superseded by ${q_by}but carries no stamp of its own (pm.md § Rulings: a ruling that overturns another is not done until the predecessor carries its stamp)" "${qk[@]}"
     fi
   done <<< "$(printf '%s\n' "$q_reopeners" | _bp_awk 'NF{print $1}' | sort -u)"
 

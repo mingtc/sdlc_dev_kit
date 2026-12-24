@@ -1132,6 +1132,18 @@ case_register_commit_names_the_discard_of_the_checkouts_copy() {
   rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-f4" ./scripts/register-commit.sh --role PM --message "record f4" note-l.md 2>&1 )" || rc=$?
   { [ "$rc" -eq 1 ] && grep -q 'refusal=register-path-is-link' "$SB_TMP/rec-f4"/*.tsv 2>/dev/null; } || cf "(f4) a link that leads nowhere was not refused register-path-is-link (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   rm -f "$SB_WORK/note-l.md" "$SB_WORK/note-t.md"
+  # (f5) a path that passes through a link, to a folder outside the checkout or inside it, is refused the same way, and the file's own path lands
+  mkdir -p "$SB_TMP/f5-out" "$SB_WORK/f5-in"; printf 'outside\n' > "$SB_TMP/f5-out/x.md"; printf 'inside\n' > "$SB_WORK/f5-in/x.md"
+  ln -s "$SB_TMP/f5-out" "$SB_WORK/f5-lo"; ln -s f5-in "$SB_WORK/f5-li"
+  local lnk
+  for lnk in f5-lo f5-li; do
+    rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/rec-$lnk" ./scripts/register-commit.sh --role PM --message "record f5" "$lnk/x.md" 2>&1 )" || rc=$?
+    { [ "$rc" -eq 1 ] && grep -q 'refusal=register-path-is-link' "$SB_TMP/rec-$lnk"/*.tsv 2>/dev/null; } || cf "(f5) '$lnk/x.md', through a link, was not refused register-path-is-link (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    origin_has_path "$lnk/x.md" && cf "(f5) the file behind the link reached the trunk as $lnk/x.md"
+  done
+  rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "record f5" f5-in/x.md 2>&1 )" || rc=$?
+  { [ "$rc" -eq 0 ] && origin_file_contains f5-in/x.md '^inside$'; } || cf "(f5) the linked file, named by its own path, did not land (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  rm -rf "$SB_WORK/f5-lo" "$SB_WORK/f5-li" "$SB_WORK/f5-in"
 
   # (g) a STAGED exact copy and an UNTRACKED exact copy landed together: both cleared, one line each, the index clean for both.
   printf 'g1\n' > "$SB_WORK/note-g1.md"; git -C "$SB_WORK" add note-g1.md >/dev/null 2>&1

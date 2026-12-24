@@ -11,7 +11,7 @@
 #     N|<entry>   an entry whose own line ends in a `# DECLARED NONE` comment — the project's "none, on
 #                 purpose" for that one glob. It is not an `E` line, so no enforcing reader takes it;
 #     U|<line>    a line this reader cannot give the shell's value for (an expansion, a brace list, a string left open,
-#                 an indexed entry, an assignment in another shape or after another command). None of its entries is echoed, and a line on stderr says so;
+#                 an indexed entry, a `#` joined to a closing quote, an assignment in another shape or after another command). None of its entries is echoed, and a line on stderr says so;
 #     D           a whole-line `# DECLARED EMPTY` comment sits inside the parens — the project's
 #                 "none, on purpose", which is a declaration and leaves the seam unenforced. An array
 #                 whose every entry is an `N` line is declared empty the same way, and yields `D` too.
@@ -22,7 +22,7 @@ kit_glob_array() {
   LC_ALL=C awk -v arr="$1" -v sq="'" '
         function unread(l) {
           sub(/^[[:space:]]*/, "", l); print "U|" l; nu++
-          print "scripts/config.sh " arr ": this line is not read, so nothing on that line is enforced: " l "\n  Next: write each entry as a plain quoted glob, for example " sq "src/*" sq " (no expansion, no brace list, one string on one line)." | "cat 1>&2"
+          print "scripts/config.sh " arr ": this line is not read, so nothing on that line is enforced: " l "\n  Next: write each entry as a plain quoted glob, for example " sq "src/*" sq " (no expansion, no brace list, one string on one line, a space before a # comment)." | "cat 1>&2"
         }
         function endword() { if (inw && w != "") item[++n] = w; w = ""; inw = 0 }
         # read_line(<text>, <the whole line>) — the entries on one line; returns 1 when an unquoted `)` closes the array, with what follows it in tail.
@@ -39,6 +39,7 @@ kit_glob_array() {
             }
             if (q != "") { if (c == q) q = ""; else w = w c; continue }
             if (c == sq || c == "\"") { q = c; inw = 1; continue }
+            if (c == "#" && inw && index("\"" sq, substr(s, i - 1, 1))) bad = 1   # joined to the closing quote: the shell takes it into the entry, a reader for a comment
             if (c ~ /[[:space:]]/) { endword(); continue }
             if (c == "#" && !inw) { cm = substr(s, i); break }
             if (c == ")") { closed = 1; tail = substr(s, i + 1); break }

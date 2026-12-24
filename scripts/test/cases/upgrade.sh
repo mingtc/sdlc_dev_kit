@@ -2561,6 +2561,9 @@ case_the_channel_and_gates_verify_lines_pass_a_project_with_nothing_to_do() {
 0~[`dev/here/`](dev/here/), e-mail/Slack
 1~`dev/here/` or `dev/two/`
 1~`dev/my questions/`
+1~`my notes/questions/`
+1~Dev/QA questions go in `dev/here/`
+0~The PM/owner reads `dev/here/`, checked daily/weekly
 1~`dev/old.md`
 1~`dev/new.md`
 1~`QUESTIONS.md`

@@ -386,23 +386,28 @@ fi
 # THE ASKER MAY NOT BE THE PRINCIPAL: the non-blocking route exists for a question with no
 # PM/human session watching; if the declared principal IS the hat this session is wearing, an
 # "ask" would resolve to the asker answering itself under a different hat.
-# The principal line is prose a person wrote ("a name or role"), so both sides are put in one form
-# before they are compared: lower-cased, Markdown emphasis, backticks and double quotes dropped, edge
-# punctuation, a leading article and a remark from its opening parenthesis on dropped, and a trailing
-# "role"/"seat"/"hat" dropped — "the PM role" and "the PM (Sam)" are PM. A seat named in backticks
-# further on ("Sam, the `PM`") is compared as well.
-_ask_norm() {
-  printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -d '`*"' \
-    | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/[.,;:]+$//; s/[[:space:]]+\(.*$//; s/^(the|a|an)[[:space:]]+//; s/[[:space:]]+(role|seat|hat)$//'
+# The principal line is prose a person wrote ("a name or role"), so the role is compared with each part of
+# it: the text between punctuation (a comma, a parenthesis, a slash, a spaced or long dash, a backtick, a quote),
+# lower-cased, Markdown emphasis, a leading article and a trailing "role"/"seat"/"hat" dropped. "the PM role",
+# "PM, Sam", "Sam (PM)" and "Sam, the `PM`" all name the PM seat; a line that opens with
+# "nobody", "no one" or "none" names none, and neither does what follows a "not" ("PM (not Dev, QA)").
+_ask_parts() {
+  printf '%s\n' "$1" | tr 'A-Z' 'a-z' | tr -d '*' | awk '{
+    gsub(/[][,;:()`"\/|]|[.]([ \t]|$)|[ \t]-+[ \t]|–|—|“|”|‘|’/, "\n"); n = split($0, p, "\n")
+    for (i = 1; i <= n; i++) {
+      sub(/^[ \t]+/, "", p[i]); sub(/[ \t]+$/, "", p[i]); sub(/^(the|a|an)[ \t]+/, "", p[i]); sub(/[ \t]+(role|seat|hat)$/, "", p[i])
+      if (p[i] == "") continue
+      if (p[i] ~ /^not( |$)/ || (!any && p[i] ~ /^(nobody|no one|none)( |$)/)) exit
+      any = 1; print p[i]
+    }
+  }'
 }
-PRINCIPAL_CMP="$(_ask_norm "$PRINCIPAL_LINE")"
-PRINCIPAL_SPAN="$(_ask_norm "$(printf '%s\n' "$PRINCIPAL_LINE" | sed -n 's/^[^`]*`\([^`]*\)`.*$/\1/p')")"
-ROLE_CMP="$(_ask_norm "$ROLE")"
-if [ "$ROLE_CMP" = "$PRINCIPAL_CMP" ] || [ "$ROLE_CMP" = "$PRINCIPAL_SPAN" ]; then
+ROLE_CMP="$(printf '%s' "$ROLE" | tr 'A-Z' 'a-z')"
+case $'\n'"$(_ask_parts "$PRINCIPAL_LINE")"$'\n' in *$'\n'"$ROLE_CMP"$'\n'*)
   kit_refuse 1 ask-role-is-principal \
     "Error: --role $ROLE is this project's declared principal — § Who answers when nobody is watching's \`principal:\` line names the seat that wakes to answer, not the one asking." \
-    "Next: if the seat asking is not the principal, re-run with --role naming it. If you ARE the principal's seat, nobody else answers this: decide it yourself and record the ruling in requirements/DECISIONS.md, or stop and hand off to a human."
-fi
+    "Next: if the seat asking is not the principal, re-run with --role naming it. If you ARE the principal's seat, nobody else answers this: decide it yourself and record the ruling in requirements/DECISIONS.md, or stop and hand off to a human." ;;
+esac
 
 # The channel line is prose; lib/pm-field.sh's kit_pm_channel_token reads the path out of it (the
 # same reader check-board.sh's answered-question arm uses), and never guesses one: a line that names

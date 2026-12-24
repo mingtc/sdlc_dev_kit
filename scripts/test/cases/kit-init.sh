@@ -3602,7 +3602,7 @@ case_the_hooks_act_is_worded_the_same_wherever_the_kit_names_it() {
 # `*.md` in the project's .gitignore stops no `git add` of a directory, so the preflight passed, and the run stamped, committed and
 # pushed before `git add` refused its scratch card, with git's words and no Next:. Rows: (cards) refused with no commit made and the
 # rule's un-ignore command printed; (recipe) that command run as printed, kit-init completes; (hooks) the core.hooksPath and the hook
-# the project had are named in the output, with how to keep them; (setup) setup.sh names them too, and a second run says nothing; (no hooks) a project with none sees no such line.
+# the project had are named in the output, with how to keep them; (setup) setup.sh names them too, a second run says nothing, and a hooksPath that held no hook is only said to be replaced; (no hooks) a project with none sees no such line.
 # =============================================================================
 case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_replaces() {
   cf_reset
@@ -3641,6 +3641,10 @@ case_kit_init_refuses_ignored_cards_before_it_writes_and_names_the_hooks_it_repl
       out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )" || true
       printf '%s\n' "$out" | grep -F 'git hooks wired' >/dev/null || cf "(setup) (control) a second setup.sh does not say the hooks are wired"
       printf '%s\n' "$out" | grep -F 'YOUR OWN GIT HOOKS' >/dev/null && cf "(setup) a second setup.sh takes the kit's own hooks for the project's"
+      git -C "$SB_WORK" config core.hooksPath gone-hooks
+      out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )" || true
+      printf '%s\n' "$out" | grep -F "core.hooksPath was 'gone-hooks', where no hook that runs was found" >/dev/null || cf "(setup) a core.hooksPath that held no hook is not named as one: $(printf '%s\n' "$out" | grep -i 'hook' | head -4 | tr '\n' '|' | cut -c1-400)"
+      printf '%s\n' "$out" | grep -E 'YOUR OWN GIT HOOKS|files are still there' >/dev/null && cf "(setup) a folder with no hook is said to hold hooks that no longer run"
     fi
   else cf "(recipe) no un-ignore command to run"; fi
   teardown
