@@ -296,7 +296,8 @@ a card citing the id is not the PRD citing it, and does not discharge this.
 than one PRD's requirements (the active role set, a repository-wide convention): no PRD constrains
 on them, so none should carry the citation. Mark one **`[cross-cutting]`**, at the head of the
 `Ruling` field, the same place the THIRD and FOURTH states put their own token — in the same three
-fields, never a fourth. An entry without the mark is read as though some PRD constrains on it.
+fields, never a fourth. An entry without the mark, and not in the `forks:` of a card with `prd: n/a`,
+is read as though some PRD constrains on it.
 
 **Ad-hoc — the permanent home.** A decision made in a story, a review or a conversation is **not
 durable where it was made**. The seat that makes it **promotes it to this register in the same

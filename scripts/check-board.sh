@@ -41,7 +41,7 @@
 #       a commit that changed a Ruling carries a stamp; `## Findings` numbering does not collide
 #       (advisory here; a landing that changes a register refuses a shape finding it introduces).
 #   (r) declared reverse coverage — a live register entry that CONSTRAINS a PRD but that PRD never
-#       cites; a `[cross-cutting]` entry is exempt (advisory here; a landing that changes
+#       cites; a `[cross-cutting]` entry, or one a `prd: n/a` card's `forks:` names, is exempt (advisory here; a landing that changes
 #       `requirements/` refuses a finding it introduces).
 #   (s) model pins vs the ladder — a leaf-worker pin that disagrees with its ladder cell, or, where
 #       that cell is unfilled, with what scripts/set-models.sh last wrote; and a line counting the
@@ -1717,7 +1717,7 @@ else
     if [ "$g_hf" = none ]; then g_hk="$KIT_AFORM_REL says this agent has none"
     elif [ -f "$CB_TREE/$g_hf" ]; then g_hk="\`$g_hf\` wires none of the kit's"
     else g_hk="\`$g_hf\` absent"; fi
-    echo "      hooks: off ($g_hk) — the editor-tool hat gate and the agent record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
+    echo "      hooks: off ($g_hk) — the editor-tool hat gate and the agent's own record do not run$( [ "$g_hp_ok" -eq 1 ] && printf ' (the git commit guard still does)' ); the act that turns them on is in process/MANUAL.md § The default path is lite"
   fi
   if [ "$g_hp_ok" -eq 1 ]; then
     echo "      git hooks: core.hooksPath = $g_hp  ✓ (the commit-message and pre-commit guards run) — read from: git config core.hooksPath"
