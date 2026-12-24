@@ -533,13 +533,15 @@ cb_head_label() {
 }
 
 CB_REF=""
+CB_REV=""   # the one commit CB_REF named when the report began: the cards and the PRDs' history are read from it, so a fetch meanwhile splits no answer
 CB_SRC_KIND="worktree"
 CB_SRC_LABEL=""
 if [ -n "$CB_TRUNK" ] \
    && git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/remotes/$CB_REMOTE/$CB_TRUNK" >/dev/null 2>&1; then  # card-read-exempt: the trunk, not a card branch
   CB_REF="$CB_REMOTE/$CB_TRUNK"
   CB_SRC_KIND="ref"
-  CB_SRC_LABEL="$CB_REF @ $(git -C "$REPO_ROOT" rev-parse --short "$CB_REF" 2>/dev/null || echo '?')"
+  CB_REV="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$CB_REF^{commit}" 2>/dev/null || true)"
+  CB_SRC_LABEL="$CB_REF @ $(git -C "$REPO_ROOT" rev-parse --short "${CB_REV:-$CB_REF}" 2>/dev/null || echo '?')"
 else
   CB_SRC_LABEL="WORKING TREE on $(cb_head_label "$REPO_ROOT") (no $CB_REMOTE/${CB_TRUNK:-<unresolved trunk>} ref)"
 fi
@@ -662,14 +664,14 @@ if [ "$CB_SRC_KIND" = "ref" ]; then
   # every arm while the label still names the ref as read. A throwaway index checked out whole reads all of it.
   CB_IDX="$(mktemp 2>/dev/null || true)"
   if [ -n "$CB_TMP" ] && [ -n "$CB_IDX" ] \
-     && GIT_INDEX_FILE="$CB_IDX" git -C "$REPO_ROOT" read-tree "$CB_REF" >/dev/null 2>&1 \
+     && GIT_INDEX_FILE="$CB_IDX" git -C "$REPO_ROOT" read-tree "${CB_REV:-$CB_REF}" >/dev/null 2>&1 \
      && GIT_INDEX_FILE="$CB_IDX" git -C "$REPO_ROOT" checkout-index -a -f --prefix="$CB_TMP/" >/dev/null 2>&1; then
     CB_TREE="$CB_TMP"
   else
     # Checkout of the ref failed: degrade to the working tree and RELABEL, so no arm names a ref it did not read.
     CB_SRC_KIND="worktree"
     CB_SRC_LABEL="WORKING TREE on $(cb_head_label "$REPO_ROOT") (could not read $CB_REF — checkout of the ref failed)"
-    CB_REF=""
+    CB_REF=""; CB_REV=""
     CB_TREE="$REPO_ROOT"
   fi
 fi
@@ -2649,16 +2651,22 @@ fi
 # ---------------------------------------------------------------------------
 echo
 m_total=0; m_na=0; m_noreason=0; m_cols=""; m_neither=0; m_neither_ids=""
+# cb_col_cards <column> — sets CB_COL_CARDS to that column's card files.
+cb_col_cards() {
+  local f
+  CB_COL_CARDS=()
+  for f in "$CB_TREE/progress/$1"/*.md; do [ ! -e "$f" ] || CB_COL_CARDS+=("$f"); done
+}
 cb_rd_begin
 m_read=""; command -v kit_card_field >/dev/null 2>&1 && m_read="qa_complete done"   # no reader loaded, no columns read
 for col in $m_read; do
   [ -d "$CB_TREE/progress/$col" ] || continue
   m_cols="${m_cols}${m_cols:+ + }$col"
-  for f in "$CB_TREE/progress/$col"/*.md; do
-    [ -e "$f" ] || continue
+  m_i=0; cb_col_cards "$col"
+  while IFS=$'\037' read -r m_prd m_why; do
+    [ "$m_i" -lt "${#CB_COL_CARDS[@]}" ] || continue   # a column with no card
+    f="${CB_COL_CARDS[$m_i]}"; m_i=$((m_i+1))
     m_total=$((m_total+1))
-    m_prd="$(kit_card_field "$f" prd)"
-    m_why="$(kit_card_field "$f" prd_reason)"
     # A card naming no PRD (no value, or `none`) and giving no reason is in neither population
     # below — it is counted on its own so it cannot drop out of the denominator unseen.
     case "$m_prd" in
@@ -2671,7 +2679,7 @@ for col in $m_read; do
     [ "$m_prd" = "n/a" ] || continue
     m_na=$((m_na+1))
     [ -n "$m_why" ] || m_noreason=$((m_noreason+1))
-  done
+  done <<< "$(kit_card_rows 'prd prd_reason' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
 done
 # THE PRD TRAIL (advisory, part of this arm; never sets `drift`, and a read that fails here only drops the line it would
 # have printed: it never turns the count above into DID NOT RUN). A PRD is on the trail once it lists a change ticket in
@@ -2682,15 +2690,34 @@ done
 #   an open one naming a PRD and no `prd_at:`;
 #   and, not a finding, a change that has landed with no landed ticket checked against it yet ("not yet built").
 # Cards are read from the source this report names; versions are read from the same ref's history. Each PRD is read ONCE
-# into a table (id|file|on-trail|latest|latest-full|pending|changes|last-ticket) and each ticket looks its PRD up there.
+# into a table (id|file|on-trail|latest|latest-full|pending|changes|last-ticket|number), with the commits that touched it in m_hist[number], and each ticket looks its PRD up there.
 m_trail=""
 m_trail_add() { m_trail="${m_trail}${m_trail:+
 }$1"; }
-# m_commit <rev> — the full id of a commit, nothing when this repository has none.
-m_commit() { git -C "$REPO_ROOT" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null || true; }
-# m_row <PRD-id> — that PRD's row of the table, nothing when it has none.
-m_row() { printf '%s\n' "$m_tab" | awk -F'|' -v k="$1" '$1 == k { print; exit }'; }
-m_tab=""; m_landed=""
+# Every card is read once with the others of its column (kit_card_rows), and git is asked once for each different commit or
+# pair, never once a card: most cards of a board name the same few PRD commits. The two keep their answers here and are called directly, never in $( ).
+# m_commit <rev> — sets m_c to the full id of a commit, to nothing when this repository has none.
+m_nl=$'\n'; m_tb=$'\t'; m_commits="$m_nl"; m_ancs="$m_nl"
+m_commit() {
+  case "$m_commits" in *"$m_nl$1$m_tb"*) m_c="${m_commits#*"$m_nl$1$m_tb"}"; m_c="${m_c%%"$m_nl"*}"; return 0 ;; esac
+  m_c="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null || true)"
+  m_commits="$m_commits$1$m_tb$m_c$m_nl"
+}
+# m_is_ancestor <full id> <full id> — the first commit is in the history of the second.
+m_is_ancestor() {
+  local r=0
+  case "$m_ancs" in *"$m_nl$1 $2 0$m_nl"*) return 0 ;; *"$m_nl$1 $2 1$m_nl"*) return 1 ;; esac   # return-class: predicate
+  git -C "$REPO_ROOT" merge-base --is-ancestor "$1" "$2" 2>/dev/null || r=1
+  m_ancs="$m_ancs$1 $2 $r$m_nl"
+  return "$r"   # return-class: predicate
+}
+# m_row <PRD-id> — sets that PRD's row of the table, m_r and the names read from it, all empty when it has none.
+m_row() {
+  local r=""
+  case "$m_nl$m_tab" in *"$m_nl$1|"*) r="$m_nl$m_tab"; r="${r#*"$m_nl$1|"}"; r="$1|${r%%"$m_nl"*}" ;; esac
+  IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast m_rk <<< "$r"
+}
+m_tab=""; m_landed=""; m_k=0; m_hist=()
 # The columns the trail reads. A ticket that has landed or been refused sits in a landed column; every other column of the
 # one declaration (lib/status-folders.sh, through STATUS_FOLDERS) is open, so a column added there is read without an edit here.
 m_landed_cols="qa_complete done declined"; m_open_cols=""
@@ -2699,61 +2726,63 @@ for col in $(printf '%s' "$STATUS_FOLDERS" | tr '|' ' '); do
 done
 m_kcf_saved="${KIT_CARD_FAIL_FILE:-}"; KIT_CARD_FAIL_FILE=""   # the trail is outside the reader window (above): its failures are not the count's
 if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/null 2>&1 && [ -d "$CB_TREE/requirements" ]; then
+  m_commit "${CB_REV:-HEAD}"; m_rev="${m_c:-HEAD}"
   for pf in "$CB_TREE"/requirements/*.md; do
     [ -e "$pf" ] || continue
     # ONE LOOKUP: a PRD is found by its file name, <id>-<slug>.md, as the creating scripts find it (lib/card-head.sh kit_prd_file),
     # so a ticket's prd: or changes_prd: reaches the same file here as at its mint, whatever the file's own id: line says.
     m_pid="$(basename "$pf" .md | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)-.*$/\1/p')"; [ -n "$m_pid" ] || continue
     m_pend="$(kit_card_list "$pf" pending_changes | tr '\n' ' ')"; m_pend="${m_pend% }"
-    m_nl="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; t = $3 } END { print n + 0, t }' "$pf" 2>/dev/null || true)"
-    m_nchg="${m_nl%% *}"; m_last="${m_nl#* }"; [ "$m_last" != "$m_nl" ] || m_last=""
+    m_chg="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; t = $3 } END { print n + 0, t }' "$pf" 2>/dev/null || true)"
+    m_nchg="${m_chg%% *}"; m_last="${m_chg#* }"; [ "$m_last" != "$m_chg" ] || m_last=""
     case "$m_nchg" in ''|*[!0-9]*) m_nchg=0 ;; esac
     m_on=0; { [ -n "$m_pend" ] || [ "$m_nchg" -gt 0 ]; } && m_on=1
     m_lat=""; m_latfull=""
     if [ "$m_on" -eq 1 ]; then
-      m_lat="$(kit_prd_version "$REPO_ROOT" "${CB_REF:-HEAD}" "requirements/$(basename "$pf")")"
-      m_latfull="$(m_commit "$m_lat")"
+      m_lat="$(kit_prd_version "$REPO_ROOT" "$m_rev" "requirements/${pf##*/}")"
+      m_commit "$m_lat"; m_latfull="$m_c"
+      m_hist[m_k]="$(kit_prd_commits "$REPO_ROOT" "$m_rev" "requirements/${pf##*/}")" || m_hist[m_k]=unread
     fi
     m_tab="${m_tab}${m_tab:+
-}$m_pid|$(basename "$pf")|$m_on|$m_lat|$m_latfull|$m_pend|$m_nchg|$m_last"
+}$m_pid|${pf##*/}|$m_on|$m_lat|$m_latfull|$m_pend|$m_nchg|$m_last|$m_k"
+    m_k=$((m_k+1))
   done
   for col in $m_open_cols; do
-    for f in "$CB_TREE/progress/$col"/*.md; do
-      [ -e "$f" ] || continue
-      m_tid="$(kit_card_field "$f" id)"; [ -n "$m_tid" ] || m_tid="$(basename "$f" .md)"
-      m_cp="$(kit_card_field "$f" changes_prd)"
+    m_i=0; cb_col_cards "$col"
+    while IFS=$'\037' read -r m_tid m_cp m_prd m_pin; do
+      [ "$m_i" -lt "${#CB_COL_CARDS[@]}" ] || continue
+      f="${CB_COL_CARDS[$m_i]}"; m_i=$((m_i+1))
+      [ -n "$m_tid" ] || m_tid="$(basename "$f" .md)"
       if [ -n "$m_cp" ]; then
-        IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast <<< "$(m_row "$m_cp")"
+        m_row "$m_cp"
         if [ -n "$m_rid" ]; then
           case " $m_rpend " in *" $m_tid "*) ;; *) m_trail_add "      ⚠ $m_tid is an open change ticket against $m_cp, which does not list it in pending_changes: — add it there ($m_rfile)" ;; esac
         fi
         continue
       fi
-      m_prd="$(kit_card_field "$f" prd)"
       case "$m_prd" in ""|none|None|NONE|n/a) continue ;; esac
-      IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast <<< "$(m_row "$m_prd")"
+      m_row "$m_prd"
       [ "${m_ron:-0}" = 1 ] && [ -n "$m_rlat" ] || continue
-      m_pin="$(kit_card_field "$f" prd_at)"
+      m_pinfull=""; [ -z "$m_pin" ] || { m_commit "$m_pin"; m_pinfull="$m_c"; }
       if [ -z "$m_pin" ]; then
         m_trail_add "      ⚠ $m_tid names $m_prd and no prd_at: — set it to the PRD commit its ACs are checked against (now $m_rlat)"
-      elif [ -z "$(m_commit "$m_pin")" ]; then
+      elif [ -z "$m_pinfull" ]; then
         if [ -s "$(kit_shallow_file "$REPO_ROOT")" ]; then
           m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is not a commit this clone has, and the clone is shallow, so it may be older than the history here — deepen it (git fetch --unshallow) or set it to a PRD commit ($m_prd is at $m_rlat)"
         else
           m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is not a commit this repository has — set it to a PRD commit ($m_prd is at $m_rlat)"
         fi
       else
-        m_pinfull="$(m_commit "$m_pin")"
-        m_orphan=0; kit_prd_touched "$REPO_ROOT" "${CB_REF:-HEAD}" "requirements/$m_rfile" "$m_pinfull" || { [ "$?" -ne 1 ] || m_orphan=1; }
+        m_orphan=1; case "$m_nl${m_hist[m_rk]}$m_nl" in *"$m_nl$m_pinfull$m_nl"*|"${m_nl}unread$m_nl") m_orphan=0 ;; esac   # a history git could not read accuses no pin
         if [ "$m_orphan" -eq 1 ]; then
           m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is a commit that never changed $m_rfile — set it to the PRD commit its ACs are checked against ($m_prd is at $m_rlat)"
-        elif [ "$m_pinfull" != "$m_rlatfull" ] && git -C "$REPO_ROOT" merge-base --is-ancestor "$m_pinfull" "$m_rlatfull" 2>/dev/null; then
+        elif [ "$m_pinfull" != "$m_rlatfull" ] && m_is_ancestor "$m_pinfull" "$m_rlatfull"; then
           m_trail_add "      ⚠ $m_tid is checked against $m_prd at $m_pin, behind the PRD's latest version $m_rlat — read the ACs at $m_rlat and move prd_at:, or say why the change does not touch it"
         fi
       fi
-    done
+    done <<< "$(kit_card_rows 'id changes_prd prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
   done
-  while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast; do
+  while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast m_rk; do
     [ -n "$m_rid" ] || continue
     for m_tid in $m_rpend; do
       m_seen=0
@@ -2771,18 +2800,18 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
     if [ -z "$m_landed" ]; then   # the landed cards' (PRD, pin) pairs, read once, and only when some PRD has a landed change
       m_landed="-"
       for col in qa_complete done; do
-        for f in "$CB_TREE/progress/$col"/*.md; do
-          [ -e "$f" ] || continue
-          m_pin="$(kit_card_field "$f" prd_at)"; [ -n "$m_pin" ] || continue
-          m_landed="$m_landed
-$(kit_card_field "$f" prd)|$(m_commit "$m_pin")"
-        done
+        cb_col_cards "$col"
+        while IFS=$'\037' read -r m_prd m_pin; do
+          [ -n "$m_pin" ] || continue
+          m_commit "$m_pin"
+          case "$m_nl$m_landed$m_nl" in *"$m_nl$m_prd|$m_c$m_nl"*) ;; *) m_landed="$m_landed$m_nl$m_prd|$m_c" ;; esac
+        done <<< "$(kit_card_rows 'prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"})"
       done
     fi
     m_built=0
     while IFS='|' read -r m_lp m_lc; do
       [ "$m_lp" = "$m_rid" ] && [ -n "$m_lc" ] || continue
-      { [ "$m_lc" = "$m_rlatfull" ] || git -C "$REPO_ROOT" merge-base --is-ancestor "$m_rlatfull" "$m_lc" 2>/dev/null; } && m_built=1
+      { [ "$m_lc" = "$m_rlatfull" ] || m_is_ancestor "$m_rlatfull" "$m_lc"; } && m_built=1
     done <<< "$m_landed"
     [ "$m_built" -eq 1 ] || m_trail_add "      · $m_rid: change $m_rlast landed (PRD at $m_rlat); no landed ticket is checked against it yet — not yet built"
   done <<< "$m_tab"

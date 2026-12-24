@@ -4619,7 +4619,7 @@ ROWS
 # =============================================================================
 case_the_dependency_reader_of_many_cards_agrees_with_the_readers_of_one() {
   cf_reset
-  local L="kit_card_deps gives, card by card and over a whole board with one awk, the id, blocks: and blocked_by: that kit_card_field and kit_card_list give, over every list shape, quoted ids, comments, CRLF, no closing fence and an empty card; a card that cannot be read costs only itself"
+  local L="kit_card_deps gives, card by card and over a whole board with two awk, the id, blocks: and blocked_by: that kit_card_field and kit_card_list give, over every list shape, quoted ids, comments, CRLF, no closing fence and an empty card; a card that cannot be read costs only itself"
   local lib="$REAL_REPO_ROOT/scripts/lib/card-field.sh" d row n=0 i name body want got one all="" files=()
   [ -f "$lib" ] || { skp "$L" "lib/card-field.sh is absent from this tree"; return; }
   d="$(mktemp -d)"; _scratch_register "$d"
@@ -4665,8 +4665,15 @@ ROWS
   [ "$n" -ge 20 ] || cf "(control) $n rows were read"
   got="$( . "$lib"; awk() { echo x >> "$d/starts"; command awk "$@"; }; kit_card_deps "${files[@]}" )"
   [ "$got"$'\n' = "$all" ] || cf "(board) the board of all the cards does not give each card's record in turn: $(diff <(printf '%s' "$all") <(printf '%s\n' "$got") | head -4 | tr '\t\n' ' |')"
-  [ "$(grep -c x "$d/starts" 2>/dev/null)" = 1 ] || cf "(starts) $(grep -c x "$d/starts" 2>/dev/null) awk processes read $n cards; one was owed"
+  [ "$(grep -c x "$d/starts" 2>/dev/null)" = 2 ] || cf "(starts) $(grep -c x "$d/starts" 2>/dev/null) awk processes read $n cards; one to read them and one to lay the records out were owed"
   [ -z "$( . "$lib"; kit_card_deps )" ] || cf "(none) no card gave a record"
+  # one line a card whatever the card holds: an empty one between two others and at either end keeps its line, and a key twice gives the first
+  : > "$d/e1.md"; : > "$d/e2.md"; printf -- '---\nprd_at: a1 # c\nprd: n/a\nprd: PRD-9\nforks:\n  - D-1\n  - D-2\n---\nid: A-9\n' > "$d/v.md"
+  got="$( . "$lib"; kit_card_rows 'id prd forks[] prd_at' "$d/e1.md" "$d/v.md" "$d/e2.md" "$d/v.md" "$d/e1.md" | tr '\036\037' ';|' )"
+  one="$(printf '|||\n|n/a|D-1;D-2|a1\n|||\n|n/a|D-1;D-2|a1\n|||')"
+  [ "$got" = "$one" ] || cf "(rows) gave [$(printf '%s' "$got" | tr '\n' ' ')], and [$(printf '%s' "$one" | tr '\n' ' ')] was owed"
+  got="$( . "$lib"; _kit_card_rows_scan() { return 2; }; kit_card_rows 'id prd forks[] prd_at' "$d/e1.md" "$d/v.md" "$d/e2.md" "$d/v.md" "$d/e1.md" | tr '\036\037' ';|' )"
+  [ "$got" = "$one" ] || cf "(rows, one by one) gave [$(printf '%s' "$got" | tr '\n' ' ')], and [$(printf '%s' "$one" | tr '\n' ' ')] was owed"
   # the check a landing runs, over a board of 3 cards and one of 12: as many awk either way
   for one in 3 12; do
     mkdir -p "$d/b$one/progress/todo"; i=0
@@ -4686,6 +4693,81 @@ ROWS
   rm -rf "${d:?}"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — THE CITATIONS OF MANY FILES, READ IN ONE PASS, ARE THE ONES THE READER OF ONE FILE FINDS.
+# check-board [l] and [r] and a landing read every `[decision: ...]` marker through _bp_cited: one grep over all the files, and kit_decisions_cited_many on what it
+# found, where kit_decisions_cited started ten programs a file. Each row is one file and its citations; every row is also read by kit_decisions_cited.
+#   (tree) all the files at once, by two id shapes, in the files' order.  (starts) as many programs for 3 files or cards as for 12.
+#   (failed) a file that cannot be read, or a grep that fails, sends every file to the reader of one, which names it.
+# =============================================================================
+case_the_citation_pass_of_many_files_agrees_with_the_reader_of_one() {
+  cf_reset
+  local L="the one-pass citation reader gives, file by file and over a whole tree, the ids kit_decisions_cited gives, over every marker form, two id shapes and file names with blanks, colons and dashes; its programs do not grow with the files or the cards, and what it cannot read goes to the reader of one"
+  local lib="$REAL_REPO_ROOT/scripts/lib/board-properties.sh" d row n=0 i name body want got one all="" files="" s sh='D-[0-9]+'
+  d="$(mktemp -d)"; _scratch_register "$d"; mkdir -p "$d/t/sub"
+  # _cp_one <file> — the ids as the reader of one file gives them, blanks between
+  _cp_one() { ( . "$lib"; LC_ALL=C; kit_decisions_cited "$d/t/$1" "$sh" ) | tr '\n' ' ' | sed 's/ $//'; }
+  _cp_many() { ( . "$lib"; export LC_ALL=C; _bp_cited "$d/t" "$1" "${2:-$sh}" ); }
+  # <file name> @@ <its text, as printf %b reads it> @@ <the ids it cites>
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    name="${row%%@@*}"; body="${row#*@@}"; want="${body#*@@}"; body="${body%%@@*}"; n=$((n + 1))
+    printf '%b' "$body" > "$d/t/$name"; files="$files${files:+
+}$name"
+    got="$(_cp_many "$name" | cut -f1 | tr '\n' ' ' | sed 's/ $//')"; one="$(_cp_one "$name")"
+    [ "$got" = "$one" ] || cf "($name) many: [$got], one: [$one]"
+    [ "$got" = "$want" ] || cf "($name) gave [$got], and [$want] was owed"
+    for i in $want; do all="$all$i	$name
+"; done
+  done <<'ROWS'
+one.md@@x [decision: D-1] y@@D-1
+list.md@@[decision: D-1, D-02,D-3 ]\n[Decision:D-4] [DECISION :  D-5]@@D-1 D-02 D-3 D-4 D-5
+range.md@@[decision: D-08..D-11, D-2]@@D-08 D-09 D-10 D-11 D-2
+odd ranges.md@@[decision: D-3 .. D-5] [decision: D-5..D-3] [decision: D-1...D-3] [decision: D-1..X] [decision: ..D-4] [decision: D-6..D-7..D-8]@@D-1 D-2 D-3 D-6 D-7 D-8
+dash – name.md@@[decision: D–5] [decision: D−6]@@D-5 D-6
+a:b.md@@: [decision: D-7]: ./a:[decision: D-8]@@D-7 D-8
+sub/none.md@@D-1, [decision: D-NN] [decision D-1] [decisions: D-2] [decision: D-1x] [decision: d-1] [decision:]@@
+sub/crlf.md@@[decision: D-9\r]\r\n[decision: D-1\n]@@D-9
+sub/star.md@@[decision: *, D-1 D-2, D-3]@@D-3
+empty.md@@@@
+sub/last.md@@- [ ] AC1 [x] [decision: D-1]@@D-1
+ROWS
+  [ "$n" -ge 11 ] || cf "(control) $n rows were read"
+  got="$(_cp_many "$files")"
+  [ "$got" = "${all%?}" ] || cf "(tree) all the files at once do not give each one's citations in turn: $(diff <(printf '%s' "${all%?}") <(printf '%s' "$got") | head -4 | tr '\t\n' ' |')"
+  printf '[decision: R-1, D-2] [decision: R-2]\n' > "$d/t/two.md"
+  got="$(_cp_many "two.md
+one.md" 'D-[0-9]+
+R-[0-9]+' | tr '\t\n' ' ;')"
+  [ "$got" = "D-2 two.md;R-1 two.md;R-2 two.md;D-1 one.md;" ] || cf "(two shapes) gave [$got]"
+  # as many programs whatever the number of files, and of cards
+  for one in 3 12; do
+    mkdir -p "$d/b$one/progress/todo" "$d/b$one/requirements"; printf '### D-1 — a\n\n**Ruling.** x\n' > "$d/b$one/requirements/DECISIONS.md"; i=0
+    while [ "$i" -lt "$one" ]; do i=$((i + 1)); printf -- '---\nid: A-%s\nprd: n/a\nforks: [D-1]\n---\n[decision: D-1] [decision: D-2]\n' "$i" > "$d/b$one/progress/todo/A-$i.md"; done
+    ( . "$lib"; STATUS_FOLDERS=todo; REGISTERS='requirements/DECISIONS.md|### |D-[0-9]+'; CITATION_EXCLUDE=none/; PRD_SURFACE='requirements/PRD-*.md'; CROSS_CUTTING_MARKER='\[cross-cutting\]'
+      for s in awk grep sed tr cut; do eval "$s() { echo $s >> \"$d/starts-$one\"; command $s \"\$@\"; }"; done
+      kit_bp_citations "$d/b$one"; kit_bp_reverse_coverage "$d/b$one" ) > "$d/out-$one" 2>&1
+    grep -F "$((one * 2)) marker-form citation(s)" "$d/out-$one" >/dev/null || cf "(board of $one, control) [l] did not read it: $(tail -3 "$d/out-$one" | tr '\n' '|' | cut -c1-300)"
+    grep -F "1 anchored by the forks:" "$d/out-$one" >/dev/null || cf "(board of $one, control) [r] did not read the cards' forks:: $(tail -3 "$d/out-$one" | tr '\n' '|' | cut -c1-300)"
+  done
+  [ "$(grep -c . "$d/starts-3")" = "$(grep -c . "$d/starts-12")" ] || cf "(starts) [l] and [r] start $(grep -c . "$d/starts-3") programs for 3 cards and $(grep -c . "$d/starts-12") for 12"
+  # a grep that fails on the one pass: the reader of one gives the same answer
+  got="$( . "$lib"; export LC_ALL=C; _bp_grep_files() { return 1; }; _bp_cited "$d/t" "$files" "$sh" )"
+  [ "$got" = "${all%?}" ] || cf "(failed) with the one pass failing the citations are not the same: $(diff <(printf '%s' "${all%?}") <(printf '%s' "$got") | head -4 | tr '\t\n' ' |')"
+  ( . "$lib"; export LC_ALL=C; KIT_BP_FAIL_FILE="$d/shape"; _bp_cited "$d/t" one.md 'D-[0-9' ) > /dev/null 2>&1
+  grep -F 'REGISTERS' "$d/shape" >/dev/null 2>&1 || cf "(bad shape) an id shape grep rejects is read as no citation, and nothing names it"
+  chmod 000 "$d/t/one.md"
+  if [ ! -r "$d/t/one.md" ]; then   # root reads it all the same
+    got="$( . "$lib"; export LC_ALL=C; KIT_BP_FAIL_FILE="$d/fail"; _bp_cited "$d/t" "$files" "$sh" 2>/dev/null )"
+    [ "$got" = "$(printf '%s' "${all%?}" | sed 1d)" ] || cf "(unreadable) with the first file unreadable the others did not read as before: $(printf '%s' "$got" | head -3 | tr '\t\n' ' |')"
+    grep -F "one.md" "$d/fail" >/dev/null 2>&1 || cf "(unreadable) the file that could not be read is not named"
+  fi
+  chmod 644 "$d/t/one.md"; unset -f _cp_one _cp_many
+  rm -rf "${d:?}"
+  finish "$L"
+}
+
 
 # =============================================================================
 # CASE — a replayed commit (cherry-pick, rebase) is judged at write time, and an empty subject is refused

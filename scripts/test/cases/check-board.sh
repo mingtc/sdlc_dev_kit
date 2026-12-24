@@ -7672,8 +7672,8 @@ case_check_board_working_tree_citations_skip_ignored_files_and_the_kanban_worktr
   printf '%s\n' "$l" | grep -F 'D-94' >/dev/null || cf "an untracked, unignored citation is not read: $l"
   printf '%s\n' "$l" | grep -F 'ignored/dep.md' >/dev/null && cf "an ignored file's citation is reported: $l"
   printf '%s\n' "$l" | grep -F '.kanban-wt/' >/dev/null && cf "the kanban worktree's citation is reported: $l"
-  # a batched read that fails reads every file one by one, so no citation is missed that way
-  _nr_shim_cmd "$SB_TMP/shim-batch" grep '-laiE'
+  # when both batched reads fail, every file is read one by one, so no citation is missed that way
+  _nr_shim_cmd "$SB_TMP/shim-batch" grep "-laiE'*|*'-aoE"
   l="$(PATH="$SB_TMP/shim-batch:$PATH"; cb_run | _cb_l_section)"
   printf '%s\n' "$l" | grep -F 'D-93' >/dev/null || cf "(fallback) with the batched read failing, a citation is not reported: $l"
   finish "check-board: from the working tree, arm [l] reads tracked and untracked files, and no ignored file or kanban worktree copy"
