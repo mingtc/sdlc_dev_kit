@@ -330,6 +330,7 @@ case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
 #       index still hold it: the trunk records 100755 (`git add` of a path new to the index records 100644 under that setting);
 #   (i) a branch that committed a trunk 100755 file as 100644, then `git add --chmod=+x` (staged, not on the file): the bit is the
 #       caller's, equal to the trunk's, so the call has nothing to commit and the trunk keeps 100755;
+#   (j) `git add --chmod=-x` alone, the file on disk still executable: the trunk records 100644;
 #   (d) and (i2), the same branch with nothing staged: the bit goes, and the output names the path and how to put it back; that route,
 #       run from a checkout at the trunk's tip, does. (a) says no such thing.
 # =============================================================================
@@ -406,6 +407,12 @@ case_register_commit_carries_an_executable_bit_the_caller_changed() {
   ( cd "$SB_TMP/leg-back" && eval "${back:-false}" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "b's bit back" docs/b.txt ) >/dev/null 2>&1 || cf "(i2) the printed way back failed: ${back:-none printed}"
   _rcx_mode docs/b.txt
   [ "$mode" = 100755 ] || cf "(i2) after the printed way back the trunk records docs/b.txt as $mode, want 100755"
+  li="$SB_TMP/leg-j"
+  git -C "$SB_WORK" worktree add -q --detach "$li" "origin/$SB_TRUNK" >/dev/null 2>&1 && git -C "$li" add --chmod=-x docs/b.txt && [ -x "$li/docs/b.txt" ] \
+    || _fixture_die "${FUNCNAME[0]}: (j) could not stage a chmod -x that the file on disk does not have"
+  rc=0; out="$( cd "$li" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "b's bit off, staged" docs/b.txt 2>&1 )" || rc=$?
+  _rcx_mode docs/b.txt
+  [ "$rc" -eq 0 ] && [ "$mode" = 100644 ] || cf "(j) a bit taken off with git add --chmod=-x was dropped (exit $rc, the trunk records $mode, want 100644): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" config core.fileMode false
   git -C "$SB_WORK" update-index --chmod=+x docs/f.txt
   _rcx_land e "chmod f in the index" docs/f.txt; _rcx_mode docs/f.txt
