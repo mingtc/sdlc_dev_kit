@@ -28,12 +28,16 @@ consent for the Claude Code hooks is.
 ## Using a module
 
 ```sh
-./scripts/module.sh list                 # what this kit ships, what each needs, and what is enabled
-./scripts/module.sh enable <name>        # place it, register it, record it
-./scripts/module.sh status [<name>]      # each placed thing: intact, edited, missing or (no sha256 tool) unjudged; each requirement: holding or not
-./scripts/module.sh disable <name>       # take back what enable wrote
-./scripts/kit-init.sh --prefix <P> --trunk <T> --with <name>   # on day one: enabled inside the initialization commit
+./scripts/module.sh list
+./scripts/module.sh enable <name>
+./scripts/module.sh status [<name>]
+./scripts/module.sh disable <name>
+./scripts/kit-init.sh --prefix <P> --trunk <T> --with <name>
 ```
+
+In order: what this kit ships, what each needs, and what is enabled; place a module, register it, record it; each
+placed thing (intact, edited, missing or, with no sha256 tool, unjudged) and each requirement (holding or not); take
+back what enable wrote; on day one, enable it inside the initialization commit.
 
 **Enable** copies the module's files into place (re-arming names: `_claude/` becomes `.claude/`), puts in the
 project's own prefix, trunk and name for the placeholders `<PREFIX>`, `<trunk>` and `<project name>` (the name as
