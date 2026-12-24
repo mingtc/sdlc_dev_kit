@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KIT-CLASS: KIT — writes one agent's wiring and its form, run by a person in their own terminal. See process/contracts/agent-setup.md.
+# KIT-CLASS: KIT — writes one agent's wiring and its form, run by a person in their own terminal. See process/EXTRACTION.md, and process/contracts/agent-setup.md.
 # agent-setup.sh — wire the kit's hooks for the agent this project runs under.
 #
 # Run it in your own terminal, at the project root. An agent cannot do this for itself: Claude Code refuses to write its

@@ -1,4 +1,4 @@
-<!-- KIT-CLASS: KIT — Dev workflow variations read on demand: a bug or refactor card, a claim the change makes, and a seated session choosing how to fan out. See process/EXTRACTION.md. -->
+<!-- KIT-CLASS: KIT — Dev workflow variations read on demand: a bug or refactor card, a claim the change makes, and a seated session choosing a worktree, minting a follow-up or fanning out. See process/EXTRACTION.md. -->
 # Dev variations
 
 Read the section the card, the change or the session needs; the workflow, the Definition of Done and the handoff are in [dev.md](../dev.md).
@@ -64,6 +64,14 @@ Read when the change or its handoff makes a claim of one of these kinds; the Def
 - **Every claim names the route that produced it**, which costs three words ("cannot be caught through the command the consumer types" invites the question that is the whole mechanism). A load-bearing claim (someone will act on it, or its being wrong changes a decision) was also obtained by a second route before you wrote it: re-derive a count a second way, show a guard both firing and staying quiet, reproduce a diagnosis with the suspected cause removed. A second reading is not a second route (§ A.5, *When this binds*).
 - **A step whose report and effect are separate things** is confirmed by asking the effect, because a success message, an exit status and an absent error show the tool ran, not that it worked: wrote a file, re-read it; committed, ask the log; pushed, ask the remote and never the local ref; moved an issue file, ask the board; edited a guard, watch it fail ([`process/doctrine/fix-execution.md`](../../../process/doctrine/fix-execution.md) § A.5d).
 
+## Worktree decision
+
+Seated: use a worktree for a new feature or chore, a multi-file bug fix, a multi-task plan and a spike. Work in place for a one-line typo fix on an issue already in `in_progress/`.
+
+## Minting a follow-up
+
+Seated: from the primary checkout on the trunk (not your worktree or work branch), `git pull --ff-only` (`next-id.sh` reads the trunk only as last fetched), then `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ...`, and land the new `progress/todo/` card with `./scripts/register-commit.sh`. Reference it from the current issue's "Out of Scope" and `progress.md`; stay on the current ticket.
+
 ## Subagent strategy
 
 > **Seated hat only.** This section is for the human-partnered Dev hat choosing how to run its
@@ -78,5 +86,4 @@ Read when the change or its handoff makes a claim of one of these kinds; the Def
 Concrete rules from the skills:
 
 - [subagent-driven-development] runs subagents **serially** (one implementer at a time) with two-stage review per task. Do not fan out implementers in parallel — explicit red flag.
-- [dispatching-parallel-agents] is for **investigation/debugging fan-out**, not implementation of a sequential plan.
 - Subagents do not inherit session context. Construct exactly what they need (task text, scene-setting, constraints).

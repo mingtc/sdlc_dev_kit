@@ -27,12 +27,12 @@ Also: <none | live-resource rules, the spellings an unattended profile allows>
 - Every commit subject carries your role's prefix; no AI co-author trailer, no secrets file. The board moves only by `./scripts/move-issue.sh`.
 - The project's pinned output (goldens, snapshots, fixtures) does not move unless the card consents: a diff there is a bug in your change.
 - Report: the outcome first, about 30 lines, pointers and not pasted output. Type each claim `observed`, `inferred` or `not_checked` (`process/MANUAL.md` § The leg-report contract) and say `children: none`. Then your section's fields by name; leave out one that does not apply.
-- Last, unless you landed it, free the work branch, or the next leg cannot take it: `git switch --detach`, or `git worktree remove <path>` for a worktree you added.
+- Last, unless you landed it, free the work branch, or the next leg cannot take it: `git switch --detach`, or `git worktree remove <path>` for a worktree you added (a Dev keeps its own until QA lands).
 
 ## Dev leg
 
 1. Each card in *Waits for*: its `→ qa_complete` commit is on the trunk and its file is in `progress/qa_complete/` or `progress/done/`. If not, stop as `blocked`, with the evidence.
-2. First round: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role <hat> --note "Picked up."`, unless the card is already there. Code path, in your own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`; where an earlier round left the branch, `git switch <branch>`, never recreated. Docs path: commit on a fresh-pulled trunk and push; if the work needs a code path, stop as `blocked`: mis-scoped.
+2. First round: `./scripts/move-issue.sh <PREFIX>-NNN in_progress --role <hat> --note "Picked up."`, unless the card is already there. Code path, in your own working copy: `git switch --no-track -c <branch> <remote>/<trunk>`; where an earlier round left the branch, `git switch <branch>`, never recreated; if a worktree holds it, work there. Docs path: commit on a fresh-pulled trunk and push; if the work needs a code path, stop as `blocked`: mis-scoped.
 3. Fix round: the card in `in_progress/` (move it there from `dev_complete/`), the same branch, and exactly what the message quotes. Park fix: correct what it names and park again, or finish the work and hand off.
 4. Your role doc's workflow, at the message's tier.
 5. `./scripts/verify.sh` green, then `dev.md` steps 12 and 13: push the branch, move the card to `dev_complete`, land its Handoff to QA and the `progress.md` entry. Merge nothing.

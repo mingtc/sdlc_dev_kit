@@ -49,10 +49,6 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 | The card's move and Activity | the trunk | `move-issue.sh` |
 | Spike findings, captures | the trunk, `dev/<slug>/` | `register-commit.sh` |
 
-### Worktree decision
-
-Use a worktree for a new feature or chore, a multi-file bug fix, a multi-task plan and a spike. Work in place for a one-line typo fix on an issue already in `in_progress/`.
-
 ### Getting blocked
 
 If you hit something that needs a PM decision (AC ambiguous, architectural fork, missing dependency that should have been resolved before pickup):
@@ -69,11 +65,11 @@ A denied tool call is such a question too: file it as above, and if no allowed s
 
 ### Spawning a follow-up issue
 
-A separable tech-debt task, refactor or spike found during work stays out of the current issue. From the primary checkout on the trunk (not your worktree or work branch), `git pull --ff-only` (`next-id.sh` reads the trunk only as last fetched), then `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd PRD-NNN --stories ...`, and land the new `progress/todo/` card with `./scripts/register-commit.sh`. Reference it from the current issue's "Out of Scope" and `progress.md`; stay on the current ticket. A dispatched Dev worker does not mint: it records the follow-up in Out of Scope and its report ([orchestrator.md § Discovered tech-debt and todos](orchestrator.md#discovered-tech-debt-and-todos)).
+A separable tech-debt task, refactor or spike found during work stays out of the current issue. A seated session mints it by [on-demand/dev-variations.md](on-demand/dev-variations.md) § Minting a follow-up. A dispatched Dev worker does not mint: it records the follow-up in Out of Scope and its report ([orchestrator.md § Discovered tech-debt and todos](orchestrator.md#discovered-tech-debt-and-todos)).
 
 ## Variations
 
-A `type: bug` or `type: refactor` card, and a seated session choosing how to fan out, read [on-demand/dev-variations.md](on-demand/dev-variations.md).
+A `type: bug` or `type: refactor` card, and a seated session choosing a worktree or how to fan out, read [on-demand/dev-variations.md](on-demand/dev-variations.md).
 
 ## Definition of Done
 

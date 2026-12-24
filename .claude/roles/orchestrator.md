@@ -60,7 +60,7 @@ The human types `/orchestrate` and nothing else; [`orchestrate/SKILL.md`](../ski
 ### The flow: propose → approve → run
 
 1. Propose a RUN PLAN and do not start work: scope, dependency order, rigor tier per issue (§ Token discretion), any decomposition, and the GATE FORECAST — the GATE-A forks you already expect, so the human pre-answers them, and GATE B's policy confirmed; anything that is new PM scope goes back to PM.
-2. **Wait for approval** and the answers to the pre-surfaced decisions — attended only. Unattended (`KIT_UNATTENDED=1`) nobody can answer: file the plan and each decision through `./scripts/ask.sh` with a working default (the skill's step 0.4 has the calls); the plan stands as that default and the run goes on to step 3. A decision that blocks one issue parks that issue, never the run ([`orchestration.md`](../../process/doctrine/orchestration.md) § A.5); the launch line is `.claude/settings.unattended.json.example`.
+2. **Wait for approval** and the answers to the pre-surfaced decisions — attended only. Unattended (`KIT_UNATTENDED=1`) nobody can answer: file the plan and each decision through `./scripts/ask.sh` with a working default (the skill's step 0.4 has the calls); the plan stands as that default and the run goes on to step 3. A decision that blocks one issue parks that issue, never the run ([`orchestration.md`](../../process/doctrine/orchestration.md) § A.5); `./scripts/agent-setup.sh --unattended <agent>` prints the launch line.
 3. **Run continuously** through the approved set per § The two-phase model, under the pause law. Do not pause between issues.
 
 ### An answered question is ready work
@@ -103,7 +103,7 @@ Run all five; record the readings in the run report (instruments beat testimony)
 
 ## The two-phase model
 
-Choose at run-plan time: **batch-plan** (a planner per issue up front, one consolidated GATE A; one PRD with a locked Decision Log) or **JIT-plan-per-issue** (no standalone GATE A; a feedback round or sweep). Commit plans at once (after GATE A under batch-plan; under JIT with the issue's first Dev slice) and verify their load-bearing assumptions at GATE A. Phase 2 is serial by default, each issue merged before the next (the skill's Steps 1-3).
+Choose at run-plan time: **batch-plan** (a planner per issue up front, one consolidated GATE A; one PRD with a locked Decision Log) or **JIT-plan-per-issue** (no standalone GATE A; a feedback round or sweep). Commit plans at once (after GATE A under batch-plan; under JIT with the issue's first Dev slice) and verify their load-bearing assumptions at GATE A. Phase 2 is serial: each issue lands or parks before the next (the skill's Steps 1-3).
 
 ## The two gates
 
@@ -117,7 +117,7 @@ Ask nothing in the chat, by any tool. Batch every decision (forks, parked verdic
 
 ## Dev-phase execution
 
-A sub-agent declares no hat; a leg run as a separate session declares its own, in its own worktree ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one leg locked to the touched files; a multi-slice plan → [subagent-driven-development](../skills/subagent-driven-development/SKILL.md), serial ([dispatching-parallel-agents](../skills/dispatching-parallel-agents/SKILL.md) only for independent issues). The leg pushes its branch and moves its card ([dev.md](dev.md) steps 12-13); it merges nothing, and nor do you. **Verify before you dispatch QA**: re-run the changed-area tests and read the diff; a self-report is a claim.
+A sub-agent declares no hat; a leg run as a separate session declares its own, in its own worktree ([role-gate.md](../../process/contracts/role-gate.md) § 2). One tightly-coupled slice → one leg locked to the touched files; a multi-slice plan → [subagent-driven-development](../skills/subagent-driven-development/SKILL.md), serial ([dispatching-parallel-agents](../skills/dispatching-parallel-agents/SKILL.md) is for independent questions, never cards). The leg pushes its branch and moves its card ([dev.md](dev.md) steps 12-13); it merges nothing, and nor do you. **Verify before you dispatch QA**: re-run the changed-area tests and read the diff; a self-report is a claim.
 
 - Post-merge: `finish-pr.sh` refuses a red quick gate and surfaces the landed commit's result; read the line naming a trunk commit (UNRUNNABLE is no reading), fix a red trunk ON the trunk, and hotfix a trunk-gate fix a parked branch carries.
 - Chain-verify-first: before dispatching an issue with `blocked_by`, confirm each blocker sits in `qa_complete/` or `done/`, and put that evidence in the dispatch prompt.

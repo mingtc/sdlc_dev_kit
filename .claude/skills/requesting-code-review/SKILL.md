@@ -36,7 +36,7 @@ HEAD_SHA=$(git rev-parse HEAD)
 
 **2. Dispatch code reviewer subagent:**
 
-Use Task tool with `general-purpose` type, fill template at `code-reviewer.md`
+Start a sub-agent, as your agent does it, with the template at `code-reviewer.md` filled
 
 **Placeholders:**
 - `{DESCRIPTION}` - Brief summary of what you built
