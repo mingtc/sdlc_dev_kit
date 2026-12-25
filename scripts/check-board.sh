@@ -2480,12 +2480,13 @@ done
 # have printed: it never turns the count above into DID NOT RUN). A PRD is on the trail once it lists a change ticket in
 # `pending_changes:` or holds a line under `## Changes`; a PRD with neither draws nothing, and a ticket with no `prd_at:`
 # draws a line only once its PRD is on the trail. Its findings, and one derived report:
-#   a listed change ticket that has landed;  a listed id that names no card in any column;  an open `changes_prd:` ticket its PRD does not list;
+#   a listed change ticket that has landed;  a listed id that names no card in any column;  an open `changes_prd:` ticket its PRD neither
+#   lists nor holds a `## Changes` line for (its landing moves the id from the list to that line, and the card stays open through QA);
 #   an open implementing ticket whose `prd_at:` is behind the PRD's latest version;  one whose `prd_at:` names a commit that never changed the PRD's file;
 #   an open one naming a PRD and no `prd_at:`;
-#   and, not a finding, a change that has landed with no landed ticket checked against it yet ("not yet built").
+#   and, not a finding, each change that has landed with no landed ticket pinned at or after the commit that added its line ("not yet built").
 # Cards are read from the source this report names; versions are read from the same ref's history. Each PRD is read ONCE
-# into a table (id|file|on-trail|latest|latest-full|pending|changes|last-ticket|number), with the commits that touched it in m_hist[number], and each ticket looks its PRD up there.
+# into a table (id|file|on-trail|latest|latest-full|pending|changes|change-tickets|number), with the commits that touched it in m_hist[number], and each ticket looks its PRD up there.
 m_trail=""
 m_trail_add() { m_trail="${m_trail}${m_trail:+
 }$1"; }
@@ -2511,7 +2512,7 @@ m_is_ancestor() {
 m_row() {
   local r=""
   case "$m_nl$m_tab" in *"$m_nl$1|"*) r="$m_nl$m_tab"; r="${r#*"$m_nl$1|"}"; r="$1|${r%%"$m_nl"*}" ;; esac
-  IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast m_rk <<< "$r"
+  IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rchg m_rk <<< "$r"
 }
 m_tab=""; m_landed=""; m_k=0; m_hist=()
 # The columns the trail reads. A ticket that has landed or been refused sits in a landed column; every other column of the
@@ -2529,8 +2530,8 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
     # so a ticket's prd: or changes_prd: reaches the same file here as at its mint, whatever the file's own id: line says.
     m_pid="$(basename "$pf" .md | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)-.*$/\1/p')"; [ -n "$m_pid" ] || continue
     m_pend="$(kit_card_list "$pf" pending_changes | tr '\n' ' ')"; m_pend="${m_pend% }"
-    m_chg="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; t = $3 } END { print n + 0, t }' "$pf" 2>/dev/null || true)"
-    m_nchg="${m_chg%% *}"; m_last="${m_chg#* }"; [ "$m_last" != "$m_chg" ] || m_last=""
+    m_chg="$(awk '/^## Changes[ \t\r]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; if (match($3, /^[A-Za-z0-9_-]+/)) { i = substr($3, 1, RLENGTH); if (!(i in s)) { s[i] = 1; t = t " " i } } } END { print (n + 0) t }' "$pf" 2>/dev/null || true)"
+    m_nchg="${m_chg%% *}"; m_ids="${m_chg#* }"; [ "$m_ids" != "$m_chg" ] || m_ids=""
     case "$m_nchg" in ''|*[!0-9]*) m_nchg=0 ;; esac
     m_on=0; { [ -n "$m_pend" ] || [ "$m_nchg" -gt 0 ]; } && m_on=1
     m_lat=""; m_latfull=""
@@ -2540,7 +2541,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       m_hist[m_k]="$(kit_prd_commits "$REPO_ROOT" "$m_rev" "requirements/${pf##*/}")" || m_hist[m_k]=unread
     fi
     m_tab="${m_tab}${m_tab:+
-}$m_pid|${pf##*/}|$m_on|$m_lat|$m_latfull|$m_pend|$m_nchg|$m_last|$m_k"
+}$m_pid|${pf##*/}|$m_on|$m_lat|$m_latfull|$m_pend|$m_nchg|$m_ids|$m_k"
     m_k=$((m_k+1))
   done
   for col in $m_open_cols; do
@@ -2552,7 +2553,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       if [ -n "$m_cp" ]; then
         m_row "$m_cp"
         if [ -n "$m_rid" ]; then
-          case " $m_rpend " in *" $m_tid "*) ;; *) m_trail_add "      ⚠ $m_tid is an open change ticket against $m_cp, which does not list it in pending_changes: — add it there ($m_rfile)" ;; esac
+          case " $m_rpend $m_rchg " in *" $m_tid "*) ;; *) m_trail_add "      ⚠ $m_tid is an open change ticket against $m_cp, which does not list it in pending_changes: — add it there ($m_rfile)" ;; esac
         fi
         continue
       fi
@@ -2578,7 +2579,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       fi
     done <<< "$(kit_card_rows 'id changes_prd prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
   done
-  while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast m_rk; do
+  while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rchg m_rk; do
     [ -n "$m_rid" ] || continue
     for m_tid in $m_rpend; do
       m_seen=0
@@ -2591,8 +2592,9 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       done
       [ "$m_seen" -eq 1 ] || m_trail_add "      ⚠ $m_rid lists $m_tid in pending_changes:, but no card of that id is in any column — remove it there, or find the card it named"
     done
-    # not yet built: the last change has landed, and no landed ticket's pin is at or after the PRD's latest commit
-    [ "$m_rn" -gt 0 ] && [ -n "$m_rlast" ] && [ -n "$m_rlatfull" ] || continue
+    # not yet built: a change whose line's first commit no landed ticket's pin is at or after. A line that history does not hold
+    # (not committed yet, or older than a shallow clone) draws nothing.
+    [ -n "$m_rchg" ] || continue
     if [ -z "$m_landed" ]; then   # the landed cards' (PRD, pin) pairs, read once, and only when some PRD has a landed change
       m_landed="-"
       for col in qa_complete done; do
@@ -2604,12 +2606,27 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
         done <<< "$(kit_card_rows 'prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"})"
       done
     fi
-    m_built=0
+    m_pins=""
     while IFS='|' read -r m_lp m_lc; do
-      [ "$m_lp" = "$m_rid" ] && [ -n "$m_lc" ] || continue
-      { [ "$m_lc" = "$m_rlatfull" ] || m_is_ancestor "$m_rlatfull" "$m_lc"; } && m_built=1
+      [ "$m_lp" = "$m_rid" ] && [ -n "$m_lc" ] && m_pins="$m_pins $m_lc"
     done <<< "$m_landed"
-    [ "$m_built" -eq 1 ] || m_trail_add "      · $m_rid: change $m_rlast landed (PRD at $m_rlat); no landed ticket is checked against it yet — not yet built"
+    m_h="$m_nl${m_hist[m_rk]}$m_nl"; m_want=""; m_at=""
+    for m_tid in $m_rchg; do
+      case "$m_h" in *"$m_nl$m_tid "*) ;; *) continue ;; esac
+      m_add="${m_h##*"$m_nl$m_tid "}"; m_add="${m_add%%"$m_nl"*}"
+      case "$m_pins - " in *" ${m_add%% *} "*) continue ;; esac   # pinned at that very commit, or a shallow clone's cut
+      m_want="$m_want$m_tid $m_add$m_nl"; m_at="$m_at ${m_add%% *}"
+    done
+    [ -n "$m_want" ] || continue
+    # ONE git call a PRD, however many changes and pins: which of these commits no pin has in its history
+    m_far="$m_at"
+    if [ -n "$m_pins" ]; then
+      # shellcheck disable=SC2086  # both are lists of commit ids
+      m_far="$(git -C "$REPO_ROOT" rev-list $m_at --not $m_pins 2>/dev/null | tr '\n' ' ')" || continue
+    fi
+    while read -r m_tid m_c m_add; do
+      case " $m_far " in *" ${m_c:-none} "*) m_trail_add "      · $m_rid: change $m_tid landed (PRD at $m_add); no landed ticket is checked against it yet — not yet built" ;; esac
+    done <<< "$m_want"
   done <<< "$m_tab"
 fi
 KIT_CARD_FAIL_FILE="$m_kcf_saved"
@@ -3113,14 +3130,17 @@ fi
 
 # ── [w] PROJECT.md's Run it row against the unattended profile. A live run has one spelling the shipped profile
 #    allows, ./scripts/run-it.sh: starting a service with its settings takes `env`, a `VAR=` prefix or a background
-#    process, which no exact rule allows without allowing every command. So a project that runs unattended and names
-#    another run command, with no rule for it, parks every card whose binding gate is that run, mid-night. Read only
+#    process, which no exact rule allows without allowing every command. So a project that runs unattended and whose
+#    gate starts the service by another command, with no rule for it, parks every card with that gate, mid-night. The
+#    sheet says that a gate starts it in one of two places: the row names ./scripts/run-it.sh, or § The binding gate
+#    runs the row's command or that script. Where it says neither, the command is a fact and draws no ⚠. Read only
 #    where the project runs unattended: its own copy of the profile exists, or this run is under KIT_UNATTENDED=1
 #    (the profile sets it, so the start of an unattended session reads it). The profile read is the copy, else the
 #    shipped example; a rule covers the command when it is `Bash(<it>)` or a `Bash(<prefix>:*)` it starts with.
 #    LIMITS (it reports only, so each is a false line, never a refusal): the profile is read one rule per line,
 #    up to the allow list's first `]`; a mid-pattern `*` and the deny list are not read; a `|` inside the row's
-#    code span splits the row. Removable: delete this block, BEGIN to END.
+#    code span splits the row; a gate that starts the service in prose, or with arguments the row lacks, is not seen
+#    (the skipped line says what to name). Removable: delete this block, BEGIN to END.
 echo
 echo "[w] The Run it row against the unattended profile (reports only; never changes the verdict below unless it could not run) — $(cb_src):"
 # BEGIN run-it arm
@@ -3138,7 +3158,7 @@ else
   else
     cb_rd_begin
     # the row's command: ./scripts/run-it.sh when any code span of its second cell names it (the template's shape,
-    # `<run command>`; unattended: `./scripts/run-it.sh`), else the cell's first code span, else the cell's own words
+    # `<run command>`; if a gate starts the service, also `./scripts/run-it.sh`), else the cell's first code span, else the cell's own words
     # up to a semicolon or a parenthesis. The label may be bold. "None" and "N/A", in a span or not, are none.
     w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t*_]*Run it[ \t*_]*$/ { c = $3; f = ""; b = c
       gsub(/[*]/, "", b); sub(/[;(].*$/, "", b); gsub(/^[ \t_]+/, "", b); gsub(/[ \t_]+$/, "", b)
@@ -3158,7 +3178,27 @@ else
         }
         END { if (hit) print "yes" }' "$w_prof"
     }
-    w_find=""; w_ok=""
+    # w_gate: prints yes when a check of § The binding gate (a code span of its `Always binding` or `Binding for` line, wrapped
+    # lines joined) runs the row's command or ./scripts/run-it.sh, whole or after a prefix, among the span's commands. The
+    # sheet's own rule, `Unattended, a check that starts the service is …`, ships to every project and says nothing of this one.
+    w_gate() {
+      cb_awk -v c="$w_cmd" '
+        function ends(p, x) { return p == x || (length(p) > length(x) && substr(p, length(p) - length(x)) == " " x) }
+        function settle(  s, a, n, i) {
+          sub(/Unattended, a check.*$/, "", b)
+          while (match(b, /`[^`]+`/)) {
+            s = substr(b, RSTART + 1, RLENGTH - 2); b = substr(b, RSTART + RLENGTH); n = split(s, a, /[;&|]+/)
+            for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", a[i]); if (ends(a[i], c) || ends(a[i], "./scripts/run-it.sh")) hit = 1 }
+          }
+          b = ""; on = 0
+        }
+        /^### The binding gate/ { f = 1; next }
+        f && /^#/ { settle(); f = 0 }
+        f && /^[-*] / { settle(); on = ($0 ~ /^[-*] [*][*](Always binding|Binding for)/) }
+        f && on { l = $0; sub(/^[ \t]+/, "", l); sub(/[ \t\r]+$/, "", l); b = b " " l }
+        END { settle(); if (hit) print "yes" }' "$CB_TREE/PROJECT.md"
+    }
+    w_find=""; w_ok=""; w_none="the Run it row names no command and scripts/run-it.sh is absent: no live run to read"
     if [ -e "$CB_TREE/scripts/run-it.sh" ]; then
       if [ ! -x "$CB_TREE/scripts/run-it.sh" ]; then
         # kit-route: chmod +x scripts/run-it.sh => the operator's act, named so on this line
@@ -3175,8 +3215,9 @@ else
     else
       case "$w_cmd" in
         ''|'<'*|none) w_ok="" ;;
-        ./scripts/run-it.sh) w_find="the Run it row names ./scripts/run-it.sh, which is not in this source. Next: write it (PROJECT.md § The binding gate), or, when the binding gate is no live run, set the Run it row to none" ;;
+        ./scripts/run-it.sh) w_find="the Run it row names ./scripts/run-it.sh, which is not in this source. Next: write it (PROJECT.md § The binding gate), or, when no gate starts the service, drop ./scripts/run-it.sh from the Run it row" ;;
         *) if [ "$(w_allows "$w_cmd")" = yes ]; then w_ok="Run it is \`$w_cmd\`, which $w_pn allows"
+           elif [ "$(w_gate)" != yes ]; then w_none="Run it is \`$w_cmd\`, which $w_pn does not allow, and PROJECT.md names no gate that starts the service: nothing to compare. If a gate does, name ./scripts/run-it.sh in the row"
            else w_find="Run it is \`$w_cmd\`, which $w_pn does not allow, so an unattended Dev parks every card whose binding gate is this run. Next: write the run as scripts/run-it.sh (PROJECT.md § The binding gate)"; fi ;;
       esac
     fi
@@ -3187,9 +3228,9 @@ else
     elif [ -n "$w_ok" ]; then
       echo "      ✓ $w_ok"
     else
-      echo "      – the Run it row names no command and scripts/run-it.sh is absent: no live run to read  (skipped)"
+      echo "      – $w_none  (skipped)"
     fi
-    unset -f w_allows
+    unset -f w_allows w_gate
   fi
 fi
 # END run-it arm

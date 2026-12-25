@@ -6801,7 +6801,9 @@ _cb_republish() {
 # A live run has one spelling the shipped profile allows, ./scripts/run-it.sh; a row naming another command with no rule for it parks every card
 # whose binding gate is that run, mid-night, which nothing else reads before the night. Rows, each against the board's own verdict:
 #   (attended) no project copy of the profile and KIT_UNATTENDED unset: a skipped line, no ⚠;
-#   (norule) KIT_UNATTENDED=1, Run it `go run ./cmd/svc`, no scripts/run-it.sh: a ⚠ naming the command and scripts/run-it.sh;
+#   (nogate) KIT_UNATTENDED=1, Run it `go run ./cmd/svc`, no scripts/run-it.sh, and a sheet that names no run as a gate (the shipped sentence on run-it.sh,
+#   a gate whose command only begins like the row's): no ⚠, and a skipped line naming the command;
+#   (norule) the same row where § The binding gate runs that command, or ./scripts/run-it.sh: a ⚠ naming the command and scripts/run-it.sh;
 #   (copyrule) the same row with a project copy that allows it exactly: ✓;
 #   (script) scripts/run-it.sh present and executable, the shipped profile read: ✓; (stalerow) the same, with the row still naming the refused
 #   command: a ⚠ saying to name the script in the row; (template) the template's two-span row, its first span filled: ✓;
@@ -6813,11 +6815,15 @@ _cb_republish() {
 _cb_w_row() {  # <Run it cell>: rewrite PROJECT.md's Run it row
   awk -v c="$1" -F'|' 'BEGIN { OFS = "|" } $2 ~ /^[ \t]*Run it[ \t]*$/ { print "| Run it | " c " |"; next } { print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
 }
+_cb_w_gate() {  # <check>: § The binding gate of PROJECT.md, in the shipped shape, with <check> as the check that is not blind
+  awk '/^### The binding gate/ { f = 1; next } f && /^#/ { f = 0 } !f' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
+  printf '\n### The binding gate\n\n- **Always binding:** `./scripts/verify.sh` green.\n- **Binding for a change to the API:** %s. The doctrine is\n  [`process/doctrine/live-resources.md`](process/doctrine/live-resources.md). Unattended, a check\n  that starts the service is `./scripts/run-it.sh`, which you write and only a person edits.\n- **Never:** a real customer record.\n' "$1" >> "$SB_WORK/PROJECT.md"
+}
 case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   cf_reset
   make_sandbox
   publish_sandbox
-  local out sec base head
+  local out sec base head row
   # the sandbox's PROJECT.md is a fixture's, which may hold no Run it row: plant the shipped one
   grep -q '^| Run it |' "$SB_WORK/PROJECT.md" 2>/dev/null || { printf '\n| What | Command |\n|---|---|\n| Run it | `<run command>` |\n' >> "$SB_WORK/PROJECT.md"; _cb_republish; }
   # and the shipped unattended profile, which the sandbox does not carry
@@ -6833,8 +6839,19 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   printf '%s\n' "$head" | grep -F 'reports only' >/dev/null || cf "[w]'s header does not carry the 'reports only' token: $head"
   printf '%s\n' "$sec" | grep -F 'skipped' >/dev/null || cf "(attended) a project with no copy of the profile, not under KIT_UNATTENDED=1, is not skipped: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(attended) a ⚠ for a project not read as running unattended"
+  # (nogate)
+  for row in '`./scripts/replay.sh`' '`go run ./cmd/svc-migrate --check`' '`<the check that is not blind>`'; do
+    _cb_w_gate "$row"; _cb_w_row '`go run ./cmd/svc`'; _cb_republish
+    out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+    printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(nogate) a true run command draws a ⚠ where the gate is $row, no live run: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+    printf '%s\n' "$sec" | grep -F 'go run ./cmd/svc' | grep -F 'skipped' >/dev/null || cf "(nogate) with the gate $row the arm does not say that it read the command and compared nothing: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  done
   # (norule)
-  _cb_w_row '`go run ./cmd/svc`'; _cb_republish
+  _cb_w_gate '`./scripts/run-it.sh`'; _cb_republish
+  out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'go run ./cmd/svc' >/dev/null || cf "(norule) a gate that names ./scripts/run-it.sh, which is absent, is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  _cb_w_gate 'a live
+  round-trip, `SVC_PORT=8080 go run ./cmd/svc & sleep 2; curl -f localhost:8080`'; _cb_republish
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'go run ./cmd/svc' | grep -F 'scripts/run-it.sh' >/dev/null || cf "(norule) a Run it command the profile does not allow is not a ⚠ naming it and scripts/run-it.sh: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(norule) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
@@ -6873,12 +6890,12 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'not in this source' >/dev/null || cf "(named) a row naming an absent ./scripts/run-it.sh is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   [ "$(printf '%s\n' "$out" | grep '^── board-drift')" = "$base" ] || cf "(named) the verdict moved: $(printf '%s\n' "$out" | grep '^── board-drift')"
-  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'set the Run it row to none' >/dev/null || cf "(named) the ⚠ names only writing the script, not the row a project with no live run sets to quiet it: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'drop ./scripts/run-it.sh from the Run it row' >/dev/null || cf "(named) the ⚠ names only writing the script, not what a project with no live run drops to quiet it: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   # (unfilled) the shipped template's row, its first span still the blank, and no script: the same ⚠ and both routes
-  _cb_w_row '`<run command>`; unattended: `./scripts/run-it.sh`'; _cb_republish
+  _cb_w_row '`<run command>`; if a gate starts the service, also `./scripts/run-it.sh`'; _cb_republish
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
-  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'set the Run it row to none' >/dev/null || cf "(unfilled) the template's row with no scripts/run-it.sh is not a ⚠ naming both routes: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
-  # (none) the route the ⚠ names is true: a row set to none, with no script, is no ⚠
+  printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'drop ./scripts/run-it.sh from the Run it row' >/dev/null || cf "(unfilled) the template's row with no scripts/run-it.sh is not a ⚠ naming both routes: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  # (none) a row set to none, with no script, is no ⚠
   _cb_w_row 'none'; _cb_republish
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(none) a Run it row set to none still draws a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
@@ -6907,7 +6924,7 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   printf '%s\n' "$sec" | grep -F 'DID NOT RUN to its end' >/dev/null || cf "(reader) arm [w] does not say DID NOT RUN although its reader exited 2: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$sec" | grep -F '✓' >/dev/null && cf "(reader) arm [w] printed a ✓ although its reader exited 2"
   printf '%s\n' "$out" | grep -F 'board-drift: clean' >/dev/null && cf "(reader) a reader of arm [w] exited 2 — the verdict reads clean"
-  finish "arm [w] reads PROJECT.md's Run it row against the unattended profile only where the project runs unattended (its own copy, or KIT_UNATTENDED=1), flags a run command no rule covers, a run-it script the profile cannot run or that is missing, passes an allowed one, and never moves the verdict"
+  finish "arm [w] reads PROJECT.md's Run it row against the unattended profile only where the project runs unattended (its own copy, or KIT_UNATTENDED=1), flags a run command no rule covers where the sheet names it as a gate and not where it does not, a run-it script the profile cannot run or that is missing, passes an allowed one, and never moves the verdict"
   teardown
 }
 
