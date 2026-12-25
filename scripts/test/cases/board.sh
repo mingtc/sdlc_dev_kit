@@ -3094,8 +3094,11 @@ case_register_commit_lands_from_a_linked_worktree() {
   printf '%s' "$out" | grep -F 'D-06: landed before' >/dev/null || cf "(discard a) the refusal does not name the trunk line the copy lacks: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -F "git checkout origin/$SB_TRUNK -- 'requirements-register.md'" >/dev/null \
     || cf "(discard a) the refusal does not print the route the unattended profile allows (git checkout <remote>/<trunk> -- <path>): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
-  printf '%s' "$out" | grep -F "or add to your copy the lines it lacks" | grep -F "git show 'origin/$SB_TRUNK:requirements-register.md'" >/dev/null \
-    || cf "(discard a) the refusal names no route that keeps the caller's edit (git show <remote>/<trunk>:<path>): $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
+  printf '%s' "$out" | grep -F "keep the lines you added, not the whole file" >/dev/null \
+    || cf "(discard a) the refusal does not say to keep the caller's own lines before its copy is replaced: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
+  # Lines added by hand to the old copy bring back what another session has since taken off the trunk, unseen: no such route is offered.
+  printf '%s' "$out" | grep -F "add to your copy" >/dev/null \
+    && cf "(discard a) the refusal offers to mend the old copy by hand: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
   # off the trunk (disc-d is a branch of its own) the first route stages the trunk's copy: the Next says so and names the clear the landing's Note gives.
   printf '%s' "$out" | grep -F 'branch of its own' | grep -F "git checkout HEAD -- 'requirements-register.md'" >/dev/null \
     || cf "(discard a) the refusal, off the trunk, does not say its first route stages the copy and that the landing's Note clears it with git checkout HEAD -- <path>: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-600)"
@@ -5226,7 +5229,7 @@ case_prepare_commit_msg_compares_raw_messages() {
 # "<id>-*.md" and moved the first it found, so a parent id could move or decline an arbitrary slice: it now takes
 # only the full slice id (<PARENT>-s<N>) and refuses on more than one card of that id, naming them.
 # Rows: (a) a todo card and a dev_complete card refused, left where they were; (b) the control: a qa_complete
-# card moves; (c) the parent id is refused naming its slices, moving none; (d) the full id moves that slice only;
+# card moves; (b2) and the ARCHIVE.md line it prints lands with the command it prints; (c) the parent id is refused naming its slices, moving none; (d) the full id moves that slice only;
 # (e) a slice id filed in two columns is refused, naming both, moving neither. Ablation: each check removed from a
 # copy of the script, committed to the sandbox trunk (a lander runs only the trunk's own copy), lets its row through.
 # =============================================================================
@@ -5263,6 +5266,17 @@ case_move_to_done_needs_qa_complete_and_a_slice_is_named_by_its_full_id() {
   rc=0; out="$(_mvd "$q")" || rc=$?
   [ "$rc" -eq 0 ] || cf "(b) a qa_complete card was refused its move to done/: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   origin_has_path "progress/done/$q-reviewed.md" || cf "(b) the reviewed card did not reach done/"
+  # (b2) this move writes no index line and no sweep will: it prints the line and the command that lands it, and both work as printed.
+  local line cmd
+  line="$(printf '%s\n' "$out" | sed -n "s/^    \(- $q .*\)/\1/p")"; cmd="$(printf '%s\n' "$out" | sed -n 's/^    \(\.\/scripts\/register-commit\.sh .*\)/\1/p')"
+  if [ "$line" != "- $q [chore] Reviewed — retired $(date +%Y-%m-%d)" ] || [ -z "$cmd" ]; then
+    cf "(b2) the move to done/ prints no index line for the card, or no command that lands it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)"
+  else
+    git -C "$W" pull -q --ff-only origin "$SB_TRUNK" >/dev/null 2>&1
+    printf '%s\n' "$line" >> "$W/ARCHIVE.md"
+    out="$( cd "$W" && eval "$cmd" 2>&1 )" || cf "(b2) the printed command was refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+    origin_file_contains "ARCHIVE.md" "^- $q \\[chore\\] Reviewed" || cf "(b2) the printed line did not reach ARCHIVE.md on the trunk"
+  fi
 
   # (c) the parent id names no slice: refused, naming the slices, moving none
   rc=0; out="$(_std "$p" in_progress)" || rc=$?

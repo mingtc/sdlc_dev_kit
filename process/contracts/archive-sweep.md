@@ -145,6 +145,7 @@ identifier — and in preview mode, all of that with nothing changed.
 > One implementation, not the definition.
 
 - `scripts/archive.sh` — KIT-CLASS: KIT. The board sweep and the index write.
+  It indexes only what it moves: for a card moved to `done/` by hand, `move-issue.sh` prints the entry and the command that lands it.
 - `scripts/archive-progress.sh` — KIT-CLASS: KIT. The running log's rotation into its dated
   store, on the same preserve-and-index rules.
 - The depth threshold that signals a due sweep is reported by `scripts/check-board.sh`, contracted

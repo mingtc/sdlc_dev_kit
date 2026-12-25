@@ -1491,7 +1491,7 @@ else
     done <<< "$f4_porc"$'\n'
     if [ -n "$f4_stale" ]; then
       # kit-route: git branch -D => the operator's act, named so on this line
-      echo "      [f4] worktrees: $f4_n read, $f4_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f4_stale — the landing removes no worktree; when nothing in one is needed: git worktree remove <path> (it refuses one with changes, and deletes ignored files such as installed dependencies, so look first), then, for a branch it held, git branch -D <branch> (the operator's act: file it through ./scripts/ask.sh and carry on) — inspected: git worktree list; cards: $(cb_src)"
+      echo "      [f4] worktrees: $f4_n read, $f4_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f4_stale — the landing removes no worktree; when nothing in one is needed: git worktree remove <path> (it refuses one with changes, and deletes ignored files such as installed dependencies and any worktree under its .worktrees/, so look first), then, for a branch it held, git branch -D <branch> (the operator's act: file it through ./scripts/ask.sh and carry on) — inspected: git worktree list; cards: $(cb_src)"
     else
       echo "      [f4] worktrees: $f4_n read, $f4_card named for a card, none for a card in done/ or qa_complete/  ✓ — inspected: git worktree list; cards: $(cb_src)"
     fi
