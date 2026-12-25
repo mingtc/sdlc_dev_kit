@@ -119,6 +119,7 @@
 #   has no pipe and is unaffected. A variable that holds a list is read through a
 #   here-string (`grep -qx -- "$id" <<< "$list"`), never piped from `printf`.
 set -uo pipefail
+unset CDPATH
 exec </dev/null   # no case reads the caller's input: a loop that feeds this run its names would lose some
 
 # A USAGE REQUEST IS ALWAYS LEGAL AND ALWAYS SUCCEEDS, IN ANY POSITION (process/contracts/issue-creation.md § 3). It is answered before anything asks git
@@ -683,6 +684,7 @@ CORE_CASES=(
   case_every_command_a_script_prints_to_an_agent_is_allowed_by_the_unattended_profile_or_is_the_operators_act_or_carries_its_reason
   case_shipped_scripts_stay_on_the_floor
   case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression
+  case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory
   case_no_script_checks_syntax_by_reading_the_text_on_stdin
   case_no_script_writes_an_unbraced_name_against_a_non_ascii_byte
   case_card_reads_go_through_the_two_libraries

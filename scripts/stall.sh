@@ -29,6 +29,7 @@
 #                 this clock (a bad date, not a sign of life). Unknown and alive are different answers.
 #   2  usage error: a missing, bad or unknown argument. Nothing was read.
 set -uo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=lib/usage.sh

@@ -29,6 +29,7 @@
 #       # (merge what you need from the canonical one first) and onboard with it
 
 set -euo pipefail
+unset CDPATH
 
 # Usage and unknown-option arms sit above every preflight and cd
 # (process/contracts/issue-creation.md § 3): --help always succeeds, in any position; an unknown option exits 2.

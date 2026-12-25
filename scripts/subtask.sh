@@ -55,6 +55,7 @@
 #   which process/EXTRACTION.md § 2.4 locates. Substitute one of yours.
 
 set -euo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

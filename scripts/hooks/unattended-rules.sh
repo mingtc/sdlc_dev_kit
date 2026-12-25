@@ -11,6 +11,7 @@
 #
 # Exit 0 allows; 2 refuses, with the reason on stderr.
 set -uo pipefail
+unset CDPATH
 root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd -P)" || exit 0
 if ! { . "$root/scripts/lib/hook-json.sh" && . "$root/scripts/lib/refuse.sh"; } 2>/dev/null; then
   echo "unattended-rules.sh: scripts/lib is incomplete, so no rule can be read and every call is refused. Next: stop here and say so; a person restores it." >&2

@@ -66,6 +66,7 @@
 #   The `--role` value above IS AN EXAMPLE VALUE: use one of the set at `<R> =` (process/EXTRACTION.md § 2.4).
 
 set -euo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

@@ -56,6 +56,7 @@
 # refusal, including a surplus positional argument — it looks like a usage error but is not one.
 
 set -uo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"

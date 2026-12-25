@@ -32,6 +32,7 @@
 #                  is CHECKED against your declared role set before anything moves.
 
 set -euo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

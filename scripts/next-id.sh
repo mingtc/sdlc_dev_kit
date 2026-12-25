@@ -18,6 +18,7 @@
 # Example: ID=$(./scripts/next-id.sh) && ./scripts/new-issue.sh my-slug --id "$ID"
 
 set -uo pipefail
+unset CDPATH
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 # shellcheck source=lib/refuse.sh

@@ -14,6 +14,7 @@
 # The remote is $KWT_REMOTE (default origin); the trunk is the kit's own (scripts/lib/kanban-worktree.sh).
 
 set -euo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../lib/usage.sh

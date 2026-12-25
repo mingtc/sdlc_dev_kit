@@ -39,6 +39,7 @@
 # `--quick` over a table whose every gate is class `full` runs nothing and refuses the same way (exit 2).
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

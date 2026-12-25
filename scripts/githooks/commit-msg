@@ -30,6 +30,7 @@
 # Auto-exempt from rule (1): git/host-generated subjects that are never authored by a
 # role — merge commits, revert commits, and rebase autosquash markers.
 set -uo pipefail
+unset CDPATH
 
 # kit_refuse, if this hook can find it from where it runs (a sibling of scripts/githooks/).
 # Sourced, never required: a hook that cannot find its own lib still refuses, it just does not

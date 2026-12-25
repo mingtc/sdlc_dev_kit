@@ -19,6 +19,7 @@
 #     --discovered-in <PREFIX>-008 --severity Critical
 
 set -euo pipefail
+unset CDPATH
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

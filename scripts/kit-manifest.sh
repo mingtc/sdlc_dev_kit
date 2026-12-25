@@ -21,6 +21,7 @@
 # option but --help. Exit status: 0 written; 1 a refusal; 2 a usage error.
 
 set -uo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"

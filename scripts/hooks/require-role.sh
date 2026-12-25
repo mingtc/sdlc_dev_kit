@@ -30,6 +30,7 @@
 # its hat. And if we cannot determine the target path at all, we FAIL-OPEN (allow) —
 # never hard-block on a payload we don't understand.
 set -uo pipefail
+unset CDPATH
 
 # Repo root: the harness exports CLAUDE_PROJECT_DIR for hook commands; prefer it.
 # Fall back to this script's location (scripts/hooks/require-role.sh → repo root is

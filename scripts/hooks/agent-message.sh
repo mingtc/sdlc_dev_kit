@@ -23,6 +23,7 @@ antigravity rootConversationId,conversationId conversationId toolCall.id cwd too
 #
 # A SUB-AGENT'S START IS NOT A SESSION'S. An agent that fires its session-start hook for a sub-agent too would clear the hat of the session that is still working, so that message goes no further.
 set -u
+unset CDPATH
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd -P)" || exit 0
 agent="${1:-}"; hook="${2:-}"; hook="${hook##*/}"
 [ $# -lt 2 ] || shift 2
