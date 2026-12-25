@@ -226,8 +226,8 @@ PROGRESS_LOG_BYTE_THRESHOLD=32768
 # arm red forever, and so ignored. It never sets `drift`.
 PROGRESS_WHOLE_FILE_BYTE_THRESHOLD=327680
 # THE REPORT'S TIME BUDGET: REPORT_BUDGET_FILES more tracked files add at most REPORT_BUDGET_SECONDS
-# seconds to the default report (the self-test measures it). Every session start runs the report, so an
-# arm that reads the whole tree starts no process per file.
+# processor seconds to the default report. Every session start runs the report, so an arm that reads
+# the whole tree starts no program per file. The self-test measures both.
 REPORT_BUDGET_FILES=2000
 REPORT_BUDGET_SECONDS=20
 ROLE_SCAN_N=20        # how many recent trunk commits the HISTORY ARMS scan when the rule's epoch cannot be derived — (e) and (h) share it: one idea, one number

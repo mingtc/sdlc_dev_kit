@@ -7100,10 +7100,13 @@ _cb_one_entry_register() {  # <mark> <file>
 
 # =============================================================================
 # CASE — THE REPORT'S TIME BUDGET: REPORT_BUDGET_FILES more tracked files add at most
-# REPORT_BUDGET_SECONDS seconds to the default report (both greppable in check-board.sh). Arm [l]
-# finds citations with one pass over the tree; a reader that starts processes per file blows it.
-# Timed as the difference between two runs on one machine, so a slow host moves both, and in processor seconds,
-# so a load that rises between the two does not read as a slower script; a pair over the
+# REPORT_BUDGET_SECONDS processor seconds to the default report (both greppable in check-board.sh), and
+# no program start for each file. Arm [l] finds citations with one pass over the tree.
+# The starts are counted, since a program or two for each file is well inside the time. A stand-in for
+# each program of a list, first on PATH, notes its name and runs the real one; a subshell that runs no
+# program, and a program not on the list, are not counted.
+# The time is the difference between two runs on one machine, so a slow host moves both, and in processor
+# seconds, so a load that rises between the two does not read as a slower script; a pair over the
 # budget is measured once more before it counts. [l] still names a dangling citation among the files.
 # =============================================================================
 _cb_timed_report() {   # sets CB_OUT to the default report and CB_CPU to the whole processor seconds, user and system, its processes took
@@ -7113,10 +7116,25 @@ _cb_timed_report() {   # sets CB_OUT to the default report and CB_CPU to the who
   case "$u:$s" in *[!0-9:]*|:*|*:) _fixture_die "_cb_timed_report: the report's processor time was not read: $(cat "$SB_TMP/cpu")" ;; esac
   CB_CPU=$((u + s))
 }
+_cb_counted_report() {   # sets CB_STARTS to how many programs the default report started; their names are in $SB_TMP/starts
+  local bin="$SB_TMP/starts-bin" p real
+  if [ ! -d "$bin" ]; then
+    mkdir "$bin"
+    for p in awk basename bash cat cmp comm cp cut date diff dirname env expr find git grep head ls mkdir mktemp mv od paste perl python3 readlink rm sed seq sh sort stat tail tee touch tr uniq wc xargs; do
+      real="$(type -P "$p")" || continue
+      printf '#!/bin/sh\necho %s >> "%s"\nexec "%s" "$@"\n' "$p" "$SB_TMP/starts" "$real" > "$bin/$p"
+    done
+    chmod +x "$bin"/*
+  fi
+  : > "$SB_TMP/starts"
+  ( PATH="$bin:$PATH"; export PATH; cb_run_default ) > "$SB_TMP/counted" || true
+  grep -F '── board-drift:' "$SB_TMP/counted" >/dev/null || _fixture_die "_cb_counted_report: the counted report printed no verdict: $(tail -3 "$SB_TMP/counted")"
+  CB_STARTS="$(grep -c . "$SB_TMP/starts" || true)"
+}
 case_check_board_more_tracked_files_stay_within_the_time_budget() {
   cf_reset
   make_sandbox
-  local registers reg_path reg_mark files secs i t0 t1 try out CB_OUT CB_CPU
+  local registers reg_path reg_mark files secs i t0 t1 n0 try out CB_OUT CB_CPU CB_STARTS
   registers="$(cb_default REGISTERS)"
   [ -n "$registers" ] || _fixture_die "${FUNCNAME[0]}: could not derive REGISTERS from the defaults block."
   reg_path="${registers%%|*}"; reg_mark="$(printf '%s' "$registers" | awk -F'|' '{print $2}')"
@@ -7129,6 +7147,8 @@ case_check_board_more_tracked_files_stay_within_the_time_budget() {
   publish_sandbox
   _cb_timed_report; out="$CB_OUT"; t0="$CB_CPU"
   printf '%s\n' "$out" | grep -F '── board-drift:' >/dev/null || _fixture_die "${FUNCNAME[0]}: the base report printed no verdict: $out"
+  _cb_counted_report; n0="$CB_STARTS"
+  { grep -x git "$SB_TMP/starts" && grep -x grep "$SB_TMP/starts"; } >/dev/null || _fixture_die "${FUNCNAME[0]}: the stand-ins counted no git or no grep in a whole report ($n0 starts), so the count measures nothing"
   mkdir -p "$SB_WORK/bulk"
   i=1
   while [ "$i" -le "$files" ]; do printf 'x = %s\ny = 2\n' "$i" > "$SB_WORK/bulk/f$i.txt"; i=$((i + 1)); done
@@ -7141,12 +7161,15 @@ case_check_board_more_tracked_files_stay_within_the_time_budget() {
   done
   [ $((t1 - t0)) -le "$secs" ] \
     || cf "$files more tracked files added $((t1 - t0))s of processor time to the default report (${t0}s, then ${t1}s), over the ${secs}s budget"
+  _cb_counted_report
+  [ $((CB_STARTS - n0)) -lt $((files / 10)) ] \
+    || cf "$files more tracked files made the default report start $((CB_STARTS - n0)) more programs ($n0, then $CB_STARTS), so an arm starts them file by file; most of them: $(sort "$SB_TMP/starts" | uniq -c | sort -rn | head -3 | tr -s ' \n' ' ')"
   printf '%s\n' "$out" | grep -F 'bulk/cites a dangling id.md cites D-99' >/dev/null \
     || cf "arm [l] no longer names the dangling citation among the many files: $(printf '%s\n' "$out" | grep -F '[l]' -A5 | cut -c1-300)"
   out="$(cb_run | _cb_l_section)"
   printf '%s\n' "$out" | grep -E "population checked: 1 marker-form citation\(s\) against .* across [0-9]{4,} file\(s\)" >/dev/null \
     || cf "arm [l] does not count the whole population: $out"
-  finish "check-board: the files a project tracks beyond the board add no more than the stated time budget to the default report, and arm [l] still reads every one"
+  finish "check-board: the files a project tracks beyond the board add no more than the stated time budget to the default report and no program start for each file, and arm [l] still reads every one"
   teardown
 }
 
