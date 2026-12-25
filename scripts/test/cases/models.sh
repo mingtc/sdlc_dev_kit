@@ -344,12 +344,13 @@ case_a_worker_pin_that_says_inherit_is_set_and_reported_like_any_other() {
 # CASE — A LADDER ROW THAT SAYS DECLARED NONE IS COMPARED WITH NOTHING, HOWEVER THE WORDS ARE WRITTEN.
 # set-models.sh leaves such a row and its pin as they are, so a report over it has no remedy. A blank typed over inside its
 # backticks gives the words in backticks, which the cell reader took as a model name. Rows: (a) both cells so; (b) one cell so,
-# the other filled; (c) control: a filled row whose pin differs is still named.
+# the other filled; (c) control: a filled row whose pin differs is still named; (d) an effort typed bare, with a name in backticks
+# later in its cell, is no value: the later name is not held against the pin.
 # =============================================================================
 case_a_ladder_row_that_says_declared_none_is_compared_with_nothing() {
   cf_reset
   make_sandbox
-  local L="a ladder row that says DECLARED NONE, in backticks or beside a filled cell, is compared with no pin, and a filled row that differs from its pin is still named"
+  local L="a ladder row that says DECLARED NONE, in backticks or beside a filled cell, is compared with no pin, nor is a name later in a cell typed bare, and a filled row that differs from its pin is still named"
   local ad lad out f
   local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "$L" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
@@ -358,12 +359,14 @@ case_a_ladder_row_that_says_declared_none_is_compared_with_nothing() {
   awk 'index($0, "| **Refactorer**") == 1 { print "| **Refactorer** | `DECLARED NONE` | `DECLARED NONE` |"; next }
        index($0, "| **Cleanup / classifier**") == 1 { print "| **Cleanup / classifier** | `DECLARED NONE` | `low` |"; next }
        index($0, "| **Dev**") == 1 { print "| **Dev** | `test-model` | `medium` |"; next }
+       index($0, "| **QA**") == 1 { print "| **QA** | `inherit` | high default; higher for `Major` reviews |"; next }
        { print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
   [ "$(grep -cF 'DECLARED NONE' "$lad")" -ge 2 ] || _fixture_die "${FUNCNAME[0]}: the ladder did not take the two declared rows"
   out="$(bash -c '. "$1/scripts/lib/model-pins.sh"; kit_model_drift "$1"' _ "$SB_WORK" 2>&1)"
   printf '%s\n' "$out" | grep -F 'refactorer-worker.md' >/dev/null && cf "(a) a row that says DECLARED NONE in both cells is compared: $(printf '%s\n' "$out" | grep -F 'refactorer-worker.md' | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'cleanup-worker.md' >/dev/null && cf "(b) a row that says DECLARED NONE beside a filled cell is compared: $(printf '%s\n' "$out" | grep -F 'cleanup-worker.md' | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F "dev-worker.md model: the pin says 'inherit', the ladder's Dev row says 'test-model'" >/dev/null || cf "(c) control: the filled Dev row is not named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'qa-worker.md' >/dev/null && cf "(d) a name later in a cell typed bare is held against the pin: $(printf '%s\n' "$out" | grep -F 'qa-worker.md' | tr '\n' '|' | cut -c1-300)"
   finish "$L"
   teardown
 }
@@ -440,9 +443,10 @@ case_optional_model_classes_match_the_pin_files_declaring_delete_if_unused() {
 # properties and the landing's table reader already share: a third copy of the splitter would be the one
 # that disagrees. Each row has one fixed answer. A cell holding `opus \| sonnet` reads whole, as `opus | sonnet`
 # (the markdown reading; it then differs from any single pin, which the drift check reports). The
-# `<fill in…>` rule and the label match are unchanged: their rows are the control.
+# `<fill in…>` rule and the label match are unchanged: their rows are the control. A name in backticks that does not begin
+# its cell (bold and italic marks aside) is prose, as set-models.sh reads it (kit_check_ladder_row), and the cell holds no value.
 # Ablation, per check, on a copy of lib/: the splitter put back to a plain `|` split must fail the QA rows,
-# and the `<fill in` rule removed must fail the unfilled row.
+# the `<fill in` rule removed must fail the unfilled row, and a name read from anywhere must fail the bare cells.
 # =============================================================================
 case_model_ladder_cell_reads_an_escaped_pipe_inside_its_cell() {
   cf_reset
@@ -456,6 +460,8 @@ case_model_ladder_cell_reads_an_escaped_pipe_inside_its_cell() {
 | **QA** | `opus \| sonnet` | `high` |
 | **Cleanup / classifier** | `haiku` | `low` |
 | **Spike / probe** | `<fill in>` | `<fill in>` |
+| **Refactorer** | **`fable`** (was `opus`) | high default; higher for `Major` |
+| **PM-hat mint** | not `opus` | _`low`_ |
 LADDER
   rows='Dev@model@sonnet
 Dev@effort@medium
@@ -465,6 +471,10 @@ Cleanup / classifier@model@haiku
 Cleanup / classifier@effort@low
 Spike / probe@model@
 Spike / probe@effort@
+Refactorer@model@fable
+Refactorer@effort@
+PM-hat mint@model@
+PM-hat mint@effort@low
 No such class@model@'
   _lc_bad() {   # <model-pins.sh> -> the rows it reads wrongly, one per line
     local l="$1" r a f w g
@@ -495,9 +505,15 @@ No such class@model@'
     bad="$(_lc_bad "$d/lib/model-pins.sh")"
     case "$bad" in *"Spike / probe model"*) ;; *) cf "(ablation) with the <fill in rule removed, the unfilled row still read empty: '$bad' — the case cannot see that rule" ;; esac
   fi
+  sed 's/^\( *if (match(c, \/\)[^`]*`/\1`/' "$lib" > "$d/lib/model-pins.sh"
+  if cmp -s "$d/lib/model-pins.sh" "$lib"; then cf "(ablation) the begins-the-cell rule is not in kit_model_ladder_cell — re-anchor this case"
+  else
+    bad="$(_lc_bad "$d/lib/model-pins.sh")"
+    case "$bad" in *'Refactorer effort: read "Major"'*'PM-hat mint model: read "opus"'*) ;; *) cf "(ablation) with a name anywhere in the cell read, the bare cells still read empty: '$bad' — the case cannot see that rule" ;; esac
+  fi
   rm -rf "$d"
   unset -f _lc_bad
-  finish "kit_model_ladder_cell reads a pipe written \\| inside its cell with the shared bp_cells (opus \\| sonnet reads whole), still reads a plain cell, an unfilled cell as nothing and an absent label as nothing, and each check is ablation-proven"
+  finish "kit_model_ladder_cell reads a pipe written \\| inside its cell with the shared bp_cells (opus \\| sonnet reads whole), still reads a plain cell, reads an unfilled cell, a cell that does not begin with its name and an absent label as nothing, and each check is ablation-proven"
 }
 
 # =============================================================================

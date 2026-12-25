@@ -2082,8 +2082,21 @@ case_kit_init_gate_and_remote_refusals() {
   out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)"; rc=$?
   refused_clean "(c) relative remote URL" "$rc" "$out" 'RELATIVE path'
   printf '%s\n' "$out" | grep 'remote set-url' >/dev/null || cf "(c) the refusal did not print the set-url fix: $out"
+  # (d) the printed fix, typed in a shell that exports CDPATH (where cd prints the folder it lands in), stores one absolute path git can read.
+  local rel cmd url
+  printf 'remotes/\n' >> "$SB_WORK/.git/info/exclude"
+  for rel in remotes/o.git "remotes/a blank.git"; do
+    git init -q --bare "$SB_WORK/$rel" && git -C "$SB_WORK" remote set-url origin "$rel" || _fixture_die "${FUNCNAME[0]}: no remote at $rel"
+    out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)"
+    cmd="$(printf '%s\n' "$out" | sed -n 's/^.*Make it absolute:  //p')"
+    [ -n "$cmd" ] || cf "(d) no command is printed for the remote '$rel': $out"
+    ( cd "$SB_WORK" && CDPATH=".:$HOME" bash -c "$cmd" ) >/dev/null 2>&1 || cf "(d) the printed command failed for '$rel': $cmd"
+    url="$(git -C "$SB_WORK" remote get-url origin)"
+    [ "$url" = "$(cd "$SB_WORK/$rel" && pwd -P)" ] || cf "(d) under CDPATH the printed command stored '$(printf '%s' "$url" | tr '\n' '|')' for '$rel'"
+    git -C "$SB_WORK" ls-remote origin >/dev/null 2>&1 || cf "(d) git cannot read the remote '$rel' after the printed command"
+  done
 
-  finish "kit-init: refuses --gate-command against a declared table (never appends), a '|' in the command, and a relative remote URL — writing nothing each time"
+  finish "kit-init: refuses --gate-command against a declared table (never appends), a '|' in the command, and a relative remote URL — writing nothing each time — and the command it prints for the last works under CDPATH"
   teardown
 }
 

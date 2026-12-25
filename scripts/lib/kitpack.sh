@@ -43,6 +43,8 @@
 set -u
 # The path rules below are byte ranges; a locale's collation must not widen them.
 LC_ALL=C; export LC_ALL
+# Run as a program it changes directory (scripts/lib/config-lib.sh says why this line is needed).
+unset CDPATH
 
 # THE NAMES, ONCE. Nothing else in the kit spells the directory, the extension or the ref namespace.
 KIT_PACK_DIR=packs

@@ -130,13 +130,12 @@ Where the branch exists already, the second command is `git worktree add "$path"
 
 ## Step 2: Project Setup
 
-Prefer the project's own declared setup command (`PROJECT.md` names it — commonly a
-`setup.sh` at the repo root). If there is none, auto-detect from the dependency manifest
-present; these are examples across ecosystems, not exhaustive:
+Prefer the project's setup command (`PROJECT.md` names it, often `setup.sh`). If there is
+none, or its runtime half is unwritten, install from the manifest present, e.g.:
 
 ```bash
-if [ -x ./setup.sh ]; then ./setup.sh
-else
+[ ! -x ./setup.sh ] || ./setup.sh
+if [ ! -x ./setup.sh ] || grep -q '^RUNTIME_READY=false' setup.sh; then
   if [ -f package.json ];      then npm ci || npm install; fi
   if [ -f Cargo.toml ];        then cargo build; fi
   if [ -f go.mod ];            then go mod download; fi

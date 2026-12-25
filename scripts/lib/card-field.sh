@@ -216,18 +216,23 @@ kit_prd_version() {
 }
 
 # kit_prd_commits <repo-root> <ref> <path-under-root> — the full id of every commit in the file's history on <ref> (followed
-# across a rename, as kit_prd_version reads it), one per line. Then, for each ticket whose dated `## Changes` line that history
-# adds, `<ticket-id> <full id> <short id>` of the commit that FIRST added it, so a line reworded or reformatted since keeps its
-# commit; `<ticket-id> - -` where that commit is a shallow clone's cut. Non-zero when the history could not be read.
+# across a rename, as kit_prd_version reads it), one per line. Then, for each ticket that history gives a dated line
+# under `## Changes`, `<ticket-id> <full id> <short id>` of the FIRST commit that has it there, so a line reworded or reformatted since
+# keeps its commit; `<ticket-id> - -` where that commit is a shallow clone's cut. The context is the whole file: a
+# hunk alone does not say which section it is in. Non-zero when the history could not be read.
 kit_prd_commits() {
-  { git -C "$1" log --follow --format='%H %h' -p -U0 --no-color --text --no-textconv "${2:-HEAD}" -- "$3" 2>/dev/null || echo unread; } \
+  { git -C "$1" log --follow --format='%H %h' -p -U1000000 --no-color --text --no-textconv "${2:-HEAD}" -- "$3" 2>/dev/null || echo unread; } \
     | LC_ALL=C awk -v sf="$(kit_shallow_file "$1")" '
         BEGIN { while ((getline l < sf) > 0) cut[l] = 1 }
         $0 == "unread" { bad = 1; exit }
-        /^[0-9a-f]+ [0-9a-f]+$/ && length($1) >= 40 { print $1; at = ($1 in cut) ? "- -" : $0; next }
-        sub(/^\+[ \t]*[-*+][ \t]+/, "") && $1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ && match($2, /^[A-Za-z0-9_-]+/) {
+        /^[0-9a-f]+ [0-9a-f]+$/ && length($1) >= 40 { print $1; at = ($1 in cut) ? "- -" : $0; body = on = 0; next }
+        !body { if (/^@@ /) body = 1; next }
+        /^-/ { next }
+        { $0 = substr($0, 2) }   # what is left is the file as that commit has it
+        /^## / { on = /^## Changes[ \t\r]*$/; next }
+        on && sub(/^[ \t]*[-*+][ \t]+/, "") && $1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ && match($2, /^[A-Za-z0-9_-]+/) {
           t = substr($2, 1, RLENGTH); if (!(t in add)) ids[++n] = t
-          add[t] = at   # newest first, so the last one kept is the first commit that added it
+          add[t] = at   # newest first, so the last one kept is the first commit that has it
         }
         END { if (bad) exit 1; for (i = 1; i <= n; i++) print ids[i], add[ids[i]] }'
 }

@@ -237,9 +237,12 @@ case_an_exported_cdpath_misleads_no_script_or_hook_of_a_project() {
   origin_has_path "CHANGE.txt" || cf "(d) the landed change is not on the trunk"
 
   _pt_cdp scripts/check-board.sh
-  local board_rc="$PT_RC" board="$PT_OUT" plain_rc=0
-  ( cd "$SB_WORK" && scripts/check-board.sh ) >/dev/null 2>&1 || plain_rc=$?
+  local board_rc="$PT_RC" board="$PT_OUT" plain plain_rc=0
+  plain="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" scripts/check-board.sh 2>&1 )" || plain_rc=$?
   [ "$board_rc" -eq "$plain_rc" ] || cf "(e) check-board.sh exited $board_rc under CDPATH and $plain_rc without it: $(printf '%s' "$board" | tr '\n' '|' | cut -c1-300)"
+  _pt_undated() { printf '%s\n' "$1" | sed -e 's/ report @ [0-9T:-]*//' -e 's/[0-9]* minute(s) ago/N minute(s) ago/'; }
+  [ "$(_pt_undated "$board")" = "$(_pt_undated "$plain")" ] || cf "(e) check-board.sh reports otherwise under CDPATH: $(diff <(_pt_undated "$plain") <(_pt_undated "$board") | tr '\n' '|' | cut -c1-400)"
+  unset -f _pt_undated
   [[ "$board" != *'No such file or directory'* ]] || cf "(e) check-board.sh named a path that is not there: $(printf '%s' "$board" | grep -F 'No such file or directory' | cut -c1-200)"
 
   local tip; git -C "$SB_WORK" checkout -q -b cdpath-side >/dev/null 2>&1
@@ -289,7 +292,7 @@ case_day_one_and_the_gate_runner_it_writes_run_under_an_exported_cdpath() {
 # =============================================================================
 # CASE — EVERY SHIPPED SHELL PROGRAM THAT CHANGES DIRECTORY UNSETS CDPATH FIRST (scripts/lib/config-lib.sh says why). The population is every file with a sh or bash
 # shebang, as the awk case above derives it, read from the tree, so a new script is caught. Left out: the libraries (scripts/lib/), which the program that sources
-# them covers, the self-test's own files but its runner, and scripts/config.sh, the project's values, which is only ever sourced. A program changes directory
+# them covers, unless a library's own text says to run it (`sh scripts/lib/<its name>`), the self-test's own files but its runner, and scripts/config.sh, the project's values, which is only ever sourced. A program changes directory
 # when a line of it holds `cd`, or names a library that does. A second shebang at column 0 is a program the file writes, held to the same rule.
 # JUDGED ARE THE KIT'S OWN FILES AS SHIPPED, programs and libraries both: the content is the one process/KIT-MANIFEST records, or a pack it records holds. A
 # file of the project's own, or a kit file it filled or changed, is its business and does not redden its self-test. No file left to judge is a FAIL.
@@ -321,6 +324,7 @@ _pt_as_shipped() {   # <root> <path from the root> — status 0 when the file th
 case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory() {
   cf_reset
   local L="every shipped shell program that changes directory, or sources a library that does, unsets CDPATH before it, and the scan finds the line missing, late, and missing from a program a file writes"
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum): no file can be compared with process/KIT-MANIFEST"; return; }
   local d f hits n=0 pop="" libs=""; d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
   _scratch_register "$d"
   . "$REAL_SCRIPTS/lib/kit-manifest.sh" || _fixture_die "${FUNCNAME[0]}: scripts/lib/kit-manifest.sh did not load"
@@ -346,13 +350,14 @@ case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory() {
     hits="$(_pt_cdpath_unset_late "$libs" "$f")"
     [ -z "$hits" ] || cf "(b) ${f#"$REAL_REPO_ROOT/"} changes directory with CDPATH still set: $(printf '%s' "${hits#"$f":}" | cut -c1-120)"
   done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' -not -path '*/scripts/lib/*' 2>/dev/null
+              for f in "$REAL_SCRIPTS"/lib/*.sh; do ! grep -F "sh scripts/lib/${f##*/} " "$f" >/dev/null || echo "$REAL_REPO_ROOT/scripts/lib/${f##*/}"; done
               for f in scripts/test/run.sh setup.sh install-kit.sh; do [ ! -f "$REAL_REPO_ROOT/$f" ] || echo "$REAL_REPO_ROOT/$f"; done; } |
     while IFS= read -r f; do
       [ "$f" != "$REAL_REPO_ROOT/scripts/config.sh" ] || continue
       head -n 1 "$f" 2>/dev/null | grep -aE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)' >/dev/null && printf '%s\n' "$f"
     done | sort )
   [ "$n" -gt 0 ] || cf "(b) no shell program is as the kit shipped it, so nothing was judged: process/KIT-MANIFEST is absent, or records none of these files"
-  for f in scripts/githooks/pre-commit scripts/hooks/agent-record.sh scripts/move-issue.sh scripts/test/run.sh; do
+  for f in scripts/githooks/pre-commit scripts/hooks/agent-record.sh scripts/move-issue.sh scripts/test/run.sh scripts/lib/kitpack.sh; do
     [[ "$pop" == *"/$f"$'\n'* ]] || cf "(c) the scan's population does not include $f"
   done
   rm -rf "${d:?}"
