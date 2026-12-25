@@ -1497,7 +1497,7 @@ case_finish_pr_refusals_name_a_route_out() {
   printf '%s\n' "$out" | grep -F "./scripts/move-issue.sh $id qa_complete --role" | grep -F -- "--squash" >/dev/null \
     || cf "(a) the move is not printed as ./scripts/move-issue.sh $id qa_complete --role ... --squash: $(printf '%s' "$out" | grep -F 'qa_complete --role' | head -1 | cut -c1-240)"
   # the branch's deletes, here and on the remote, are printed, each the operator's act
-  case "$out" in *"Deleting it here is the operator's act, and deleting it on origin is the operator's act too"*"git branch -D '$br'"*"git push origin --delete '$br'"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
+  case "$out" in *"Deleting it here is the operator's act, and deleting it on origin is the operator's act too"*"git branch -D '$br'"*"git push origin --delete '$br' --force-with-lease='$br:"*) : ;; *) cf "(a) the refusal does not print the branch's two deletes as the operator's act: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)" ;; esac
   teardown
 
   make_sandbox
@@ -1821,8 +1821,8 @@ case_finish_pr_remote_delete_refused() {
     || cf "a refused remote delete was not reported loudly"
   printf '%s' "$out" | grep -E 'remote rejected|denyDeletes|deletion prohibited|pre-receive' >/dev/null \
     || cf "git's own rejection text was not surfaced (still silenced?)"
-  printf '%s' "$out" | grep "push origin --delete" >/dev/null \
-    || cf "the report does not name the command that finishes the job"
+  printf '%s\n' "$out" | grep -E "push origin --delete 'feature/$SB_PREFIX-780-work' --force-with-lease='feature/$SB_PREFIX-780-work:[0-9a-f]{40}'" >/dev/null \
+    || cf "the report does not name the command that finishes the job, with the tip it judged"
   git -C "$SB_WORK" rev-parse --verify --quiet "refs/heads/feature/$SB_PREFIX-780-work" >/dev/null 2>&1 \
     && cf "local branch not deleted (the local arm must not be gated on the remote one)"
   origin_file_contains "progress/qa_complete/$SB_PREFIX-780-sandbox.md" "NOT DELETED (the push was refused)" \
@@ -1871,6 +1871,8 @@ HOOK
     || cf "test setup: the post-receive hook did not resurrect the ref (got: '$still')"
   printf '%s' "$out" | grep "SURVIVED a delete that reported SUCCESS" >/dev/null \
     || cf "an exit-0 delete whose ref survived was NOT caught — the fix relies on re-measuring, not the exit code"
+  printf '%s\n' "$out" | grep -F "push origin --delete 'feature/$SB_PREFIX-781-work' --force-with-lease='feature/$SB_PREFIX-781-work:$tip'" >/dev/null \
+    || cf "the re-run command does not name the tip it judged"
   printf '%s' "$out" | grep "still advertises the ref" >/dev/null \
     || cf "the report does not show the surviving ref it measured"
   printf '%s' "$out" | grep "The LANDING IS FINE" >/dev/null \

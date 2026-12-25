@@ -2221,6 +2221,11 @@ case_the_freeze_and_the_count_read_a_card_as_it_stands() {
   _ac_want "r: no blank before the close" "$out" 0
   out="$(_ac_run "$one" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ --> * [ ] it is fast' - yes)"
   _ac_want s "$out" 1 "cannot grade one for one"
+  # Only the line's first checkbox, struck, is a removal: a struck box further along excuses nothing.
+  out="$(_ac_run "$one" "$one"$'\n\n<!--\nold\n--> - [ ] AC2 — real [ ] ~~y~~ -->' - yes)"
+  _ac_want t "$out" 1 "cannot grade one for one"
+  out="$(_ac_run "$one" "$one"$'\n- [ ] it is fast [ ] ~~old~~ -->' - yes)"
+  _ac_want u "$out" 1 "cannot grade one for one"
   finish "a criterion in a code fence or an HTML comment is counted and frozen like any other; one behind a comment on its own line, and a '## ' line inside a fence or a comment of the criteria section, are refused by name, and closed fences and comments stop nothing"
   teardown
 }
