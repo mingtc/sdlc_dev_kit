@@ -2027,7 +2027,7 @@ case_the_ac_population_is_every_checklist_line_and_a_removed_ac_needs_a_ruling()
   out="$(_ac_run "$three" "$(printf -- '- [ ] AC-1 — one.\n- [ ] AC-2 — two.')" - yes)"
   _ac_want p1 "$out" 1 'AC-1 — one' 'AC-2 — two' 'Next:'
   out="$(_ac_run "$three" "$(printf -- '- [ ] AC1 — one.\n- [ ] AC2 — two.\n- [ ] AC2 — two again.')" - yes)"
-  _ac_want p2 "$out" 1 'AC2 (on more than one line)' 'Next:'
+  _ac_want p2 "$out" 1 'AC2 (on more than one line above `## QA Verdict`)' 'Next:'
   # A numbered or quoted checklist line with an id is graded (and so cannot be dropped silently); without an id it is refused.
   out="$(_ac_run "$three" "$(printf -- '1. [ ] AC1 — one.\n> - [ ] AC2 — two.\n- [ ] AC3 — three.')" - yes)"
   _ac_want q1 "$out" 0
@@ -2181,7 +2181,9 @@ case_the_freeze_and_the_count_read_a_card_as_it_stands() {
   out="$(bash -c '. "$1/lib/refuse.sh"; . "$1/lib/qa-gate.sh"; _qav_ac_ids "$2"' _ "$REAL_SCRIPTS" "$one"$'\n<!--\n'"$two"$'\n-->' 2>&1 | tr '\n' ' ')"
   [ "$out" = "AC1 AC2 " ] || cf "(c) the count reads [$out] with AC2 commented out, want [AC1 AC2 ]"
   out="$(_ac_run "$one" $'<!--\n- [ ] AC1 — draft.\n-->\n'"$one" - yes)"
-  _ac_want d "$out" 1 "AC1 (on more than one line)"
+  _ac_want d "$out" 1 'AC1 (on more than one line above `## QA Verdict`)'
+  grep -F '`## Handoff to QA` section (below `## QA Verdict`, above `## Activity`)' "$REAL_REPO_ROOT/.claude/roles/dev.md" >/dev/null \
+    || cf "(d) dev.md does not put the hand-off note, whose list repeats the ids, below ## QA Verdict, where it is not counted"
   out="$(_ac_run "$one" "$one"$'\n  '"$f"$'\n  - [ ] step one\n  '"$f" - yes)"
   _ac_want e "$out" 1 "step one" "cannot grade one for one"
   out="$(_ac_run "$one" "$one"$'\n<!-- c -->'"$two" - yes)"

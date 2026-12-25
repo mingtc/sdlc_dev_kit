@@ -98,7 +98,7 @@ This project's duties for this hat are the entries of [`AGENTS.md`](../../AGENTS
 
 ## Handoff to QA: procedure and template
 
-QA reads the pushed branch and the issue's `## Handoff to QA` section (above `## Activity`), with the content below.
+QA reads the pushed branch and the issue's `## Handoff to QA` section (below `## QA Verdict`, above `## Activity`), filled as below.
 
 A stacked branch is rebased by its Dev once QA lands its base; QA never rewrites a reviewed branch. After a squash landing: `git fetch <remote> && git rebase --onto <remote>/<trunk> <old-base-tip> <branch>` (the `stacked-branch-squashed-base` refusal names `<old-base-tip>` and prints this command; use `<remote>/<trunk>`, as a fetch never moves your local trunk), then `git push --force-with-lease`, the operator's act (§ Getting blocked). A plain `git rebase <remote>/<trunk>` replays the base's commits the squash already carries, conflicting or duplicating them.
 

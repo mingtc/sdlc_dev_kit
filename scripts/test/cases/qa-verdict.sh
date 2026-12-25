@@ -2006,13 +2006,14 @@ case_finish_pr_qa_verdict_quote_of_a_backticked_line() {
 # quote, with a quoted phrase the line lacks, lands; (b) a word between the pointer and its quote
 # lands; (c) two adjacent quotes, the second absent from the line, are refused; (d) the same with a
 # `;` between; (e) a fabricated first quote is refused whatever follows it; (f) a quoted phrase
-# after prose that follows an adjacent pair is not read, and the pair is.
+# after prose that follows an adjacent pair is not read, and the pair is; (g) a quoted note after a comma
+# lands, where (c)'s, after a space, is refused, and qa.md step 4 says so.
 # =============================================================================
 case_finish_pr_qa_verdict_prose_quotes_are_not_read() {
   cf_reset
   make_sandbox
 
-  local ida="$SB_PREFIX-920" idb="$SB_PREFIX-921" idc="$SB_PREFIX-922" idd="$SB_PREFIX-923" ide="$SB_PREFIX-924" idf="$SB_PREFIX-925"
+  local ida="$SB_PREFIX-920" idb="$SB_PREFIX-921" idc="$SB_PREFIX-922" idd="$SB_PREFIX-923" ide="$SB_PREFIX-924" idf="$SB_PREFIX-925" idg="$SB_PREFIX-926"
 
   _qvp_land "$ida" proseafter '| AC1 | PASS | file:line | @EV@:@L@ "seeded behaviour holds" and grep finds no "not available" anywhere |'
   [ "$_QVP_RC" -eq 0 ] || cf "(a) a pointer, its true quote, then prose quoting a phrase the line lacks — finish-pr.sh exited $_QVP_RC: $(printf '%s' "$_QVP_OUT" | tail -4 | tr '\n' '|' | cut -c1-300)"
@@ -2038,7 +2039,13 @@ case_finish_pr_qa_verdict_prose_quotes_are_not_read() {
   [ "$_QVP_RC" -eq 0 ] || cf "(f) an adjacent true pair, then a quoted phrase after prose — finish-pr.sh exited $_QVP_RC: $(printf '%s' "$_QVP_OUT" | tail -4 | tr '\n' '|' | cut -c1-300)"
   origin_has_path "progress/qa_complete/$idf-pairthenprose.md" || cf "(f) the card did not advance to qa_complete/"
 
-  finish "finish-pr.sh reads a pointer's first quote and each quote that follows the previous one with only whitespace or ';' between, and nothing else in double quotes: prose after a quote (a) and a word before the first quote (b) land; an adjacent second quote the line lacks is refused with or without a ';' (c, d); a fabricated first quote is refused whatever follows (e); an adjacent true pair then a prose phrase lands (f)"
+  _qvp_land "$idg" notecomma '| AC1 | PASS | file:line | @EV@:@L@ "seeded behaviour holds", "a sentence on no line of the card" |'
+  [ "$_QVP_RC" -eq 0 ] || cf "(g) a quoted note after a comma — finish-pr.sh exited $_QVP_RC: $(printf '%s' "$_QVP_OUT" | tail -4 | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$idg-notecomma.md" || cf "(g) the card did not advance to qa_complete/"
+  grep -F "a comma or a word between a note and a pointer's quote" "$REAL_REPO_ROOT/.claude/roles/qa.md" >/dev/null \
+    || cf "(g) qa.md step 4 says notes go in quotes and not what keeps one apart from the pointer's quote"
+
+  finish "finish-pr.sh reads a pointer's first quote and each quote that follows the previous one with only whitespace or ';' between, and nothing else in double quotes: prose after a quote (a) and a word before the first quote (b) land; an adjacent second quote the line lacks is refused with or without a ';' (c, d); a fabricated first quote is refused whatever follows (e); an adjacent true pair then a prose phrase lands (f), and so does a quoted note after a comma (g)"
   teardown
 }
 

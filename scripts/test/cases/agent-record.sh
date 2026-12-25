@@ -1125,8 +1125,15 @@ case_finish_pr_refuses_on_unrunnable_and_unchecked_is_the_one_named_route() {
 #   (a) the verdict and the code commit have a git record each and no Claude record, one session behind both: refused qa-verdict-same-agent, and the Next does not send the reviewer to a dispatched leg,
 #       which shares the session and would be refused again;
 #   (b) the verdict has only a git record and the code commit only a Claude record: refused agent-check-unrunnable, never a pass;
-#   (c) the verdict has both records, the code commit only a git record, one session behind both: the same, not a refusal --unchecked cannot waive.
+#   (c) the verdict has both records, the code commit only a git record, one session behind both: the same, not a refusal --unchecked cannot waive;
+#   (d) the hooks are wired and the verdict is committed and landed in ONE call, so the harness has not recorded it yet: agent-check-unrunnable, and the Next opens with the cure, the landing run again
+#       by itself, which lands; the Next has no such cure in (b), where no hook file is there, nor in (e), wired, the verdict recorded and the code not.
 # =============================================================================
+_ag_wire() {   # Claude Code's hook file, as agent-setup.sh writes it, in the sandbox's main checkout
+  mkdir -p "$SB_WORK/.claude" && ( . "$SB_WORK/scripts/lib/agent-form.sh" && kit_aform_text "$SB_WORK" claude .claude/settings.json ) > "$SB_WORK/.claude/settings.json"
+  grep -F 'agent-record.sh' "$SB_WORK/.claude/settings.json" >/dev/null 2>&1 || _fixture_die "_ag_wire: the hook file the kit writes for Claude Code does not name agent-record.sh"
+}
+_ag_qa_and_land() { _ag_qa; _ag_land; printf '%s\n' "$AG_RC" > "$SB_TMP/one.rc"; printf '%s\n' "$AG_OUT" > "$SB_TMP/one.out"; }
 _ag_setup() {   # <id> — a sandbox in the real landing order up to the verdict: the card in dev_complete/ without its table, published; sets AG_ID, AG_CARD, AG_FULL
   AG_ID="$1"
   make_sandbox
@@ -1141,7 +1148,7 @@ _ag_with_session() { local s="$1"; shift; ( export KIT_SESSION_ID="$s" KIT_AGENT
 _ag_land() { AG_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$AG_ID" 2>&1 )"; AG_RC=$?; }
 case_the_landing_compares_names_of_one_kind_and_a_git_names_next_names_a_route_it_can_take() {
   cf_reset
-  local id="$SB_PREFIX-896"
+  local id="$SB_PREFIX-896" cure="Next: if the verdict was committed in this same command, run the landing again by itself"
   _ag_setup "$id"
   _gr_commit sess-s seed_branch "$id" agentcheck agentcheck.txt                    # the code commit: a git record only (session sess-s)
   _gr_commit sess-s _ag_qa                                                          # the verdict: a git record of the same session
@@ -1158,6 +1165,7 @@ case_the_landing_compares_names_of_one_kind_and_a_git_names_next_names_a_route_i
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(b) a Claude-only code commit and a git-only verdict: finish-pr exited $AG_RC, want the refusal's 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(b) the refusal is not agent-check-unrunnable: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"$cure"*) cf "(b) no hook file is there, and the Next says the harness's record is still to come" ;; esac
   teardown
   id="$SB_PREFIX-898"
   _ag_setup "$id"
@@ -1166,7 +1174,27 @@ case_the_landing_compares_names_of_one_kind_and_a_git_names_next_names_a_route_i
   _ag_land
   _sm_unrunnable c
   teardown
-  finish "the landing compares names of one kind: one session behind a verdict and code that git alone recorded is refused, with a Next that rules out an agent of that session; a hook's name against git's is UNRUNNABLE, never a pass"
+  id="$SB_PREFIX-901"
+  _ag_setup "$id"; _ag_wire
+  _ar_call agent-dev-1@sess-x tu-d seed_branch "$id" agentcheck agentcheck.txt
+  _ar_call agent-qa-2@sess-x tu-q _ag_qa_and_land                                    # the landing runs before the call's post hook has recorded the verdict
+  AG_RC="$(cat "$SB_TMP/one.rc" 2>/dev/null)"; AG_OUT="$(cat "$SB_TMP/one.out" 2>/dev/null)"
+  [ -n "$AG_RC" ] || _fixture_die "(d) the landing inside the verdict's call left no result"
+  _sm_unrunnable d
+  case "$AG_OUT" in *"$cure"*) : ;; *) cf "(d) the Next does not open with running the landing again by itself: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | cut -c1-400)" ;; esac
+  _ag_land
+  [ "$AG_RC" -eq 0 ] || cf "(d) the landing run again by itself, as the Next says: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  origin_has_path "progress/qa_complete/$id-agentcheck.md" || cf "(d) the landing run again by itself did not move the card to qa_complete/"
+  teardown
+  id="$SB_PREFIX-902"
+  _ag_setup "$id"; _ag_wire
+  _gr_commit sess-s seed_branch "$id" agentcheck agentcheck.txt
+  _ar_call agent-qa-2@sess-x tu-q _ag_with_session sess-s _ag_qa
+  _ag_land
+  _sm_unrunnable e
+  case "$AG_OUT" in *"$cure"*) cf "(e) the verdict has the harness's record, and the Next says it is still to come" ;; esac
+  teardown
+  finish "the landing compares names of one kind: one session behind a verdict and code that git alone recorded is refused, with a Next that rules out an agent of that session; a hook's name against git's is UNRUNNABLE, never a pass; a verdict landed in the call that committed it is told to land again by itself, which lands"
 }
 
 # =============================================================================
