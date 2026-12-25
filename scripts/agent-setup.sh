@@ -74,7 +74,7 @@ if [ -z "$PRINT" ]; then
   IN="$(kit_aform_sessions)"
   [ -z "$IN" ] || kit_refuse 1 agent-setup-in-session \
     "Error: this is a session of ${IN%% *} (${IN#* } is set), and the wiring of an agent is a person's to write." \
-    "Next: a person runs this in their own terminal, outside any agent, at the project root: ./scripts/agent-setup.sh $AGENT" \
+    "Next: a person pastes this line in their own terminal, outside any agent: cd $(kit_sq "$ROOT") && ./scripts/agent-setup.sh $AGENT" \
     "       Your own terminal may have inherited the variable from an agent that opened it: open a new one, or unset it there first." \
     "       (a session with nobody watching files that with ./scripts/ask.sh and carries on). --print shows what it would write." \
     "       NOTHING WAS CHANGED."

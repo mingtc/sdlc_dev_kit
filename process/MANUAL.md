@@ -302,8 +302,8 @@ shows what it wires), and `process/AGENT.md`, the form that names that file ([`c
 what holds the run), and specs / subtasks (above).
 
 **Turning the hooks on after `--no-hooks`, or on a project that predates the default.** (The self-test holds the kit's copies of this act to one wording.) In your own terminal, at the project root, run
-`./scripts/agent-setup.sh <agent>` (`claude`, `codex`, `antigravity`, or your agent's own name), then restart the session — or approve the prompt, if an
-interactive session shows one. An agent may not wire itself: the command refuses inside an agent's session, and Claude Code protects `.claude/settings.json`. So an agent
+`./scripts/agent-setup.sh <agent>` (`claude`, `codex`, `antigravity`, or your agent's own name), then restart the session.
+An agent may not wire itself: the command refuses inside an agent's session, and Claude Code protects `.claude/settings.json`. So an agent
 that is refused does not retry another way (another tool, a git setting): it hands the human
 that sentence and carries on with the hooks off. A hook file that exists and differs is the project's own: `kit-init.sh` and the command leave it alone, and the command prints
 what to merge. An agent running `kit-init.sh` does not pass `--no-hooks` unless the human said no to the hooks.
