@@ -2646,6 +2646,9 @@ EOF
     cp "$ex" "$f"; _vl_row "$wire" 0 "(m) the shipped profile"
     grep -vF '"Edit(.agents/hooks.json)"' "$ex" > "$f"; _vl_row "$wire" 1 "(m) no Edit deny of Antigravity's hook file" 'Edit(.agents/hooks.json)'
     grep -vF '"Bash(git mv *.codex/config.toml*)"' "$ex" > "$f"; _vl_row "$wire" 1 "(m) no git mv deny of Codex's profile" 'Bash(git mv *.codex/config.toml*)'
+    for m in 'Edit(**/.codex/hooks.json)' 'Edit(**/scripts/lib/refuse.sh)' 'Bash(git mv *.agents/ *)' 'Bash(git mv *scripts/lib/hook-json.sh*)'; do
+      grep -vF "\"$m\"" "$ex" > "$f"; _vl_row "$wire" 1 "(m) no $m" "$m"
+    done
   elif [ -z "$(_tree_has_lived)" ]; then cf "(m) the item of the files that wire an agent carries no Verify: line"
   fi
   sed 's|"Bash(git push origin feature/\*)"|"Bash(git push:*)"|' "$ex" > "$f"; grep -qF '"Bash(git push:*)"' "$f" || _fixture_die "${FUNCNAME[0]}: the wide push rule was not planted"

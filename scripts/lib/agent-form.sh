@@ -120,7 +120,7 @@ kit_aform_other() {
   printf '%s\n' "$KIT_AFORM_REL describes ${was:-no agent}, not $2, and was left alone, so the board still reads its hook file. To change over, delete $KIT_AFORM_REL and, in your own terminal, run ./scripts/agent-setup.sh $2."
   # The new form is written without it, and without it day one would stop waiting. A project past day one holds no such line.
   if [ -n "${3:-}" ] || [ -n "$(kit_aform_get "$1/$KIT_AFORM_REL" "day one")" ]; then
-    printf '%s\n' "Then add this line at the end of the new form, so that day one still waits for the agent check:" "  $KIT_AFORM_DAY_ONE"
+    printf '%s\n' "Then add this line at the end of the new form, so that day one still waits for the agent check:" "$KIT_AFORM_DAY_ONE"
   fi
 }
 
@@ -393,7 +393,8 @@ Not tried in a live unattended run.
 Do first what ./scripts/agent-setup.sh $2 says is yours to do: with an untrusted hook, or a permission that is missing, the run is not held or stands still.
 All of this holds only if $2 hands KIT_UNATTENDED on to its hooks. Have such a run try git push --dry-run --force first, which changes nothing: the kit must refuse it.
 Held: the kit's hooks refuse what the deny list of $p names, for a command and for an edit$([ "$2" != antigravity ] || printf ', and a command that asks to leave the sandbox').
-Not held: a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks, their wiring and that list among them; a denied command inside another
+Not held: a file that list does not name (.git/config, .git/hooks/ and most of scripts/lib/ among them), or one whose path is in another letter case where the disk ignores case;
+  a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks, their wiring and that list among them; a denied command inside another
   program's text (bash -c, eval, a script, a one-line function, \$( ) in a here-document) or written another way (git -C, git by its path, a redirection before it or between its words, a word
   before it such as setsid, a variable that holds a word of it); and any command the list does not name, which is the sandbox's to stop.
 Not seen: a call the agent itself refused$([ "$2" != antigravity ] || printf ', and a reply that ends on a question').

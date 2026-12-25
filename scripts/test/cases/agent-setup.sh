@@ -183,9 +183,9 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   case "$AS_OUT" in *"- day one:"*) cf "(f) over a form with no day one line, the change-over speaks of one, so a project past day one would be made to wait: $(_as_said)" ;; esac
   echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"
   _as --yes antigravity
-  line="$(printf '%s\n' "$AS_OUT" | sed -n 's/^ *\(- day one: .*\)$/\1/p' | sed -n 1p)"
+  line="$(printf '%s\n' "$AS_OUT" | grep -e '- day one: ' | sed -n 1p)"
   rm -f "$SB_WORK/process/AGENT.md"; _as --yes antigravity; [ -z "$line" ] || printf '%s\n' "$line" >> "$SB_WORK/process/AGENT.md"
-  [ -n "$( . "$SB_WORK/scripts/lib/agent-form.sh" && kit_aform_get "$SB_WORK/process/AGENT.md" "day one" )" ] || cf "(f2) the change-over as printed leaves antigravity's form with no day one line, so day one no longer waits for the check"
+  [ -n "$( . "$SB_WORK/scripts/lib/agent-form.sh" && kit_aform_get "$SB_WORK/process/AGENT.md" "day one" )" ] || cf "(f2) the change-over as printed leaves antigravity's form with no day one line that is read [$line], so day one no longer waits for the check"
   # What the output's own third step has a person do: the project's full path in place of the command that finds it.
   s="$SB_WORK/.agents/hooks.json"; sed 's|\$(git rev-parse --show-toplevel)|/full/path|' "$s" > "$SB_TMP/h" && cp "$SB_TMP/h" "$s"
   _as --yes antigravity
@@ -311,7 +311,7 @@ case_kit_init_picks_the_agent_and_says_which_and_why() {
   _hk_sandbox; ( cd "$SB_WORK" && ./scripts/agent-setup.sh --yes claude ) >/dev/null 2>&1 || _fixture_die "agent-setup.sh did not run in the kit-init sandbox"
   _as_push "Claude's wiring"; _hk_run --agent codex
   case "$_hk_out" in *"To change over, "*"
-- day one: waits for ./scripts/agent-check.sh"*|*"To change over, "*"  - day one: waits for ./scripts/agent-check.sh"*) : ;; *) cf "(d2) the change-over day one prints does not have the line that keeps it waiting carried into the new form" ;; esac
+- day one: waits for ./scripts/agent-check.sh"*) : ;; *) cf "(d2) the change-over day one prints does not have, at the left edge, the line that keeps it waiting carried into the new form" ;; esac
   case "$_hk_out" in *"process/AGENT.md describes claude, not codex"*"To change over, "*"./scripts/agent-setup.sh codex"*) : ;; *) cf "(d2) over a form of another agent the run does not say so, with the way to change: $(printf '%s\n' "$_hk_out" | grep 'AGENT.md' | tr '\n' '|')" ;; esac
   teardown
   _hk_sandbox; _hk_run --no-hooks --agent codex

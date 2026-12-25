@@ -1784,7 +1784,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
 # `Edit(**/scripts/...)` and reach a linked worktree's copy (`.worktrees/<branch>/scripts/hooks/...`) too.
 #   (a) the allow list's push rules are the branch pushes and nothing else: the two spellings the skills type (`git push -u origin <kind>/*` and `git push origin <kind>/*`) for each branch kind (e), and no other
 #       allow rule covers a push to the trunk, asked plain and behind a git option (`-C`, `-c`);
-#   (b) each guard file's Edit deny is written twice, bare (the spelling released Verify lines name) and in the `**/` form: githooks, hooks, config.sh, lib/hat-file.sh, lib/qa-gate.sh, run-it.sh and its probe list;
+#   (b) each guard file's Edit deny is written twice, bare (the spelling released Verify lines name) and in the `**/` form: the hooks, the libraries they load, config.sh, run-it.sh and its probe list, and the files that wire an agent;
 #   (c) the guard file the landing holds, lib/qa-gate.sh, has its `git mv` deny beside its Edit deny;
 #   (d) the profile no longer says a worktree copy matches none of the rules, and says what it rests on;
 #   (e) the branch kinds are read from the Dev role doc, and each is pushable in both spellings;
@@ -1797,7 +1797,8 @@ case_the_unattended_profile_allows_the_branch_push_only_and_its_guard_denies_mat
   for n in 'Bash(git push -u origin feature/*)' 'Bash(git push origin feature/*)'; do
     grep -qF "\"$n\"" "$f" || cf "(a) the allow list does not hold the branch push $n"
   done
-  for n in scripts/githooks/\*\* scripts/hooks/\*\* scripts/config.sh scripts/lib/hat-file.sh scripts/lib/qa-gate.sh scripts/run-it.sh scripts/run-it.probes; do
+  for n in scripts/githooks/\*\* scripts/hooks/\*\* scripts/config.sh scripts/lib/hat-file.sh scripts/lib/qa-gate.sh scripts/lib/hook-json.sh scripts/lib/refuse.sh scripts/run-it.sh scripts/run-it.probes \
+           .claude/settings.json .claude/settings.local.json .claude/settings.unattended.json .claude/settings.unattended.json.example .codex/hooks.json .codex/config.toml .agents/hooks.json; do
     grep -qF "\"Edit(**/$n)\"" "$f" || cf "(b) the deny list does not hold Edit(**/$n)"
     grep -qF "\"Edit($n)\"" "$f" || cf "(b) the deny list no longer holds the bare Edit($n), the spelling the shipped Verify lines and the profile's cases name"
   done
@@ -1837,7 +1838,7 @@ UP_PUSH_EOF
   grep -F 'register-commit.sh' "$REAL_REPO_ROOT/.claude/roles/pm.md" | grep -F 'Definition of Ready' >/dev/null || cf "(f) pm.md's Definition-of-Ready step does not land the card(s) with register-commit.sh"
   grep -qF "matches none of them" "$f" && cf "(d) the profile still says a linked worktree's copy matches none of the deny rules"
   grep -qF "at any depth" "$f" || cf "(d) the profile does not say what the worktree reach rests on (the documented any-depth match)"
-  finish "the unattended profile allows the branch push in two spellings, and no other allow rule covers a push to the trunk, plain or behind -C or -c; it writes each guard file's Edit deny as **/scripts/..., holds a git mv deny for lib/qa-gate.sh, and no longer says a worktree copy matches none of the denies"
+  finish "the unattended profile allows the branch push in two spellings, and no other allow rule covers a push to the trunk, plain or behind -C or -c; it writes each guard file's Edit deny in the **/ form too, holds a git mv deny for lib/qa-gate.sh, and no longer says a worktree copy matches none of the denies"
 }
 
 # =============================================================================
