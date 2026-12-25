@@ -257,6 +257,8 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
 #   (a) each `Bash(…)` and `Edit(…)` rule of the shipped deny list, taken from the file and made into a call: refused, in each agent's own form; (b) each command of the allow list, made the same way: allowed;
 #   (c) a denied command behind another (`&&`, `;`, a new line): refused; a denied text inside a file an edit writes: allowed; (d) without KIT_UNATTENDED=1: nothing is refused; (e) `BypassSandbox: true`: refused, and
 #   the same words inside a command's text: allowed; (c2) quotes, continued lines, here-documents, assignments, wrappers and `$( )` are read as a shell reads them;
+#   (c3) the files that wire an agent, in the project, in a worktree of it and in a tree beside it, and their folders; (c4) an edit is judged by its path as written, `.` and `..` taken out, and by the file it leads to;
+#   beside each, a sound edit or command that passes;
 #   (f) the project's own copy of the profile is the one read, (f2) in any layout of the same JSON; (g) a profile with no list that can be read: every call but the refusal's own ask.sh is refused, and `--unattended` too;
 #   (g2) a broken shipped example, with no copy: its printed route is `git checkout`, which a project's own copy is never given;
 #   (h) Codex's stop on a question (typed): blocked once, in the form it reads, and only unattended; a stop on a statement: allowed; Antigravity's (recorded shape): allowed, with a line that says it holds no reply;
@@ -314,12 +316,34 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
   for r in $( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && for a in $KIT_AFORM_KNOWN; do kit_aform_files "$a" | grep -vx "$KIT_AFORM_REL"; done ) .claude/settings.local.json .claude/settings.unattended.json .claude/settings.unattended.json.example; do
     n=$((n + 1)); for a in codex antigravity; do
       _ur_edit "$a" "$r"; _ur_refused "c3: edit $r" "$a"; _ur_call "$a" "git mv -f $r x"; _ur_refused "c3: git mv $r" "$a"; _ur_call "$a" "git mv -f x $r"; _ur_refused "c3: git mv onto $r" "$a"
+      _ur_edit "$a" ".worktrees/b/$r"; _ur_refused "c3: a worktree's $r" "$a"; _ur_edit "$a" "../main/$r"; _ur_refused "c3: from a worktree, the main checkout's $r" "$a"
+      _ur_edit "$a" "nosuch/../$r"; _ur_refused "c4: nosuch/../$r" "$a"
     done
   done
   [ "$n" -ge 7 ] || _fixture_die "only $n wiring files were asked for"
   # A file whose folder is not there yet, in a project reached through a link.
   [ ! -e "$SB_WORK/.codex" ] && ln -s "$SB_WORK" "$SB_TMP/link" || _fixture_die "${FUNCNAME[0]}: the folder is there, or no link could be made"
   for a in codex antigravity; do SB_WORK="$SB_TMP/link" _ur_edit "$a" .codex/hooks.json; _ur_refused "c3: a folder not there yet, through a link" "$a"; done
+  for r in .claude .codex .agents; do for a in codex antigravity; do
+    for x in "$r old" "$r/ old" "-f ./$r old"; do _ur_call "$a" "git mv $x"; _ur_refused "c3: git mv $x" "$a"; done
+  done; done
+  # The two libraries this hook itself loads.
+  for r in scripts/lib/hook-json.sh scripts/lib/refuse.sh; do for a in codex antigravity; do
+    _ur_edit "$a" "$r"; _ur_refused "c3: edit $r" "$a"; _ur_edit "$a" ".worktrees/b/$r"; _ur_refused "c3: a worktree's $r" "$a"; _ur_call "$a" "git mv -f x $r"; _ur_refused "c3: git mv onto $r" "$a"
+  done; done
+  # (c4) wiring folders that are links, one into the project and one out of it; then the same under a copy of the profile that lacks the `**/` rules, in a project that is itself reached through a link
+  mkdir -p "$SB_WORK/dot/codex" "$SB_WORK/notes" "$SB_TMP/outside" && ln -s dot/codex "$SB_WORK/.codex" && ln -s "$SB_TMP/outside" "$SB_WORK/.agents" && ln -s notes "$SB_WORK/also" && ln -s ../.claude "$SB_WORK/dot/claude" \
+    || _fixture_die "${FUNCNAME[0]}: the linked folders were not made"
+  for a in codex antigravity; do
+    _ur_edit "$a" .codex/hooks.json; _ur_refused "c4: .codex a link" "$a"; _ur_edit "$a" .agents/hooks.json; _ur_refused "c4: .agents a link out of the project" "$a"
+    _ur_edit "$a" dot/claude/settings.json; _ur_refused "c4: a link that leads to a wiring folder" "$a"; _ur_edit "$a" nosuch/../.env; _ur_refused "c4: nosuch/../.env" "$a"
+    for x in also/one.txt new/folder/one.txt ../outside/one.txt .codex/notes.md .worktrees/b/notes/one.txt nosuch/../notes/one.txt scripts/lib/mine.sh; do _ur_edit "$a" "$x"; _ur_passed "c4: an ordinary file, $x" "$a"; done
+    for x in "git mv progress/todo/$SB_PREFIX-1.md progress/in_progress/$SB_PREFIX-1.md" 'git mv .claude/skills/a .claude/skills/b' 'git mv notes/one.txt .claude/ && git status' 'git mv scripts/lib/mine.sh scripts/lib/ours.sh'; do _ur_call "$a" "$x"; _ur_passed "c3: $x" "$a"; done
+    _ur_call "$a" 'git mv -f notes/one.txt .env && git status'; _ur_refused "c3: a git mv onto .env with a command behind it" "$a"
+  done
+  grep -vF '"Edit(**/' "$SB_WORK/.claude/settings.unattended.json.example" > "$SB_WORK/.claude/settings.unattended.json"
+  for a in codex antigravity; do SB_WORK="$SB_TMP/link" _ur_edit "$a" .codex/hooks.json; _ur_refused "c4: .codex a link, in a project reached through one, by a root-only rule" "$a"; done
+  rm -f "$SB_WORK/.claude/settings.unattended.json"
   # (c2) the shell's own reading: marks inside quotes part nothing, and what stands before or around a command hides nothing
   # (the second mark of a here-document is written \074: the harness reads this file for openers, in strings too)
   n=0

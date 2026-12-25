@@ -20,7 +20,8 @@
 #   (j) downtime-queue claim drift (advisory)
 #   (k) declined/ depth, a count (advisory)
 #   (l) declared reference integrity: every cited register id resolves
-#   (m) landed issues with `prd: n/a` or no PRD, and tickets that disagree with their PRD's change trail (advisory)
+#   (m) landed issues with `prd: n/a` or no PRD, tickets that disagree with their PRD's change trail, and each PRD ready
+#       to close (advisory)
 #   (n) whether the newest session entry ends with its `kit-feedback:` line (advisory)
 #   (o) the kit upgrade: KIT-VERSION's form, an open checklist's unmarked items (advisory)
 #   (p) CORPUS.md forward references: a dangling id, a landed id not flipped to present, a leftover SEED-step marker
@@ -2444,7 +2445,7 @@ fi
 #      as none. A card that names no PRD at all (no `prd:` value, or `none`) AND gives no reason is
 #      counted and named separately: it is neither a PRD-covered card nor a reasoned n/a, and
 #      would otherwise leave the count unseen. Under the count the PRD trail's findings print (the block
-#      below says which), advisory like the count. The BEGIN/END markers let the self-test remove the
+#      below says which) and the PRDs ready to close, advisory like the count. The BEGIN/END markers let the self-test remove the
 #      arm from a copy.
 # ---------------------------------------------------------------------------
 echo
@@ -2455,16 +2456,19 @@ cb_col_cards() {
   CB_COL_CARDS=()
   for f in "$CB_TREE/progress/$1"/*.md; do [ ! -e "$f" ] || CB_COL_CARDS+=("$f"); done
 }
+# The stories the landed cards cover, for the ready-to-close line below; m_rs parts a list's items (kit_card_rows).
+m_done_st=""; m_rs=$'\036'; m_q="'"
 cb_rd_begin
 m_read=""; command -v kit_card_field >/dev/null 2>&1 && m_read="qa_complete done"   # no reader loaded, no columns read
 for col in $m_read; do
   [ -d "$CB_TREE/progress/$col" ] || continue
   m_cols="${m_cols}${m_cols:+ + }$col"
   m_i=0; cb_col_cards "$col"
-  while IFS=$'\037' read -r m_prd m_why; do
+  while IFS=$'\037' read -r m_prd m_why m_st; do
     [ "$m_i" -lt "${#CB_COL_CARDS[@]}" ] || continue   # a column with no card
     f="${CB_COL_CARDS[$m_i]}"; m_i=$((m_i+1))
     m_total=$((m_total+1))
+    m_done_st="$m_done_st$m_rs$m_st"
     # A card naming no PRD (no value, or `none`) and giving no reason is in neither population
     # below — it is counted on its own so it cannot drop out of the denominator unseen.
     case "$m_prd" in
@@ -2477,9 +2481,9 @@ for col in $m_read; do
     [ "$m_prd" = "n/a" ] || continue
     m_na=$((m_na+1))
     [ -n "$m_why" ] || m_noreason=$((m_noreason+1))
-  done <<< "$(kit_card_rows 'prd prd_reason' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
+  done <<< "$(kit_card_rows 'prd prd_reason stories[]' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
 done
-# THE PRD TRAIL (advisory, part of this arm; never sets `drift`, and a read that fails here only drops the line it would
+# THE PRD TRAIL (advisory, part of this arm; never sets `drift`, and a read that fails here only drops what it would
 # have printed: it never turns the count above into DID NOT RUN). A PRD is on the trail once it lists a change ticket in
 # `pending_changes:` or holds a line under `## Changes`; a PRD with neither draws nothing, and a ticket with no `prd_at:`
 # draws a line only once its PRD is on the trail. Its findings, and one derived report:
@@ -2490,7 +2494,11 @@ done
 #   and, not a finding, each change that has landed with no landed ticket pinned at or after the commit that added its line ("not yet built").
 # Cards are read from the source this report names; versions are read from the same ref's history. Each PRD is read ONCE
 # into a table (id|file|on-trail|latest|latest-full|pending|changes|change-tickets|number), with the commits that touched it in m_hist[number], and each ticket looks its PRD up there.
-m_trail=""
+# READY TO CLOSE: a PRD is completed by a session that has to know it can be. Each PRD not `completed` or `superseded` is named
+# on one `↳` line, which the folded report keeps, when it lists no change ticket, has no change read as not yet built, no open
+# card names it (prd:, changes_prd: or a story), and each story in its headings and index table is on a landed card. It has at
+# least one. A read that fails while the trail is built drops the whole line: a name must never come from a card not read.
+m_trail=""; m_ready=""; m_cand=""; m_busy=""; m_unbuilt=""
 m_trail_add() { m_trail="${m_trail}${m_trail:+
 }$1"; }
 # Every card is read once with the others of its column (kit_card_rows), and git is asked once for each different commit or
@@ -2524,7 +2532,10 @@ m_landed_cols="qa_complete done declined"; m_open_cols=""
 for col in $(printf '%s' "$STATUS_FOLDERS" | tr '|' ' '); do
   case " $m_landed_cols " in *" $col "*) ;; *) m_open_cols="${m_open_cols}${m_open_cols:+ }$col" ;; esac
 done
-m_kcf_saved="${KIT_CARD_FAIL_FILE:-}"; KIT_CARD_FAIL_FILE=""   # the trail is outside the reader window (above): its failures are not the count's
+# The trail is outside the reader window (above): its failures are not the count's. They are noted in the other arms' file,
+# which each of those empties before it reads, and only the ready-to-close line asks.
+: > "${CB_BP_FAIL:-/dev/null}" 2>/dev/null
+m_kcf_saved="${KIT_CARD_FAIL_FILE:-}"; KIT_CARD_FAIL_FILE="$CB_BP_FAIL"
 if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/null 2>&1 && [ -d "$CB_TREE/requirements" ]; then
   m_commit "${CB_REV:-HEAD}"; m_rev="${m_c:-HEAD}"
   for pf in "$CB_TREE"/requirements/*.md; do
@@ -2533,7 +2544,22 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
     # so a ticket's prd: or changes_prd: reaches the same file here as at its mint, whatever the file's own id: line says.
     m_pid="$(basename "$pf" .md | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)-.*$/\1/p')"; [ -n "$m_pid" ] || continue
     m_pend="$(kit_card_list "$pf" pending_changes | tr '\n' ' ')"; m_pend="${m_pend% }"
-    m_chg="$(awk '/^## Changes[ \t\r]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; if (match($3, /^[A-Za-z0-9_-]+/)) { i = substr($3, 1, RLENGTH); if (!(i in s)) { s[i] = 1; t = t " " i } } } END { print (n + 0) t }' "$pf" 2>/dev/null || true)"
+    # two lines: the number of `## Changes` lines and their tickets; the status and the stories of the headings and the index table
+    m_chg="$(awk -v own="$m_pid-" '
+      function story(c) { sub(/^[ \t*_]+/, "", c); if (index(c, own) == 1) c = substr(c, length(own) + 1); if (match(c, /^F[0-9]+-S[0-9]+[a-z]?/)) st = st " " substr(c, 1, RLENGTH) }
+      { sub(/\r$/, "") }
+      /^---[ \t]*$/ { fm++ }
+      fm == 1 && /^status:/ { status = $0; sub(/^status:[ \t]*/, "", status); gsub(/["\047]/, "", status); sub(/[ \t#].*$/, "", status); status = tolower(status) }   # card-read-exempt: the status of a PRD file, not of a card
+      /^###+[ \t]/ { h = $0; sub(/^#+/, "", h); story(h) }
+      /^\|/ { story(substr($0, 2)) }
+      /^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; if (match($3, /^[A-Za-z0-9_-]+/)) { i = substr($3, 1, RLENGTH); if (!(i in s)) { s[i] = 1; t = t " " i } } }
+      END { print (n + 0) t; print status st }' "$pf" 2>/dev/null || true)"
+    m_meta="${m_chg#*"$m_nl"}"; m_chg="${m_chg%%"$m_nl"*}"
+    m_status="${m_meta%% *}"; m_ss="${m_meta#"$m_status"}"
+    case "$m_status" in
+      completed|superseded) ;;
+      *) [ -n "$m_pend" ] || [ -z "$m_ss" ] || m_cand="$m_cand$m_pid$m_ss$m_nl" ;;
+    esac
     m_nchg="${m_chg%% *}"; m_ids="${m_chg#* }"; [ "$m_ids" != "$m_chg" ] || m_ids=""
     case "$m_nchg" in ''|*[!0-9]*) m_nchg=0 ;; esac
     m_on=0; { [ -n "$m_pend" ] || [ "$m_nchg" -gt 0 ]; } && m_on=1
@@ -2549,9 +2575,10 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
   done
   for col in $m_open_cols; do
     m_i=0; cb_col_cards "$col"
-    while IFS=$'\037' read -r m_tid m_cp m_prd m_pin; do
+    while IFS=$'\037' read -r m_tid m_cp m_prd m_pin m_st; do
       [ "$m_i" -lt "${#CB_COL_CARDS[@]}" ] || continue
       f="${CB_COL_CARDS[$m_i]}"; m_i=$((m_i+1))
+      m_busy="$m_busy $m_cp $m_prd$m_rs$m_st$m_rs"
       [ -n "$m_tid" ] || m_tid="$(basename "$f" .md)"
       if [ -n "$m_cp" ]; then
         m_row "$m_cp"
@@ -2580,7 +2607,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
           m_trail_add "      ⚠ $m_tid is checked against $m_prd at $m_pin, behind the PRD's latest version $m_rlat — read the ACs at $m_rlat and move prd_at:, or say why the change does not touch it"
         fi
       fi
-    done <<< "$(kit_card_rows 'id changes_prd prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
+    done <<< "$(kit_card_rows 'id changes_prd prd prd_at stories[]' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
   done
   while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rchg m_rk; do
     [ -n "$m_rid" ] || continue
@@ -2598,6 +2625,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
     # not yet built: a change whose line's first commit no landed ticket's pin is at or after. A line that history does not hold
     # (not committed yet, or older than a shallow clone) draws nothing.
     [ -n "$m_rchg" ] || continue
+    [ "${m_hist[m_rk]}" != unread ] || m_unbuilt="$m_unbuilt $m_rid"
     if [ -z "$m_landed" ]; then   # the landed cards' (PRD, pin) pairs, read once, and only when some PRD has a landed change
       m_landed="-"
       for col in qa_complete done; do
@@ -2625,12 +2653,22 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
     m_far="$m_at"
     if [ -n "$m_pins" ]; then
       # shellcheck disable=SC2086  # both are lists of commit ids
-      m_far="$(git -C "$REPO_ROOT" rev-list $m_at --not $m_pins 2>/dev/null | tr '\n' ' ')" || continue
+      m_far="$(git -C "$REPO_ROOT" rev-list $m_at --not $m_pins 2>/dev/null | tr '\n' ' ')" || { m_unbuilt="$m_unbuilt $m_rid"; continue; }
     fi
     while read -r m_tid m_c m_add; do
-      case " $m_far " in *" ${m_c:-none} "*) m_trail_add "      · $m_rid: change $m_tid landed (PRD at $m_add); no landed ticket is checked against it yet — not yet built" ;; esac
+      case " $m_far " in *" ${m_c:-none} "*) m_unbuilt="$m_unbuilt $m_rid"; m_trail_add "      · $m_rid: change $m_tid landed (PRD at $m_add); no landed ticket is checked against it yet — not yet built" ;; esac
     done <<< "$m_want"
   done <<< "$m_tab"
+  # the lists as one line of ids each, unquoted
+  m_done_st="${m_done_st//$m_rs/ }"; m_done_st=${m_done_st//\"/}; m_done_st=" ${m_done_st//$m_q/} "
+  m_busy="${m_busy//$m_rs/ }"; m_busy=${m_busy//\"/}; m_busy=" ${m_busy//$m_q/} $m_unbuilt "
+  while read -r m_rid m_ss; do
+    [ -n "$m_rid" ] || continue
+    case "$m_busy" in *" $m_rid "*|*" $m_rid-"*) continue ;; esac
+    for m_tid in $m_ss; do case "$m_done_st" in *" $m_rid-$m_tid "*) ;; *) continue 2 ;; esac; done
+    m_ready="$m_ready $m_rid"
+  done <<< "$m_cand"
+  [ -n "$CB_BP_FAIL" ] && [ ! -s "$CB_BP_FAIL" ] || m_ready=""
 fi
 KIT_CARD_FAIL_FILE="$m_kcf_saved"
 if ! command -v kit_card_field >/dev/null 2>&1; then
@@ -2647,6 +2685,7 @@ else
   fi
 fi
 [ -z "$m_trail" ] || printf '%s\n' "$m_trail"
+[ -z "$m_ready" ] || echo "      ↳ ready to close:$m_ready (every story has landed). Take the PRD reading (.claude/roles/on-demand/prd-reading.md), then set status: completed."
 # END prd-coverage arm
 
 # BEGIN kit-feedback arm — `process/MANUAL.md` § Kit feedback
@@ -2957,7 +2996,7 @@ T_SET
         [ -n "$t_c" ] || continue
         if git -C "$REPO_ROOT" merge-base --is-ancestor "$t_ans" "$t_c" 2>/dev/null; then return 0; fi
       done <<T_COMMITS
-$(git -C "$REPO_ROOT" log -G"$t_re" -p -U0 --no-color --format='commit %H' "$t_href" -- "$t_rpath" 2>/dev/null \
+$(git -C "$REPO_ROOT" log -G"$t_re" -p -U0 --no-color --no-textconv --text --format='commit %H' "$t_href" -- "$t_rpath" 2>/dev/null \
     | CB_RD_WHAT="the history of $t_rpath for $tok" cb_awk -v p="$tok" -v d="$d" -v hdr="+++ b/$t_rpath" "$T_HIT"' /^commit [0-9a-f]+$/ { h = $2; next } $0 == hdr { next } /^\+/ && index($0, p) && hit($0) { print h }' | sort -u)
 T_COMMITS
     done <<T_CITES
@@ -3061,7 +3100,7 @@ T_ST
         [ -n "$(git -C "$REPO_ROOT" show "$t_cm:$t_rel" 2>/dev/null | kit_answer_present)" ] || continue
         t_ans="$t_cm"; break
       done <<T_ANSC
-$(git -C "$REPO_ROOT" log --reverse -G'^\*\*Answer' --format=%H "$t_href" -- "$t_rel" 2>/dev/null)
+$(git -C "$REPO_ROOT" log --reverse -G'^\*\*Answer' --no-textconv --text --format=%H "$t_href" -- "$t_rel" 2>/dev/null)
 T_ANSC
     fi
     t_cites "$t_rel" 0 "$t_ans" && continue

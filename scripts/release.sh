@@ -404,6 +404,7 @@ if [ "$APPROVE_SHIPPED" = true ]; then
          "release.sh: SHIP_MANIFEST names '$SHIP_MANIFEST', which does not exist." \
          "Next: correct SHIP_MANIFEST in the config block, or clear it and run  ./scripts/release.sh --approve-shipped  to draft a manifest."
   _as_changed=0; _as_nodiff=0
+  _as_show() { git -C "$REPO_ROOT" --no-pager diff --no-color --no-ext-diff --no-textconv "$1" ${_as_base:+"$_as_base"} -- "$_as_f"; }
   _as_base="$(sed -n 's/^# approved-at: \([0-9a-f]\{7,64\}\)$/\1/p' "$REPO_ROOT/$SHIP_MANIFEST" | head -1)"
   [ -z "$_as_base" ] || git -C "$REPO_ROOT" rev-parse --verify -q "$_as_base^{commit}" >/dev/null 2>&1 || _as_base=""
   while IFS= read -r _as_f; do
@@ -412,11 +413,13 @@ if [ "$APPROVE_SHIPPED" = true ]; then
     if [ "$(_ship_recorded_hash "$_as_f")" != "$(_ship_hash "$REPO_ROOT/$_as_f" "$_as_f")" ]; then
       _as_changed=$(( _as_changed + 1 ))
       echo "── CHANGED  $_as_f"
-      _as_diff="$(git -C "$REPO_ROOT" --no-pager diff --no-color ${_as_base:+"$_as_base"} -- "$_as_f" || true)"
-      if [ -n "$_as_diff" ]; then printf '%s\n' "$_as_diff" | sed 's/^/    /'
-      else
+      # As text whatever an attribute says of the file, but where the change holds a NUL: a binary file's bytes are not for a terminal.
+      _as_how=--text; [ "$(_as_show --text | LC_ALL=C tr -dc '\000' | wc -c)" -eq 0 ] || _as_how=-p
+      _as_diff="$(_as_show "$_as_how" || true)"
+      [ -z "$_as_diff" ] || printf '%s\n' "$_as_diff" | sed 's/^/    /'
+      if [ -z "$_as_diff" ] || grep '^Binary files .* differ$' <<< "$_as_diff" >/dev/null; then
         _as_nodiff=$(( _as_nodiff + 1 ))
-        echo "    (no diff to show${_as_base:+ against $_as_base}: read it with  git log -p -- $_as_f )"
+        echo "    (no diff to show${_as_base:+ against $_as_base}: read it with  git log -p -- $_as_f , or open it if it is binary)"
       fi
     fi
   done <<EOF
@@ -443,7 +446,7 @@ EOF
     echo "            THIS RECORDS THAT YOU RE-APPROVED, NOT THAT YOU READ. The diffs are above."
   else
     echo "            THIS RECORDS THAT YOU RE-APPROVED, NOT THAT YOU READ. No diff could be shown for $_as_nodiff"
-    echo "            path(s) above: read each with  git log -p -- <path>."
+    echo "            path(s) above: read each with  git log -p -- <path>, or open it if it is binary."
   fi
   exit 0
 fi
@@ -661,7 +664,7 @@ EOF
       commit --quiet -m "[$ROLE] dist: $TAG"
 
   echo "── publish: force-pushing $DIST_BRANCH (single commit, replaces the previous)…"
-  git -C "$distdir" push --quiet --force "$DIST_REMOTE_URL" "HEAD:refs/heads/$DIST_BRANCH" \
+  git -C "$distdir" push --quiet --recurse-submodules=no --force "$DIST_REMOTE_URL" "HEAD:refs/heads/$DIST_BRANCH" \
     || return 1
   return 0
 }
@@ -721,10 +724,12 @@ if [ "$CURRENT_BRANCH" != "$DEFAULT_BRANCH" ]; then
     "release.sh: must run on the trunk ('$DEFAULT_BRANCH'); you are on '${CURRENT_BRANCH:-<detached>}'." \
     "Next: git switch $DEFAULT_BRANCH, then re-run."
 fi
-if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+# Asked twice: as the project's .gitmodules has it, and for any submodule at another commit than the one recorded, which a setting can hide.
+_rel_dirty="$( { git -c core.quotePath=off status --porcelain; git -c core.quotePath=off status --porcelain --ignore-submodules=dirty; } 2>/dev/null | sort -u )"
+if [ -n "$_rel_dirty" ]; then
   kit_refuse 1 working-tree-dirty \
     "release.sh: working tree is not clean (a cut must be reproducible)." \
-    "$(git -c core.quotePath=off status --short 2>&1)" \
+    "$_rel_dirty" \
     "Next: commit or stash the changes above, then re-run."
 fi
 
@@ -1278,14 +1283,17 @@ echo "── annotated tag $TAG created."
 }
 
 echo "── pushing commit + tag to $REMOTE/$DEFAULT_BRANCH..."
-if ! git push "$REMOTE" "HEAD:$DEFAULT_BRANCH"; then
+# Under push.recurseSubmodules=only git pushes neither the commit nor the tag, and exits 0; `check` pushes them, once the submodules' commits are on
+# their remotes. The tag has its own push, after the trunk took the commit: the one git keeps push.followTags from sending it along with a refused one.
+_rel_rs=""; [ "$(git config push.recurseSubmodules || true)" != only ] || _rel_rs="--recurse-submodules=check "
+if ! git push $_rel_rs"$REMOTE" "HEAD:$DEFAULT_BRANCH"; then
   echo "release.sh: pushing the release commit FAILED. The commit + tag exist LOCALLY but are NOT on $REMOTE." >&2
-  echo "            Recover: git push $REMOTE HEAD:$DEFAULT_BRANCH && git push $REMOTE $TAG" >&2
+  echo "            Recover: git push $_rel_rs$REMOTE HEAD:$DEFAULT_BRANCH && git push $_rel_rs$REMOTE $TAG" >&2
   exit 1   # exit-class: internal
 fi
-if ! git push "$REMOTE" "refs/tags/$TAG"; then
+if ! git push $_rel_rs"$REMOTE" "refs/tags/$TAG"; then
   echo "release.sh: pushing tag $TAG FAILED. The commit is on $REMOTE but the tag is only LOCAL." >&2
-  echo "            Recover: git push $REMOTE $TAG" >&2
+  echo "            Recover: git push $_rel_rs$REMOTE $TAG" >&2
   exit 1   # exit-class: internal
 fi
 
