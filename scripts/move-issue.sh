@@ -816,6 +816,12 @@ else
   kit_progress "${ROLE}:${ISSUE_ID}" status "${ISSUE_ID} → ${TARGET}: ${NOTE}" \
     "event=move" "issue=${ISSUE_ID}" "role=${ROLE}" "to=${TARGET}" "sha=${KWT_LANDED_SHA:-$SHA}" \
     ${_mv_qa_check:+"qa_check=${_mv_qa_check}"} ${_mv_landed_at:+"landed_at=${_mv_landed_at}"}
+  # archive.sh indexes only what it takes out of qa_complete/, so a card moved here by hand has no index line.
+  if [ "$TARGET" = "done" ]; then
+    echo "Note: this move wrote no line in ARCHIVE.md, and no later ./scripts/archive.sh does. Add this one under '## Archived', then run the command below it:"
+    echo "    - ${ISSUE_ID} [$(kit_card_field "$DEST" type)] $(kit_card_field "$DEST" title --raw) — retired $(date +%Y-%m-%d)"
+    echo "    ./scripts/register-commit.sh --role ${ROLE} --message \"${ISSUE_ID}: index it\" ARCHIVE.md"
+  fi
 fi
 # AN `if`, NOT AN `&&` CHAIN: the chain returns non-zero when the shas match (the normal case),
 # and under `set -e` that aborts after a successful landing.

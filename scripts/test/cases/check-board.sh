@@ -5919,6 +5919,8 @@ case_check_board_reports_a_worktree_left_by_a_landed_card() {
     || cf "(a) the population was not printed (3 linked worktrees read, 3 named for a card): $sec"
   printf '%s\n' "$sec" | grep -F 'git worktree remove' >/dev/null \
     || cf "(a) the line does not name the command that removes one: $sec"
+  printf '%s\n' "$sec" | grep -F 'any worktree under its .worktrees/' >/dev/null \
+    || cf "(a) the line does not say that the command deletes a worktree nested in the one it removes: $sec"
   printf '%s\n' "$sec" | grep -F "$wt/feature-$SB_PREFIX-941-gone (feature/$SB_PREFIX-941-gone; clean)" >/dev/null \
     || cf "(a) the clean worktree is not marked clean beside its branch: $sec"
   printf '%s\n' "$sec" | grep -F "$wt/$SB_PREFIX-943-qa (detached; 1 path(s) with uncommitted or untracked changes)" >/dev/null \

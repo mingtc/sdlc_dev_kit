@@ -1135,7 +1135,7 @@ if git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | grep -xF "branch 
     # kit-route: git -C '${MAIN_ROOT}' branch -D => the operator's act, named so on this line
     echo "      worktree is done (the operator's act: file it through ./scripts/ask.sh and carry on): git -C '${MAIN_ROOT}' branch -D '${BRANCH}'"
     echo "      This script removes no worktree (it could lose files the repository does not hold). Remove it first with"
-    echo "      git -C '${MAIN_ROOT}' worktree remove '${_wt_holder:-<path>}'  (it refuses one holding changes); check-board.sh's [f] lists them."
+    echo "      git -C '${MAIN_ROOT}' worktree remove '${_wt_holder:-<path>}'  (it refuses one holding changes, but deletes what git ignores in it, such as another worktree under its .worktrees/: look first); check-board.sh's [f] lists them."
   } >&2
 elif ! kit_card_branch_rev "$MAIN_ROOT" "$BRANCH" - >/dev/null; then
   LOCAL_DELETE_STATE="absent"

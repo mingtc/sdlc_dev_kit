@@ -1771,6 +1771,14 @@ case_finish_pr_second_worktree() {
     || cf "run output does not say the local branch was kept because a worktree holds it"
   printf '%s' "$out" | grep -F "$SB_TMP/wt2" >/dev/null \
     || cf "run output does not name the worktree that holds the branch"
+  # ...and that git's own refusal does not cover what the worktree ignores: a worktree nested in one goes with it, its unlanded edit too.
+  printf '%s' "$out" | grep -F "worktree remove" | grep -F "another worktree under its .worktrees/" >/dev/null \
+    || cf "the worktree remove line does not say that it deletes a worktree nested in the one it names"
+  printf '.worktrees/\n' >> "$SB_WORK/.git/info/exclude"
+  git -C "$SB_TMP/wt2" worktree add -q --detach .worktrees/fix HEAD >/dev/null 2>&1 && echo "unlanded" >> "$SB_TMP/wt2/.worktrees/fix/WT.txt" \
+    || cf "could not nest a worktree with an edit (test setup)"
+  git -C "$SB_WORK" worktree remove "$SB_TMP/wt2" >/dev/null 2>&1 && [ ! -e "$SB_TMP/wt2/.worktrees/fix/WT.txt" ] \
+    || cf "git refused to remove a worktree that holds another with an unlanded edit, or kept the edit: the warning is no longer true, take it out"
   # ...and the remote arm is INDEPENDENT: it fires anyway and succeeds.
   [ -z "$(git -C "$SB_WORK" ls-remote --heads origin "feature/$SB_PREFIX-779-work" 2>/dev/null)" ] \
     || cf "remote branch not deleted (the remote arm must not be gated on the local one)"
