@@ -1162,7 +1162,8 @@ EOF
 # `"unit|core|node --test"`, and the raw file would report that as verify.sh itself invoking
 # node. Every op file is scanned through _gates_blank_commands first, so the array's command
 # field never reaches the interpreter scan while the rest of the file — including a genuine
-# unguarded call outside GATES — is scanned unchanged.
+# unguarded call outside GATES — is scanned unchanged. The project's half of setup.sh is not kit
+# code either: the file is read through _setup_kit_half, and named as not read where its markers are gone.
 # =============================================================================
 case_shipped_scripts_stay_on_the_floor() {
   cf_reset
@@ -1177,7 +1178,7 @@ case_shipped_scripts_stay_on_the_floor() {
   local i1='perl' i2='python' i3='python3' i4='node' i5='ruby'
 
   local rel f sb n=0 walked=0 outspan="" absent=""
-  local undeclared="" stale=""
+  local undeclared="" stale="" unread=""
 
   # A scratch root for the GATES-blanked copies this case scans instead of the real files
   # (the real tree is still what MEMBERSHIP and the shebang are read from, above and below).
@@ -1195,6 +1196,9 @@ case_shipped_scripts_stay_on_the_floor() {
         outspan="$outspan ${rel}(${sb##*/})"; continue ;;
       *) continue ;;                     # not a program at all
     esac
+    if [ "$rel" = setup.sh ] && ! _setup_kit_half "$REAL_REPO_ROOT" > "$gscratch/setup.sh"; then
+      unread=" NOT READ: setup.sh, which has lost its FILL markers, so the project's half cannot be told from the kit's."; continue
+    fi
     walked=$(( walked + 1 ))
 
     # THE HARNESS IS ONE PROGRAM IN SEVERAL FILES: the entry point's perl probe declares the
@@ -1218,7 +1222,7 @@ FLOOR_POP_EOF
     for _op in "${ops[@]}"; do
       _od="$gscratch/${_op#$REAL_REPO_ROOT/}"
       mkdir -p "$(dirname "$_od")"
-      _gates_blank_commands "$_op" > "$_od"
+      [ "$_op" = "$REAL_REPO_ROOT/setup.sh" ] || _gates_blank_commands "$_op" > "$_od"   # setup.sh's copy is made above
       scan_ops+=("$_od")
     done
 
@@ -1258,7 +1262,7 @@ EOF
 
   # THE SPAN IS PRINTED ON THE CLEARING BRANCH. Non-shell programs are named, not judged: the
   # command-position pattern reads shell, and on Python it would call `node = …` an invocation.
-  finish "of $n manifest path(s), the $walked that are shipped SHELL programs invoke no interpreter past the kit's floor without checking for it first, and none carries a check for one it no longer invokes — the population is DERIVED FROM THE MANIFEST rather than from a glob, so a file the adopter was told to add is not counted as ours; the harness entry point is read as the whole population it loads. An adopter's filled verify.sh GATES record is excluded by its declared array shape, not by name — STILL NOT CAUGHT: the same quoted shape used OUTSIDE a GATES array. NOT MEASURED HERE, because this check's pattern reads shell and would report a variable named 'node' as an invocation:${outspan:- (none)}"
+  finish "of $n manifest path(s), the $walked that are shipped SHELL programs invoke no interpreter past the kit's floor without checking for it first, and none carries a check for one it no longer invokes — the population is DERIVED FROM THE MANIFEST rather than from a glob, so a file the adopter was told to add is not counted as ours; the harness entry point is read as the whole population it loads. An adopter's filled verify.sh GATES record is excluded by its declared array shape, not by name — STILL NOT CAUGHT: the same quoted shape used OUTSIDE a GATES array. NOT MEASURED HERE, because this check's pattern reads shell and would report a variable named 'node' as an invocation:${outspan:- (none)}.$unread"
 }
 
 # =============================================================================

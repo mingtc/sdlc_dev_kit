@@ -2042,7 +2042,7 @@ case_setup_warns_on_a_later_added_column() {
   rm -rf "$SB_WORK/progress/declined"
   [ -d "$SB_WORK/progress/declined" ] \
     && _fixture_die "case_setup_warns_on_a_later_added_column: progress/declined/ survived the removal — the state this case is about does not exist."
-  out="$( cd "$SB_WORK" && ./setup.sh 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )"; rc=$?
   printf '%s\n' "$out" | grep -i 'progress/declined/ is missing' >/dev/null \
     || cf "(i) setup.sh said nothing about the missing column — a silent pass is the other failure mode: $out"
   printf '%s\n' "$out" | grep -i 'progress/declined/ is missing' | grep '^WARN' >/dev/null \
@@ -2057,7 +2057,7 @@ case_setup_warns_on_a_later_added_column() {
   # Without this, softening every column to a warning passes (i) and setup.sh stops
   # noticing a genuinely broken board.
   rm -rf "$SB_WORK/progress/todo"
-  out="$( cd "$SB_WORK" && ./setup.sh 2>&1 )"; rc=$?
+  out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )"; rc=$?
   printf '%s\n' "$out" | grep -i 'progress/todo/ is missing' >/dev/null \
     || cf "(ii) a missing ORIGINAL column was not reported at all: $out"
   printf '%s\n' "$out" | grep -i 'progress/todo/ is missing' | grep 'the board is incomplete' >/dev/null \
@@ -2077,6 +2077,11 @@ case_setup_does_not_say_complete_before_it_refuses() {
   make_sandbox
   if [ ! -f "$SB_WORK/setup.sh" ]; then
     skp "setup.sh prints 'Setup complete.' only on a run without problems" "the sandbox carries no setup.sh"
+    teardown; return
+  fi
+  # The one case that runs the whole file: a project's half is left out, since its installer has no lockfile here.
+  if ! _setup_kit_half "$REAL_REPO_ROOT" > "$SB_WORK/setup.sh"; then
+    skp_lived "setup.sh prints 'Setup complete.' only on a run without problems" "setup.sh has lost its FILL markers, so the project's half cannot be left out"
     teardown; return
   fi
   local out rc
@@ -2114,11 +2119,11 @@ case_setup_reads_the_archived_heading_exactly() {
   fi
   local out
   printf '# ARCHIVE.md\n\n## Archived \n' > "$SB_WORK/ARCHIVE.md"
-  out="$( cd "$SB_WORK" && ./setup.sh 2>&1 )" || true
+  out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )" || true
   printf '%s\n' "$out" | grep "ARCHIVE.md has no '## Archived' heading" >/dev/null \
     || cf "(trailing space) an '## Archived ' heading was accepted, though archive.sh and kit-init.sh refuse it: $(printf '%s\n' "$out" | grep -i 'ARCHIVE' | tr '\n' '|')"
   printf '# ARCHIVE.md\n\n## Archived\n' > "$SB_WORK/ARCHIVE.md"
-  out="$( cd "$SB_WORK" && ./setup.sh 2>&1 )" || true
+  out="$( cd "$SB_WORK" && ./setup.sh --kit-only 2>&1 )" || true
   printf '%s\n' "$out" | grep "ARCHIVE.md has no '## Archived' heading" >/dev/null \
     && cf "(control) the exact '## Archived' heading was reported missing: $(printf '%s\n' "$out" | grep -i 'ARCHIVE' | tr '\n' '|')"
   finish "setup.sh: an '## Archived ' heading with trailing whitespace is reported missing, as the sibling readers treat it, and the exact heading is not"
