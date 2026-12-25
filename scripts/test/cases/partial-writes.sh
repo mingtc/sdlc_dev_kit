@@ -563,6 +563,51 @@ KI_CUT_EOF
 }
 
 # =============================================================================
+# CASE — THE UNDO AFTER A CUT AT THE COMMIT OF A SELF-CHECK MOVE CLEARS THE BOARD WORKTREE TOO.
+# The move is staged in .kanban-wt/, which no other step touches, so the next run's first move refused over it, round after round.
+# Rows: (first) cut at the move to in_progress/; (second) cut at the move to dev_complete/; (other) a second file changed there,
+# which is not kit-init's to clear: no step for that folder is printed. A cut one step earlier is the case above's.
+# =============================================================================
+case_kit_init_cut_off_at_a_self_check_move_prints_an_undo_that_clears_the_board_worktree() {
+  cf_reset
+  local L="kit-init.sh, over a run cut off with a self-check move staged in the board worktree, prints steps that, run as printed, let the re-run complete, and prints none for that worktree where another file is changed there"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  publish_sandbox
+  local out rc row step steps sha from to card wt="$SB_WORK/.kanban-wt"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
+  for row in first second other; do
+    if [ "$row" = second ]; then from=in_progress; to=dev_complete; step='→ in_progress: kit-init self-check'
+    else from=todo; to=in_progress; step='self-check: mint scratch card'; fi
+    sha="$(git -C "$SB_WORK" log --format='%h %s' | grep -F -- "$step" | sed -n '1s/ .*//p')"
+    card="$(git -C "$SB_WORK" ls-tree -r --name-only "$sha" -- "progress/$from" | grep -F 'kit-init-self-check')"
+    [ -n "$card" ] || _fixture_die "${FUNCNAME[0]}: no scratch card in $from at $sha"
+    git -C "$SB_WORK" reset -q --hard "$sha" && git -C "$SB_WORK" push -q -f origin "HEAD:$SB_TRUNK" >/dev/null 2>&1
+    git -C "$wt" checkout -q -f --detach "$sha" && git -C "$wt" mv "$card" "progress/$to/" || _fixture_die "${FUNCNAME[0]}: the board worktree did not take the move"
+    printf '%s\n' "- moved" >> "$wt/progress/$to/${card##*/}"; git -C "$wt" add "progress/$to/${card##*/}"
+    [ "$row" != other ] || printf 'another session wrote this\n' >> "$wt/progress.md"
+    rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+    printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "($row) the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    steps="$(printf '%s\n' "$out" | sed -n '/^Next: /,$p' | grep -E '^        (cd|git|rm|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')"
+    if [ "$row" = other ]; then
+      printf '%s\n' "$steps" | grep -F '.kanban-wt' >/dev/null && cf "(other) a step for the board worktree is printed though another file is changed there: $(printf '%s\n' "$steps" | grep -F '.kanban-wt')"
+      break
+    fi
+    while IFS= read -r step; do
+      ( cd "$SB_WORK/scripts" && bash -c "$step" ) >"$SB_TMP/step.out" 2>&1 </dev/null || cf "($row) the printed step failed: $step — $(tr '\n' '|' < "$SB_TMP/step.out" | cut -c1-300)"
+    done <<KI_MOVE_EOF
+$steps
+KI_MOVE_EOF
+    rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] || { cf "($row) after the printed steps the re-run did not complete (rc=$rc): $(printf '%s' "$out" | grep -E '✗|•|Error' | head -4 | tr '\n' '|' | cut -c1-300)"; break; }
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — archive-progress.sh: --apply CHECKS WHAT IT WILL WRITE BEFORE IT WRITES, AND AGREES WITH ITSELF
 # ABOUT THE INDEX HEADER. A read-only progress.md, an indented index header, and a --milestone with a
 # path separator each refuse with a Next and write nothing, including outside the history directory.
