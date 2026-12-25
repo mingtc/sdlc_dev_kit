@@ -356,8 +356,47 @@ case_two_different_changes_are_never_read_as_one_landing() {
 #   having changed a line near by; (b) on a trunk that moved, a card lands with its board property check read and its branch deleted, and a
 #   move is published, with no tag of the person's own; (c) the release's clean-tree gate refuses a submodule at another commit than the one
 #   recorded, and passes one at that commit that holds only what the project's .gitmodules says to ignore; (d) a cut under push.recurseSubmodules=only and push.followTags=true puts the commit and its one tag on the remote; (e) a card
-#   whose whole change is a submodule's new commit lands, though a setting hides that submodule.
+#   whose whole change is a submodule's new commit lands, though a setting hides that submodule; (f) under those two push settings the pushes a
+#   cut prints do what they say when typed: the recovery of a refused push publishes no tag where the trunk moved, taking the cut back
+#   keeps an uncommitted edit, and the LOCAL ONLY lines and the AHEAD route publish.
 # =============================================================================
+_gs_printed_pushes() {   # row (f): a cut whose push the remote refuses, then each printed push typed by the person; the remote and the clone are put back
+  local out line said was at tag o="git --git-dir $SB_ORIGIN"
+  was="$(git -C "$SB_WORK" rev-parse HEAD)"
+  mkdir -p "$SB_ORIGIN/hooks"; printf '#!/bin/sh\nexit 1\n' > "$SB_ORIGIN/hooks/pre-receive"; chmod +x "$SB_ORIGIN/hooks/pre-receive"
+  out="$( cd "$SB_WORK" && env RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" ./scripts/release.sh 1.1.0 2>&1 )" && cf "(f) a cut whose push was refused exited 0"
+  rm -f "$SB_ORIGIN/hooks/pre-receive"; at="$(git -C "$SB_WORK" rev-parse HEAD)"
+  # The trunk moved: a commit made in the bare repository itself.
+  $o update-ref "refs/heads/$SB_TRUNK" "$($o -c user.name=t -c user.email=t@sandbox.invalid commit-tree -p "$was" -m moved "$was^{tree}")"
+  line="$(printf '%s\n' "$out" | sed -n 's/^ *Recover: //p' | sed -n 1p)"
+  [ -n "$line" ] || cf "(f) a cut whose push failed prints no Recover: line: $(_gs_brief "$out")"
+  ( cd "$SB_WORK" && eval "$line" ) >/dev/null 2>&1 && cf "(f) the recovery went through though the trunk had moved: $line"
+  [ -z "$($o tag)" ] || { cf "(f) the printed recovery published the tag of a commit that is on no branch there: $line"; $o tag -d v1.1.0 >/dev/null; }
+  _has_text "$out" "If git says the trunk moved" || cf "(f) the recovery does not say what to do where the trunk moved: $(_gs_brief "$out")"
+  # Each printed way to take the cut back, typed over an edit that is not the cut's: the edit stands. The note of a cut that a signal ended is read, not driven.
+  # A pull of the sandbox's unsigned commit is refused under merge.verifySignatures, the person's own rule, so it is off here.
+  tag="$(git -C "$SB_WORK" rev-parse refs/tags/v1.1.0)"
+  { printf '%s\n' "$out" | sed -n 's/^ *If git says the trunk moved.*make it again: //p'; printf '%s\n' "$out" | sed -n 's/^ *\(git tag -d .*\)$/\1/p'; } > "$SB_TMP/typed"
+  [ "$(grep -c . "$SB_TMP/typed")" = 2 ] || cf "(f) the cut prints not two ways to take it back: $(tr '\n' '|' < "$SB_TMP/typed")"
+  while IFS= read -r line; do
+    echo mine >> "$SB_WORK/lines.txt"
+    said="$( cd "$SB_WORK" && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=merge.verifySignatures GIT_CONFIG_VALUE_0=false && eval "$line" 2>&1 </dev/null )" || cf "(f) the way to take the cut back failed: $line: $(_gs_brief "$said")"
+    [ "$(tail -n 1 "$SB_WORK/lines.txt")" = mine ] || cf "(f) taking the cut back threw away an uncommitted edit: $line"
+    { ! git -C "$SB_WORK" merge-base --is-ancestor "$at" HEAD && [ -z "$(git -C "$SB_WORK" tag -l v1.1.0)" ]; } || cf "(f) the cut is still there after: $line"
+    git -C "$SB_WORK" reset -q --hard "$at"; git -C "$SB_WORK" update-ref refs/tags/v1.1.0 "$tag"
+  done < "$SB_TMP/typed"
+  ! grep -E 'echo .*git reset --hard' "$SB_WORK/scripts/release.sh" >/dev/null || cf "(f) release.sh prints a git reset --hard, which takes uncommitted edits with it"
+  $o update-ref "refs/heads/$SB_TRUNK" "$was"
+  printf '%s\n' "$out" | sed -n 's/^     \(git push .*\)$/\1/p' > "$SB_TMP/typed"
+  [ "$(grep -c . "$SB_TMP/typed")" = 2 ] || cf "(f) the LOCAL ONLY block prints not two pushes: $(tr '\n' '|' < "$SB_TMP/typed")"
+  while IFS= read -r line; do ( cd "$SB_WORK" && eval "$line" ) >/dev/null 2>&1 </dev/null || cf "(f) a LOCAL ONLY line failed: $line"; done < "$SB_TMP/typed"
+  { [ "$($o rev-parse "$SB_TRUNK")" = "$at" ] && [ "$($o tag)" = v1.1.0 ]; } || cf "(f) the LOCAL ONLY lines, typed, published not both: $(tr '\n' '|' < "$SB_TMP/typed")"
+  # The AHEAD route: the same commit, taken off the remote again, and no tag.
+  $o update-ref "refs/heads/$SB_TRUNK" "$was"; $o tag -d v1.1.0 >/dev/null 2>&1; git -C "$SB_WORK" tag -d v1.1.0 >/dev/null
+  out="$( cd "$SB_WORK" && ./scripts/release.sh 1.1.0 --dry-run 2>&1 )"; line="$(printf '%s\n' "$out" | sed -n 's/^ *\(git push .*\)$/\1/p' | sed -n 1p)"
+  ( cd "$SB_WORK" && eval "${line:-false}" ) >/dev/null 2>&1; [ "$($o rev-parse "$SB_TRUNK")" = "$at" ] || cf "(f) the AHEAD route, typed, publishes nothing: ${line:-no push is printed} $(_gs_brief "$out" 3)"
+  $o update-ref "refs/heads/$SB_TRUNK" "$was"; git -C "$SB_WORK" reset -q --hard "$was"; git -C "$SB_WORK" fetch -q origin
+}
 case_a_card_lands_and_a_tree_is_judged_clean_whatever_a_persons_merge_push_and_submodule_settings() {
   cf_reset
   local b="$SB_PREFIX-751" m="$SB_PREFIX-752" n=752 way kv out rc id all="merge.verifySignatures=true push.followTags=true push.recurseSubmodules=only"
@@ -414,6 +453,7 @@ case_a_card_lands_and_a_tree_is_judged_clean_whatever_a_persons_merge_push_and_s
     done
     git -C "$SB_WORK" submodule update -q >/dev/null 2>&1
     write_board_stub "$SB_TMP/board-clean.sh" clean
+    _gs_printed_pushes
     out="$( cd "$SB_WORK" && env RELEASE_TEST_ALLOW_STUB=1 RELEASE_VERIFY_CMD=true RELEASE_BOARD_CMD="$SB_TMP/board-clean.sh" ./scripts/release.sh 1.1.0 2>&1 )"; rc=$?
     [ "$rc" -eq 0 ] || cf "(d) the cut exited $rc: $(_gs_brief "$out")"
     [ "$(git --git-dir "$SB_ORIGIN" tag)" = v1.1.0 ] || cf "(d) the remote's tags are [$(git --git-dir "$SB_ORIGIN" tag | tr '\n' ' ')] and not the cut's one"

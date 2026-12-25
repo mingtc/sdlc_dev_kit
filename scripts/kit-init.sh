@@ -726,6 +726,16 @@ if [ -z "${UNCOMMITTED_KIT:-}" ] && git -C "$ROOT" rev-parse --verify --quiet HE
   # Some files are the initializer's own to commit and are not asked about: `.gitignore` (it adds the entries the kit needs and commits the file),
   # and an agent file that is byte-equal to what this run would write (scripts/agent-setup.sh run first; a differing one is the project's own).
   _own_untracked="$(printf '%s\n' "$_own_untracked" | _untracked_not_ours)"
+  # A card script killed while it wrote (this one's self-check among them) leaves its work file (lib/card-head.sh kit_card_work), or the scratch
+  # card's rewrite. A work file does not say whose card it was, so they are named here and no step of the undo below deletes them.
+  _mint_ere="(^|/)\.mint\.[^/]*\$|-${SCRATCH_NUM}-${SCRATCH_SLUG}\.md\.new\$"
+  _mint_left="$(printf '%s\n' "$_own_untracked" | grep -E "$_mint_ere" || true)"
+  _own_untracked="$(printf '%s\n' "$_own_untracked" | grep -vE "$_mint_ere" || true)"
+  if [ -n "$_mint_left" ]; then
+    _ml_rm=""; while IFS= read -r _p; do _ml_rm="$_ml_rm $(kit_shq "$_p")"; done <<<"$_mint_left"
+    pf "a run that was cut off while it wrote a card left its work file(s) here; they hold nothing of yours. Unless a card is being made in this folder right now, delete them:
+          cd \"\$(git rev-parse --show-toplevel)\" && rm -f --$_ml_rm"
+  fi
   if [ -n "$_own_untracked" ]; then
     _ou_n="$(printf '%s\n' "$_own_untracked" | wc -l | tr -d ' ')"
     _ou_eg="$(printf '%s\n' "$_own_untracked" | sed -n '1,5p' | sed "s/.*/'&'/" | tr '\n' ' ')"
@@ -775,6 +785,20 @@ fi
 if [ ${#LIVED[@]} -gt 0 ]; then
   _lv_list=""
   for l in "${LIVED[@]}"; do _lv_list="${_lv_list}    • $l"$'\n'; done
+  # Off the trunk the steps would undo day one on another branch, so none is printed.
+  if [ -n "$TRUNK" ] && [ "$CUR_BRANCH" != "$TRUNK" ]; then
+    kit_refuse 1 repository-already-lived \
+      "✗ kit-init REFUSES: this repository has already lived." \
+      "" \
+      "${_lv_list%$'\n'}" \
+      "" \
+      "  NOTHING WAS WRITTEN. An initializer that can overwrite a working board is" \
+      "  worse than no initializer — and a half-stamped repository is worse still, so" \
+      "  there is no resume path." \
+      "Next: do not initialize this repository. If this is a re-run you meant to make, or an earlier run was cut off, go to the" \
+      "  trunk first ('git switch ${TRUNK}', or the folder that has it checked out) and run kit-init again there for the steps." \
+      "  On a repository that has lived, make the changes by hand."
+  fi
   # Every commit the NEWEST kit-init run made, newest first: a run cut off after them leaves them all, and reverting
   # only the first is refused over the scratch card the others made. Each is matched on its WHOLE subject, as this
   # script writes it below (the initialization; the scratch card's mint, its two moves, the hook proof and its
@@ -889,6 +913,16 @@ if [ ${#LIVED[@]} -gt 0 ]; then
   _lv_page=""; _lv_init="${_lv_shas##* }"
   if [ -n "$_lv_init" ] && [ -n "$(git -C "$ROOT" show --format= --name-only "$_lv_init" -- README.md 2>/dev/null)" ] \
      && git -C "$ROOT" cat-file -e "$_lv_ref:README.md" 2>/dev/null && ! git -C "$ROOT" diff --quiet "$_lv_init" "$_lv_ref" -- README.md 2>/dev/null; then _lv_page=1; fi
+  # A file the revert writes that holds uncommitted edits stops it, and a later step would write over them: then no step but the
+  # scratch card's own is printed. The scratch card is not the person's edit.
+  _lv_dirty=""; _lv_go=1
+  if [ -n "$_lv_shas" ]; then
+    _lv_dirty="$(awk 'NR == FNR { t[$0]; next } $0 != "" && ($0 in t) && index($0, card) == 0 { print }' card="-${SCRATCH_NUM}-${SCRATCH_SLUG}.md" \
+      <(git -C "$ROOT" -c core.quotePath=off show --format= --name-only --no-renames $_lv_shas -- 2>/dev/null) \
+      <({ git -C "$ROOT" -c core.quotePath=off diff --no-renames --name-only HEAD
+          git -C "$ROOT" -c core.quotePath=off diff --cached --no-renames --name-only HEAD; } 2>/dev/null | sort -u) | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $0 }')"
+    [ -z "$_lv_dirty" ] || { _lv_go=""; _lv_ff=""; _lv_prco=""; _pr_rm=""; _lv_div=""; _lv_page=""; }
+  fi
   if [ -n "$_lv_shas" ]; then
     kit_refuse 1 repository-already-lived \
       "✗ kit-init REFUSES: this repository has already lived." \
@@ -913,16 +947,18 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_prco:+"  .progress-records/ is tracked, and a change in it can stop the merge below, so put it back as committed first. That drops the records added since, and the merge deletes the rest where the trunk has untracked the folder:"} \
       ${_lv_prco:+"        ${_lv_top}git checkout -q HEAD -- .progress-records"} \
       ${_lv_ff:+"        git merge --ff-only ${_lv_ff}"} \
-      "  The steps below commit what is staged and push every commit of this branch, so commit or unstage work of yours now:" \
+      ${_lv_dirty:+"  You have edits that are not committed in files the undo writes: ${_lv_dirty}. Commit or stash them, then run kit-init again for the steps."} \
+      ${_lv_dirty:+"  Bring a stash back with git stash pop after day one has run again, not before."} \
+      ${_lv_go:+"  The steps below commit what is staged and push every commit of this branch, so commit or unstage work of yours now:"} \
       ${_pr_rm:+"  .progress-records/ is tracked, and git refuses the steps below over a change in it, so untrack it first${_pr_only}:"} \
       ${_pr_rm:+"        $_pr_rm"} \
       ${_lv_div:+"  This checkout has diverged from ${_lv_div}: bring it up to date first, then run kit-init again for the full list:"} \
       ${_lv_div:+"        git pull --rebase ${REMOTE} ${TRUNK}"} \
-      "        git revert --no-commit ${_lv_shas}" \
+      ${_lv_go:+"        git revert --no-commit ${_lv_shas}"} \
       ${_lv_page:+"  README.md has changed since kit-init wrote it, so the revert may stop on it. This step keeps your page:"} \
       ${_lv_page:+"        ${_lv_top}git checkout HEAD -- README.md"} \
-      "        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'" \
-      "        git push" \
+      ${_lv_go:+"        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'"} \
+      ${_lv_go:+"        git push"} \
       "  On a repository that has lived, make the changes by hand."
   fi
   kit_refuse 1 repository-already-lived \

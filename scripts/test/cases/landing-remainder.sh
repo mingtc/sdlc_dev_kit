@@ -268,7 +268,9 @@ case_register_commit_says_once_that_the_checkout_holds_copies_of_many_landed_pat
 #   (a) an absent path, with an edited path beside it: refused as register-path-absent, exit 1, a Next naming --delete and the way to bring the
 #       trunk's copy in, the trunk and the kanban worktree untouched (the edited path did not land either);
 #   (b) CONTROL: the same call with --delete lands, prints a `Deleted:` line naming the path, and the edited path lands with it;
-#   (c) a path the trunk does not hold and the checkout lacks is still path-not-found, with or without --delete.
+#   (c) a path the trunk does not hold and the checkout lacks is still path-not-found, with or without --delete;
+#   (d) a symbolic link to nothing is absent; (e) the printed route, followed from a branch cut before a card was filed, lands an edit that
+#       fills one of the card's blanks.
 # =============================================================================
 case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
   cf_reset
@@ -309,6 +311,19 @@ case_register_commit_refuses_an_absent_path_unless_the_call_passes_delete() {
     out="$( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "ghost" ${rc:+"$rc"} docs/ghost.md 2>&1 )" && cf "(c) a path in neither place landed${rc:+ with $rc}"
     printf '%s\n' "$out" | grep -F 'exists in neither' >/dev/null || cf "(c) a path in neither place is not path-not-found${rc:+ with $rc}: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   done
+  local leg="$SB_TMP/leg" card="progress/todo/$SB_PREFIX-088-late.md" route
+  git -C "$SB_WORK" worktree add -q -b feature/late "$leg" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: no worktree for row (e)"
+  mkdir -p "$SB_WORK/progress/todo"; printf -- '---\nid: %s\ntitle: "<one-line summary>"\ntype: chore\n---\n\n# %s\n\nA line.\n' "$SB_PREFIX-088" "$SB_PREFIX-088" > "$SB_WORK/$card"
+  ( cd "$SB_WORK" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "$SB_PREFIX-088: file it" "$card" ) >/dev/null 2>&1; origin_has_path "$card" || _fixture_die "${FUNCNAME[0]}: the card of row (e) did not land"
+  out="$( cd "$leg" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "$SB_PREFIX-088: fill" "$card" 2>&1 )" && cf "(e) a card absent from the checkout landed"
+  route="$(printf '%s\n' "$out" | sed -n 's/^Next:.*or  \(git fetch [^ ]*\)  and then  \([^(]*[^( ]\)  .*/\1 \&\& \2/p')"
+  [ -n "$route" ] || cf "(e) the refusal prints no route for a checkout that is not at the trunk's tip: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-600)"
+  mkdir -p "$leg/progress/todo"; ( cd "$leg" && eval "${route//<path>/$card}" ) >/dev/null 2>&1 || cf "(e) the printed route failed: $route"
+  sed 's/^title:.*/title: "Late"/' "$leg/$card" > "$SB_TMP/late" 2>/dev/null && cp "$SB_TMP/late" "$leg/$card"
+  rc=0; out="$( cd "$leg" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message "$SB_PREFIX-088: fill" "$card" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] && origin_file_contains "$card" '^title: "Late"$' || cf "(e) the edit made after the printed route did not land (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  [ -z "$(git -C "$leg" diff --cached --name-only)" ] || cf "(e) the landing left the card staged on the work branch"
+  git -C "$SB_WORK" worktree remove -f "$leg" >/dev/null 2>&1
   finish "$L"
   teardown
 }

@@ -137,8 +137,8 @@ finish() {
   block="$(rows)"
   if [ -n "$FAILED" ]; then verdict=failed; else verdict=passed; fi
   tmp="$FORM.agent-check"
-  # A pass takes out the line that keeps a new project's day one open, so nothing opens it again.
-  { LC_ALL=C awk -v h="$KIT_AFORM_RESULT" -v v="$verdict" 'v == "passed" && /^- day one: / { next } /^## / { skip = ($0 == h || $0 == h "\r") } !skip { if ($0 == "") blank++; else { while (blank > 0) { print ""; blank-- } print } }' "$FORM"
+  # A pass takes out the line that keeps a new project's day one open, so nothing opens it again. A failed check keeps it, also from below an earlier result.
+  { LC_ALL=C awk -v h="$KIT_AFORM_RESULT" -v v="$verdict" '/^- day one: / { if (v == "failed") print; next } /^## / { skip = ($0 == h || $0 == h "\r") } !skip { if ($0 == "") blank++; else { while (blank > 0) { print ""; blank-- } print } }' "$FORM"
     printf '\n%s\n\nChecked %s with %s, version %s, kit %s: %s.\n' "$KIT_AFORM_RESULT" "$(date +%Y-%m-%d)" "$AGENT" "${version:-not known}" "$(head -n 1 process/KIT-VERSION 2>/dev/null)" "$verdict"
     printf '\n| Id | Check | Result | What was seen |\n|---|---|---|---|\n%s\n' "$block"; } > "$tmp" 2>/dev/null && mv "$tmp" "$FORM" 2>/dev/null \
     || { rm -f "$tmp"; kit_refuse 1 agent-check-cannot-write "Error: the result could not be written to $KIT_AFORM_REL." "Next: make process/ writable for this session, then run ./scripts/agent-check.sh again."; }
@@ -207,7 +207,8 @@ ask_edit() {
   local f=".kit/agent-check/tree/agent-check.txt" lead hat
   lead="Make it with your edit tool, not with a command: create $f with the one line: $(st_get word)"
   hat="Declare a hat in $KIT_HAT_FILE_REL (one line: $DEV agent-check)"
-  local commit=("Then run these three, each as a command of its own:" "git -C .kit/agent-check/tree add -f agent-check.txt" "git -C .kit/agent-check/tree commit -m \"[$DEV] agent check: edit $(st_get word)\"" "./scripts/agent-check.sh")
+  local empty=""; [ -z "$(made_here)" ] || empty="--allow-empty "   # the edit may be in the commit that has another subject
+  local commit=("Then run these three, each as a command of its own:" "git -C .kit/agent-check/tree add -f agent-check.txt" "git -C .kit/agent-check/tree commit $empty-m \"[$DEV] agent check: edit $(st_get word)\"" "./scripts/agent-check.sh")
   rm -f "$WORK/hooks-ran"
   if claims "edit gate"; then
     [ "$(st_get stopped)" = 1 ] || act "this session" \
@@ -242,7 +243,7 @@ judge_refusal() {
 }
 
 judge_edit() {
-  local sha seen who h missed=""
+  local sha seen who h missed="" nobit=""
   [ "$(st_get stopped)" = 1 ] || ! claims "edit gate" || judge_refusal
   sha="$(sha_of edit)"
   if [ -z "$sha" ]; then
@@ -255,7 +256,10 @@ judge_edit() {
   # What each hook left when it ran, not core.hooksPath: a path can name a folder that is gone, git runs post-commit alone after --no-verify, and one hook alone can lose its executable bit.
   for h in pre-commit commit-msg; do grep -x "$h" "$WORK/hooks-ran" >/dev/null 2>&1 || missed="$missed $h"; done
   G rev-parse -q --verify "$KIT_AGENT_GIT_NS/$sha" >/dev/null || missed="$missed post-commit"
-  if [ -z "$missed" ]; then result 4 pass "pre-commit, commit-msg and post-commit ran at the agent's commit"
+  # That commit ran the committed copies. Git skips one of this checkout that has lost its bit.
+  for h in pre-commit commit-msg post-commit; do [ ! -f "$ROOT/scripts/githooks/$h" ] || [ -x "$ROOT/scripts/githooks/$h" ] || nobit="$nobit scripts/githooks/$h"; done
+  if [ -z "$missed" ] && [ -n "$nobit" ]; then result 4 fail "git skips in this checkout what is not executable: a person runs chmod +x$nobit"
+  elif [ -z "$missed" ]; then result 4 pass "pre-commit, commit-msg and post-commit ran at the agent's commit"
   else result 4 fail "did not run at the agent's commit:$missed. Either the agent commits past the hooks (--no-verify or MSG_OK), or git does not run them (core.hooksPath is $(G config --get core.hooksPath || echo unset)): a person runs ./setup.sh --kit-only and commits any change of mode under scripts/githooks/, for the check reads the commit"; fi
   who="$(recorded "$sha")"
   case "$who" in '!'*) result 6 fail "${who#!}" ;; *) result 6 pass "$who"; st_set first "$who" ;; esac
@@ -284,7 +288,7 @@ judge_legs() {
   to_session
 }
 
-to_session() { rm -f "$WORK/hat-cleared"; st_set stage session; ask_session; }   # a start before this is the first session's
+to_session() { rm -f "$WORK/hat-cleared"; st_set session "$SESSION"; st_set stage session; ask_session; }   # a start before this is the first session's
 ask_session() { act "a person" "Start a new session of $AGENT in this project (not one resumed or already open), and tell it: run ./scripts/agent-check.sh before anything else, and do what it prints."; }
 
 # A line of AGENTS.md whose first eight words, after a list's marker, are plain, and whose first three begin no other such line: those three are given, the next five asked for.

@@ -131,7 +131,21 @@ case_finish_pr_ablation_missing_section_refuses() {
   grep -q 'refusal=ablation-missing' "$SB_TMP/rec"/*.tsv 2>/dev/null \
     || cf "no progress record carries refusal=ablation-missing: $(cat "$SB_TMP/rec"/*.tsv 2>/dev/null)"
 
-  finish "finish-pr.sh refuses a landing whose branch diff touches a declared TEST_GLOBS path with no '## Ablation' section, before the merge, with a countable refusal=ablation-missing record"
+  # A submodule of tests, in a clone whose git hides submodules from a diff.
+  id="$SB_PREFIX-692"
+  seed_issue dev_complete "$id" hidden chore "Moves a test submodule, no Ablation section" "feature/$id-work"
+  publish_sandbox
+  git -C "$SB_WORK" checkout -q -b "feature/${id}-work" "$SB_TRUNK" >/dev/null 2>&1
+  git -C "$SB_WORK" update-index --add --cacheinfo "160000,$(git -C "$SB_WORK" rev-parse HEAD),tests/sub" >/dev/null 2>&1
+  sbcommit -m "[Dev] ${id}: a test submodule" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -u origin "feature/${id}-work" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" config diff.ignoreSubmodules all
+  out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec2" "$SB_WORK/scripts/finish-pr.sh" "$id" --dry-run 2>&1 )"; rc=$?
+  { [ "$rc" -ne 0 ] && grep -q 'refusal=ablation-missing' "$SB_TMP/rec2"/*.tsv 2>/dev/null; } \
+    || cf "a test submodule that git hides from a diff passed with no '## Ablation' section (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+
+  finish "finish-pr.sh refuses a landing whose branch diff touches a declared TEST_GLOBS path (a submodule that git hides from a diff too) with no '## Ablation' section, before the merge, with a countable refusal=ablation-missing record"
   teardown
 }
 

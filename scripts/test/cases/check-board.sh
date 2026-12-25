@@ -6109,15 +6109,15 @@ case_check_board_graduation_reads_the_hooks_path_back() {
 
 # =============================================================================
 # CASE — arm [g] REPORTS A CLAUDE.md OR CLAUDE.local.md THAT SHADOWS AGENTS.md. Claude Code reads AGENTS.md only when
-# no CLAUDE.md or CLAUDE.local.md is in the working directory or above it, so one that lacks the line `@AGENTS.md` leaves the
-# project without its instructions. A report line only: the verdict is the same in every run.
+# no CLAUDE.md or CLAUDE.local.md is in the working directory or above it, and an import is resolved against the folder of the file that holds it: so where one
+# stands, the project root's own must hold the line `@AGENTS.md`. A report line only: the verdict is the same in every run.
 # Rows: (a) no such file: no line; (b) one at the project root with the line: no line; (c) one at the root without it: a ⚠ line
-# naming the file and the line to add, and the verdict unmoved; (d) the same in a PARENT directory of the project, and
-# CLAUDE.local.md the same way; (e) the line added to each: no line again.
+# naming the file and the line to add, and the verdict unmoved; (d) one in a PARENT directory alone: the line names it and asks for the root's file, also once
+# the parent's holds the line, which names another AGENTS.md there; (e) the root's file as asked: no line, whatever the parent's and CLAUDE.local.md hold; (f) the root's CLAUDE.local.md alone, without the line and with it.
 # =============================================================================
 case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
   cf_reset
-  local L="arm [g] reports a CLAUDE.md or CLAUDE.local.md without the line @AGENTS.md, at the project root or above it, naming the file and the line to add; one with the line, or none, prints nothing; the verdict does not move"
+  local L="arm [g] reports a CLAUDE.md or CLAUDE.local.md, at the project root or above it, where no such file at the root holds the line @AGENTS.md, and asks for the line at the root; one there with the line, or none anywhere, prints nothing; the verdict does not move"
   make_sandbox
   seed_issue todo "$SB_PREFIX-434" shadowwatch chore "Shadow watch"
   publish_sandbox
@@ -6151,22 +6151,27 @@ case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
   v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   [ "$v1" = "$v0" ] || cf "(c) the report line moved the verdict: '$v0' became '$v1'"
 
-  # (d) the file is in a parent directory of the project; and a CLAUDE.local.md.
-  printf '# Project\n@AGENTS.md\n' > "$SB_WORK/CLAUDE.md"
-  printf 'parent notes\n' > "$SB_TMP/CLAUDE.md"
-  sec="$(cb_run | _cb_g_section)"
-  printf '%s\n' "$sec" | grep -F "$t/CLAUDE.md" | grep -F '⚠' >/dev/null \
-    || cf "(d) a CLAUDE.md without @AGENTS.md in the project's parent directory was not reported: $sec"
-  printf '%s\n' "$sec" | grep -F "$w/CLAUDE.md" >/dev/null && cf "(d) the root's CLAUDE.md, which holds the line, was reported: $sec"
-  printf 'local notes\n' > "$SB_WORK/CLAUDE.local.md"
-  sec="$(cb_run | _cb_g_section)"
-  printf '%s\n' "$sec" | grep -F "$w/CLAUDE.local.md" | grep -F '⚠' >/dev/null \
-    || cf "(d) a CLAUDE.local.md without @AGENTS.md at the project root was not reported: $sec"
+  # (d) the file is in a parent directory of the project, without the line and with it.
+  rm -f "$SB_WORK/CLAUDE.md"
+  for d in 'parent notes' '@AGENTS.md'; do
+    printf '%s\n' "$d" > "$SB_TMP/CLAUDE.md"
+    sec="$(cb_run | _cb_g_section)"
+    printf '%s\n' "$sec" | grep -F "$t/CLAUDE.md" | grep -F '⚠' | grep -F "Next: add the line @AGENTS.md to $w/CLAUDE.md" >/dev/null \
+      || cf "(d) a CLAUDE.md in the project's parent directory that holds '$d' was not reported with the root's file as the one to write: $sec"
+  done
 
-  # (e) the line added: the same files, nothing reported.
-  printf '@AGENTS.md\n' >> "$SB_TMP/CLAUDE.md"; printf '@AGENTS.md\n' >> "$SB_WORK/CLAUDE.local.md"
+  # (e) done as asked: nothing reported, whatever the others hold.
+  printf '@AGENTS.md\n' > "$SB_WORK/CLAUDE.md"; printf 'parent notes\n' > "$SB_TMP/CLAUDE.md"; printf 'local notes\n' > "$SB_WORK/CLAUDE.local.md"
   sec="$(cb_run | _cb_g_section)"
-  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(e) every CLAUDE file holds @AGENTS.md now, yet the arm printed a CLAUDE line: $sec"
+  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(e) the root's CLAUDE.md holds @AGENTS.md, yet the arm printed a CLAUDE line: $sec"
+
+  # (f) the root's CLAUDE.local.md alone.
+  rm -f "$SB_TMP/CLAUDE.md" "$SB_WORK/CLAUDE.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep -F "$w/CLAUDE.local.md" | grep -F '⚠' >/dev/null || cf "(f) a CLAUDE.local.md without @AGENTS.md at the project root was not reported: $sec"
+  printf '@AGENTS.md\n' >> "$SB_WORK/CLAUDE.local.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(f) the root's CLAUDE.local.md holds the line, yet the arm printed a CLAUDE line: $sec"
 
   finish "$L"
   teardown

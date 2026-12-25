@@ -591,7 +591,7 @@ case_the_board_warns_an_orphan_prd_at_and_a_pending_id_naming_no_card() {
   _pt_card in_progress "$p-963" orphan "prd: PRD-001" "prd_at: $other"
   _pt_publish "an open ticket pinned at a commit that never touched the PRD"
   out="$(cb_run)"; v2="$(printf '%s\n' "$out" | grep '^── board-drift:')"; m="$(_pt_m "$out")"
-  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-963's prd_at: $other is a commit that never changed PRD-001-probe.md" >/dev/null \
+  printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-963's prd_at: $other is not in the trunk's history of PRD-001-probe.md" >/dev/null \
     || cf "a prd_at: naming a commit that never changed the PRD's file was not warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-260)"
   [ "$v1" = "$v2" ] || cf "the verdict moved with the warnings: '$v1' then '$v2'"
   finish "$L"
@@ -744,10 +744,10 @@ case_the_prd_trail_asks_git_once_a_commit_and_answers_from_the_commit_the_report
   m="$(_pt_m "$(cb_run)")"
   [ -z "$m" ] || cf "(control) tickets pinned at the PRD's version draw a line: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
   _pt_card todo "$p-979" orphan "prd: PRD-001" "prd_at: $(git -C "$SB_WORK" log -1 --format=%h)"; _pt_publish "a pin at a commit that never changed the PRD"
-  _pt_m "$(cb_run)" | grep -F "$p-979" | grep -F 'never changed' >/dev/null || cf "(unread, control) a pin at another commit is not named"
+  _pt_m "$(cb_run)" | grep -F "$p-979" | grep -F "not in the trunk's history of" >/dev/null || cf "(unread, control) a pin at another commit is not named"
   _pg_shim unread 'case " $* " in *" --follow --format=%H "*) exit 128 ;; esac'
   m="$(_pt_m "$( PATH="$SB_TMP/unread:$PATH" PG_GIT="$real" cb_run )")"
-  printf '%s\n' "$m" | grep -F 'never changed' >/dev/null && cf "(unread) a history git could not read accused a pin: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  printf '%s\n' "$m" | grep -F "not in the trunk's history of" >/dev/null && cf "(unread) a history git could not read accused a pin: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
   # the trunk's next commit changes the PRD; the ref moves to it once the report has read the cards
   git -C "$SB_WORK" rm -q "progress/todo/$p-979-orphan.md"; _pt_publish "the orphan is gone"
   PT_BODY="$PT_BODY

@@ -740,7 +740,8 @@ SHIM
 #   (j) git's log of the branch gone, the branch rebased: git cannot tell, refused, also under a --unchecked reason the same-agent check used, unless it names this check: then it lands, the reason in the squash body and on the card; with the log gone too: (k) a merge
 #   of the trunk only: passes; (k2) a commit after the PASS: refused, --unchecked or not; (k3) another branch's older code merged in after the PASS: refused;
 #   (l) a parent whose slice's code came after the parent's PASS: refused, and passes once the parent's verdict is stated again;
-#   (m) a verdict given before the branch had any code: refused; (n) CODE_GLOBS undeclared: a line says the check did not run.
+#   (m) a verdict given before the branch had any code: refused; (n) CODE_GLOBS undeclared: a line says the check did not run;
+#   (t) a submodule moved after the PASS, where the person's git hides submodules from a diff: refused.
 # =============================================================================
 _vca_at() { local m="$1" d; shift; d="$((_vca_t0 + m * 60)) +0000"; GIT_AUTHOR_DATE="$d" GIT_COMMITTER_DATE="$d" MSG_OK=1 "$@"; }   # <minute> <command…>, at the case's own clock
 _vca_git() { local m="$1"; shift; _vca_at "$m" git -C "$SB_WORK" "$@" >/dev/null 2>&1 || _fixture_die "case_finish_pr_refuses_code_that_changed_after_the_verdict: git $* failed"; }
@@ -893,6 +894,12 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
     _vcc_change() { git hash-object --stdin < /dev/null; return 1; }
     kit_verdict_code_check "$PWD" "origin/$SB_TRUNK" "$id" "progress/dev_complete/$id-code.md" "$br" "$(git rev-parse "$br")" origin QA 2>&1 )"
   printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNRUNNABLE' >/dev/null || cf "(q3) a failed read of the change was taken for no change: $(_vca_tail)"
+
+  # (t) a submodule under CODE_GLOBS moved after the verdict, in a clone whose git hides submodules from a diff
+  held="$(git -C "$SB_WORK" rev-parse HEAD)"
+  _vca_branch 826; _vca_git -10 update-index --add --cacheinfo "160000,$held,src/sub"; _vca_git -10 commit -q -m "[Dev] $id: a submodule"; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_git 10 update-index --cacheinfo "160000,$(git -C "$SB_WORK" rev-parse HEAD),src/sub"; _vca_git 10 commit -q -m "[Dev] $id: the submodule moved"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_git 11 config diff.ignoreSubmodules all; _vca_land --dry-run; _vca_git 11 config --unset diff.ignoreSubmodules; _vca_refused t qa-verdict-code-changed
 
   # (r) more paths than one argument list holds, in a commit nothing checks out
   held="$(_vca_many)" || _fixture_die "${FUNCNAME[0]}: (r) the commit of many paths was not made"

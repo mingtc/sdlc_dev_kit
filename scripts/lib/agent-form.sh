@@ -393,7 +393,7 @@ Not tried in a live unattended run.
 Do first what ./scripts/agent-setup.sh $2 says is yours to do: with an untrusted hook, or a permission that is missing, the run is not held or stands still.
 All of this holds only if $2 hands KIT_UNATTENDED on to its hooks. Have such a run try git push --dry-run --force first, which changes nothing: the kit must refuse it.
 Held: the kit's hooks refuse what the deny list of $p names, for a command and for an edit$([ "$2" != antigravity ] || printf ', and a command that asks to leave the sandbox').
-Not held: a file that list does not name (.git/config, .git/hooks/ and most of scripts/lib/ among them), or one whose path is in another letter case where the disk ignores case;
+Not held: a file that list does not name (.git/config, .git/hooks/ and most of scripts/lib/ among them), one whose path is in another letter case where the disk ignores case, or a file that is itself a link to one it names;
   a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks, their wiring and that list among them; a denied command inside another
   program's text (bash -c, eval, a script, a one-line function, \$( ) in a here-document) or written another way (git -C, git by its path, a redirection before it or between its words, a word
   before it such as setsid, a variable that holds a word of it); and any command the list does not name, which is the sandbox's to stop.

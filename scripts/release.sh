@@ -298,6 +298,11 @@ kwt_hold_output
 # machinery (refs/remotes/$KWT_REMOTE/HEAD), where a URL silently breaks trunk resolution.
 REMOTE="${RELEASE_REMOTE:-${KWT_REMOTE:-origin}}"
 ROLE="${RELEASE_ROLE:-Architect}"
+# WHAT THE PERSON'S OWN GIT NEEDS on every push of the trunk or the tag this script makes or prints. Under push.recurseSubmodules=only a plain push
+# publishes nothing and exits 0; `check` pushes, once the submodules' commits are on their remotes. Under push.followTags=true a push of the trunk that is
+# refused still publishes the tag. The kit's one git turns that setting off, so what the person set is the last value but this one.
+_rel_opts=""; [ "$(git config push.recurseSubmodules || true)" != only ] || _rel_opts="--recurse-submodules=check "
+case "$(git config --get-all --type=bool push.followTags 2>/dev/null | sed '$d' | tail -n 1)" in true) _rel_opts="--no-follow-tags $_rel_opts" ;; esac
 
 # ── SHIP-MANIFEST MACHINERY. Defined above every preflight: gate (g) needs it, and
 #    --approve-shipped runs BEFORE the gates, on a dirty tree, because re-approving follows a
@@ -786,7 +791,7 @@ else
     elif git merge-base --is-ancestor "$REMOTE_TIP" "$LOCAL_TIP" 2>/dev/null; then
       _tip_next="Next: AHEAD — the tag would name commits nobody else has (the same state
             check-board.sh's [f1] arm reports). Publish them first:
-              git push $REMOTE HEAD:$DEFAULT_BRANCH
+              git push $_rel_opts$REMOTE HEAD:$DEFAULT_BRANCH
             'git pull --ff-only' will NOT clear this; it is a no-op here."
     else
       _tip_next="Next: DIVERGED — neither tip contains the other. Reconcile by hand (this script
@@ -1174,12 +1179,12 @@ _release_commit_exists_note() {
     echo "            Nothing past it is certain: check 'git status', 'git tag -l $TAG' and"
     echo "            'git ls-remote $REMOTE'. Next: to finish the cut run, as needed,"
     echo "              git tag -a $TAG -m $TAG"
-    echo "              git push $REMOTE HEAD:$DEFAULT_BRANCH"
-    echo "              git push $REMOTE $TAG"
+    echo "              git push $_rel_opts$REMOTE HEAD:$DEFAULT_BRANCH"
+    echo "              git push $_rel_opts$REMOTE $TAG"
     if [ "$RELEASE_PUBLISH" = "true" ]; then
       echo "              ./scripts/release.sh $NUM --publish-only     (the $DIST_BRANCH copy, once both are pushed)"
     fi
-    echo "            To abandon it while nothing is pushed: git tag -d $TAG; git reset --hard HEAD~1"
+    echo "            To abandon it while nothing is pushed: git tag -d $TAG; git reset --keep HEAD~1"
   } >&2
 }
 # A handler that RETURNS lets bash resume the next command, so a signalled cut would go on to commit,
@@ -1271,29 +1276,28 @@ echo "── annotated tag $TAG created."
   echo "   The bump, release commit $RELEASE_SHA and annotated tag $TAG exist in THIS"
   echo "   clone and nowhere else; $REMOTE has none of them. If this run stops here —"
   echo "   killed, timed out, disconnected — finish it with exactly these commands:"
-  echo "     git push $REMOTE HEAD:$DEFAULT_BRANCH"
-  echo "     git push $REMOTE $TAG"
+  echo "     git push $_rel_opts$REMOTE HEAD:$DEFAULT_BRANCH"
+  echo "     git push $_rel_opts$REMOTE $TAG"
   if [ "$RELEASE_PUBLISH" = "true" ]; then
     echo "     ./scripts/release.sh $NUM --publish-only     (step 12, the $DIST_BRANCH copy)"
   fi
   echo "   Each is safe to re-run. RE-RUNNING THIS SCRIPT IS NOT — it refuses now that"
   echo "   $TAG exists. To abandon the cut instead, undo the two local acts:"
-  echo "     git tag -d $TAG && git reset --hard HEAD~1"
+  echo "     git tag -d $TAG && git reset --keep HEAD~1"
   echo
 }
 
 echo "── pushing commit + tag to $REMOTE/$DEFAULT_BRANCH..."
-# Under push.recurseSubmodules=only git pushes neither the commit nor the tag, and exits 0; `check` pushes them, once the submodules' commits are on
-# their remotes. The tag has its own push, after the trunk took the commit: the one git keeps push.followTags from sending it along with a refused one.
-_rel_rs=""; [ "$(git config push.recurseSubmodules || true)" != only ] || _rel_rs="--recurse-submodules=check "
-if ! git push $_rel_rs"$REMOTE" "HEAD:$DEFAULT_BRANCH"; then
+# The tag has its own push, after the trunk took the commit.
+if ! git push $_rel_opts"$REMOTE" "HEAD:$DEFAULT_BRANCH"; then
   echo "release.sh: pushing the release commit FAILED. The commit + tag exist LOCALLY but are NOT on $REMOTE." >&2
-  echo "            Recover: git push $_rel_rs$REMOTE HEAD:$DEFAULT_BRANCH && git push $_rel_rs$REMOTE $TAG" >&2
+  echo "            Recover: git push $_rel_opts$REMOTE HEAD:$DEFAULT_BRANCH && git push $_rel_opts$REMOTE $TAG" >&2
+  echo "            If git says the trunk moved (rejected, fetch first), take the cut back and make it again: git tag -d $TAG && git reset --keep HEAD~1 && git pull --ff-only" >&2
   exit 1   # exit-class: internal
 fi
-if ! git push $_rel_rs"$REMOTE" "refs/tags/$TAG"; then
+if ! git push $_rel_opts"$REMOTE" "refs/tags/$TAG"; then
   echo "release.sh: pushing tag $TAG FAILED. The commit is on $REMOTE but the tag is only LOCAL." >&2
-  echo "            Recover: git push $_rel_rs$REMOTE $TAG" >&2
+  echo "            Recover: git push $_rel_opts$REMOTE $TAG" >&2
   exit 1   # exit-class: internal
 fi
 
