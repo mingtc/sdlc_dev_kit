@@ -41,7 +41,9 @@ case_the_landing_and_the_mover_measure_the_gate_with_one_function() {
   grep -F 'kit_gate_run ' "$fp" >/dev/null || cf "(a) finish-pr.sh does not call kit_gate_run"
   sed -n '/^kit_trunk_gate_check()/,/^}/p' "$qg" | grep -F 'kit_gate_run ' >/dev/null || cf "(a) kit_trunk_gate_check does not call kit_gate_run"
   # the one worktree finish-pr.sh still makes is the POST-merge check's, a different question (the landed tip, after the push)
-  [ "$(grep -c 'worktree add' "$fp")" -le 1 ] || cf "(a) finish-pr.sh makes a worktree of its own for the pre-merge gate: $(grep -c 'worktree add' "$fp") 'worktree add' lines, one is the post-merge check's"
+  # (the route a refusal prints, with its .worktrees/<name>, runs nothing and is not counted)
+  n="$(grep 'worktree add' "$fp" | grep -vcF 'worktree add --detach .worktrees/<name>')"
+  [ "$n" -le 1 ] || cf "(a) finish-pr.sh makes a worktree of its own for the pre-merge gate: $n 'worktree add' lines that run, one is the post-merge check's"
   grep -F '.verify-trunk' "$fp" >/dev/null && cf "(a) finish-pr.sh still stages the trunk's runner itself"
   grep -E 'worktree add' <(sed -n '/^kit_trunk_gate_check()/,/^}/p' "$qg") >/dev/null && cf "(a) kit_trunk_gate_check still makes a worktree of its own"
   # (b) the classes, on a repository per runner status
