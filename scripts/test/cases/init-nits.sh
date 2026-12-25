@@ -364,6 +364,7 @@ case_an_exported_cdpath_misleads_neither_install_kit_nor_setup() {
   make_sandbox
   if [ -f "$SB_WORK/setup.sh" ]; then
     mkdir -p "$SB_TMP/x" && cp -R "$SB_WORK" "$SB_TMP/x/proj1" || _fixture_die "${FUNCNAME[0]}: no copy of the sandbox"
+    printf '# progress\n\n## Log\n' > "$SB_TMP/x/proj1/progress.md"   # the sandbox has none, and setup.sh refuses a board without it
     rc=0; out="$(cd "$SB_TMP/x" && CDPATH=".:$d/home" bash proj1/setup.sh --kit-only 2>&1)" || rc=$?
     [ "$rc" -eq 0 ] || cf "(d) setup.sh --kit-only exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     [ "$(git -C "$SB_TMP/x/proj1" config --get core.hooksPath)" = scripts/githooks ] || cf "(d) setup.sh did not wire the hooks"
