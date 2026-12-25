@@ -250,7 +250,7 @@ kit_set_pin() {
 }
 
 # kit_check_ladder_row <label> — refuse a ladder with no row for <label>, or whose row has a Model or Effort cell that does not
-# begin with a name in backticks: the write replaces the first one in the cell, and words outside it may be the owner's, a name
+# begin with a name in backticks, bold or italic marks aside: the write replaces the first one in the cell, and words outside it may be the owner's, a name
 # in backticks among them (the shipped QA row's `Major`). Writes nothing.
 kit_check_ladder_row() {
   local bare n
@@ -259,8 +259,8 @@ kit_check_ladder_row() {
   bare="$(LC_ALL=C awk -v n="$n" "$BP_AWK_CELLS"'
     NR == n {
       bp_cells($0, f)
-      if (f[3] !~ /^[[:space:]]*`[^`]*`/) b = "second cell (Model)"
-      if (f[4] !~ /^[[:space:]]*`[^`]*`/) b = (b == "" ? "" : b " and its ") "third cell (Effort)"
+      if (f[3] !~ /^[[:space:]]*[*_]*`[^`]*`/) b = "second cell (Model)"
+      if (f[4] !~ /^[[:space:]]*[*_]*`[^`]*`/) b = (b == "" ? "" : b " and its ") "third cell (Effort)"
       print b; exit
     }' "$LADDER")"
   [ -z "$bare" ] || kit_refuse 1 ladder-cell-bare \

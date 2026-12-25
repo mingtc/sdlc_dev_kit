@@ -328,7 +328,8 @@ LANDED_LOG="$(git -C "$CALLER_ROOT" rev-parse --git-path register-commit-landed 
 case "$LANDED_LOG" in /*|"") ;; *) LANDED_LOG="$CALLER_ROOT/$LANDED_LOG" ;; esac
 STALE_LINE=""; GUARD_SKIPPED=""
 _card_at_cut() {   # $1 = a progress/ path; prints the copy of the same card id in the merge-base's tree or, where that holds none, in the
-                   # tree of the first commit after it that touches the card (the one that filed it); 1 where that tree holds none or several
+                   # tree of the first commit after it that touches the card (the one that filed it); 1 where that tree holds none or several, or holds it in $1's
+                   # own column: a card that never moved is excused nothing, or a second card written under its name would fill its blanks and replace it
   local id p at="" c="$BASE"
   case "$1" in progress/*.md) ;; *) return 1 ;; esac
   id="$(kit_card_id_of_path "$1")"; [ -n "$id" ] && [ -n "$c" ] || return 1
@@ -343,7 +344,7 @@ _card_at_cut() {   # $1 = a progress/ path; prints the copy of the same card id 
     c="$(git -C "$KWT" rev-list --topo-order --reverse "$BASE..$TIP" -- ":(glob)progress/**/$id.md" ":(glob)progress/**/$id-*.md" 2>/dev/null | sed -n '1p')"
     [ -n "$c" ] || return 1
   done
-  [ -n "$at" ] && git -C "$KWT" show "$c:$at" 2>/dev/null
+  [ -n "$at" ] && [ "${at%/*}" != "${1%/*}" ] && git -C "$KWT" show "$c:$at" 2>/dev/null
 }
 _stale_path() {   # $1 = rel; 0 when the trunk added a line your file lacks (the first is left in STALE_LINE)
   local rel="$1" d="$KWT/$1" tmp lb="" c e n bd="" ties="" seen="" dup _l _p b2_real="" blank
@@ -435,9 +436,13 @@ _card_elsewhere() {   # $1 = rel; prints the trunk's path for the id when the la
   return 1
 }
 # ONE ID IS NOT PROOF OF ONE CARD: two checkouts that mint the same id reach the two refusals below, and a route
-# that sends the second to the trunk's path writes it over the first. Where the merge-base held the path, the file
-# started as the trunk's card; where it did not, nothing here tells them apart, so the route to a new id comes first.
-_cut_held() { [ -n "$BASE" ] && git -C "$KWT" cat-file -e "$BASE:$1" 2>/dev/null; }   # $1 = rel
+# that sends the second to the trunk's path writes it over the first. Where the merge-base held the file name, the
+# file started as the trunk's card; where it did not, nothing here tells them apart, so the route to a new id comes first.
+_cut_held() {   # $1 = rel; 0 when the merge-base's tree held a file of this name in any column
+  [ -n "$BASE" ] || return 1
+  git -C "$KWT" ls-tree -r -z --name-only "$BASE" -- progress 2>/dev/null | tr '\0' '\n' \
+    | KIT_NAME="${1##*/}" LC_ALL=C awk '{ b = $0; sub(/.*\//, "", b) } b == ENVIRON["KIT_NAME"] { f = 1 } END { exit !f }'
+}
 _new_id_route() {   # $1 = rel, a card file; prints how it takes a free id with its text kept
   local id name take="run  git fetch $KWT_REMOTE  and  ./scripts/next-id.sh"
   id="$(kit_card_id_of_path "$1")"; name="${1##*/}"
@@ -448,7 +453,7 @@ for rel in "${PATHS[@]}"; do
   if _trunk_path="$(_card_elsewhere "$rel")"; then
     _moved_next="make the edit in the trunk's copy — bring '$_trunk_path' into your checkout, re-apply your edit there, and land that path."
     _cut_held "$rel" \
-      || _moved_next="both carry the id $(kit_card_id_of_path "$rel"), which does not make them one card: read the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_trunk_path")). If it is ANOTHER card than yours, your id is taken and that card stays as it is: $(_new_id_route "$rel"). Only if it is your own card, moved or renamed on the trunk: $_moved_next"
+      || _moved_next="both carry the id $(kit_card_id_of_path "$rel"), which does not make them one card: read the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_trunk_path")). If it is ANOTHER card than yours, your id is taken and that card stays as it is: $(_new_id_route "$rel"). Only if it is the same card, moved or renamed on the trunk: $_moved_next"
     kit_refuse 1 register-card-moved \
       "Error: '$rel' would create a second copy of a card the trunk already holds at '$_trunk_path'." \
       "       Nothing was changed on the trunk." \

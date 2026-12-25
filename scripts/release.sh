@@ -17,7 +17,7 @@
 #   ./scripts/release.sh 1.1.0 --publish-only            # re-publish the dist branch for an ALREADY-CUT tag
 #   ./scripts/release.sh 1.1.0 --publish-only --dry-run  # report that republish, push NOTHING
 #   ./scripts/release.sh 1.1.0 --no-fetch  # DECLARE an offline cut: the remote is NOT consulted
-#   ./scripts/release.sh --approve-shipped # re-record SHIP_MANIFEST (cuts nothing; with none declared it WRITES a draft: release/shipped.sha256)
+#   ./scripts/release.sh --approve-shipped # re-record SHIP_MANIFEST (cuts nothing; with none declared and no file there, it WRITES a draft: release/shipped.sha256)
 #
 # WHAT IT DOES, in order (it ABORTS NONZERO on the first failure, BEFORE mutating
 # anything — a red preflight changes no tracked file, ref or tag):
@@ -932,8 +932,9 @@ done
 # taken weeks ago, a superseded ruling), and only a date the header cannot yet have
 # known about is a defect. A date AFTER today (this host's, as the header the gate (e)
 # refusal prints is) is a deadline the notes give their reader, not a change, and is not
-# compared. Only the TARGET section is read, as gate (e) reads it, HTML comments left out —
-# history is not swept, and a later section's dates are not this cut's business.
+# compared. Only the TARGET section is read, as gate (e) reads it: an HTML comment that opens
+# its line is left out, one that starts mid-line is read. History is not swept, and a later
+# section's dates are not this cut's business.
 for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
   doc="${rec%%|*}"
   echo "[f] ${doc}'s [$NUM] header date is not older than its own content..."

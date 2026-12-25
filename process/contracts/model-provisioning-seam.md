@@ -49,7 +49,7 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   optional role's (`KIT-DISPOSITION: DELETE-IF-UNUSED`) and was removed: that class is skipped, with a
   line saying so; its ladder row is removed while blank and left once filled. A class whose row says `DECLARED NONE` is
   skipped too, row and pin untouched.
-- A row to be written has a Model or Effort cell with no name in backticks ⇒ refuse before any write, naming the line, the
+- A row to be written has a Model or Effort cell that does not begin with a name in backticks ⇒ refuse before any write, naming the line, the
   cell and the form to write there: words typed there are the project's, and are not written over or around.
 
 ## 4. WHAT GREEN MEANS
