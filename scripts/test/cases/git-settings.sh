@@ -164,7 +164,6 @@ case_the_main_path_reads_the_same_under_every_git_setting() {
   git -C "$SB_WORK" merge -q --squash feature/base >/dev/null 2>&1; sbcommit -q -m "[QA] the base, squashed" >/dev/null 2>&1
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" branch -qD feature/base
   _gs_verdict "$b" two >/dev/null
-  git -C "$SB_WORK" config --unset diff.external   # finish-pr.sh's own two patch reads do not turn it off
   out="$(_gs_land "$b")"; rc=$?
   [ "$rc" -ne 0 ] || cf "(f) a branch that still carries a commit of its squash-landed base was landed"
   case "$out" in *Error*) : ;; *) cf "(f) the landing ended $rc and gave no reason: $(_gs_brief "$out")" ;; esac
@@ -181,6 +180,91 @@ case_the_main_path_reads_the_same_under_every_git_setting() {
     case "$out" in *"board drift"*|*"working tree is not clean"*) cf "(h) the release dry run refuses over a clean tree and board: $(_gs_brief "$out")" ;; esac
   fi
   finish "the main path under every git setting at once ($signed): a card is registered, refused at the hand-off for a ruling it does not name, handed off, judged and landed; a stacked branch is refused; the report and the release dry run read as they do without the settings"
+  teardown
+}
+
+# =============================================================================
+# CASE — EACH PATCH THE KIT READS IS THE SAME UNDER WHAT `-c` DOES NOT REACH: a diff program, files marked `-diff`, a converter (textconv).
+#   (a) finish-pr.sh refuses a branch stacked on a squashed base, the trunk having changed another line of the same file; (b) a board op knows
+#   its own commit after a rebase; (c) a stranded board move is read back into its command; (d) the report finds an answer's commit and the
+#   ruling that cites it; (e) --approve-shipped shows the change it asks about. (f) a branch's code change is the same one
+#   over a trunk that changed a line near by, also with GIT_DIFF_OPTS set. CONTROL: each is read once with none of them.
+# =============================================================================
+_gs_way() {  # <none|program|unmarked|converter>
+  printf '#!/bin/sh\necho same\n' > "$SB_TMP/same"; chmod +x "$SB_TMP/same"
+  git -C "$SB_WORK" config --unset diff.external; git -C "$SB_WORK" config --unset diff.tc.textconv; : > "$SB_WORK/.git/info/attributes"
+  case "$1" in
+    program)   git -C "$SB_WORK" config diff.external "$SB_TMP/same" ;;
+    unmarked)  printf '* -diff\n' > "$SB_WORK/.git/info/attributes" ;;
+    converter) printf '* diff=tc\n' > "$SB_WORK/.git/info/attributes"; git -C "$SB_WORK" config diff.tc.textconv "$SB_TMP/same" ;;
+  esac
+}
+case_each_patch_the_kit_reads_is_the_same_under_a_diff_program_an_attribute_or_a_converter() {
+  cf_reset
+  local b="$SB_PREFIX-731" m="$SB_PREFIX-732" q="dev/questions/2026-10-01T000000Z-PM-ask.md" man="release/shipped.sha256" way out rc mine twin orig move
+  make_sandbox
+  _ask_fill_pm "$SB_WORK"
+  mkdir -p "$SB_WORK/dev/questions" "$SB_WORK/odd"; seq 1 60 > "$SB_WORK/lines.txt"; printf 'first line\n' > "$SB_WORK/odd/f.md"
+  _forks_seed_register "$SB_WORK/requirements/DECISIONS.md"
+  ! has_release || seed_release_files 1.1.0
+  seed_issue dev_complete "$b" two chore "Stacked" "feature/$b-two"
+  seed_issue todo "$m" mv chore "Moved"
+  printf '# Question\n\n**Asked by:** PM\n**Parks card:** %s\n\n**Question:** Old style?\n\n**Default:** Yes.\n\n**To answer:** add a block at the end.\n' "$m" > "$SB_WORK/$q"
+  publish_sandbox
+  # (d) answered in one commit, cited in the next
+  printf '\n**Answer (2026-10-02, <owner>):** No.\n' >> "$SB_WORK/$q"; git -C "$SB_WORK" add -A; sbcommit -q -m "[PM] answered" >/dev/null 2>&1; publish_sandbox
+  cb_run | grep -F "$q" | grep -F 'does not cite it since the answer' >/dev/null || _fixture_die "${FUNCNAME[0]}: an answer nobody cites is not reported"
+  printf '\n### D-02\n\n**Ruling.** No.\n\n**Provenance.** the owner; `%s`\n' "$q" >> "$SB_WORK/requirements/DECISIONS.md"
+  # (e) approved, then changed
+  if has_release; then
+    ( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped >/dev/null 2>&1 ) || true
+    grep -E '^#|^[0-9a-f]+  odd/f\.md$' "$SB_WORK/$man" > "$SB_TMP/man" && cp "$SB_TMP/man" "$SB_WORK/$man" || _fixture_die "${FUNCNAME[0]}: no draft manifest was written"
+    rel_set 'SHIP_MANIFEST=""' "SHIP_MANIFEST=\"$man\""; printf 'second line\n' >> "$SB_WORK/odd/f.md"
+  fi
+  git -C "$SB_WORK" add -A; sbcommit -q -m "[PM] the ruling, and a shipped file" >/dev/null 2>&1; publish_sandbox
+  # (c) a real board move
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$m" in_progress --role Dev --note start ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the move failed"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1; move="$(git -C "$SB_WORK" rev-parse HEAD)"
+  # (a) the base changes line 3, the trunk line 50, and the base is landed as a squash
+  orig="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" switch -q -c feature/base; perl -pi -e 's/^3$/three/' "$SB_WORK/lines.txt"; git -C "$SB_WORK" add -A; sbcommit -q -m "[Dev] the base" >/dev/null 2>&1; mine="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" switch -q -c "feature/$b-two"; echo two > "$SB_WORK/two.txt"; git -C "$SB_WORK" add two.txt; sbcommit -q -m "[Dev] $b: work" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q -u origin "feature/$b-two" >/dev/null 2>&1; git -C "$SB_WORK" switch -q "$SB_TRUNK"
+  perl -pi -e 's/^50$/fifty/' "$SB_WORK/lines.txt"; git -C "$SB_WORK" add -A; sbcommit -q -m "[Dev] another line" >/dev/null 2>&1
+  git -C "$SB_WORK" merge -q --squash feature/base >/dev/null 2>&1; sbcommit -q -m "[QA] the base, squashed" >/dev/null 2>&1; twin="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" branch -qD feature/base
+  _gs_verdict "$b" two >/dev/null
+  # (b) the op's commit is <mine>; the rebase that is open started from its twin on the moved trunk
+  mkdir -p "$SB_TMP/gd/rebase-merge"; printf '%s\n' "$twin" > "$SB_TMP/gd/rebase-merge/orig-head"
+  for way in none program unmarked converter; do
+    _gs_way "$way" 2>/dev/null
+    out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" ./scripts/finish-pr.sh "$b" --dry-run 2>&1 )"; rc=$?
+    { [ "$rc" -ne 0 ] && _has_text "$out" 'squash'; } || cf "(a, $way) a branch that still carries its squash-landed base is not refused (rc=$rc): $(_gs_brief "$out" 3)"
+    ( cd "$SB_WORK"; . scripts/lib/kanban-worktree.sh >/dev/null 2>&1; set +e; KWT="$SB_WORK" KWT_UNPUSHED="$mine"; kwt__rebase_is_ours "$SB_TMP/gd" ) || cf "(b, $way) an op does not know its own commit once it is rebased"
+    out="$( cd "$SB_WORK"; . scripts/lib/kanban-worktree.sh >/dev/null 2>&1; set +e; KWT="$SB_WORK"; kwt__replay_line "$move" )"
+    [ "$out" = "./scripts/move-issue.sh $m in_progress --role Dev --note 'start'" ] || cf "(c, $way) the move is read back as [$out]"
+    out="$(cb_run | grep -F "$q")"
+    case "$out" in *'does not cite it'*) cf "(d, $way) an answer the register cites is reported as not cited: $out" ;; esac
+    ! has_release || {
+      out="$( cp "$SB_WORK/$man" "$SB_TMP/man.now"; cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1; cp "$SB_TMP/man.now" "$SB_WORK/$man" )"
+      case "$way" in unmarked) _has_text "$out" 'Binary files' ;; *) _has_text "$out" '+second line' ;; esac || cf "(e, $way) a change to a shipped file is not shown: $(_gs_brief "$out")"
+    }
+  done
+  # (f) the verdict's code-change reader, whose git `xargs` starts: the branch's line 3 is the same change on the trunk that moved line 8
+  git -C "$SB_WORK" switch -q -c moved "$orig"; perl -pi -e 's/^8$/eight/' "$SB_WORK/lines.txt"; git -C "$SB_WORK" add -A; sbcommit -q -m "[Dev] near by" >/dev/null 2>&1; twin="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" cherry-pick "$mine" >/dev/null 2>&1; way="$(git -C "$SB_WORK" rev-parse HEAD)"
+  [ "$way" != "$twin" ] || _fixture_die "${FUNCNAME[0]}: the change was not carried over"
+  for rc in "" -u20; do
+    out="$( cd "$SB_WORK"; . scripts/lib/refuse.sh; . scripts/lib/qa-gate.sh >/dev/null 2>&1; set +e; _vcc_globs=('*.txt'); export GIT_DIFF_OPTS="$rc"
+      [ "$(_vcc_change . "$twin" "$mine" "$way")" = "$(_vcc_change . "$twin" "$way" "$mine")" ] && echo same )"
+    [ "$out" = same ] || cf "(f, GIT_DIFF_OPTS=$rc) a change carried over a trunk that changed a line near by reads as another change"
+  done
+  # (c) a commit that also removes a line, or adds a second one, blank or not, is no board move
+  for way in 's/^branch:.*\n//m; s/\z/- 2026-01-01 [Dev] NOTE: start\n/' 's/\z/- 2026-01-01 [Dev] NOTE: start\n- 2026-01-01 [Dev] NOTE: start\n/' 's/\z/- 2026-01-01 [Dev] NOTE: start\n\n/'; do
+    git -C "$SB_WORK" reset -q --hard "$orig"; perl -0 -pi -e "$way" "$SB_WORK/progress/in_progress/$m-mv.md"; git -C "$SB_WORK" add -A; sbcommit -q -m "[Dev] $m NOTE: start" >/dev/null 2>&1
+    out="$( cd "$SB_WORK"; . scripts/lib/kanban-worktree.sh >/dev/null 2>&1; set +e; KWT="$SB_WORK"; kwt__replay_line HEAD )" && cf "(c) a commit that is more than one added line is read as a board move: $out"
+  done
+  finish "under a diff program, files marked -diff or a converter, a stacked branch is refused, an op knows its rebased commit, a board move is read back, a cited answer is not reported and a shipped file's change is shown, as with none of them; GIT_DIFF_OPTS does not make a carried-over change another one"
   teardown
 }
 

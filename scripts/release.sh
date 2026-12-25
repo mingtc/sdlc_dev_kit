@@ -412,7 +412,7 @@ if [ "$APPROVE_SHIPPED" = true ]; then
     if [ "$(_ship_recorded_hash "$_as_f")" != "$(_ship_hash "$REPO_ROOT/$_as_f" "$_as_f")" ]; then
       _as_changed=$(( _as_changed + 1 ))
       echo "── CHANGED  $_as_f"
-      _as_diff="$(git -C "$REPO_ROOT" --no-pager diff --no-color ${_as_base:+"$_as_base"} -- "$_as_f" || true)"
+      _as_diff="$(git -C "$REPO_ROOT" --no-pager diff --no-color --no-ext-diff --no-textconv ${_as_base:+"$_as_base"} -- "$_as_f" || true)"
       if [ -n "$_as_diff" ]; then printf '%s\n' "$_as_diff" | sed 's/^/    /'
       else
         _as_nodiff=$(( _as_nodiff + 1 ))

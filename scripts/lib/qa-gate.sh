@@ -2567,7 +2567,7 @@ _vcc_change() {
         printf '.git\0'
         # shellcheck disable=SC2254 # the glob is the pattern, as the pre-commit hook matches it
         while IFS= read -r -d '' f; do for g in "${_vcc_globs[@]}"; do case "$f" in $g) printf '%s\0' "$f"; break ;; esac; done; done
-      } | GIT_LITERAL_PATHSPECS=1 xargs -0 git -C "$1" diff -U0 --inter-hunk-context=0 --binary --full-index --submodule=short --no-renames --no-relative --no-color --no-ext-diff --no-textconv "$base" "$3" --
+      } | GIT_DIFF_OPTS="" GIT_LITERAL_PATHSPECS=1 xargs -0 git -C "$1" diff -U0 --inter-hunk-context=0 --binary --full-index --submodule=short --no-renames --no-relative --no-color --no-ext-diff --no-textconv "$base" "$3" --
     } 2>/dev/null | LC_ALL=C awk '!body { if ($0 == "") body = 1; else { moved[$3]; moved[$4] }; next }
       /^index / { split($2, blob, /\.\./); next } /^@@ / && blob[1] in moved { next } { print }' | git hash-object --stdin )
 }

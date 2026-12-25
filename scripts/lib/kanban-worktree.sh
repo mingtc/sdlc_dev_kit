@@ -298,13 +298,10 @@ kwt__discard_next() {
 # line the mover appends, and its subject says the same. That is read from the commit's content, so a subject typed by hand proves nothing,
 # and a commit made by hand in this exact shape does what the printed command does, through the mover's checks.
 kwt__replay_line() {
-  local sha="$1" ns num status src dest dcol scol base id role after tgt note enote subj added rest line q
+  local sha="$1" ns status src dest dcol scol base id role after tgt note enote subj added rest line q
   ns="$(git -C "$KWT" -c core.quotePath=off diff-tree -r -M --no-commit-id --name-status "$sha" 2>/dev/null)"
-  num="$(git -C "$KWT" diff-tree -r -M --no-commit-id --numstat "$sha" 2>/dev/null)"
-  # One path changed (one line of each listing), one line added and none removed.
+  # One path changed: one line of the listing. That one line is added and none removed is read from the patch, below.
   case "$ns" in ''|*$'\n'*) return 1 ;; esac   # return-class: predicate
-  case "$num" in ''|*$'\n'*) return 1 ;; esac   # return-class: predicate
-  case "$num" in "1"$'\t'"0"$'\t'*) : ;; *) return 1 ;; esac   # return-class: predicate
   IFS=$'\t' read -r status src dest <<< "$ns"
   case "$status" in
     R*) : ;;
@@ -320,8 +317,8 @@ kwt__replay_line() {
     R*) scol="${src#progress/}"; scol="${scol%%/*}"; [ "$src" = "progress/$scol/$base" ] || return 1 ;;  # return-class: predicate
   esac
   subj="$(git -C "$KWT" log -1 --format=%s "$sha" 2>/dev/null)"
-  added="$(git -C "$KWT" diff-tree -p -U0 -M --no-commit-id "$sha" 2>/dev/null | LC_ALL=C awk '/^\+\+\+ /{next} /^\+/{print substr($0, 2)}')"
-  case "$added" in "- "*) : ;; *) return 1 ;; esac   # return-class: predicate
+  added="$(git -C "$KWT" diff-tree -p -U0 -M --no-commit-id --text "$sha" 2>/dev/null | LC_ALL=C awk '/^@@ /{b = 1; next} b && /^\+/{n++; print substr($0, 2)} b && /^-/{n = 2} END{if (n != 1) print "\nmore"}')"
+  case "$added" in *$'\n'*) return 1 ;; "- "*) : ;; *) return 1 ;; esac   # return-class: predicate
   line="${added#- }"; rest="${line#* }"
   case "$rest" in "["*"] "*) : ;; *) return 1 ;; esac   # return-class: predicate
   role="${rest#\[}"; role="${role%%\] *}"; after="${rest#*\] }"
@@ -572,8 +569,8 @@ kwt__rebase_is_ours() {
   [ -n "$orig" ] && [ -n "${KWT_UNPUSHED:-}" ] || return 1   # return-class: predicate
   [ "$orig" = "$KWT_UNPUSHED" ] && return 0
   git -C "$KWT" merge-base --is-ancestor "$KWT_UNPUSHED" "$orig" 2>/dev/null && return 0
-  mine="$(git -C "$KWT" show "$KWT_UNPUSHED" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 || true)"
-  [ -n "$mine" ] && [ "$mine" = "$(git -C "$KWT" show "$orig" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 || true)" ]
+  mine="$(git -C "$KWT" show --no-textconv --text "$KWT_UNPUSHED" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 || true)"
+  [ -n "$mine" ] && [ "$mine" = "$(git -C "$KWT" show --no-textconv --text "$orig" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 || true)" ]
 }
 
 kwt_unlock() {
