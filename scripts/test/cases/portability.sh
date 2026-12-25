@@ -307,6 +307,7 @@ _pt_cdpath_unset_late() {   # <libraries that cd, as a|b|c> <file>... — prints
 }
 _pt_as_shipped() {   # <root> <path from the root> — status 0 when the file there is byte for byte what the kit shipped
   local man="$1/process/KIT-MANIFEST" kp="$1/scripts/lib/kitpack.sh" dir ext pk
+  [ -f "$man" ] || return 1
   if _manifest_names_row "$man" "$2"; then grep -F "$(_kit_manifest_sha256 "$1/$2")  $2  " "$man" >/dev/null; return; fi
   # A file a pack holds is no row of its own: the pack is, and the pack holds the file's bytes.
   read -r dir ext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
