@@ -291,6 +291,8 @@ case_day_one_and_the_gate_runner_it_writes_run_under_an_exported_cdpath() {
 # shebang, as the awk case above derives it, read from the tree, so a new script is caught. Left out: the libraries (scripts/lib/), which the program that sources
 # them covers, the self-test's own files but its runner, and scripts/config.sh, the project's values, which is only ever sourced. A program changes directory
 # when a line of it holds `cd`, or names a library that does. A second shebang at column 0 is a program the file writes, held to the same rule.
+# JUDGED ARE THE KIT'S OWN FILES AS SHIPPED, programs and libraries both: the content is the one process/KIT-MANIFEST records, or a pack it records holds. A
+# file of the project's own, or a kit file it filled or changed, is its business and does not redden its self-test. No file left to judge is a FAIL.
 # =============================================================================
 _pt_cdpath_unset_late() {   # <libraries that cd, as a|b|c> <file>... — prints file:line: text for the first such line of each program with no `unset CDPATH` above it
   local libs="$1" f; shift
@@ -303,11 +305,24 @@ _pt_cdpath_unset_late() {   # <libraries that cd, as a|b|c> <file>... — prints
     ' "$f"
   done
 }
+_pt_as_shipped() {   # <root> <path from the root> — status 0 when the file there is byte for byte what the kit shipped
+  local man="$1/process/KIT-MANIFEST" kp="$1/scripts/lib/kitpack.sh" dir ext pk
+  if _manifest_names_row "$man" "$2"; then grep -F "$(_kit_manifest_sha256 "$1/$2")  $2  " "$man" >/dev/null; return; fi
+  # A file a pack holds is no row of its own: the pack is, and the pack holds the file's bytes.
+  read -r dir ext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+  [ -n "$dir" ] && [ -n "$ext" ] || return 1
+  for pk in "$1/$dir"/*."$ext"; do
+    [ -f "$pk" ] && _manifest_names_row "$man" "${pk#"$1/"}" && _pt_as_shipped "$1" "${pk#"$1/"}" || continue
+    sh "$kp" cat "$pk" "$2" </dev/null 2>/dev/null | cmp -s - "$1/$2" && return 0
+  done
+  return 1
+}
 case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory() {
   cf_reset
   local L="every shipped shell program that changes directory, or sources a library that does, unsets CDPATH before it, and the scan finds the line missing, late, and missing from a program a file writes"
   local d f hits n=0 pop="" libs=""; d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
   _scratch_register "$d"
+  . "$REAL_SCRIPTS/lib/kit-manifest.sh" || _fixture_die "${FUNCNAME[0]}: scripts/lib/kit-manifest.sh did not load"
   printf '%s\n' '#!/bin/sh' 'here="$(cd "$(dirname "$0")" && pwd)"' > "$d/none.sh"
   printf '%s\n' '#!/bin/sh' 'here="$(cd x && pwd)"' 'unset CDPATH' > "$d/late.sh"
   printf '%s\n' '#!/bin/sh' 'unset CDPATH' 'cd x' 'cat > y <'\<'E' '#!/bin/sh' 'r="\$(cd x && pwd)"' 'E' > "$d/written.sh"
@@ -319,11 +334,14 @@ case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory() {
   hits="$(_pt_cdpath_unset_late moves "$d/clean.sh")"
   [ -z "$hits" ] || cf "(a) the scan flagged a program that unsets CDPATH first: $hits"
   for f in "$REAL_SCRIPTS"/lib/*.sh; do
+    _pt_as_shipped "$REAL_REPO_ROOT" "${f#"$REAL_REPO_ROOT/"}" || continue
     [ -z "$(_pt_cdpath_unset_late "" "$f")" ] || { f="${f##*/}"; libs="${libs:+$libs|}${f%.sh}"; }
   done
   [ -n "$libs" ] || cf "(b) no library was found to change directory: the scan's operand is gone"
   while IFS= read -r f; do
-    [ -n "$f" ] || continue; n=$(( n + 1 )); pop="$pop$f"$'\n'
+    [ -n "$f" ] || continue; pop="$pop$f"$'\n'
+    _pt_as_shipped "$REAL_REPO_ROOT" "${f#"$REAL_REPO_ROOT/"}" || continue
+    n=$(( n + 1 ))
     hits="$(_pt_cdpath_unset_late "$libs" "$f")"
     [ -z "$hits" ] || cf "(b) ${f#"$REAL_REPO_ROOT/"} changes directory with CDPATH still set: $(printf '%s' "${hits#"$f":}" | cut -c1-120)"
   done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' -not -path '*/scripts/lib/*' 2>/dev/null
@@ -332,7 +350,7 @@ case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory() {
       [ "$f" != "$REAL_REPO_ROOT/scripts/config.sh" ] || continue
       head -n 1 "$f" 2>/dev/null | grep -aE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)' >/dev/null && printf '%s\n' "$f"
     done | sort )
-  [ "$n" -gt 5 ] || cf "(b) the scan read only $n shell program(s): the population was not found"
+  [ "$n" -gt 0 ] || cf "(b) no shell program is as the kit shipped it, so nothing was judged: process/KIT-MANIFEST is absent, or records none of these files"
   for f in scripts/githooks/pre-commit scripts/hooks/agent-record.sh scripts/move-issue.sh scripts/test/run.sh; do
     [[ "$pop" == *"/$f"$'\n'* ]] || cf "(c) the scan's population does not include $f"
   done
