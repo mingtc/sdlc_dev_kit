@@ -353,7 +353,7 @@ _kit_agent_verdict_section() {
 }
 
 # _kit_agent_unrunnable <why> <unchecked reason> [<Next>] — the check could not run. Prints the UNRUNNABLE line, then either returns 0 (the override, or the self-test's lenient seam) or refuses
-# agent-check-unrunnable with ONE Next, whatever the state: a review somebody else made lands with that as the reason, and one nobody made is owed first. The contract's § 3 says why a name can be missing and what
+# agent-check-unrunnable with ONE Next: a review somebody else made lands with that as the reason, and one nobody made is owed first; where the hooks are wired and have not recorded the verdict, it opens with the landing run again, since a record is written when its call ends. The contract's § 3 says why a name can be missing and what
 # to set up. The lenient seam is honoured only behind a test-stub guard the production landing path refuses, as the gate command's is; nothing else turns this into a pass.
 _kit_agent_unrunnable() {
   local why="$1" unchecked="$2" next="${3:-}"
@@ -366,6 +366,7 @@ _kit_agent_unrunnable() {
   if [ -n "$unchecked" ]; then KIT_AGENT_CHECK_UNCHECKED_USED=1; KIT_AGENT_CHECK_UNCHECKED_REASON="$unchecked"; echo "AGENT_CHECK: UNCHECKED — $unchecked"; return 0; fi
   if [ -z "$next" ]; then
     next="Next: where an agent or session that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --unchecked \"<reason>\"); the squash body and the card's Activity line keep it. Where none did, have one re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk first."
+    [ -z "$verdict" ] || [ "${v%% *}" = hook ] || ! kit_aform_wired "$repo" agent-record.sh 2>/dev/null || next="Next: if the verdict was committed in this same command, run the landing again by itself: its record is written when the command ends. Otherwise, ${next#Next: }"
   fi
   kit_refuse 1 agent-check-unrunnable \
     "Error: AGENT_CHECK: UNRUNNABLE — $why (agent-check-unrunnable)" \

@@ -217,7 +217,7 @@ _qav_ac_section_lines() { _qav_section_lines 'acceptance criteria' 'behaviors pr
 # _qav_ac_stray_bullets <body> — what in the acceptance-criteria section (_qav_ac_section_lines) the QA gate cannot grade one for one,
 # one per line, trimmed: a checklist line (any marker, any indent) that is not id-shaped, one that stands behind a comment's '-->'
 # on its line (with an id, under any heading: it does not begin with its '- [ ]', so no reader would count it), an id directly
-# followed by '-' and an alphanumeric, an id with no text after its separator, and an id two lines share ('<id> (on more than one line)').
+# followed by '-' and an alphanumeric, an id with no text after its separator, and an id two lines share ('<id> (on more than one line above `## QA Verdict`)').
 # A bullet struck through completely ('- [ ] ~~AC3 — …~~', optionally ending '[decision: D-NN]') is a
 # recorded removal, not a stray.
 _qav_ac_stray_bullets() {
@@ -229,7 +229,7 @@ _qav_ac_stray_bullets() {
   {
     printf '%s\n' "$cand" | { grep -vE "^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" || true; }
     printf '%s\n' "$cand" | { grep -E "^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]|${KIT_AC_SEP}[[:space:]]*\$)" || true; }
-    [ -z "$dup" ] || printf '%s\n' "$dup" | sed 's/$/ (on more than one line)/'
+    [ -z "$dup" ] || printf '%s\n' "$dup" | sed 's/$/ (on more than one line above `## QA Verdict`)/'
   } | { grep . || true; } | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | cut -c1-80
 }
 
