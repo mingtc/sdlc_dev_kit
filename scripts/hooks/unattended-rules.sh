@@ -9,7 +9,9 @@
 # a remark and a here-document's body are none, though a shell runs `$( )` in the body where the word that ends it is unquoted. A command that opens with an assignment, a word such as `if` or a wrapper such as `timeout` is judged as written and again without it.
 # NOT HELD: a command inside another program's text (`bash -c`, `eval`, a script, a here-document a shell reads), `$( )` in a here-document's body, an option before git's subcommand (`git -C <dir> push`), git by its
 # path (`/usr/bin/git`), a redirection before the command or between its words, a wrapper the list in the code lacks (`setsid`, `ionice`, `coproc`, `builtin`), a variable that holds the word, a function defined and
-# called on one line, and a file written by a command.
+# called on one line, and a file written by a command. For an edit: a path in another letter case, on a file system that ignores case, and a file that is itself a link to a guarded one.
+#
+# THE FILE OF AN EDIT is judged twice, and either match refuses: by its path as written, made absolute with `.`, `..` and doubled slashes taken out as text, and by where its folder really is.
 #
 # Exit 0 allows; 2 refuses, with the reason on stderr.
 set -uo pipefail
@@ -35,7 +37,7 @@ _commands() {   # the call's text on stdin → its commands, one per line
       s = piece[d] buf; piece[d] = buf = ""
       while (1) {
         sub(/^[ \t]+/, "", s); if (s == "") return
-        t = s; gsub(/\001/, " ", t); print t
+        t = s; sub(/[ \t]+$/, "", t); gsub(/\001/, " ", t); print t
         t = s; if (!sub(/^([A-Za-z_][A-Za-z0-9_]*\+?=[^ \t]*|if|then|elif|else|while|until|do|!|\{|export|(time|timeout|nice|nohup|stdbuf|command|exec|env|xargs|sudo)([ \t]+((-[Iusdag]|--signal|--unset|--user)[ \t]+[^ \t]+|-[^ \t]*|[0-9.]+[smhd]?))*)[ \t]+/, "", s)) return
       }
     }
@@ -94,13 +96,21 @@ case "$rules" in *"Bash("*) ;; *)
 esac
 
 [ -z "$(_field tool_input.bypass)" ] || _refuse "the call asks to leave the sandbox"
-if [ -n "$path" ]; then   # as the project names it; a path outside the project stays whole
-  case "$path" in /*) file="$path" ;; *) cwd="$(_field cwd)"; file="${cwd:-$root}/$path" ;; esac
-  # A folder the edit would make is not there yet, so resolve from the nearest one that is: a project reached through a link is still this one.
-  up="$(dirname "$file")"; rest="$(basename "$file")"
-  while [ ! -d "$up" ] && [ "$up" != "$(dirname "$up")" ]; do rest="$(basename "$up")/$rest"; up="$(dirname "$up")"; done
-  dir="$(cd "$up" 2>/dev/null && pwd -P)" && file="${dir%/}/$rest"
-  file="${file#"$root"/}"
+if [ -n "$path" ]; then   # both names as the project gives them; a path outside the project stays whole
+  case "$path" in /*) rest="$path/" ;; *) cwd="$(_field cwd)"; rest="${cwd:-$root}/$path/" ;; esac
+  named=""
+  while [ -n "$rest" ]; do
+    one="${rest%%/*}"; rest="${rest#*/}"
+    case "$one" in ""|.) ;; ..) named="${named%/*}" ;; *) named="$named/$one" ;; esac
+  done
+  # A folder the edit would make is not there yet, so resolve from the nearest one that is.
+  up="${named%/*}"; rest="${named##*/}"
+  while [ -n "$up" ] && [ ! -d "$up" ]; do rest="${up##*/}/$rest"; up="${up%/*}"; done
+  real="$named"; dir="$(cd "${up:-/}" 2>/dev/null && pwd -P)" && real="${dir%/}/$rest"
+  real="${real#"$root"/}"
+  # A project reached through a link is still this one.
+  up="${named%/*}"; while [ -n "$up" ] && ! [ "$up" -ef "$root" ]; do up="${up%/*}"; done
+  [ -z "$up" ] || named="${named#"$up"/}"
 fi
 while IFS= read -r rule; do
   text="${rule#*(}"; text="${text%)}"
@@ -115,7 +125,9 @@ while IFS= read -r rule; do
       done <<< "$commands" ;;
     "Edit("*) [ -n "$path" ] || continue
       # A path with a folder in it, or that opens with ./, is the project's root's; `**/` and a bare name are any folder's.
-      case "$text" in "**/"*) [[ "/$file" == */${text#"**/"} ]] ;; */*) [[ "$file" == ${text#./} ]] ;; *) [[ "/$file" == */$text ]] ;; esac && _refuse "$path is a file the rule $rule of $profile keeps from edits" ;;
+      for file in "$named" "$real"; do
+        case "$text" in "**/"*) [[ "/$file" == */${text#"**/"} ]] ;; */*) [[ "$file" == ${text#./} ]] ;; *) [[ "/$file" == */$text ]] ;; esac && _refuse "$path is a file the rule $rule of $profile keeps from edits"
+      done ;;
   esac
 done <<< "$rules"
 exit 0
