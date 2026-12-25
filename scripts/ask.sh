@@ -408,7 +408,7 @@ ROLE_CMP="$(printf '%s' "$ROLE" | tr 'A-Z' 'a-z')"
 case $'\n'"$(_ask_parts "$PRINCIPAL_LINE")"$'\n' in *$'\n'"$ROLE_CMP"$'\n'*)
   kit_refuse 1 ask-role-is-principal \
     "Error: --role $ROLE is this project's declared principal — § Who answers when nobody is watching's \`principal:\` line names the seat that wakes to answer, not the one asking." \
-    "Next: if the seat asking is not the principal, re-run with --role naming it. If you ARE the principal's seat, nobody else answers this: decide it yourself and record the ruling in requirements/DECISIONS.md, or stop and hand off to a human." ;;
+    "Next: if you ask from another seat, re-run with --role naming it. If that line only mentions $ROLE in a remark, the project's OWNER cuts the remark (the line holds who answers and nothing else); that edit is never yours: stop and hand off, naming this refusal. If yours IS the principal's seat, put the question in your report to anyone else the line names; if it names nobody else, decide it yourself and record the ruling in requirements/DECISIONS.md, or stop and hand off to a human." ;;
 esac
 
 # The channel line is prose; lib/pm-field.sh's kit_pm_channel_token reads the path out of it (the
