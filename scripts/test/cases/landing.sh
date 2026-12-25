@@ -1975,7 +1975,7 @@ SHIM
   # A commit made here on the branch after the last look before the landing: (i) in the --worktree checkout, before the checkouts are looked at;
   # (j) in the main checkout, as it is being switched off the branch; (k) there, before it is looked at.
   _late_land() {   # <row> <the checkout> <the git call it comes before> [<finish-pr argument>...]; $amend, where set, is a commit flag
-    local row="$1"; wt="$2"; on="$3"; shift 3; rm -f "$SB_TMP/shim/ran"
+    local row="$1" read; read="$(git -C "$SB_WORK" rev-parse "$br")"; wt="$2"; on="$3"; shift 3; rm -f "$SB_TMP/shim/ran"
     cat > "$SB_TMP/shim/git" <<SHIM
 #!/bin/sh
 case " \$* " in *" $on "*) [ -e "$SB_TMP/shim/ran" ] || { : > "$SB_TMP/shim/ran"; echo late > "$wt/LATE$row.txt"; "$real" -C "$wt" add "LATE$row.txt"; "$real" -C "$wt" -c core.hooksPath=/dev/null commit -q $amend -m "late in row $row"; } >/dev/null 2>&1 ;; esac
@@ -1988,6 +1988,8 @@ SHIM
     printf '%s\n' "$out" | grep -F "local branch '$br' was NOT deleted" >/dev/null || cf "($row) nothing says the local branch was kept: $(printf '%s' "$out" | grep -F "'$br'" | tail -4 | tr '\n' '|' | cut -c1-500)"
     cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git log --oneline .*\)$/\1/p' | sed -n 1p)"
     { [ -n "$cmd" ] && ( cd "$SB_WORK" && eval "$cmd" ) 2>/dev/null | grep -F "late in row $row" >/dev/null; } || cf "($row) the printed command does not show the late commit: ${cmd:-none}"
+    # the move printed for a run that is cut off carries the tip that was read, as the landing's own note does: check-board.sh's [f4] reads it there
+    printf '%s\n' "$out" | grep "^     4\\. .* --note '.* (verdict read at $(git -C "$SB_WORK" rev-parse --short "$read"))'\$" >/dev/null || cf "($row) the printed move does not carry the tip that was read: $(printf '%s\n' "$out" | grep '^     4\.' | cut -c1-300)"
     printf '%s\n' "$out" | grep -F "Residue: the local branch '$br'" >/dev/null || cf "($row) the Done line does not name the branch as residue"
     origin_file_contains "progress/qa_complete/$id-row$row.md" "LOCAL BRANCH KEPT at" || cf "($row) the card's line does not say the local branch was kept"
     [ -z "$(_remote_at)" ] || cf "($row) the remote branch, at what landed, was kept"

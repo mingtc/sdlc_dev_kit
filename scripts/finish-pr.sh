@@ -1068,7 +1068,7 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in this statement
   echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 by hand is the operator's act: file it through ./scripts/ask.sh and carry on):
      3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${QA_READ_FULL}'"
-  echo "     4. ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
+  echo "     4. ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>${_rev_clause}'"
   echo "   Both are safe to re-run: in step 3 the local half may report the branch not found, and the remote half"
   echo "   'remote ref does not exist' (it is gone: done) or 'stale info' (it is not at what landed: read it, and if"
   echo "   nothing on it is wanted, name its tip in the lease); step 4 refuses an issue no longer in dev_complete/."
@@ -1330,7 +1330,7 @@ if ! "$SCRIPT_DIR/move-issue.sh" "${MOVE_ARGS[@]}"; then
     echo "         DO NOT re-run this script: the branch is merged and the squash would have"
     echo "         nothing to do. Finish with just the move (the mover runs only as the trunk's copy, so"
     echo "         bring this checkout to the trunk first):"
-    echo "           git switch ${DEFAULT_BRANCH} && git pull --ff-only && ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
+    echo "           git switch ${DEFAULT_BRANCH} && git pull --ff-only && ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>${_rev_clause}'"
   } >&2
 fi
 

@@ -1370,6 +1370,7 @@ else
             [ -z "$f4_br" ] || f4_read="$(cat "$CB_TREE"/progress/done/"$f4_id"-*.md "$CB_TREE"/progress/qa_complete/"$f4_id"-*.md 2>/dev/null | sed -nE 's/.*verdict read at ([0-9a-f]{4,40}).*/\1/p' || true)"
             f4_past=""
             for f4_r in $f4_read; do
+              ! git -C "$REPO_ROOT" merge-base --is-ancestor "$f4_r" "refs/remotes/$remote/$def" 2>/dev/null || continue   # read on the trunk, after a squash made by hand
               if git -C "$REPO_ROOT" merge-base --is-ancestor "refs/heads/$f4_br" "$f4_r" 2>/dev/null; then f4_past=""; break; fi
               f4_past="$f4_r"
             done
