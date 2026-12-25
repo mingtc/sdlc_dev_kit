@@ -89,7 +89,7 @@ if [ ! -f "$KWT_LIB_DIR/push-retry.sh" ] || ! . "$KWT_LIB_DIR/push-retry.sh"; th
     echo "       race leaves the commit local and unpublished."
     echo "       This library REFUSES to load half-defined rather than let the"
     echo "       next kwt_finalize report a missing function as a push failure."
-    echo "       Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/push-retry.sh) -- scripts/lib/push-retry.sh"
+    echo "       Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/push-retry.sh) -- scripts/lib/push-retry.sh"
     echo "       If git status then shows it staged, its deletion was committed: commit it on the trunk and push it, then re-run."
   } >&2
   return 1 2>/dev/null || exit 1   # exit-class: internal
@@ -98,7 +98,7 @@ fi
 # shellcheck source=exit-trap.sh
 if [ ! -f "$KWT_LIB_DIR/exit-trap.sh" ] || ! . "$KWT_LIB_DIR/exit-trap.sh"; then
   echo "Error: scripts/lib/kanban-worktree.sh could not load $KWT_LIB_DIR/exit-trap.sh." >&2
-  echo "       Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/exit-trap.sh) -- scripts/lib/exit-trap.sh" >&2
+  echo "       Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/exit-trap.sh) -- scripts/lib/exit-trap.sh" >&2
   echo "       If git status then shows it staged, its deletion was committed: commit it on the trunk and push it, then re-run." >&2
   return 1 2>/dev/null || exit 1   # exit-class: internal
 fi
@@ -106,7 +106,7 @@ fi
 # shellcheck source=refuse.sh
 if [ ! -f "$KWT_LIB_DIR/refuse.sh" ] || ! . "$KWT_LIB_DIR/refuse.sh"; then
   echo "Error: scripts/lib/kanban-worktree.sh could not load $KWT_LIB_DIR/refuse.sh." >&2
-  echo "       Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/refuse.sh) -- scripts/lib/refuse.sh" >&2
+  echo "       Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/refuse.sh) -- scripts/lib/refuse.sh" >&2
   echo "       If git status then shows it staged, its deletion was committed: commit it on the trunk and push it, then re-run." >&2
   return 1 2>/dev/null || exit 1   # exit-class: internal
 fi

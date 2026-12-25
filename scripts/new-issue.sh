@@ -73,7 +73,7 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       (process/contracts/config-seam.md). This script REFUSES to guess a" \
     "       prefix: a guessed prefix mints ids under a name nobody chose, and the" \
     "       board only finds out at the first move." \
-    "Next: restore it (git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/config.sh) -- scripts/config.sh) — the way back on a tree that HAD it." \
+    "Next: restore it (git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/config.sh) -- scripts/config.sh) — the way back on a tree that HAD it." \
     "       ON A FRESH REPO, initialize the kit instead (it refuses one that has already lived; the operator's act: file it through ./scripts/ask.sh and carry on):" \
     "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>"
 fi
@@ -84,7 +84,7 @@ if [ ! -f "$CARDLIB" ] || ! . "$CARDLIB"; then
     "Error: scripts/lib/card-head.sh is missing — it strips the" \
     "       template's KIT-CLASS marker and writes the live-card head in its place." \
     "       (This check sees ABSENCE only — an unsourceable file aborts before this message.)" \
-    "Next: restore it (git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/card-head.sh) -- scripts/lib/card-head.sh), then re-run."
+    "Next: restore it (git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/card-head.sh) -- scripts/lib/card-head.sh), then re-run."
 fi
 # shellcheck source=lib/exit-trap.sh
 . "$ROOT/scripts/lib/exit-trap.sh"
@@ -104,7 +104,7 @@ fi
 if [ ! -f "$TEMPLATE" ]; then
   kit_refuse 1 template-missing \
     "Error: template not found at $TEMPLATE" \
-    "Next: restore ${TEMPLATE#"$ROOT"/} (the kit ships it; git checkout \$(git log -1 --format=%h --diff-filter=d -- ${TEMPLATE#"$ROOT"/}) -- ${TEMPLATE#"$ROOT"/}), then re-run."
+    "Next: restore ${TEMPLATE#"$ROOT"/} (the kit ships it; git checkout \$(git log -1 --format=%h --diff-filter=AM -- ${TEMPLATE#"$ROOT"/}) -- ${TEMPLATE#"$ROOT"/}), then re-run."
 fi
 if [ ! -d "$DEST_DIR" ]; then
   kit_refuse 1 board-folder-missing \

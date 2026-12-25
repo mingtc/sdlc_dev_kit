@@ -29,7 +29,7 @@ Reads
   <canvas>/project/*.dc.html   optional: data-ux / data-stories on the artboard root, and its colour literals
   <cards>/<shelf>/*.md     the `design:` frontmatter key of each card: `none`, or `[UX-NNN#state@<commit>, ...]`; slices too
                            (<cards>/subtasks/<parent>/<shelf>/*.md)
-A marker inside a code span or a fenced block is prose and is ignored.
+A marker inside a code span, or inside a fenced block of a PRD, is prose and is ignored; a card's AC lines are read in a fence too.
 
 Mode. A canvas whose Mode line says `wireframe` and cites a [decision: D-NN] the register confirms (not WITHDRAWN) is a wireframe
 canvas: its gate 1 approvals are judged by STRUCTURE, not bytes (the ordered start and end tags of the artboard and of the screens it

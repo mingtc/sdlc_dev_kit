@@ -183,6 +183,8 @@ counted after the terminal is gone ([`progress-record.md`](progress-record.md) ย
 | `upgrade-checklist-uncommitted` | finishing was asked for while the marked checklist is uncommitted: finishing removes it, and the marks are the record |
 | `unknown-option`, `unexpected-argument` | a mis-invocation |
 
+**Refused by `lib/platform.sh`, before anything is read:** a run in a Windows shell (Git Bash, MSYS2 or Cygwin), `platform-windows-shell`; the message gives the way to WSL 2.
+
 **Refused by the modules library:** an enabled module's record, or the new kit's manifest for it, that does not read is refused
 with that library's own rule id ([`module-lifecycle.md`](module-lifecycle.md) ยง 3), while the run is still reading and before it writes;
 so is a module lock held by a live process (`module-busy`) or one that cannot be made (`module-no-lock`), before the run reads the record;

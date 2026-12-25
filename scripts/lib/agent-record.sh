@@ -380,7 +380,7 @@ _kit_agent_said() { if [ -n "$1" ]; then printf '%s\n' "$1" | sed 's/^[a-z]* //'
 kit_agent_landing_check() {
   local repo="$1" trunk="$2" id="$3" branch="$4" root="${5:-progress}" hat="${6:-}" role="${7:-}" unchecked="${8:-}"
   local c verdict="" new old v v_id a g k sha n_code tip shas route as_git="" cannot="" loose="" bare="" alone="" hits="" hit_ids="" ev_shas="" ev_lead="" ev_alt="" ev_p ev_paths
-  local hat_file="${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh)}"
+  local hat_file="${KIT_HAT_FILE_REL:-the hat file, whose path scripts/lib/hat-file.sh defines and which failed to load here (restore it: git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh)}"
   KIT_AGENT_CHECK_UNCHECKED_USED=""; KIT_AGENT_CHECK_UNCHECKED_REASON=""
 
   # A SLICE with no commit of its own (worked on its parent's branch, or before any branch exists) has no code to compare the verdict's agent with: said, and not an UNRUNNABLE. A landing is not that: a branch

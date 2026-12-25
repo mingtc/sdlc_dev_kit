@@ -2282,6 +2282,8 @@ case_finish_pr_worktree_through_a_symlink() {
     [ "$rc" -ne 0 ] || cf "(control) --worktree '$f', a FOREIGN repository, was accepted"
     printf '%s\n' "$out" | grep 'not a git worktree of THIS repo' >/dev/null \
       || cf "(control) --worktree '$f' was not refused as a foreign repository: $(printf '%s' "$out" | tail -3 | tr '\n' '|')"
+    printf '%s\n' "$out" | grep '^Next: .*process/contracts/verify-gate.md § 7' >/dev/null \
+      || cf "(control) the refused --worktree does not name verify-gate.md § 7, whose commands bring a checkout's runner back: $(printf '%s\n' "$out" | grep '^Next: ')"
   done
   assert_landing_untouched "(control)" "$SB_PREFIX-786" sandbox "$br" CHANGE786.txt
 
@@ -4541,20 +4543,24 @@ _pmr_prep_sandbox() {
 # without its executable bit, never reached the runner, yet the status the mover assigned (2) read as the runner's own refusal and the Next said to
 # fix the GATES table: advice that cannot work on a file that is not there.
 #   (a) the file is absent on the trunk: refused as qa-complete-gate-runner-absent, saying no executable scripts/verify.sh and not a GATES table;
-#   (b) the file is there at mode 100644: the same;  (c) the card is still in dev_complete/ and the trunk did not move;
+#   (b) the file is there at mode 100644: the same, and (e) there and empty;  (c) the card is still in dev_complete/ and the trunk did not move;
+#   (f) the Next names process/contracts/verify-gate.md § 7 and says to write no new runner where the trunk held one, whose gates would go, and that
+#       section's commands for the state, run as printed, let the move through;
 #   (d) ABLATION: with the line that names the class taken out of the trunk's qa-gate.sh, (a)'s trunk refuses as before, "REFUSED TO RUN".
 # =============================================================================
 case_move_to_qa_complete_on_a_trunk_with_no_executable_runner_names_the_runner_not_the_gates_table() {
   cf_reset
-  local L="a move to qa_complete/ over a trunk with no scripts/verify.sh, or one that is not executable, is refused as a missing runner (qa-complete-gate-runner-absent) with a Next that does not send the reader to a GATES table, leaves the card and the trunk as they were, and the refusal is the class line's: removed, the old refusal returns"
-  local variant W id tip0 ctl
-  for variant in absent notexec; do
+  local L="a move to qa_complete/ over a trunk with no scripts/verify.sh, or one that is not executable, is refused as a missing runner (qa-complete-gate-runner-absent) with a Next that does not send the reader to a GATES table nor to a new runner in place of the trunk's, leaves the card and the trunk as they were, the commands of verify-gate.md § 7 bring the runner back and the move goes through, and the refusal is the class line's: removed, the old refusal returns"
+  local variant W id tip0 ctl next x wt=""
+  for variant in absent notexec empty; do
     make_sandbox
     W="$SB_WORK"; id="$SB_PREFIX-1061"
     seed_issue dev_complete "$id" direct chore "A direct-to-trunk change over a trunk with no runner"
     publish_sandbox
     if [ "$variant" = absent ]; then
       git -C "$W" rm -q scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not remove scripts/verify.sh from the sandbox"
+    elif [ "$variant" = empty ]; then
+      : > "$W/scripts/verify.sh"; git -C "$W" add scripts/verify.sh
     else
       chmod -x "$W/scripts/verify.sh"; git -C "$W" update-index --chmod=-x scripts/verify.sh >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not clear the executable bit"
     fi
@@ -4567,6 +4573,11 @@ case_move_to_qa_complete_on_a_trunk_with_no_executable_runner_names_the_runner_n
     case "$MVG_OUT" in *"GATES table"*|*"REFUSED TO RUN"*) cf "($variant) the refusal still blames the gate's own configuration (a GATES table): $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
     case "$MVG_OUT" in *"move-issue.sh ${id} qa_complete"*) : ;; *) cf "($variant) the Next does not name the move's re-run" ;; esac
     case "$MVG_OUT" in *"git add --chmod=+x scripts/verify.sh"*) : ;; *) cf "($variant) the Next does not give  git add --chmod=+x scripts/verify.sh  as the route that records the bit under core.fileMode=false: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
+    case "$MVG_OUT" in *"the runner is absent, empty, "*) : ;; *) cf "($variant) the refusal does not name an empty runner beside an absent one: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-400)" ;; esac
+    next="$(printf '%s\n' "$MVG_OUT" | grep '^Next: ')"
+    case "$next" in *"process/contracts/verify-gate.md § 7"*"do NOT write a new runner"*) : ;; *) cf "($variant) the Next does not send the reader to verify-gate.md § 7, or does not say to write no new runner: $next" ;; esac
+    case "$next" in *kit-init.sh*) cf "($variant) the Next names kit-init.sh, which refuses a repository that holds the card being moved" ;; esac
+    case "$next" in "Next: write"*) cf "($variant) the Next opens by saying to write a new runner, over or in place of the trunk's" ;; esac
     origin_has_path "progress/dev_complete/$id-direct.md" || cf "($variant) the card left dev_complete/ during a refusal"
     [ "$(git -C "$W" rev-parse "origin/$SB_TRUNK")" = "$tip0" ] || cf "($variant) the trunk moved during a refused move"
     if [ "$variant" = absent ]; then
@@ -4579,8 +4590,13 @@ case_move_to_qa_complete_on_a_trunk_with_no_executable_runner_names_the_runner_n
         git -C "$W" add -A >/dev/null 2>&1; sbcommit -q -m "[PM] ablate the runner-absent class" >/dev/null 2>&1; git -C "$W" push -q origin "$SB_TRUNK" >/dev/null 2>&1
         _mvg_run 1061
         case "$MVG_OUT" in *"REFUSED TO RUN"*) : ;; *) cf "(d ablation) with the class line removed the refusal is still not the old one: $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-240)" ;; esac
+        git -C "$W" checkout -q HEAD^ -- scripts/lib/qa-gate.sh; sbcommit -q -m "[PM] put the class line back" >/dev/null 2>&1; git -C "$W" push -q origin "$SB_TRUNK" >/dev/null 2>&1
       fi
     fi
+    case "$variant" in notexec) x=f ;; *) x="g f" ;; esac
+    for x in $x; do _rbk_run "$variant" "$x"; done
+    _mvg_run 1061
+    { [ "$MVG_RC" -eq 0 ] && origin_has_path "progress/qa_complete/$id-direct.md"; } || cf "($variant) after the commands of verify-gate.md § 7 the move did not go through (rc=$MVG_RC): $(printf '%s' "$MVG_OUT" | tr '\n' '|' | cut -c1-400)"
     teardown
   done
   finish "$L"
