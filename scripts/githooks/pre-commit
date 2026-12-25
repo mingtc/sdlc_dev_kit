@@ -151,8 +151,9 @@ fi
 # library's own card-content refusal refuses under pre-commit-qa-check-broken, never allows.
 # ONE READ OF THE INDEX SERVES BOTH CHECKS BELOW (the QA verdict's, and the mutant files' after it): a commit pays one `git diff --cached` for the two, so adding the second check cost no process.
 _qa_new=""; _mu_new=""
-# `git checkout -- scripts/lib` restores from the index, so it brings back no file whose deletion is staged or committed, and exits 0. This takes each library the manifest names from the last commit that held it.
-_lib_restore="for f in \$(awk '\$2 ~ \"^scripts/lib/\" { print \$2 }' process/KIT-MANIFEST); do git checkout \$(git log -1 --format=%h --diff-filter=AM -- \$f) -- \$f; done"
+# `git checkout -- scripts/lib` restores from the index, so it brings back no file whose deletion is staged or committed, and exits 0. This takes each library the manifest
+# names and the disk lacks from the index, else from the last commit that held it. One that is there is never written: it may hold a staged edit.
+_lib_next="Next: restore each library that is gone, then commit again:  for f in \$(awk '\$2 ~ \"^scripts/lib/\" { print \$2 }' process/KIT-MANIFEST); do [ -e \$f ] || git checkout -- \$f 2>/dev/null || git checkout \$(git log -1 --format=%h --diff-filter=AM -- \$f) -- \$f; done  (or copy it from the release zip). One that is there and damaged is left as it is: what the shell said of it stands above. Restore that file alone: git checkout -- <file>, or git checkout HEAD -- <file> if the damage is staged. If neither clears it, report it as a defect in the kit."
 if [ "$_hat_exempt" -eq 0 ]; then
   # -z: a path with non-ASCII characters is not quoted by git, so the names read here are the names on disk.
   while IFS= read -r -d '' _pc_st && IFS= read -r -d '' _pc_path; do
@@ -217,7 +218,7 @@ if [ "$_hat_exempt" -eq 0 ]; then
             qb2="Next: follow the library's own Next above, then commit again; the move stays out of qa_complete/ until the check can run."
             qb3="$_qa_libmsg"
           else
-            qb2="Next: restore the kit's libraries, then commit again:  $_lib_restore  (or copy scripts/lib from the release zip). If that does not clear it, report it as a defect in the kit."
+            qb2="$_lib_next"
             qb3="$(printf '%s\n' "$_qa_out" | tail -n 5)"
           fi
           if command -v kit_refuse >/dev/null 2>&1; then
@@ -288,11 +289,12 @@ if [ "$_hat_exempt" -eq 0 ]; then
       exit 1   # exit-class: fallback
     elif [ "$_mu_rc" -ne 0 ]; then
       mu1="✗ pre-commit guard: a mutant file is staged and the library that reads its format could not answer (exit ${_mu_rc}). This is not a finding about the file."
-      mu2="Next: restore the kit's libraries, then commit again:  $_lib_restore  (or copy scripts/lib from the release zip). If that does not clear it, report it as a defect in the kit."
+      mu2="$_lib_next"
+      mu3="$(printf '%s\n' "$_mu_out" | tail -n 5)"
       if command -v kit_refuse >/dev/null 2>&1; then
-        kit_refuse 1 pre-commit-mutant-check-broken "$mu1" "" "$mu2"
+        kit_refuse 1 pre-commit-mutant-check-broken "$mu1" "" "$mu3" "" "$mu2"
       fi
-      printf '%s\n' "$mu1" "" "$mu2" >&2
+      printf '%s\n' "$mu1" "" "$mu3" "" "$mu2" >&2
       exit 1   # exit-class: fallback
     fi
   fi
