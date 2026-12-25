@@ -274,10 +274,10 @@ enforces. *(Authority:
 - **`principal:`** `<who answers when no PM/human session is watching — a name or role, not a script, or "nobody">`
 - **Their channel:** `<the directory this project's questions go to, one file per question, e.g. dev/questions/>`
 
-  *(A name or role, not a script, for `principal:` — or `nobody: an unattended session works
-  from the recorded default and waits for the next human session`. A role names the SEAT that
-  wakes to answer, distinct from whichever seat is asking — `scripts/ask.sh` refuses when the
-  two are the same (`PM`, `the PM role` and `The PM seat` all name the PM seat). The channel is where
+  *(`principal:` holds a name or role and nothing else, no script and no remark — or `nobody: an
+  unattended session works from the recorded default and waits for the next human session`. A role
+  names the SEAT that wakes to answer; `scripts/ask.sh` refuses when that seat is the one asking
+  (`PM`, `the PM role` and `The PM seat` all name the PM seat). The channel is where
   `scripts/ask.sh` writes and nowhere else, a directory inside the repository — e.g. `dev/questions/`,
   one dated file per question, so `./scripts/check-board.sh` ties each answer to its question.
   Fill either line inside backticks or not — both

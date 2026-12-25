@@ -86,8 +86,9 @@ kit_model_ladder_line() {
     }' "$1"
 }
 
-# kit_model_ladder_cell <ladder file> <ladder label> <model|effort> — the first backticked token of that cell in the label's row
-# (kit_model_ladder_line); nothing when the row is absent or the cell still reads `<fill in…>`.
+# kit_model_ladder_cell <ladder file> <ladder label> <model|effort> — the name in backticks that begins that cell of the label's row
+# (kit_model_ladder_line), bold and italic marks aside, as set-models.sh holds a cell to (kit_check_ladder_row); a later name is the owner's
+# prose. Nothing when the row is absent, the cell begins otherwise, or it still reads `<fill in…>`.
 # A token that holds a pipe written `\|` is read whole, as `a | b`.
 kit_model_ladder_cell() {
   local col=3 n
@@ -97,7 +98,7 @@ kit_model_ladder_cell() {
     NR == n {
       bp_cells($0, f)
       c = f[col]
-      if (match(c, /`[^`]*`/)) { v = substr(c, RSTART + 1, RLENGTH - 2); if (v !~ /^<fill in/) print v }
+      if (match(c, /^[[:space:]]*[*_]*`[^`]*`/)) { v = substr(c, 1, RSTART + RLENGTH - 2); sub(/^[^`]*`/, "", v); if (v !~ /^<fill in/) print v }
       exit
     }' "$1"
 }
@@ -135,7 +136,8 @@ kit_model_record_get() {
 
 # kit_model_drift <root> — print one "      – ..." line per pin field that disagrees with the
 # ladder cell or, where that cell is unfilled, with the record, and a closing line that counts
-# what was compared and what could not be. A class whose row says DECLARED NONE is compared with nothing.
+# what was compared and what could not be. A class whose row says DECLARED NONE is compared with neither;
+# the effort rider is still read in its row and its pin.
 # Reads <root> only; it never writes. Sets
 # KIT_MODEL_NHITS to the number of disagreements. Returns 1 when <root> has no harness
 # directory or no orchestrator.md to read (the rider's home). A missing process/MODELS.md leaves every cell unfilled.

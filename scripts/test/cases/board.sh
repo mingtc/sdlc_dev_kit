@@ -2604,6 +2604,296 @@ case_pre_commit_allows_a_branchs_own_dev_evidence() {
 }
 
 # =============================================================================
+# CASE — A WORK BRANCH FINISHES A TRUNK MERGE THAT STOPPED ON A CONFLICT. The merge stages the trunk's own evidence files, cards and notes with the
+# trunk's bytes; none of them is this branch's change, so the commit is not held. Rows:
+#   (a) a conflict in code, the trunk having gained evidence files (a name with a space, a quote, an executable bit), a card and progress.md: the commit is made;
+#   (b) controls on the same merge: a trunk evidence file edited, given other bytes, deleted, re-added after its removal, or changed in mode is refused
+#       naming it, and the printed `git checkout <ref> -- <path>` clears the refusal;
+#   (c) a conflict in a document, the trunk having gained metadata only: the merge commit is made; a merge of a branch that is not the trunk is still refused;
+#   (d) the LOCAL trunk ahead of its tracking ref, with an edit of a held evidence file: merging it commits; the local trunk BEHIND does not let its old
+#       bytes be put back.
+# =============================================================================
+case_pre_commit_lets_a_trunk_merge_through_with_the_trunks_own_evidence() {
+  cf_reset
+  local L="pre-commit: a work branch finishes a conflicted trunk merge that brings the trunk's evidence files, cards and notes, and still refuses a trunk evidence file edited, deleted, re-added with other bytes or changed in mode, and the branch's own metadata or a lost trunk card riding the merge"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/pre-commit" cfg="$SB_WORK/scripts/config.sh"
+  [ -x "$hook" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
+  _array_set_body "$cfg" CODE_GLOBS '  "src/*"'
+  local ev="dev/evidence/$SB_PREFIX-079" card="$SB_PREFIX-077" out rc f ref="refs/remotes/origin/$SB_TRUNK"
+  mkdir -p "$SB_WORK/$ev" "$SB_WORK/src" "$SB_WORK/docs"
+  printf 'cited bytes\n' > "$SB_WORK/$ev/held.txt"
+  printf 'int a = 0;\n' > "$SB_WORK/src/a.c"
+  printf 'a line\n' > "$SB_WORK/docs/x.md"
+  printf '# project\n' > "$SB_WORK/PROJECT.md"
+  local n
+  for n in 070 071 072 073; do seed_issue todo "$SB_PREFIX-$n" c$n chore "Card $n"; done
+  publish_sandbox
+
+  _trunk_commit() {   # <message> : commit what is in the trunk checkout and publish it
+    git -C "$SB_WORK" add -A >/dev/null 2>&1
+    ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] $1" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[1]}: trunk commit failed: $1"
+  }
+  _publish() { git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[1]}: could not publish the trunk"; }
+  _commit() { out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] $1" 2>&1 )"; rc=$?; }
+
+  local SB_TRUNK_BASE; SB_TRUNK_BASE="$(git -C "$SB_WORK" rev-parse HEAD)"
+  # Two branches cut here: one changes the code, one the code and a document. A third is not the trunk.
+  ( cd "$SB_WORK" && git checkout -q -b "feature/$card-code" )
+  printf 'int a = 1;\n' > "$SB_WORK/src/a.c"; git -C "$SB_WORK" add src/a.c; _commit "branch code"
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the branch's code commit was refused: $out"
+  ( cd "$SB_WORK" && git checkout -q -b "feature/$card-doc" "$SB_TRUNK" )
+  printf 'the branch line\n' > "$SB_WORK/docs/x.md"; printf 'int b;\n' > "$SB_WORK/src/b.c"
+  git -C "$SB_WORK" add docs/x.md src/b.c; _commit "branch doc"
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the branch's doc commit was refused: $out"
+  local doc_tip; doc_tip="$(git -C "$SB_WORK" rev-parse HEAD)"
+  ( cd "$SB_WORK" && git checkout -q -b "side/notes" "$SB_TRUNK" )
+  printf 'a side line\n' > "$SB_WORK/docs/x.md"; git -C "$SB_WORK" add docs/x.md
+  ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] side" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the side commit failed"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+
+  # The trunk gains metadata only (for the document conflict), then code.
+  local todo="progress/todo/$SB_PREFIX" c70 c71 c72 c73 c78
+  c70="$todo-070-c070.md"; c71="$todo-071-c071.md"; c72="$todo-072-c072.md"; c73="$todo-073-c073.md"
+  [ -f "$SB_WORK/$c70" ] && [ -f "$SB_WORK/$c73" ] || _fixture_die "${FUNCNAME[0]}: the seeded cards are not where the case reads them"
+  printf 'trunk note on 072\n' >> "$SB_WORK/$c72"
+  git -C "$SB_WORK" rm -q "$c73"
+  printf 'trunk evidence\n' > "$SB_WORK/$ev/new.txt"
+  printf 'spaced\n' > "$SB_WORK/$ev/a b.txt"
+  printf 'quoted\n' > "$SB_WORK/$ev/q\"uote.txt"
+  printf '#!/bin/sh\n' > "$SB_WORK/$ev/probe.sh"; chmod +x "$SB_WORK/$ev/probe.sh"
+  printf 'the trunk line\n' > "$SB_WORK/docs/x.md"
+  seed_issue in_progress "$SB_PREFIX-078" other chore "Another card"
+  c78="progress/in_progress/$SB_PREFIX-078-other.md"
+  printf 'an entry\n' >> "$SB_WORK/progress.md"
+  _trunk_commit "trunk metadata"; _publish
+  local meta; meta="$(git -C "$SB_WORK" rev-parse HEAD)"
+
+  # (c) first, while the trunk holds metadata only.
+  git -C "$SB_WORK" checkout -q "feature/$card-doc"
+  ( cd "$SB_WORK" && git merge "$meta" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the document merge did not conflict"
+  printf 'both lines\n' > "$SB_WORK/docs/x.md"; git -C "$SB_WORK" add docs/x.md; _commit "merge trunk, doc resolved"
+  [ "$rc" -eq 0 ] || cf "(c) a trunk merge that conflicted in a document and brought metadata only was refused: $out"
+  git -C "$SB_WORK" merge --abort >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard
+
+  # (e) the branch's own metadata riding the merge: an edit left in the working tree and swept in by -a, a moved card, a deleted one, a clobbered file.
+  _printed() { printf '%s\n' "$out" | sed -n "s/^    \($1 .*\)\$/\1/p"; }
+  _follow() {  # <row> <command start> : run the printed command as it stands
+    local cmd; cmd="$(_printed "$2")"
+    [ -n "$cmd" ] || { cf "$1: the refusal prints no '$2' command: $out"; return; }
+    ( cd "$SB_WORK" && eval "$cmd" ) >/dev/null 2>&1 || cf "$1: the printed command failed: $cmd"
+  }
+  git -C "$SB_WORK" checkout -q -b "feature/$card-stray" "$doc_tip"
+  printf 'stray\n' >> "$SB_WORK/$c70"
+  ( cd "$SB_WORK" && git merge "$meta" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the stray merge did not conflict"
+  mkdir -p "$SB_WORK/progress/done"
+  git -C "$SB_WORK" mv "$c71" "progress/done/${c71##*/}"
+  printf 'clobbered\n' > "$SB_WORK/PROJECT.md"; printf 'both lines\n' > "$SB_WORK/docs/x.md"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -qam "[$SB_ROLE] merge with strays" 2>&1 )"; rc=$?
+  if [ "$rc" -eq 0 ]; then
+    cf "(e) a trunk merge carrying the branch's own metadata was ACCEPTED"
+  else
+    for f in "$c70" "$c71" "progress/done/${c71##*/}" PROJECT.md; do
+      _printed 'git restore --staged' | grep -F "$f" >/dev/null || cf "(e) the printed command does not name $f: $out"
+    done
+    for f in "$ev/new.txt" "$c78" "$c72" 'git merge --abort' 'git rebase'; do
+      printf '%s' "$out" | grep -F "$f" >/dev/null && cf "(e) the refusal for strays names $f: $out"
+    done
+    _follow "(e)" 'git restore --staged'
+    grep -F stray "$SB_WORK/$c70" >/dev/null || cf "(e) the printed command took the stray edit out of the working tree"
+    git -C "$SB_WORK" add docs/x.md; _commit "merge, strays unstaged"
+    [ "$rc" -eq 0 ] || cf "(e) the merge was still refused after the printed command: $out"
+    git -C "$SB_WORK" diff --quiet HEAD^ HEAD -- "$c70" "$c71" PROJECT.md || cf "(e) the merge commit still carries the branch's own metadata"
+  fi
+
+  # (f) a trunk card lost while resolving: one the trunk added and one it edited, dropped or put back; one it removed, kept.
+  git -C "$SB_WORK" reset -q --hard; git -C "$SB_WORK" clean -qfd progress
+  git -C "$SB_WORK" checkout -q -b "feature/$card-lost" "$doc_tip"
+  _lost() {  # <row> <path> <command start>
+    _commit "merge with a $1 card"
+    if [ "$rc" -eq 0 ]; then cf "(f) a trunk merge with a trunk card $1 was ACCEPTED"; git -C "$SB_WORK" reset -q --hard HEAD^; return; fi
+    _printed "$3" | grep -F "$2" >/dev/null || cf "(f) $1: no '$3' command names $2: $out"
+    printf '%s' "$out" | grep -F "$c70" >/dev/null && cf "(f) $1: the refusal names a card the trunk did not change, which the branch keeps as it was: $out"
+    _follow "(f) $1" "$3"
+  }
+  # The branch's own earlier edits, which the trunk did not touch: keeping one is no lost trunk card, and taking the trunk's bytes back is no stray.
+  printf 'an old branch edit\n' >> "$SB_WORK/$c70"; printf 'an old branch edit\n' >> "$SB_WORK/PROJECT.md"
+  git -C "$SB_WORK" add "$c70" PROJECT.md
+  ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] old edits" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the old-edit commit failed"
+  ( cd "$SB_WORK" && git merge "$meta" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the lost-card merge did not conflict"
+  git -C "$SB_WORK" checkout -q MERGE_HEAD -- PROJECT.md
+  printf 'both lines\n' > "$SB_WORK/docs/x.md"; git -C "$SB_WORK" add docs/x.md
+  git -C "$SB_WORK" rm -q -f "$c78"; _lost "dropped" "$c78" 'git checkout MERGE_HEAD --'
+  git -C "$SB_WORK" checkout -q HEAD -- "$c72"; _lost "put back to the branch's old bytes" "$c72" 'git checkout MERGE_HEAD --'
+  git -C "$SB_WORK" rm -q -f "$c72"; _lost "edited by the trunk, then deleted," "$c72" 'git checkout MERGE_HEAD --'
+  git -C "$SB_WORK" checkout -q HEAD -- "$c73"; _lost "removed by the trunk, kept" "$c73" 'git rm -q --'
+  _commit "merge trunk, cards taken"
+  [ "$rc" -eq 0 ] || cf "(f) the merge was still refused after the printed commands: $out"
+  grep -F 'an old branch edit' "$SB_WORK/$c70" >/dev/null || cf "(f) the printed commands reverted a card the trunk did not change"
+  git -C "$SB_WORK" diff --quiet "$meta" HEAD -- progress ":!$c70" || cf "(f) the merge commit's cards are not the trunk's"
+  git -C "$SB_WORK" reset -q --hard
+
+  # (h) the trunk fetched by URL leaves the tracking ref stale: refused, the line says to fetch the remote, and that finishes it.
+  git -C "$SB_WORK" checkout -q -b "feature/$card-url" "$doc_tip"
+  local url tip; url="$(git -C "$SB_WORK" remote get-url origin)"; tip="$(git -C "$SB_WORK" rev-parse "refs/remotes/origin/$SB_TRUNK")"
+  git -C "$SB_WORK" update-ref "refs/remotes/origin/$SB_TRUNK" "$SB_TRUNK_BASE"; git -C "$SB_WORK" update-ref "refs/heads/$SB_TRUNK" "$SB_TRUNK_BASE"
+  git -C "$SB_WORK" fetch -q "$url" "$SB_TRUNK" 2>/dev/null || _fixture_die "${FUNCNAME[0]}: fetch by URL failed"
+  [ "$(git -C "$SB_WORK" rev-parse FETCH_HEAD)" = "$tip" ] || _fixture_die "${FUNCNAME[0]}: the URL's trunk is not the published tip"
+  ( cd "$SB_WORK" && git merge FETCH_HEAD ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the by-URL merge did not conflict"
+  printf 'both lines\n' > "$SB_WORK/docs/x.md"; git -C "$SB_WORK" add docs/x.md; _commit "merge the trunk by URL"
+  [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'git fetch origin' >/dev/null || cf "(h) a trunk fetched by URL was not refused with the fetch route (rc $rc): $out"
+  git -C "$SB_WORK" fetch -q origin 2>/dev/null; _commit "merge the trunk, fetched"
+  [ "$rc" -eq 0 ] || cf "(h) the merge was still refused after git fetch origin: $out"
+  git -C "$SB_WORK" reset -q --hard
+  git -C "$SB_WORK" update-ref "refs/heads/$SB_TRUNK" "$meta"
+  git -C "$SB_WORK" checkout -q "feature/$card-lost"
+  ( cd "$SB_WORK" && git merge side/notes ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the side merge did not conflict"
+  printf 'side resolved\n' > "$SB_WORK/docs/x.md"; git -C "$SB_WORK" add docs/x.md; _commit "merge a side branch"
+  [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'register-commit.sh' >/dev/null || cf "(c) a metadata-only merge of a branch that is not the trunk was not refused as metadata (rc $rc): $out"
+  git -C "$SB_WORK" merge --abort >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard
+
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+  printf 'int a = 2;\n' > "$SB_WORK/src/a.c"
+  printf 'cited bytes, rewritten on the trunk\n' > "$SB_WORK/$ev/held.txt"
+  _trunk_commit "trunk code"; _publish
+
+  # (a) and (b) on one conflicted merge.
+  git -C "$SB_WORK" checkout -q "feature/$card-code"
+  ( cd "$SB_WORK" && git merge "$SB_TRUNK" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the code merge did not conflict"
+  printf 'int a = 3;\n' > "$SB_WORK/src/a.c"; git -C "$SB_WORK" add src/a.c
+
+  _refused() {   # <row> <path> : the staged state is refused naming <path>, and the printed route clears the index of it
+    _commit "merge with a $1 file"
+    if [ "$rc" -eq 0 ]; then cf "(b) a trunk evidence file $1 in a merge was ACCEPTED"; return; fi
+    printf '%s' "$out" | grep -F "$2" >/dev/null || cf "(b) $1: the refusal does not name $2: $out"
+    printf '%s' "$out" | grep -F "git checkout $ref -- <path>" >/dev/null || cf "(b) $1: the refusal lost its route: $out"
+    git -C "$SB_WORK" checkout "$ref" -- "$2" >/dev/null 2>&1 || cf "(b) $1: the printed route failed"
+    git -C "$SB_WORK" diff --cached --quiet "$ref" -- "$2" || cf "(b) $1: the printed route left $2 different from the trunk's"
+  }
+  printf 'edited\n' >> "$SB_WORK/$ev/new.txt"; git -C "$SB_WORK" add "$ev/new.txt"; _refused edited "$ev/new.txt"
+  git -C "$SB_WORK" checkout HEAD -- "$ev/held.txt"; _refused "kept at the branch's old bytes" "$ev/held.txt"
+  printf 'other bytes\n' > "$SB_WORK/$ev/held.txt"; git -C "$SB_WORK" add "$ev/held.txt"; _refused "given other bytes" "$ev/held.txt"
+  git -C "$SB_WORK" rm -q -f "$ev/a b.txt" || _fixture_die "${FUNCNAME[0]}: could not remove the file"; _refused deleted "$ev/a b.txt"
+  git -C "$SB_WORK" rm -q --cached "$ev/held.txt"; printf 'back again, otherwise\n' > "$SB_WORK/$ev/held.txt"
+  git -C "$SB_WORK" add "$ev/held.txt"; _refused "re-added with other bytes" "$ev/held.txt"
+  git -C "$SB_WORK" update-index --chmod=-x "$ev/probe.sh"; _refused "changed in mode" "$ev/probe.sh"
+  # git quotes this name in what it prints, so the row reads the tail of it and puts it back by hand.
+  printf 'edited\n' >> "$SB_WORK/$ev/q\"uote.txt"; git -C "$SB_WORK" add "$ev/q\"uote.txt"; _commit "merge with a quoted name edited"
+  [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'uote.txt' >/dev/null || cf "(b) an edited evidence file with a quote in its name was not refused naming it (rc $rc): $out"
+  git -C "$SB_WORK" checkout "$ref" -- "$ev/q\"uote.txt" >/dev/null 2>&1
+  _commit "merge trunk, code resolved"
+  [ "$rc" -eq 0 ] || cf "(a) the sound merge commit that brings the trunk's evidence was refused: $out"
+  for f in new.txt "a b.txt" probe.sh; do
+    git -C "$SB_WORK" diff --quiet "$ref" HEAD -- "$ev/$f" || cf "(a) $f in the merge commit is not the trunk's"
+  done
+
+  # (d) the local trunk ahead of the tracking ref, with an edit of a held file.
+  git -C "$SB_WORK" reset -q --hard
+  git -C "$SB_WORK" checkout -q -b "feature/$card-ahead" "$meta"
+  printf 'int a = 4;\n' > "$SB_WORK/src/a.c"; git -C "$SB_WORK" add src/a.c; _commit "branch code again"
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the second branch's commit was refused: $out"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+  printf 'edited on the trunk, unpushed\n' > "$SB_WORK/$ev/held.txt"; _trunk_commit "trunk edits held, unpushed"
+  git -C "$SB_WORK" checkout -q "feature/$card-ahead"
+  ( cd "$SB_WORK" && git merge "$SB_TRUNK" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the local-ahead merge did not conflict"
+  printf 'int a = 5;\n' > "$SB_WORK/src/a.c"; git -C "$SB_WORK" add src/a.c; _commit "merge the local trunk"
+  [ "$rc" -eq 0 ] || cf "(d) a merge of a local trunk ahead of its tracking ref was refused: $out"
+  git -C "$SB_WORK" merge --abort >/dev/null 2>&1; git -C "$SB_WORK" reset -q --hard
+  # Local behind: publish the edit, rewind the local trunk, and put the old bytes back on a branch cut from the published tip.
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK"; _publish
+  git -C "$SB_WORK" checkout -q -b "feature/$card-behind"
+  git -C "$SB_WORK" update-ref "refs/heads/$SB_TRUNK" "$SB_TRUNK~1"
+  git -C "$SB_WORK" checkout "refs/heads/$SB_TRUNK" -- "$ev/held.txt" >/dev/null 2>&1
+  printf 'int w;\n' > "$SB_WORK/src/w.c"; git -C "$SB_WORK" add src/w.c; _commit "old bytes back"
+  [ "$rc" -ne 0 ] || cf "(d) a stale local trunk's old bytes of a held file were ACCEPTED on a work branch"
+  git -C "$SB_WORK" reset -q --hard
+
+  # (g) a sibling work branch merged while the trunk holds other bytes of a file this branch leaves as it was: no change of this commit's.
+  git -C "$SB_WORK" update-ref "refs/heads/$SB_TRUNK" "refs/remotes/origin/$SB_TRUNK"
+  git -C "$SB_WORK" checkout -q -b "feature/$card-old" "$meta"
+  printf 'int s = 1;\n' > "$SB_WORK/src/s.c"; git -C "$SB_WORK" add src/s.c; _commit "branch s"
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the old branch's commit was refused: $out"
+  git -C "$SB_WORK" checkout -q -b "feature/$card-sibling" "$SB_TRUNK"
+  printf 'int s = 2;\n' > "$SB_WORK/src/s.c"; git -C "$SB_WORK" add src/s.c; _commit "sibling s"
+  [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[0]}: the sibling's commit was refused: $out"
+  git -C "$SB_WORK" checkout -q "feature/$card-old"
+  ( cd "$SB_WORK" && git merge "feature/$card-sibling" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: the sibling merge did not conflict"
+  printf 'int s = 3;\n' > "$SB_WORK/src/s.c"; git -C "$SB_WORK" add src/s.c
+  git -C "$SB_WORK" checkout -q HEAD -- "$ev/held.txt"; _commit "merge the sibling"
+  [ "$rc" -eq 0 ] || cf "(g) a sibling merge was refused for an evidence file this branch leaves as it was: $out"
+  git -C "$SB_WORK" reset -q --hard
+
+  # (i) every head of an octopus must be the trunk's: one that is not leaves the merge to the metadata rule.
+  git -C "$SB_WORK" checkout -q -b "side/added" "$SB_TRUNK_BASE"
+  printf 'added aside\n' > "$SB_WORK/aside.md"; git -C "$SB_WORK" add aside.md
+  ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] aside" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the second side commit failed"
+  git -C "$SB_WORK" checkout -q -b "feature/$card-octopus" "$SB_TRUNK_BASE"
+  ( cd "$SB_WORK" && git merge --no-ff --no-commit "$meta" side/added ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the octopus merge failed"
+  _commit "merge the trunk and a side branch"
+  [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'register-commit.sh' >/dev/null || cf "(i) a metadata-only merge of the trunk and another branch was not refused as metadata (rc $rc): $out"
+  git -C "$SB_WORK" reset -q --hard
+
+  # (j) git's merge follows renames and the incoming list does not: where either side renamed a document, only a stray CARD is named.
+  teardown; make_sandbox
+  cfg="$SB_WORK/scripts/config.sh"
+  _array_set_body "$cfg" CODE_GLOBS '  "src/*"'
+  mkdir -p "$SB_WORK/src" "$SB_WORK/docs"
+  local i
+  for i in 1 2 3 4 5 6 7 8 9; do echo "guide line $i"; done > "$SB_WORK/docs/guide.md"
+  for i in 1 2 3 4 5 6 7 8 9; do echo "other line $i"; done > "$SB_WORK/docs/other.md"
+  printf 'a line\n' > "$SB_WORK/docs/x.md"
+  seed_issue todo "$SB_PREFIX-070" c070 chore "Another card"
+  publish_sandbox
+  c70="progress/todo/$SB_PREFIX-070-c070.md"
+  git -C "$SB_WORK" config diff.renames false; git -C "$SB_WORK" config diff.renameLimit 1; git -C "$SB_WORK" config diff.noprefix true
+  _branch() {  # <branch> : commit what is in the tree with code, on a new branch, and go back to the trunk
+    mkdir -p "$SB_WORK/src"; printf 'int v;\n' > "$SB_WORK/src/${1##*-}.c"; git -C "$SB_WORK" add -A >/dev/null 2>&1; _commit "branch $1"
+    [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[1]}: the commit on $1 was refused: $out"
+    git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+  }
+  git -C "$SB_WORK" checkout -q -b "feature/$card-file"
+  git -C "$SB_WORK" mv docs/guide.md docs/handbook.md; printf 'the branch line\n' > "$SB_WORK/docs/x.md"; _branch "feature/$card-file"
+  git -C "$SB_WORK" checkout -q -b "feature/$card-dir"
+  mkdir -p "$SB_WORK/manual"; for f in guide other x; do git -C "$SB_WORK" mv "docs/$f.md" "manual/$f.md"; done
+  printf 'the branch line\n' > "$SB_WORK/manual/x.md"; _branch "feature/$card-dir"
+  git -C "$SB_WORK" checkout -q -b "feature/$card-mine"
+  printf 'mine\n' > "$SB_WORK/docs/mine.md"; printf 'the branch line\n' > "$SB_WORK/docs/x.md"; _branch "feature/$card-mine"
+  printf 'trunk edit\n' >> "$SB_WORK/docs/guide.md"; printf 'the trunk line\n' > "$SB_WORK/docs/x.md"; printf 'new\n' > "$SB_WORK/docs/new.md"
+  _trunk_commit "trunk edits"; _publish
+
+  _resolve() {  # <branch> <the conflicted document> : merge the trunk and resolve
+    git -C "$SB_WORK" checkout -q "$1"
+    ( cd "$SB_WORK" && git merge "$SB_TRUNK" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[1]}: the merge into $1 did not conflict"
+    printf 'resolved\n' > "$SB_WORK/$2"; git -C "$SB_WORK" add -A >/dev/null 2>&1
+  }
+  _resolve "feature/$card-file" docs/x.md
+  printf 'stray\n' >> "$SB_WORK/$c70"; git -C "$SB_WORK" add "$c70"; _commit "merge with a stray card beside a rename"
+  [ "$rc" -ne 0 ] || cf "(j) a stray card beside a renamed document was ACCEPTED"
+  _printed 'git restore --staged' | grep -F "$c70" >/dev/null || cf "(j) the refusal beside a rename does not name the stray card: $out"
+  printf '%s' "$out" | grep -F 'handbook.md' >/dev/null && cf "(j) the refusal names the trunk's edit under the branch's new name: $out"
+  git -C "$SB_WORK" restore --staged -- "$c70" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q -- "$c70"
+  _commit "merge trunk over a renamed document"
+  [ "$rc" -eq 0 ] || cf "(j) a merge was refused after the branch renamed a document the trunk edited: $out"
+  git -C "$SB_WORK" show HEAD:docs/handbook.md 2>/dev/null | grep -F 'trunk edit' >/dev/null || cf "(j) the merge commit lost the trunk's edit of the renamed document"
+  git -C "$SB_WORK" reset -q --hard
+
+  _resolve "feature/$card-dir" manual/x.md; _commit "merge trunk over a renamed directory"
+  [ "$rc" -eq 0 ] || cf "(j) a merge was refused after the branch renamed a directory the trunk added to: $out"
+  git -C "$SB_WORK" cat-file -e HEAD:manual/new.md 2>/dev/null || cf "(j) the trunk's added file is not under the directory's new name"
+  git -C "$SB_WORK" reset -q --hard
+
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+  mkdir -p "$SB_WORK/manual"; for f in guide new other x; do git -C "$SB_WORK" mv "docs/$f.md" "manual/$f.md"; done
+  _trunk_commit "trunk moves docs to manual"; _publish
+  _resolve "feature/$card-mine" manual/x.md; _commit "merge a trunk that renamed the directory"
+  [ "$rc" -eq 0 ] || cf "(j) a merge was refused after the trunk renamed a directory the branch added a file to: $out"
+  git -C "$SB_WORK" cat-file -e HEAD:manual/mine.md 2>/dev/null || cf "(j) the branch's added file is not under the directory's new name"
+
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — commit-msg WARNS, and never refuses, when the subject's role tag differs from the role on
 # the hat file's first word. Rows (the exit status is asserted in every row; a warning is a line on
 # stderr and nothing else):
@@ -2810,7 +3100,7 @@ case_pre_commit_refuses_a_commit_with_no_hat() {
   mv "$SB_WORK/scripts/lib/hat-file.sh" "$SB_TMP/hat-file.held"
   out="$( cd "$SB_WORK" && env -u MSG_OK -u "$env_name" git commit -q -m "[$SB_ROLE] no lib" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(f) with scripts/lib/hat-file.sh unreadable the commit was ACCEPTED (allow-on-doubt)"
-  case "$out" in *"git checkout -- scripts/lib/hat-file.sh"*) : ;; *) cf "(f) the lib-missing refusal names no restore: $out" ;; esac
+  case "$out" in *"git checkout "*"-- scripts/lib/hat-file.sh"*) : ;; *) cf "(f) the lib-missing refusal names no restore: $out" ;; esac
   out="$( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] escape" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(f) MSG_OK=1 did not bypass the guard (the documented escape): $out"
   mv "$SB_TMP/hat-file.held" "$SB_WORK/scripts/lib/hat-file.sh"

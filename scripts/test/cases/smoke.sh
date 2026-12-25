@@ -837,17 +837,6 @@ case_pre_commit_refuses_metadata_off_trunk() {
     || cf "the refusal does not name the staged path: $out"
   printf '%s' "$out" | grep -F 'merge of the trunk into this branch' >/dev/null \
     && cf "the refusal names the merge commit's route though no merge is in progress: $out"
-  # A merge being concluded (MERGE_HEAD set, as git leaves it while a conflicted merge waits for its commit): the route is named.
-  local mh; mh="$(cd "$SB_WORK" && git rev-parse --git-path MERGE_HEAD)"
-  case "$mh" in /*) : ;; *) mh="$SB_WORK/$mh" ;; esac
-  git -C "$SB_WORK" rev-parse HEAD > "$mh"
-  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] merge the trunk" 2>&1 )"; rc=$?
-  rm -f "$mh"
-  [ "$rc" -ne 0 ] || cf "(merge) a metadata-only merge commit off the trunk was ACCEPTED"
-  printf '%s' "$out" | grep -F 'merge of the trunk into this branch' | grep -F 'git merge --abort' | grep -F "git rebase origin/" \
-    | grep -F "the operator's act" | grep -F 'pushed before' >/dev/null \
-    || cf "(merge) the refusal names no route for a merge commit (abort it, rebase, and the push of a branch pushed before as the operator's act): $out"
-
   # Nothing committed — the working tree change is still staged, exactly as it was.
   git -C "$SB_WORK" diff --cached --name-only | grep -F 'a-metadata-file.md' >/dev/null \
     || cf "the refusal left the change NOT staged — it should be untouched, not partially undone"
@@ -855,6 +844,34 @@ case_pre_commit_refuses_metadata_off_trunk() {
   # The documented bypass still works (same escape as commit-msg, deliberately one name).
   out="$( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] add a-metadata-file.md" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "MSG_OK=1 did not bypass the pre-commit guard (the documented escape): $out"
+
+  # A merge being concluded (MERGE_HEAD set). The trunk's passes; with the branch's own metadata staged on top it is refused for that path;
+  # a merge of anything else is refused with the fetch, abort and rebase route.
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+  echo "trunk note" > "$SB_WORK/trunk-note.md"; git -C "$SB_WORK" add trunk-note.md
+  ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] trunk note" && git push -q origin "$SB_TRUNK" ) >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: could not publish a trunk note"
+  git -C "$SB_WORK" checkout -q -b feature/off-trunk-merge "$SB_TRUNK~1"
+  git -C "$SB_WORK" merge -q --no-ff --no-commit "$SB_TRUNK" >/dev/null 2>&1
+  echo stray > "$SB_WORK/stray.md"; git -C "$SB_WORK" add stray.md
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] merge the trunk" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(merge) a trunk merge carrying the branch's own metadata was ACCEPTED"
+  printf '%s' "$out" | grep -F 'git restore --staged -- stray.md' >/dev/null && printf '%s' "$out" | grep -F "the operator's act" >/dev/null \
+    || cf "(merge) the refusal does not give the unstaging route for stray.md: $out"
+  printf '%s' "$out" | grep -E 'git merge --abort|git rebase' >/dev/null && cf "(merge) the refusal for a stray says to abort or rebase: $out"
+  git -C "$SB_WORK" restore --staged -- stray.md >/dev/null 2>&1
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] merge the trunk" 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(merge) a trunk merge that brings metadata only was refused: $out"
+  git -C "$SB_WORK" checkout -q -b side/notes "$SB_TRUNK~1"
+  echo side > "$SB_WORK/side.md"; git -C "$SB_WORK" add side.md
+  ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] side" ) >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the side commit failed"
+  git -C "$SB_WORK" checkout -q -b feature/off-trunk-merge-side "$SB_TRUNK~1"
+  git -C "$SB_WORK" merge -q --no-ff --no-commit side/notes >/dev/null 2>&1
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] merge a side branch" 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(merge) a metadata-only merge of a branch that is not the trunk was ACCEPTED"
+  printf '%s' "$out" | grep -F 'Concluding a merge' | grep -F 'git fetch origin' | grep -F 'git merge --abort' | grep -F "git rebase origin/" \
+    | grep -F "the operator's act" | grep -F 'pushed before' >/dev/null \
+    || cf "(merge) the refusal names no route for a merge commit that is not the trunk's: $out"
 
   finish "pre-commit: refuses a metadata-only commit made on a branch other than the trunk, naming register-commit.sh and the staged path, and MSG_OK=1 bypasses it"
   teardown

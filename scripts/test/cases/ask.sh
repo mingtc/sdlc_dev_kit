@@ -339,7 +339,29 @@ case_ask_principal_phrase_is_normalised() {
     [ "$rc" -eq 0 ] || cf "(control) --role ${phrase%%|*} against principal '${phrase#*|}', which does not name it, exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   done
 
-  finish "ask.sh reads a principal written as a phrase ('the PM role', 'The PM Seat', 'PM role.') as the PM seat and refuses --role PM, also beside another name ('PM and Sam'), and a different asker, a 'nobody: …' principal, or a name that only holds such a word, still asks"
+  # A remark that mentions the asking seat is refused too, and the Next gives the way out: the owner cuts the remark.
+  # With it cut, the same seat asks. A line that names a person beside the seat is not told that nobody else answers.
+  local before after
+  before="$(find "$SB_WORK/dev" -type f -name '*-ask.md' | wc -l | tr -d ' ')"
+  for phrase in 'Sam (answers PM and QA)' 'Sam, Head of Product and QA' 'Sam, but not Dev or QA'; do
+    n=$((n+1)); printf '# PROJECT.md\n\n- **`principal:`** %s\n- **Their channel:** `dev/questions/`\n' "$phrase" > "$SB_WORK/PROJECT.md"
+    out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role QA "q$n?" --default "d" 2>&1 )"; rc=$?
+    { [ "$rc" -eq 1 ] && grep -q 'refusal=ask-role-is-principal' "$SB_TMP/rec-$n"/*.tsv 2>/dev/null; } \
+      || cf "(remark) --role QA against '$phrase' was not refused as the principal (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-160)"
+    case "$out" in *"only mentions QA in a remark, the project's OWNER cuts the remark"*"never yours"*) : ;; *) cf "(remark) the refusal against '$phrase' does not say that the owner cuts the remark, and never the asker" ;; esac
+  done
+  n=$((n+1)); printf '# PROJECT.md\n\n- **`principal:`** PM and Sam\n- **Their channel:** `dev/questions/`\n' > "$SB_WORK/PROJECT.md"
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role PM "q$n?" --default "d" 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] || cf "(beside) --role PM against 'PM and Sam' exited $rc, want 1"
+  case "$out" in *"anyone else the line names"*) : ;; *) cf "(beside) the refusal against 'PM and Sam' does not send the question to the other name on the line" ;; esac
+  after="$(find "$SB_WORK/dev" -type f -name '*-ask.md' | wc -l | tr -d ' ')"
+  [ "$after" -eq "$before" ] || cf "(remark) a refused ask left $((after-before)) question file(s)"
+  n=$((n+1)); printf '# PROJECT.md\n\n- **`principal:`** Sam\n- **Their channel:** `dev/questions/`\n' > "$SB_WORK/PROJECT.md"
+  out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role QA "q$n?" --default "d" 2>&1 )"; rc=$?
+  after="$(find "$SB_WORK/dev" -type f -name '*-ask.md' | wc -l | tr -d ' ')"
+  { [ "$rc" -eq 0 ] && [ "$after" -eq $((before+1)) ]; } || cf "(remark cut) --role QA against 'Sam' exited $rc and left $((after-before)) question file(s), want 0 and 1"
+
+  finish "ask.sh reads a principal written as a phrase ('the PM role', 'The PM Seat', 'PM role.') as the PM seat and refuses --role PM, also beside another name ('PM and Sam'), and a different asker, a 'nobody: …' principal, or a name that only holds such a word, still asks; a seat named in a remark is told that the owner cuts it"
   teardown
 }
 

@@ -23,7 +23,7 @@
 # it is left as it is, and the part it lacks is printed for you to merge. A second run changes nothing.
 #
 # Exit codes:
-#   0  done, or nothing to do, or you answered no
+#   0  done, or nothing to do, or you answered no; also where the output says NOT WIRED or NOT WRITTEN of a file
 #   1  refused: run inside an agent's session, a file it could not write, or a part of the kit it needs is missing
 #   2  usage error, or no answer could be read and --yes was not given; nothing was written
 set -uo pipefail

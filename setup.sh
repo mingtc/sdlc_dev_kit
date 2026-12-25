@@ -123,7 +123,7 @@ for f in $BOARD_FOLDERS; do
     case " $BOARD_FOLDERS_ADDED_LATER " in
       *" $f "*)
         warn "progress/$f/ is missing — a board column this kit version added. Create it and commit the keep file:
-        mkdir -p '$ROOT/progress/$f' && touch '$ROOT/progress/$f/.gitkeep' && git -C '$ROOT' add '$ROOT/progress/$f/.gitkeep'
+        mkdir -p $(kit_sq "$ROOT/progress/$f") && touch $(kit_sq "$ROOT/progress/$f/.gitkeep") && git -C $(kit_sq "$ROOT") add $(kit_sq "progress/$f/.gitkeep")
       Until you do, moving a card there will fail. Nothing else is affected." ;;
       *)
         note_fail "progress/$f/ is missing — the board is incomplete." ;;
@@ -184,7 +184,7 @@ if [ "$KIT_ONLY" = true ]; then
   log "Kit half done (--kit-only). Runtime bootstrap skipped."
   [ "$FAILURES" -eq 0 ] || kit_refuse 1 setup-problems \
     "ERROR: $FAILURES kit problem(s) above." \
-    "Next: fix each problem listed above (each names its fix), then re-run ./setup.sh."
+    "Next: fix each problem listed above, then re-run ./setup.sh."
   exit 0
 fi
 
@@ -278,5 +278,5 @@ EOF
 if [ "$FAILURES" -gt 0 ]; then
   kit_refuse 1 setup-problems \
     "ERROR: $FAILURES kit problem(s) reported above — fix them before starting work." \
-    "Next: fix each problem listed above (each names its fix), then re-run ./setup.sh."
+    "Next: fix each problem listed above, then re-run ./setup.sh."
 fi

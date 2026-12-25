@@ -1647,7 +1647,7 @@ KWT_FFERR_EOF
       fi
       if [ "$_lc_not" -gt 0 ]; then
         _lc_l=""; while IFS= read -r _lc_o; do if [ -n "$_lc_o" ]; then _lc_l="$_lc_l $(kwt__sq "$_lc_o")"; fi; done <<< "$_lc_ot"
-        _lc_otht="$_lc_otht Its local change to$_lc_l stops every fast-forward: land it (./scripts/register-commit.sh) or clear it with  git checkout HEAD --$_lc_l  ."
+        _lc_otht="$_lc_otht Its local change to$_lc_l stops every fast-forward, and is nowhere else: land it (./scripts/register-commit.sh). Only if nobody needs it, throw it away with  git checkout HEAD --$_lc_l  ."
       fi
       # A landed path's copy is cleared from HEAD too, never with <remote>/<trunk>: that stages a snapshot, and the pull is refused once the trunk changes the path again.
       [ -z "$_lc_otht$_lc_paths$_lc_same" ] || _lc_otht="$_lc_otht Then, from the main checkout ($MAIN_ROOT),  git pull --ff-only  levels it."
