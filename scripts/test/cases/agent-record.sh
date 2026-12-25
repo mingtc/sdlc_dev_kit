@@ -683,10 +683,57 @@ case_a_leg_that_writes_its_whole_stale_copy_over_the_trunks_after_the_route_is_s
   rc=0; out="$( cd "$leg" && ./scripts/register-commit.sh --role QA --message "$id: QA verdict" "$f" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(S2b) the leg wrote its whole stale copy over the trunk's card after the route, and the landing deleted the trunk's handover line (exit 0)"
   printf '%s' "$out" | grep -F 'lacks a line the trunk gained' >/dev/null || cf "(S2b) the refusal is not the stale-checkout one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s' "$out" | grep -F 'keep the lines you changed, not the whole file' >/dev/null || cf "(S2b) the refusal's Next does not say to keep the lines you changed, not the whole file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s' "$out" | grep -F 'keep the lines you added, not the whole file' >/dev/null || cf "(S2b) the refusal's Next does not say to keep the lines you added, not the whole file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -F 'its HEAD lacks the path' | grep -F 'until the landing has printed that it Cleared the copy' >/dev/null || cf "(S2b) the refusal, in a checkout whose HEAD lacks the path, does not say which line ends the wait to commit code: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-900)"
   origin_file_contains "$f" 'the handover line' || cf "(S2b) the trunk lost its handover line"
-  finish "a leg that takes the trunk's card by the printed route and then writes its whole stale copy over it is refused, and told to keep the lines it changed"
+  finish "a leg that takes the trunk's card by the printed route and then writes its whole stale copy over it is refused, and told to keep the lines it added"
+  teardown
+}
+
+# =============================================================================
+# CASE — A CORRECTION OF A LINE THE TRUNK GAINED LANDS BY THE ROUTE THE REFUSAL PRINTS FOR IT, AND NOBODY'S LINE IS LOST.
+# A branch worktree whose HEAD holds the card corrects a line landed after the cut. Another session has since added a line the worktree's file lacks, and the
+# local trunk is behind that landing.
+#   (a) CONTROL: the route for an edit that only adds lines ends in the refusal again (the guard is what stands between a stale copy and the trunk);
+#   (b) the worktree command, run as printed, holds the other session's line, and the correction made in that copy lands beside it.
+# =============================================================================
+case_a_correction_of_a_line_the_trunk_gained_lands_by_the_printed_route_and_no_other_line_is_lost() {
+  cf_reset
+  local id="$SB_PREFIX-884" slug=correct leg other f out rc cmd dir
+  f="progress/in_progress/$id-$slug.md"
+  make_sandbox
+  seed_issue in_progress "$id" "$slug" chore "A line corrected after it landed" "feature/$id-$slug"
+  publish_sandbox
+  leg="$SB_TMP/leg-correct"; other="$SB_TMP/other"
+  git -C "$SB_WORK" worktree add -q -b "feature/$id-$slug" "$leg" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not cut the branch's worktree."
+  git -C "$SB_WORK" worktree add -q --detach "$other" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make the other session's checkout."
+  # Pushed from the other checkout, so the local trunk stays behind.
+  _ccl_push() { echo "$1" >> "$other/$f"; git -C "$other" add -A >/dev/null 2>&1; MSG_OK=1 git -C "$other" commit -q --no-verify -m "[PM] $id: a note" >/dev/null 2>&1; git -C "$other" push -q origin "HEAD:refs/heads/$SB_TRUNK" >/dev/null 2>&1; origin_file_contains "$f" "^$1" || _fixture_die "${FUNCNAME[0]}: '$1' did not reach the trunk."; }
+  _ccl_fix() { sed 's/^The count is 12/The count is 13/' "$1/$f" > "$SB_TMP/ccl.md" && cp "$SB_TMP/ccl.md" "$1/$f"; }
+  _ccl_land() { rc=0; out="$( cd "$1" && ./scripts/register-commit.sh --role Dev --message "$id: correct the count" "$f" 2>&1 )" || rc=$?; }
+  _ccl_push "The count is 12, says the note."
+  git -C "$leg" show "origin/$SB_TRUNK:$f" > "$leg/$f"; _ccl_fix "$leg"
+  _ccl_push "The other session's line."
+  [ "$(git -C "$SB_WORK" rev-parse "$SB_TRUNK")" != "$(git -C "$SB_WORK" rev-parse "origin/$SB_TRUNK")" ] || _fixture_die "${FUNCNAME[0]}: the local trunk is not behind."
+  _ccl_land "$leg"
+  [ "$rc" -eq 1 ] || cf "a stale copy that corrects one line and lacks another was not refused (exit $rc)"
+  # (a)
+  git -C "$leg" checkout -q "origin/$SB_TRUNK" -- "$f" >/dev/null 2>&1; _ccl_fix "$leg"; _ccl_land "$leg"
+  [ "$rc" -eq 1 ] || cf "(a control) the trunk's copy checked out in the branch's worktree, a line of it changed, was not refused (exit $rc)"
+  # (b)
+  printf '%s\n' "$out" | grep "If your edit only adds lines, .* git checkout .*If your edit changes or removes a line, .* git worktree add .* there, in the trunk's copy" >/dev/null \
+    || cf "(b) the refusal does not give each kind of edit its route, the second one made in the trunk's copy: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-900)"
+  cmd="$(printf '%s\n' "$out" | grep -oE 'git worktree add --detach [^ ]+ [^ ,]+' | sed 's/<[a-z]*>/fix/')"
+  dir="$leg/$(printf '%s\n' "$cmd" | awk '{ print $5 }')"
+  ( cd "$leg" && eval "$cmd" ) >/dev/null 2>&1 || cf "(b) the printed worktree command failed: ${cmd:-none was printed}"
+  grep -F "The other session's line." "$dir/$f" >/dev/null 2>&1 || cf "(b) the copy the printed command makes ($cmd) lacks the line another session landed"
+  _ccl_fix "$dir"; _ccl_land "$dir"
+  [ "$rc" -eq 0 ] || cf "(b) the correction made in the copy the printed command makes was refused (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  origin_file_contains "$f" '^The count is 13, says the note' || cf "(b) the correction did not reach the trunk"
+  origin_file_contains "$f" '^The count is 12' && cf "(b) the trunk still holds the line that was corrected"
+  origin_file_contains "$f" "^The other session's line" || cf "(b) the trunk lost the other session's line"
+  unset -f _ccl_push _ccl_fix _ccl_land
+  finish "a correction of a line the trunk gained after the cut lands by the worktree command the refusal prints, with the local trunk behind, and another session's line stays"
   teardown
 }
 
