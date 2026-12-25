@@ -643,7 +643,8 @@ publish_dist() {
   for rec in ${DIST_DOCS[@]+"${DIST_DOCS[@]}"}; do
     src="${rec%%|*}"; dst="${rec#*|}"
     [ -f "$tagtree/$src" ] || continue
-    cp "$tagtree/$src" "$distdir/$dst"
+    case "$dst" in ''|*/) dst="$dst$(basename "$src")" ;; esac
+    mkdir -p "$distdir/$(dirname "$dst")" && cp "$tagtree/$src" "$distdir/$dst" || continue
     _pd_beside="$_pd_beside"$'\n'"    $dst"
   done
 

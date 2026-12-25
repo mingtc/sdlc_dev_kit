@@ -1129,8 +1129,10 @@ kit_qa_verdict_check() {
       continue
     fi
 
-    # A verdict cell reading `verdict` is the table's heading, whatever heads its first column: refused below by its line, and no row.
-    case "$_qverdict" in [Vv][Ee][Rr][Dd][Ii][Cc][Tt]) _qav_head_bad="'${_qid}'$(_qav_row_at "$src" "$_qid")"; continue ;; esac
+    # A verdict cell reading `verdict`, beside a first cell that is no AC id of the card, is the table's heading: refused below by its line, and no row.
+    case "$_qverdict" in [Vv][Ee][Rr][Dd][Ii][Cc][Tt])
+      case $'\n'"$_qav_ac_ids"$'\n' in *$'\n'"$_qid"$'\n'*) : ;; *) _qav_head_bad="'${_qid}'$(_qav_row_at "$src" "$_qid")"; continue ;; esac ;;
+    esac
 
     # A data row with no AC id (empty, '-' or '—') is no row of any AC: counted for the mismatch refusal, and its verdict read,
     # so a FAIL on it is refused as one. Its evidence is not read: the row is refused whatever it carries.
@@ -2200,7 +2202,7 @@ kit_ablation_check() {
           "Next: break the behaviour the changed test covers, run the test and see it go red, restore it, then add the '## Ablation' section to the card, above '## Activity', with 'Broken:' and 'Red line:' from that run; commit the card and re-run the command that refused." \
           "       NOTHING WAS CHANGED."
       fi
-      _abl_body="$(LC_ALL=C awk '/^## Ablation[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$src")"
+      _abl_body="$(LC_ALL=C awk '/^## Ablation[[:space:]]*$/{f=1; next} f && /^## /{exit} f{sub(/\r$/, ""); print}' "$src")"
       _abl_broken="$(printf '%s\n' "$_abl_body" | sed -n 's/^Broken:[[:space:]]*//p' | head -1)"
       _abl_red="$(printf '%s\n' "$_abl_body" | sed -n 's/^Red line:[[:space:]]*//p' | head -1)"
       _abl_bad="$(_abl_fault "$src" 'Broken:' "$_abl_broken" 'broken'; _abl_fault "$src" 'Red line:' "$_abl_red" 'red ?lines?')"
