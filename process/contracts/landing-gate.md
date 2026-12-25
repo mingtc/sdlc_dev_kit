@@ -213,8 +213,9 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 3. The trunk commit is **published**, and the branch is retired everywhere it existed — or, where a
    delete was refused, did not stick or was withheld from a worktree holding the branch, the survivor
    is **named** in the output and the activity log as residue, which does not move the status. A remote
-   branch that may hold commits the landing did not merge is such a survivor: it is never deleted, and the
-   delete names the tip it judged, so that a push made meanwhile refuses it.
+   branch that may hold commits the landing did not merge is such a survivor, and the delete names the tip
+   it judged, so that a push made meanwhile refuses it. One exception: a tip this clone pushed and has since
+   rewritten locally (a rebase, an amend, a dropped commit) counts as superseded and is deleted.
    *Why:* a worktree still on the branch is an ordinary landing, and a status that reddens ordinary
    landings is one a caller learns to ignore.
 4. The item's **state advanced** and the landing is written into its activity log.

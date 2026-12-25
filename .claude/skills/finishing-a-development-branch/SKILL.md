@@ -145,13 +145,13 @@ Report: "Keeping branch <name>. Worktree preserved at <path>."
 This will permanently delete:
 - Branch <name>
 - All commits: <commit-list>
-- Uncommitted changes: <each line of `git status --short --untracked-files=all`, or none>
+- Uncommitted changes: <each line of `git status --short --untracked-files=all`, run in the branch's checkout, or none>
 - Worktree at <path>
 
 Type 'discard' to confirm.
 ```
 
-Wait for exact confirmation. The listed changes go with the work: where the removal or the switch refuses over them, repeat it with `--force`; over anything not listed, stop and show it. Where the switch succeeds they are still in the checkout: say so.
+Wait for exact confirmation. The listed changes go with the work. A refused removal names no file, so where it or the switch refuses, run that status again: if every line was listed, repeat with `--force`; otherwise stop and show it. Where the switch succeeds they are still in the checkout: say so.
 
 If confirmed, from the branch's checkout: Cleanup worktree (Step 6; in a normal repo, `git switch <trunk>` instead), then force-delete branch (git refuses while a checkout holds it):
 ```bash

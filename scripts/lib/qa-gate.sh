@@ -219,12 +219,12 @@ _qav_ac_section_lines() { _qav_section_lines 'acceptance criteria' 'behaviors pr
 # on its line (with an id, under any heading: it does not begin with its '- [ ]', so no reader would count it), an id directly
 # followed by '-' and an alphanumeric, an id with no text after its separator, and an id two lines share ('<id> (on more than one line above `## QA Verdict`)').
 # A bullet struck through completely ('- [ ] ~~AC3 — …~~', optionally ending '[decision: D-NN]') is a
-# recorded removal, not a stray; a comment may follow it, and so may the bare '-->' that closes a comment opened above.
+# recorded removal, not a stray (the line's first checkbox is the struck one); a comment may follow it, and so may the bare '-->' that closes a comment opened above.
 _qav_ac_stray_bullets() {
   local cand dup
   cand="$( { printf '%s\n' "$1" | _qav_ac_section_lines; printf '%s\n' "$1" | tr -d '\r' | grep -E -- "-->[[:space:]]*${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" || true; } | awk '!seen[$0]++' \
     | { grep -E '^(.*-->)?[[:space:]]*(>[[:space:]]*)*([-*+]|[0-9]+[.)])[[:space:]]+\[[ xX]\]' || true; } \
-    | { grep -vE '\[[ xX]\][[:space:]]+~~([^~]|~[^~])*~~[[:space:]]*(\[decision:[^]]*\][[:space:]]*)?((<!--.*)?-->[[:space:]]*)?$' || true; })"
+    | { grep -vE '^([^[]|\[[^] xX]|\[[ xX][^]])*\[[ xX]\][[:space:]]+~~([^~]|~[^~])*~~[[:space:]]*(\[decision:[^]]*\][[:space:]]*)?((<!--.*)?-->[[:space:]]*)?$' || true; })"
   dup="$(_qav_ac_idlines "$1" | sed -E "s/^${KIT_AC_LEAD}//; s/${KIT_AC_SEP}.*\$//" | sort | uniq -d)"
   {
     printf '%s\n' "$cand" | { grep -vE "^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" || true; }

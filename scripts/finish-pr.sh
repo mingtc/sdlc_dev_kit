@@ -46,7 +46,7 @@
 #     branch). A checkout sitting clean on the trunk is fast-forwarded. No commit is made in any of them.
 #   - A branch that changes this script, the mover, a library either sources, check-board.sh or a hook, or that was
 #     forked before the trunk's copy of one last changed, lands from the main checkout on <trunk>, with --worktree.
-#   - It keeps a remote branch that may hold commits it did not merge, and says so.
+#   - It keeps a remote branch that may hold commits it did not merge, and says so; a tip this clone pushed and has since rewritten counts as superseded.
 #   - It never rebases. If the trunk moves under it (landing-push-raced) it drops the squash and pushes nothing: re-run it.
 #   - A squash it could not push is recorded; the next board op publishes it only if the trunk has not moved.
 #   - A decomposed card lands only when all its subtasks are in qa_complete/ or declined/.
@@ -626,7 +626,7 @@ _stk_refuse_if_squashed() {
             "       Deleting it here is the operator's act, and deleting it on ${KWT_REMOTE} is the operator's act too: file both through ./scripts/ask.sh and carry on:" \
             "         git branch -D '${BRANCH}'" \
             "         git push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${QA_READ_FULL}'" \
-            "       (git refuses the second delete where ${KWT_REMOTE}'s branch is not at what landed: read it before deleting it)" \
+            "       (git refuses the second delete where ${KWT_REMOTE}'s branch is not at what landed: read it, and if nothing on it is wanted, name its tip in the lease)" \
             "       NOTHING WAS CHANGED."
         fi
         kit_refuse 1 stacked-branch-squashed-base \
@@ -1052,7 +1052,7 @@ if [ "$_fin_rc" -ne 0 ]; then
     "       The squash commit is local in '$KWT', recorded as this landing (unless the record could not be written: then every later board command refuses until it is published). Once the remote answers, the next board command publishes it if ${DEFAULT_BRANCH} has not moved, the tree the gate read; if ${DEFAULT_BRANCH} has moved, it drops the squash and its record and names the re-run, which gates it on the trunk as it is then." \
     "Next: if that command's Note says it published the commits an earlier op left, the squash among them (its subject holds '(squash-merge ${BRANCH})'), finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
     "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${QA_READ_FULL}'" \
-    "         (git refuses the second delete where ${KWT_REMOTE}'s branch is not at what landed: read it before deleting it)" \
+    "         (git refuses the second delete where ${KWT_REMOTE}'s branch is not at what landed: read it, and if nothing on it is wanted, name its tip in the lease)" \
     "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'" \
     "      If its Note says it dropped the squash, run ./scripts/finish-pr.sh ${ISSUE_ID} again instead."
 fi
@@ -1069,8 +1069,8 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
      3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${QA_READ_FULL}'"
   echo "     4. ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
   echo "   Both are safe to re-run: in step 3 the local half may report the branch not found, and the"
-  echo "   remote half 'stale info' (the branch there is gone, or is not at what landed: read it before"
-  echo "   deleting it); step 4 refuses an issue that is no longer in dev_complete/."
+  echo "   remote half 'stale info' (the branch there is gone, or is not at what landed: read it, and if"
+  echo "   nothing on it is wanted, name its tip in the lease); step 4 refuses an issue no longer in dev_complete/."
   echo ""
 } 
 # ── THE TABLE, RE-READ AT THE LANDED COMMIT: surfaced, never gating (the landing is done). The gate read each pointer where it
