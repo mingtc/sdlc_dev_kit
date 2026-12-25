@@ -303,6 +303,14 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
     _ur_edit "$a" web/.env; _ur_passed "c: a root-only rule and a file of that name in a folder" "$a"; _ur_edit "$a" web/scripts/config.sh; _ur_refused "c: a rule for any folder" "$a"
     AM_ENV=""; _ur_call "$a" 'git push --force'; _ur_passed "d" "$a"; _ur_edit "$a" scripts/config.sh; _ur_passed "d: edit" "$a"; AM_ENV="KIT_UNATTENDED=1"
   done
+  # (c3) each file that wires an agent's hooks or holds what binds the run: an edit of it and a `git mv` of it. The set-up's own files are read from agent-form.sh, so a new agent's are asked for too.
+  n=0
+  for r in $( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && for a in $KIT_AFORM_KNOWN; do kit_aform_files "$a" | grep -vx "$KIT_AFORM_REL"; done ) .claude/settings.local.json .claude/settings.unattended.json .claude/settings.unattended.json.example; do
+    n=$((n + 1)); for a in codex antigravity; do
+      _ur_edit "$a" "$r"; _ur_refused "c3: edit $r" "$a"; _ur_call "$a" "git mv -f $r x"; _ur_refused "c3: git mv $r" "$a"; _ur_call "$a" "git mv -f x $r"; _ur_refused "c3: git mv onto $r" "$a"
+    done
+  done
+  [ "$n" -ge 7 ] || _fixture_die "only $n wiring files were asked for"
   # (c2) the shell's own reading: marks inside quotes part nothing, and what stands before or around a command hides nothing
   # (the second mark of a here-document is written \074: the harness reads this file for openers, in strings too)
   n=0
