@@ -17,7 +17,7 @@ A file is committed in one place, by Dev, QA or the project's tooling, and which
   every staged path is under the directory of the card the branch's own name carries (`<kind>/<card-id>-<slug>`). Another
   card's directory, or any other metadata path in the same commit (the card file included, however it got there), keeps
   the refusal. **Never edit, delete or re-add, on the branch, a file the trunk already holds**: a QA row may cite its sha,
-  and the hook refuses it in any commit, code or not; add a new file instead. The PM pre-mints nothing here (the AC names what the evidence must hold), or mints it under a name Dev never edits: Dev's completed copy is a new file on the branch.
+  and the hook refuses it in any commit, code or not; add a new file instead. The trunk's own copy, which a merge of the trunk stages, is no change and passes. The PM pre-mints nothing here (the AC names what the evidence must hold), or mints it under a name Dev never edits: Dev's completed copy is a new file on the branch.
 - **A path a test reads is code, not evidence**: list it in `CODE_GLOBS` and it commits with the code.
 - **QA's own evidence, cited or not** (a probe QA ran, a log it read), goes on the trunk with `./scripts/register-commit.sh
   --role QA`, never on the work branch: a QA commit there makes QA an author of the branch, and the landing refuses its

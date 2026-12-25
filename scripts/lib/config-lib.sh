@@ -6,7 +6,7 @@
 #
 # EVERY SHIPPED PROGRAM UNSETS CDPATH BEFORE ITS FIRST `cd`: with `CDPATH=.:~` exported, `cd <relative path>` prints the folder it lands in, so
 # `$(cd … && pwd)` holds it twice, and a relative name can land in a folder of that name elsewhere. A new program does the same. A library
-# leaves it to the program that sources it.
+# leaves it to the program that sources it, unless it is itself run as one (lib/kitpack.sh).
 #
 # THE VALUES LIVE IN scripts/config.sh, the project's own file, which sources this one: ISSUE_PREFIX,
 # PRD_PREFIX, PROJECT_NAME, QA_COMPLETE_THRESHOLD, CODE_GLOBS, TEST_GLOBS and POST_MERGE_PREP, and the optional MUTANT_CMD
