@@ -139,12 +139,13 @@ case_agent_setup_refuses_inside_an_agents_session() {
 #   (d) killed after the first of two files: one whole file, no form; the next run writes the rest and leaves no scratch file;
 #   (b3) a link to a file that holds every hook is read, never written through; (b4) a hook command with the project's full path in it is the same command;
 #   (e) a config.toml of the project's own is unchanged and the lines it lacks are printed, a line in a comment being no line;
-#   (f) a form that names another agent is unchanged, and it is said;
+#   (f) a form that names another agent is unchanged, and it is said, with nothing of day one where the form has no such line; (f2) over a new project's form, the change-over followed as printed
+#   leaves a form that day one still waits on;
 #   (g) what a person must still do names the file to merge or to unlink before the restart, and a file that is wired is not named there.
 # =============================================================================
 case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   cf_reset
-  local L="agent-setup.sh changes no file that exists and prints what it lacks, writes through no link, and finishes a run that was cut off" s sum real
+  local L="agent-setup.sh changes no file that exists and prints what it lacks, writes through no link, and finishes a run that was cut off" s sum real line
   _as_setup; s="$SB_WORK/.claude/settings.json"; mkdir -p "$SB_WORK/.claude"
   printf '{\n  "permissions": { "allow": ["Bash(ls)"] }\n}\n' > "$s"; sum="$(cksum < "$s")"
   _as --yes claude
@@ -172,6 +173,12 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   _as --yes antigravity
   [ "$(cksum < "$SB_WORK/process/AGENT.md")" = "$sum" ] || cf "(f) a form that names another agent was changed"
   case "$AS_OUT" in *"process/AGENT.md describes claude, not antigravity"*) : ;; *) cf "(f) it does not say the form names another agent: $(_as_said)" ;; esac
+  case "$AS_OUT" in *"- day one:"*) cf "(f) over a form with no day one line, the change-over speaks of one, so a project past day one would be made to wait: $(_as_said)" ;; esac
+  echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"
+  _as --yes antigravity
+  line="$(printf '%s\n' "$AS_OUT" | sed -n 's/^ *\(- day one: .*\)$/\1/p' | sed -n 1p)"
+  rm -f "$SB_WORK/process/AGENT.md"; _as --yes antigravity; [ -z "$line" ] || printf '%s\n' "$line" >> "$SB_WORK/process/AGENT.md"
+  [ -n "$( . "$SB_WORK/scripts/lib/agent-form.sh" && kit_aform_get "$SB_WORK/process/AGENT.md" "day one" )" ] || cf "(f2) the change-over as printed leaves antigravity's form with no day one line, so day one no longer waits for the check"
   # What the output's own third step has a person do: the project's full path in place of the command that finds it.
   s="$SB_WORK/.agents/hooks.json"; sed 's|\$(git rev-parse --show-toplevel)|/full/path|' "$s" > "$SB_TMP/h" && cp "$SB_TMP/h" "$s"
   _as --yes antigravity
@@ -292,6 +299,8 @@ case_kit_init_picks_the_agent_and_says_which_and_why() {
   teardown
   _hk_sandbox; ( cd "$SB_WORK" && ./scripts/agent-setup.sh --yes claude ) >/dev/null 2>&1 || _fixture_die "agent-setup.sh did not run in the kit-init sandbox"
   _as_push "Claude's wiring"; _hk_run --agent codex
+  case "$_hk_out" in *"To change over, "*"
+- day one: waits for ./scripts/agent-check.sh"*|*"To change over, "*"  - day one: waits for ./scripts/agent-check.sh"*) : ;; *) cf "(d2) the change-over day one prints does not have the line that keeps it waiting carried into the new form" ;; esac
   case "$_hk_out" in *"process/AGENT.md describes claude, not codex"*"To change over, "*"./scripts/agent-setup.sh codex"*) : ;; *) cf "(d2) over a form of another agent the run does not say so, with the way to change: $(printf '%s\n' "$_hk_out" | grep 'AGENT.md' | tr '\n' '|')" ;; esac
   teardown
   _hk_sandbox; _hk_run --no-hooks --agent codex
