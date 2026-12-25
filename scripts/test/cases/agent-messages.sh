@@ -348,7 +348,7 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
     printf '%s\n' "$x" > "$SB_WORK/.claude/settings.unattended.json"; _ur_call codex 'git status'; _ur_refused "g: $x" codex
     _ur_call codex './scripts/ask.sh --help'; _ur_passed "g: the command the refusal names, over $x" codex; _ur_call codex './scripts/ask.sh --help; git push --force'; _ur_refused "g: another beside it" codex
     out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended codex 2>&1 )" && cf "(g) --unattended prints a launch over a list nobody can read: $out"
-    case "$out" in *"codex exec"*) cf "(g) a refused --unattended prints the launch line" ;; *"settings.unattended.json is missing, or its deny list"*"Next: "*"git checkout"*) : ;; *) cf "(g) --unattended does not say what to do: $out" ;; esac
+    case "$out" in *"codex exec"*) cf "(g) a refused --unattended prints the launch line" ;; *"git checkout"*) cf "(g) over the project's own copy, the printed route would lose it or cannot run: $out" ;; *"settings.unattended.json is missing, or its deny list"*"Next: "*"mends"*"settings.unattended.json"*"moves it"*) : ;; *) cf "(g) --unattended does not say what to do: $out" ;; esac
   done
   rm -f "$SB_WORK/.claude/settings.unattended.json"
   # (i)
