@@ -37,7 +37,7 @@ not per-project choices:
   instance, not a provisionable worker: outside the ladder.
 - A cap on output tokens is the harness's, not a project knob: do not set it, do not document it as a lever.
 
-Defaults are structural: a plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
+A plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
 provisioned. *When you need to ESCALATE one leg above its type's pin*, the two
 mechanisms that carry it, what does not work, and why, are
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md) § B.1 —
@@ -47,7 +47,7 @@ The leaf clause: every worker this role spawns — Dev, QA, mint, cleanup — do
 subagents. State it in the dispatch prompt, and never ask a leg for a screenshot (ask for rects or probe output). Coordinator-level fan-out is this role's job, nobody below. (Current models reach for subagents freely; an uncapped
 worker multiplies burn invisibly, because its own token total absorbs its children's.)
 
-Map tier to work with the rigor-tier ladder in
+Map tier to work with
 [`process/doctrine/rigor-tiers.md`](../../process/doctrine/rigor-tiers.md), which carries the
 per-tier model/effort mapping.
 
@@ -164,6 +164,7 @@ A denied tool call in an unattended session is a blocking decision, filed as [de
 ## Session end checklist
 
 - [ ] Every issue touched is in its folder with its `## QA Verdict` table and Activity log current; merged work's worktrees are cleaned up, parked `dev_complete/` work's kept.
-- [ ] The run report (`process/templates/run-report.template.md` to `dev/launch/<YYYY-MM-DD>-<run-name>-run-report.md`) lists merged, parked, bugs filed, new scope for PM, each PRD whose last card landed (the PM completes it and offers its reading) and the belt readings; `progress.md` stays short pointers.
+- [ ] A PRD whose last card landed has had its [PRD reading](on-demand/prd-reading.md): a reader leg, then a PM-hat leg that settles and completes it.
+- [ ] The run report (`process/templates/run-report.template.md` to `dev/launch/<YYYY-MM-DD>-<run-name>-run-report.md`) lists merged, parked, bugs filed, new scope for PM and the belt readings; `progress.md` stays short pointers.
 - [ ] Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: every `kit-finding:` line is a `K-NN` in `process/KIT-FEEDBACK.md`, written by you alone, and the report and your entry carry the `kit-feedback:` line (the orchestrate skill's close; `process/MANUAL.md` § Kit feedback).
 - [ ] A run that closes its commissioning launch pack stamps the pack in the same change ([`staleness.md`](../../process/doctrine/staleness.md)); then [`MANUAL.md`](../../process/MANUAL.md) § Session close ritual.

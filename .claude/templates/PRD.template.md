@@ -15,8 +15,8 @@ title: "<feature area name>"
 status: draft           # draft | approved | completed | superseded
                         #   approved = the human said yes to this text, what you added to it included
                         #   completed = every story delivered (each reached
-                        #   progress/qa_complete/); the PM sets it when the last one lands
-                        #   (role doc § Session end checklist).
+                        #   progress/qa_complete/) and its PRD reading taken; the PM
+                        #   sets it (role doc § Session end checklist).
                         #   NOT progress/done/ — that shelf is reached only by a later
                         #   archive.sh sweep, so waiting for it would leave a fully
                         #   delivered PRD reading `approved` for as long as nobody archives.

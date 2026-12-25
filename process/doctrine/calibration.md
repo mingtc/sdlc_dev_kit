@@ -31,8 +31,8 @@ and § A.4's findings-not-fixes rule bind all three.
 **The question:** hand a competent worker the corpus and nothing else — can it rebuild a piece of
 this product, and does the acceptance tier notice where it got the product *wrong*?
 
-**First take the PRD reading** (`.claude/roles/on-demand/prd-reading.md`) and settle its list: it finds cheaply what the
-requirements never say, and leaves the spike the gaps only a rebuild shows.
+**First take the PRD reading of the whole product** (`.claude/roles/on-demand/prd-reading.md`) and settle its list: it finds
+cheaply what the requirements never say, and leaves the spike the gaps only a rebuild shows.
 
 **The protocol:**
 

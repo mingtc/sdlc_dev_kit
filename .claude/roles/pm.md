@@ -95,7 +95,7 @@ A question only the principal can answer, and a denied tool call in an unattende
 ## Session end checklist
 
 - [ ] New issues are in `progress/todo/` (or `blocked/` if blocked at creation) and new or changed PRDs under `requirements/`, all committed and pushed to the trunk.
-- [ ] A PRD whose every story has reached `qa_complete/` is set to `status: completed` by the first session that sees it, which offers the owner the [PRD reading](on-demand/prd-reading.md).
+- [ ] A PRD whose every story has reached `qa_complete/`: the first session that sees it takes the [PRD reading](on-demand/prd-reading.md) of what changed, then sets `status: completed`.
 - [ ] The front door (`README.md`, `PROJECT.md`, `AGENTS.md`, `requirements/CORPUS.md`) re-read against what the product now does.
 - [ ] `progress.md` updated only for a strategic decision; PROJECT.md only if foundational; open questions in a PRD tagged with who answers (PM, Dev, stakeholder); a stakeholder-facing artifact saved under `docs/` and linked from `progress.md`.
 - [ ] The common close: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.
