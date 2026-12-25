@@ -341,6 +341,34 @@ case_a_worker_pin_that_says_inherit_is_set_and_reported_like_any_other() {
 }
 
 # =============================================================================
+# CASE — A LADDER ROW THAT SAYS DECLARED NONE IS COMPARED WITH NOTHING, HOWEVER THE WORDS ARE WRITTEN.
+# set-models.sh leaves such a row and its pin as they are, so a report over it has no remedy. A blank typed over inside its
+# backticks gives the words in backticks, which the cell reader took as a model name. Rows: (a) both cells so; (b) one cell so,
+# the other filled; (c) control: a filled row whose pin differs is still named.
+# =============================================================================
+case_a_ladder_row_that_says_declared_none_is_compared_with_nothing() {
+  cf_reset
+  make_sandbox
+  local L="a ladder row that says DECLARED NONE, in backticks or beside a filled cell, is compared with no pin, and a filled row that differs from its pin is still named"
+  local ad lad out f
+  local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
+  if [ -z "$ad" ]; then skp "$L" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
+  rm -f "$SB_WORK/.claude/model-pins.record"
+  for f in "$ad"/*.md; do awk '/^model:/ { print "model: inherit"; next } { print }' "$f" > "$f.new" && mv "$f.new" "$f"; done
+  awk 'index($0, "| **Refactorer**") == 1 { print "| **Refactorer** | `DECLARED NONE` | `DECLARED NONE` |"; next }
+       index($0, "| **Cleanup / classifier**") == 1 { print "| **Cleanup / classifier** | `DECLARED NONE` | `low` |"; next }
+       index($0, "| **Dev**") == 1 { print "| **Dev** | `test-model` | `medium` |"; next }
+       { print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
+  [ "$(grep -cF 'DECLARED NONE' "$lad")" -ge 2 ] || _fixture_die "${FUNCNAME[0]}: the ladder did not take the two declared rows"
+  out="$(bash -c '. "$1/scripts/lib/model-pins.sh"; kit_model_drift "$1"' _ "$SB_WORK" 2>&1)"
+  printf '%s\n' "$out" | grep -F 'refactorer-worker.md' >/dev/null && cf "(a) a row that says DECLARED NONE in both cells is compared: $(printf '%s\n' "$out" | grep -F 'refactorer-worker.md' | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F 'cleanup-worker.md' >/dev/null && cf "(b) a row that says DECLARED NONE beside a filled cell is compared: $(printf '%s\n' "$out" | grep -F 'cleanup-worker.md' | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F "dev-worker.md model: the pin says 'inherit', the ladder's Dev row says 'test-model'" >/dev/null || cf "(c) control: the filled Dev row is not named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — model-pins.sh's `optional` flag and the pin files' own DELETE-IF-UNUSED header are ONE fact.
 #
 # KIT_MODEL_CLASS_MAP flags a class `optional` so that a project that deleted its pin file is not reported as damage; the

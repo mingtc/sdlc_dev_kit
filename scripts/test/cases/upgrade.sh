@@ -2031,6 +2031,33 @@ case_a_killed_core_upgrade_rerun_writes_the_checklist_an_uninterrupted_run_write
 #       reset to the trunk tip after each, and --finish accepts the marked checklist;
 #   (c) the trunk holds the upgrade and no hat file, in three landings.
 # =============================================================================
+case_the_commit_the_notes_three_way_route_prints_is_accepted_with_code_globs_declared() {
+  cf_reset
+  make_sandbox
+  local L="the last command of the notes' three-way upgrade route, run as printed on the route's own branch with CODE_GLOBS declared and a file the trunk holds under dev/evidence/ changed, commits on the trunk under the commit guards, with no MSG_OK"
+  local notes="$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" block out rc=0 br=kit-up
+  if [ ! -f "$notes" ]; then skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; teardown; return; fi
+  [ -x "$SB_WORK/scripts/githooks/pre-commit" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
+  block="$(awk '/^```sh$/ { on = 1; b = ""; next } on && /^```$/ { on = 0; if (index(b, "Upgrade the kit to")) printf "%s", b; next } on { b = b $0 "\n" }' "$notes")"
+  if [ -z "$block" ]; then skp_lived "$L" "process/KIT-RELEASE-NOTES.md prints no command that commits an upgrade"; teardown; return; fi
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
+  mkdir -p "$SB_WORK/dev/evidence"; printf 'as the old release shipped it\n' > "$SB_WORK/dev/evidence/README.md"
+  publish_sandbox
+  git -C "$SB_WORK" switch -q -c "$br" || _fixture_die "${FUNCNAME[0]}: no branch for the upgrade"
+  printf 'as the new release ships it\n' > "$SB_WORK/dev/evidence/README.md"
+  git -C "$SB_WORK" add dev/evidence/README.md
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] Upgrade the kit to 0.2.0" 2>&1 )" && cf "(premise) a bare commit on the upgrade's branch was accepted, so this fixture arms no guard"
+  block="$(printf '%s' "$block" | sed -e "s#<trunk>#$SB_TRUNK#g" -e "s#<your-branch>#$br#g" -e "s#<Role>#$SB_ROLE#g" -e 's#<X\.Y\.Z>#0.2.0#g')"
+  printf '%s' "$block" | grep -F 'MSG_OK' >/dev/null && cf "the printed command sets MSG_OK, which switches off the hat gate and the role tag too"
+  out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$SB_TMP/recs" bash -c "$block" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "the printed command failed ($rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  [ "$(git -C "$SB_WORK" log -1 --format=%s "$SB_TRUNK")" = "[$SB_ROLE] Upgrade the kit to 0.2.0" ] || cf "the trunk's tip is not the upgrade's commit: $(git -C "$SB_WORK" log -1 --format=%s "$SB_TRUNK")"
+  git -C "$SB_WORK" show "$SB_TRUNK:dev/evidence/README.md" 2>/dev/null | grep -F 'new release' >/dev/null || cf "the commit on the trunk does not hold the release's dev/evidence/README.md"
+  git -C "$SB_WORK" rev-parse -q --verify "refs/heads/$br" >/dev/null && cf "the upgrade's branch is left behind"
+  finish "$L"
+  teardown
+}
+
 case_upgrade_seat_lands_on_the_trunk_with_code_globs_declared() {
   cf_reset
   make_sandbox
@@ -3088,7 +3115,7 @@ case_the_undo_a_part_written_upgrade_prints_puts_the_tree_back() {
   make_sandbox
   local L="the undo command a part-written kit-upgrade.sh prints, run as printed in a folder whose name holds a space and an apostrophe, removes the files the run added, puts back the ones it replaced and keeps an uncommitted edit of the project's own"
   _ku_subject_or_fail "$L" || return
-  if [ "$(id -u)" = 0 ]; then cf "the case cannot run as root, where a read-only file is still writable"; finish "$L"; teardown; return; fi
+  if [ "$(id -u)" = 0 ]; then skp "$L" "running as root: chmod cannot make a file read-only"; teardown; return; fi
   local row cmd before
   local modrec='# a test fixture
 module aa 1.0.0

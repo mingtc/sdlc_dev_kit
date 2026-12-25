@@ -240,11 +240,20 @@ git show kit:<file> > <scratch>/base && git merge-file <file> <scratch>/base <ne
   yours); a shipped file you deleted is left as modify/delete (`git rm <file>` keeps it gone). Read
   the version entries below first — the kit's change may be one to carry across by hand.
 
-Then commit it, and land it the way you land anything:
+Then run your project's gate (`./scripts/verify.sh`), since no landing will run it for you, commit it on the
+trunk, with your hat declared (`.kit/session-role`, one line `<Role> <scope>`), and push it the way you push
+anything. Not on `<your-branch>`: once `CODE_GLOBS` is declared, the commit guard refuses
+there a commit that holds no code, or that changes a file the trunk holds under `dev/evidence/`, and the kit's
+own files do both. A refused commit leaves you on the trunk with the upgrade staged: clear what it names and
+commit again, or `git switch <your-branch>` and BACK OUT.
 
 ```sh
-git commit -m '[<Role>] Upgrade the kit to <X.Y.Z>'
+git switch <trunk> && git commit -m '[<Role>] Upgrade the kit to <X.Y.Z>' && git branch -d <your-branch>
 ```
+
+If `git switch <trunk>` itself refuses, the trunk has moved on a file the upgrade changes: run
+`git stash && git switch <trunk> && git stash pop`, settle any conflict it marks, `git add -A`, run the gate
+again, then commit and delete the branch as above (after a conflict, `git stash drop` too).
 
 **And one thing it gives you that the read does not.** Once an upgrade has landed,
 `git diff --name-status kit` lists every shipped file your project has changed (`M`) or removed (`D`)
@@ -388,6 +397,12 @@ Works with other AI agents besides Claude Code, tests whether its safety checks 
 - **`register-commit.sh` no longer leads a second card over the first.** Where two people had minted one card id, its refusal said to make your edit in the trunk's copy, and doing that replaced the other person's card. It now prints first how your card takes a free id with its text kept, under the same short name too. Nothing to do; if a card went missing this way, `git log -p -- progress` on your trunk still holds it.
 - **A date still to come in your release notes no longer stops `release.sh`.** A line such as "Make a new key before <a later date>" was refused as a release dated before its own changes, with advice to move the header to that date; a date inside an HTML comment was too. Only dates up to today, outside comments, are compared. If you filled in `scripts/release.sh`, the upgrade lists it to merge: take its new gate (f).
 - **`release.sh --approve-shipped` no longer writes a draft over your ship list.** With `SHIP_MANIFEST` empty it wrote `release/shipped.sha256` from every tracked file whether or not one was there, so following the missing-manifest refusal after a slip in the path lost the lines you had deleted and your notes, without a word. It now refuses (`ship-manifest-draft-exists`) and says to set the path or delete the file. If you filled in `scripts/release.sh`, take this from the new copy when you merge it. `git log -p -- release/shipped.sha256` shows an earlier list.
+- **A model ladder row that says `DECLARED NONE` is compared with nothing,** in backticks or not. `check-board.sh` `[s]` reported that class's pins as disagreeing, and the `Verify:` line of the model item under Action required failed `--finish` on them with no step that helped.
+- **The three-way upgrade route commits on the trunk.** Its last command ran on your branch, where the commit guard refuses it once `CODE_GLOBS` is declared.
+- **An exported `CDPATH` no longer misleads `install-kit.sh` or `setup.sh`,** which were refused or wrote into a folder they were not given.
+- **The undo `kit-init.sh` prints also clears a board move left in `.kanban-wt/`, staged or committed and not pushed,** after which a later run got no further.
+- **Where your remote is not called `origin`, `kit-init.sh` names it and `KWT_REMOTE`,** and no longer only tells you to add `origin`.
+- **Run the kit's self-test as an ordinary user.** As root, two of its cases still FAIL; two others, which FAILed there, now SKIP.
 - **The log rotation names a dated `## ` heading that holds several sessions.** `archive-progress.sh` counts such a heading and every `### YYYY-MM-DD` under it as one entry, so `--keep-last` could keep nearly the whole log without saying why. It now prints the heading's line in `progress.md`; change that `## ` to `### ` to have the sessions rotate one by one. The count and what moves are unchanged.
 - **The command a script prints to bring back a deleted kit file works once the deletion is committed too.** It read `git checkout -- <file>`, which then fails; the few messages that still print that name the release zip beside it, so take the file from there. The upgrade's checklist also prints, for each open card the new gate would refuse, what that refusal says to do next. Nothing to do.
 - **The kit's self-test takes nothing from its caller's input, and `run.sh --list` prints only case names on standard output.** One case read lines of whatever the run was started with, so a loop over a list of cases lost some without a word. What else `--list` says, the count of cases still in a pack included, is on standard error now. Nothing to do.

@@ -326,6 +326,55 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
 }
 
 # =============================================================================
+# CASE — AN EXPORTED CDPATH DOES NOT MISLEAD install-kit.sh OR setup.sh.
+# bash searches CDPATH for a relative path and prints where it went, so a path captured from `cd` comes back twice, or names a
+# folder of the same name elsewhere. Rows: (a) a relative script and target; (b) an absolute script and a relative target; (c) a
+# CDPATH whose one entry holds a folder of the target's name; (d) setup.sh run as <folder>/setup.sh.
+# =============================================================================
+case_an_exported_cdpath_misleads_neither_install_kit_nor_setup() {
+  cf_reset
+  local L="install-kit.sh installs into the named relative folder and nowhere else, and setup.sh runs from a relative path, with CDPATH exported"
+  local d src out rc p sha="" t row target cdp
+  if [ ! -f "$REAL_REPO_ROOT/install-kit.sh" ] && _member_removed install-kit.sh; then skp "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
+  d="$(_tmp_make d kit-cdpath)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  _scratch_register "$d"
+  d="$(cd "$d" && pwd -P)"
+  src="$d/src"
+  mkdir -p "$src/process" "$d/home" "$d/other/t-c" || _fixture_die "${FUNCNAME[0]}: the miniature kit was not made"
+  printf '# readme\n' > "$src/README.md"
+  cp "$REAL_REPO_ROOT/install-kit.sh" "$src/install-kit.sh"; chmod +x "$src/install-kit.sh"
+  if command -v shasum >/dev/null 2>&1; then sha="shasum -a 256"; elif command -v sha256sum >/dev/null 2>&1; then sha="sha256sum"; fi
+  { printf '# the miniature manifest\n'
+    for p in README.md install-kit.sh; do
+      if [ -n "$sha" ]; then t="$(cd "$src" && $sha "$p" | awk '{ print $1 }')"; else t="0000"; fi
+      printf '%s  %s  KIT  -\n' "$t" "$p"
+    done; } > "$src/process/KIT-MANIFEST"
+  for row in a b c; do
+    target="t-$row"; cdp=".:$d/home"; p=src/install-kit.sh
+    [ "$row" != b ] || p="$src/install-kit.sh"
+    [ "$row" != c ] || cdp="$d/other"
+    rc=0; out="$(cd "$d" && CDPATH="$cdp" bash "$p" "$target" 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] || cf "($row) the install exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    [ -f "$d/$target/README.md" ] && [ -f "$d/$target/process/KIT-MANIFEST" ] || cf "($row) the files are not in $target"
+  done
+  [ -z "$(cd "$d" && find . -name "*
+*" -prune)" ] || cf "a folder whose name holds a newline was made"
+  [ -z "$(ls -A "$d/other/t-c")" ] || cf "(c) the install wrote into the folder of the same name that CDPATH holds"
+  # (d) setup.sh
+  make_sandbox
+  if [ -f "$SB_WORK/setup.sh" ]; then
+    mkdir -p "$SB_TMP/x" && cp -R "$SB_WORK" "$SB_TMP/x/proj1" || _fixture_die "${FUNCNAME[0]}: no copy of the sandbox"
+    printf '# progress\n\n## Log\n' > "$SB_TMP/x/proj1/progress.md"   # the sandbox has none, and setup.sh refuses a board without it
+    rc=0; out="$(cd "$SB_TMP/x" && CDPATH=".:$d/home" bash proj1/setup.sh --kit-only 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(d) setup.sh --kit-only exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    [ "$(git -C "$SB_TMP/x/proj1" config --get core.hooksPath)" = scripts/githooks ] || cf "(d) setup.sh did not wire the hooks"
+  fi
+  teardown
+  rm -rf "${d:?}"
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — kit-init.sh --gate-command true SAYS THAT THE GATE CHECKS NOTHING.
 # A gate that always exits 0 stamps and lands like a real one; the gate is the landing's control, so the closing output says
 # so once, and names where a real gate goes. A real command draws no such line (the control).

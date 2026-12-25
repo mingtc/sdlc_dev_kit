@@ -563,6 +563,120 @@ KI_CUT_EOF
 }
 
 # =============================================================================
+# CASE — THE UNDO AFTER A CUT AT THE COMMIT OF A SELF-CHECK MOVE CLEARS THE BOARD WORKTREE TOO.
+# The move is staged in .kanban-wt/, which no other step touches, so the next run's first move refused over it, round after round.
+# Rows: (first) cut at the move to in_progress/; (second) cut at the move to dev_complete/; (other) a second file changed there,
+# which is not kit-init's to clear: no step for that folder is printed. A cut one step earlier is the case above's.
+# =============================================================================
+case_kit_init_cut_off_at_a_self_check_move_prints_an_undo_that_clears_the_board_worktree() {
+  cf_reset
+  local L="kit-init.sh, over a run cut off with a self-check move staged in the board worktree, prints steps that, run as printed, let the re-run complete, and prints none for that worktree where another file is changed there"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  publish_sandbox
+  local out rc row step steps sha from to card wt="$SB_WORK/.kanban-wt"
+  rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
+  for row in first second other; do
+    if [ "$row" = second ]; then from=in_progress; to=dev_complete; step='→ in_progress: kit-init self-check'
+    else from=todo; to=in_progress; step='self-check: mint scratch card'; fi
+    sha="$(git -C "$SB_WORK" log --format='%h %s' | grep -F -- "$step" | sed -n '1s/ .*//p')"
+    card="$(git -C "$SB_WORK" ls-tree -r --name-only "$sha" -- "progress/$from" | grep -F 'kit-init-self-check')"
+    [ -n "$card" ] || _fixture_die "${FUNCNAME[0]}: no scratch card in $from at $sha"
+    git -C "$SB_WORK" reset -q --hard "$sha" && git -C "$SB_WORK" push -q -f origin "HEAD:$SB_TRUNK" >/dev/null 2>&1
+    git -C "$wt" checkout -q -f --detach "$sha" && git -C "$wt" mv "$card" "progress/$to/" || _fixture_die "${FUNCNAME[0]}: the board worktree did not take the move"
+    printf '%s\n' "- moved" >> "$wt/progress/$to/${card##*/}"; git -C "$wt" add "progress/$to/${card##*/}"
+    [ "$row" != other ] || printf 'another session wrote this\n' >> "$wt/progress.md"
+    rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+    printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "($row) the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    steps="$(printf '%s\n' "$out" | sed -n '/^Next: /,$p' | grep -E '^        (cd|git|rm|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')"
+    if [ "$row" = other ]; then
+      printf '%s\n' "$steps" | grep -F '.kanban-wt' >/dev/null && cf "(other) a step for the board worktree is printed though another file is changed there: $(printf '%s\n' "$steps" | grep -F '.kanban-wt')"
+      break
+    fi
+    while IFS= read -r step; do
+      ( cd "$SB_WORK/scripts" && bash -c "$step" ) >"$SB_TMP/step.out" 2>&1 </dev/null || cf "($row) the printed step failed: $step — $(tr '\n' '|' < "$SB_TMP/step.out" | cut -c1-300)"
+    done <<KI_MOVE_EOF
+$steps
+KI_MOVE_EOF
+    rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] || { cf "($row) after the printed steps the re-run did not complete (rc=$rc): $(printf '%s' "$out" | grep -E '✗|•|Error' | head -4 | tr '\n' '|' | cut -c1-300)"; break; }
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — day one KILLED INSIDE A BOARD MOVE OF THE SELF-CHECK ENDS FINISHED. A git stand-in first on PATH ends the whole
+# process group at the move's commit, at its fetches and at its push, so what .kanban-wt holds is what a real cut leaves:
+# the move staged, or committed and not pushed. Every printed line is run and kit-init run again. (kept) and (dirty) are
+# the controls: with a commit of another file also unpushed in that folder, or a change to one not committed, no reset of
+# it is printed.
+# =============================================================================
+case_kit_init_killed_inside_a_self_check_move_ends_finished_after_its_printed_undo() {
+  cf_reset
+  local L="kit-init.sh, killed at the commit, a fetch or the push of either self-check move, completes after at most two runs of the undo it prints with no other failed run between, and prints no reset of the board worktree over another commit or another change there"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  if ! command -v perl >/dev/null 2>&1; then skp "$L" "no perl to give the killed run a process group of its own"; return; fi
+  local point verb nth out rc steps step undos r shim real
+  real="$(command -v git)"
+  # The Nth such call in the board worktree: 1 and 2 of commit and push are the two moves; fetch 2 and 5 follow a move's commit, 4 opens the second.
+  for point in commit:1 fetch:2 push:1 commit:2 fetch:4 fetch:5 push:2 kept dirty; do
+    verb="${point%:*}"; nth="${point#*:}"; case "$point" in kept|dirty) verb=push; nth=2 ;; esac
+    kit_init_sandbox
+    publish_sandbox
+    shim="$SB_TMP/shim"; mkdir -p "$shim"
+    cat > "$shim/git" <<'KI_SHIM_EOF'
+#!/bin/sh
+wt=0; verb=""; prev=""
+for a in "$@"; do
+  if [ "$prev" = -C ]; then case "$a" in */.kanban-wt) wt=1 ;; esac
+  elif [ "$wt" = 1 ] && [ -z "$verb" ]; then case "$a" in -*|*=*) ;; *) verb="$a" ;; esac; fi
+  prev="$a"
+done
+case "$verb $*" in "push "*" HEAD:"*) ;; "push "*) verb=other ;; esac
+if [ "$wt" = 1 ] && [ "$verb" = "$KILL_VERB" ]; then
+  n=$(( $(cat "$KILL_COUNT" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$KILL_COUNT"
+  [ "$n" != "$KILL_NTH" ] || kill -9 0
+fi
+exec "$REAL_GIT" "$@"
+KI_SHIM_EOF
+    chmod +x "$shim/git"
+    rc=0; ( cd "$SB_WORK" && exec env PATH="$shim:$PATH" REAL_GIT="$real" KILL_VERB="$verb" KILL_NTH="$nth" KILL_COUNT="$SB_TMP/count" \
+      perl -e 'use POSIX; setsid(); exec @ARGV' ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
+    [ "$rc" -eq 137 ] || { cf "($point, premise) the run was not killed (rc=$rc): $(tail -3 "$SB_TMP/killed.out" | tr '\n' '|' | cut -c1-300)"; teardown; continue; }
+    if [ "$point" = kept ] || [ "$point" = dirty ]; then
+      printf 'another session wrote this\n' >> "$SB_WORK/.kanban-wt/progress.md"
+      [ "$point" = dirty ] || git -C "$SB_WORK/.kanban-wt" -c core.hooksPath=/dev/null commit -q -m "[PM] a note of another session" -- progress.md \
+        || _fixture_die "${FUNCNAME[0]}: no second commit"
+      out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)"
+      printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "($point, premise) the re-run did not refuse as lived"
+      printf '%s\n' "$out" | grep -F '.kanban-wt reset' >/dev/null && cf "($point) a reset of the board worktree is printed over another session's work there"
+      teardown; continue
+    fi
+    undos=0
+    for r in 1 2 3 4 5 6; do
+      rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+      [ "$rc" -ne 0 ] || break
+      printf '%s\n' "$out" | grep 'already lived' >/dev/null \
+        || { cf "($point) a run after the cut failed: $(printf '%s' "$out" | grep -E '✗|Error' | sed -n '1,2p' | tr '\n' '|' | cut -c1-200)"; continue; }
+      undos=$((undos+1))
+      steps="$(printf '%s\n' "$out" | sed -n '/^Next: /,$p' | grep -E '^        (cd|git|rm|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')"
+      while IFS= read -r step; do
+        ( cd "$SB_WORK" && bash -c "$step" ) >>"$SB_TMP/step.out" 2>&1 </dev/null || cf "($point) a printed step failed: $step"
+      done <<KI_KILL_EOF
+$steps
+KI_KILL_EOF
+    done
+    [ "$rc" -eq 0 ] && [ "$undos" -le 2 ] || cf "($point) not finished after $undos undo(s), rc=$rc: $(printf '%s' "$out" | grep -E '✗|Error' | head -3 | tr '\n' '|' | cut -c1-300)"
+    teardown
+  done
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — archive-progress.sh: --apply CHECKS WHAT IT WILL WRITE BEFORE IT WRITES, AND AGREES WITH ITSELF
 # ABOUT THE INDEX HEADER. A read-only progress.md, an indented index header, and a --milestone with a
 # path separator each refuse with a Next and write nothing, including outside the history directory.

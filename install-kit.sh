@@ -56,6 +56,10 @@ case "$1" in -*) usage >&2; exit 2 ;; esac
 # _q <path>: one shell word, for a command this prints: bare, or in single quotes where a character of it needs them.
 _q() { case "$1" in ''|*[!A-Za-z0-9_./+:@%,=-]*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;; *) printf '%s' "$1" ;; esac; }
 
+# An exported CDPATH makes cd print the folder it lands in, so a captured path comes back twice over, and
+# takes a relative cd to a folder of that name somewhere else.
+unset CDPATH
+
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd -P)" \
   || { echo "Error: could not read the folder that holds install-kit.sh." >&2; exit 3; }   # exit-class: internal
 MAN_REL="process/KIT-MANIFEST"

@@ -1602,6 +1602,28 @@ case_lived_probe_has_one_authoring_site() {
   teardown
 }
 
+case_kit_init_with_no_origin_names_the_remotes_there_are_and_kwt_remote() {
+  cf_reset
+  local L="kit-init.sh, in a repository whose remote is not called origin, names the remotes there are and KWT_REMOTE, and the printed export completes day one over that remote"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  publish_sandbox
+  local out rc cmd
+  git -C "$SB_WORK" remote rename origin upstream >/dev/null 2>&1 && git -C "$SB_WORK" remote set-head upstream "$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "${FUNCNAME[0]}: the remote was not renamed"
+  rc=0; out="$(env -u KWT_REMOTE "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || cf "a repository with no origin exited $rc, want the refusal's 1"
+  printf '%s\n' "$out" | grep -F "no 'origin' remote" | grep -F 'upstream' >/dev/null || cf "the refusal does not name the remote there is: $(printf '%s\n' "$out" | grep -F "remote" | head -2 | tr '\n' '|' | cut -c1-300)"
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(export KWT_REMOTE=.*\)$/\1/p' | sed -n '1p')"
+  if [ -z "$cmd" ]; then cf "the refusal prints no export of KWT_REMOTE on a line of its own"; finish "$L"; teardown; return; fi
+  rc=0; out="$(eval "$cmd" && "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] || cf "after '$cmd' day one did not complete (rc=$rc): $(printf '%s' "$out" | grep -E '✗|•' | head -4 | tr '\n' '|' | cut -c1-300)"
+  [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$(git -C "$SB_WORK" ls-remote upstream "refs/heads/$SB_TRUNK" | cut -f1)" ] || cf "day one's commits are not on upstream's trunk"
+  finish "$L"
+  teardown
+}
+
 case_kit_init_refuses_lived_board() {
   cf_reset
   if ! has_kit_init; then skp "kit-init: refuses a repo that has already lived" "scripts/kit-init.sh absent"; return; fi
