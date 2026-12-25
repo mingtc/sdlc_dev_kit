@@ -67,10 +67,8 @@ if [ -n "$UNATTENDED" ]; then
   if ! OUT="$(kit_aform_unattended "$ROOT" "$AGENT")"; then
     OUT="${OUT:-.claude/settings.unattended.json.example}"
     # The project's own copy may never have been committed, and git would put back an older one over what it holds now.
-    case "$OUT" in
-      *.example) NEXT="Next: a person restores it, then runs this again: git checkout \$(git log -1 --format=%h --diff-filter=AM -- $OUT) -- $OUT" ;;
-      *) NEXT="Next: a person mends the JSON of $OUT and its deny list, or moves it out of .claude/ so that the shipped example is used, then runs this again." ;;
-    esac
+    NEXT="Next: a person mends the JSON of $OUT and its deny list, or moves it out of .claude/ so that the shipped example is used, then runs this again."
+    case "$OUT" in *.example) NEXT="Next: a person restores it, then runs this again: git checkout \$(git log -1 --format=%h --diff-filter=AM -- $OUT) -- $OUT" ;; esac
     kit_refuse 1 agent-setup-no-deny-list \
       "Error: $OUT is missing, or its deny list or launch line cannot be read, so nothing would hold a run that nobody watches." \
       "$NEXT" "       NOTHING WAS CHANGED."
