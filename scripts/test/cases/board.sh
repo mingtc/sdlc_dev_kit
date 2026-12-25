@@ -3310,8 +3310,9 @@ case_register_commit_leads_a_taken_id_to_a_new_one() {
     [ -n "$cmd" ] || { cf "($slug) Next: prints no command that renames the file: $(printf '%s' "$next" | cut -c1-300)"; continue; }
     ( cd "$b" && git fetch -q origin && [ "$(./scripts/next-id.sh 2>/dev/null)" = "$new" ] ) \
       || cf "($slug) next-id.sh did not give $new"
+    # The printed order: the id inside the file first, then the rename.
+    perl -i -pe 'BEGIN{$a=shift; $n=shift} s/\Q$a\E/$n/g' "$id" "$new" "$b/progress/todo/$id-$slug.md"
     ( cd "$b" && eval "${cmd//<new-id>/$new}" ) >/dev/null 2>&1 || cf "($slug) the printed rename command failed: $cmd"
-    perl -i -pe 'BEGIN{$a=shift; $n=shift} s/\Q$a\E/$n/g' "$id" "$new" "$b/progress/todo/$new-$slug.md" 2>/dev/null
     rc=0; out="$( cd "$b" && ./scripts/register-commit.sh --role PM --message "$new: mint" "progress/todo/$new-$slug.md" 2>&1 )" || rc=$?
     [ "$rc" -eq 0 ] || cf "($slug) the renamed card did not land (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
     git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
