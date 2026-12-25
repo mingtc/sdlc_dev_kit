@@ -2215,10 +2215,10 @@ case_the_freeze_and_the_count_read_a_card_as_it_stands() {
   out="$(_ac_run "$one" "$one"$'\n- [ ] ~~AC2 — two.~~ <!-- why -->' - yes)"
   _ac_want p "$out" 0
   # A criterion parked in a comment whose line also closes it, struck on that line as the refusal says, with the comment left as it was.
-  out="$(_ac_run "$one" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ [decision: D-01] -->' - yes)"
+  out="$(_ac_run "$one"$'\n<!--\n'"$two -->" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ [decision: D-01] -->' - yes)"
   _ac_want q "$out" 0
-  out="$(_ac_run "$one"$'\n'"$two" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ [decision: D-01]-->' - yes)"
-  _ac_want "r: a removal" "$out" 0
+  out="$(_ac_run "$one"$'\n<!--\n'"$two-->" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ [decision: D-01]-->' - yes)"
+  _ac_want "r: no blank before the close" "$out" 0
   out="$(_ac_run "$one" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ --> * [ ] it is fast' - yes)"
   _ac_want s "$out" 1 "cannot grade one for one"
   finish "a criterion in a code fence or an HTML comment is counted and frozen like any other; one behind a comment on its own line, and a '## ' line inside a fence or a comment of the criteria section, are refused by name, and closed fences and comments stop nothing"
