@@ -366,6 +366,12 @@ _approved_at_line() {  # → the manifest's header line naming the commit this r
 if [ "$APPROVE_SHIPPED" = true ]; then
   if [ -z "$SHIP_MANIFEST" ]; then
     _as_out="release/shipped.sha256"
+    # A list that is there may be somebody's, cut down and noted: a draft over it would put every tracked file back.
+    if [ -e "$REPO_ROOT/$_as_out" ] || [ -L "$REPO_ROOT/$_as_out" ]; then
+      kit_refuse 1 ship-manifest-draft-exists \
+        "release.sh: SHIP_MANIFEST is empty and $_as_out is already there. A draft lists every tracked file, so writing one over it would lose what was deleted from it and noted in it. Nothing was written." \
+        "Next: if that file is your list, set SHIP_MANIFEST=\"$_as_out\" in the config block and run  ./scripts/release.sh --approve-shipped  again: it re-records the files listed in it and adds none. For a fresh draft instead, delete the file and run the same command again."
+    fi
     mkdir -p "$REPO_ROOT/$(dirname "$_as_out")"
     {
       echo "# What this project ships. One '<sha256>  <path>' line per file."
