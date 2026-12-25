@@ -45,7 +45,7 @@ patch-application and replay entrances judge the same way) reads the whole messa
 subject and refuses the attribution-trailer family (`Co-Authored-By:`, `Assisted-by:`,
 `Signed-off-by:`, and siblings) that is a **tool's** own (its whole name part is a tool's name, or its address is a
 vendor's no-reply address, or it is a `[bot]` login) — or a *"Generated with/by …"* or *"Written
-with/by …"* line naming one, or a *"Generated"* one carrying a link; a trailer naming a **human** is legitimate practice and is accepted, a person whose name
+with/by …"* line naming one, or a *"Generated"* one carrying a Markdown link; a trailer naming a **human** is legitimate practice and is accepted, a person whose name
 merely holds a marker word (`Claude Monet`) included, and the
 documented bypass exists for carrying somebody else's commit verbatim, not for your own. The
 wording family has one authoring site, the hook itself (`scripts/githooks/commit-msg`), and

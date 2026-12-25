@@ -231,7 +231,7 @@ because self-reports miss what a two-line instrument catches.
 > pack.
 
 `dev/launch/<YYYY-MM-DD>-<run-name>-run-report.md`, written to the shape in
-[`run-report.template.md`](../../process/templates/run-report.template.md) and **indexed at close**. Beyond the standing
+[`run-report.template.md`](../../process/templates/run-report.template.md). Beyond the standing
 sections it owes: <the run-specific figures — e.g. the chosen parameter per file with its
 derivation; before/after measurements for the shrink issues; each expensive-artifact
 regeneration cited by commit; the escalation route actually used>.

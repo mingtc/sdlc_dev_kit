@@ -74,7 +74,7 @@ Reports (each line starts with its class)
                 tracked file only in case resolves on a case-insensitive one, so ARTBOARD stays silent there and STALE-APPROVAL
                 (which reads git) still reports a missing approved file
   FENCE         a PRD with a code fence never closed, or whose list item or quote ended before it closed: everything after it is prose to this check;
-                or one that closes a fence an HTML block held (a fence right under a tag with a blank line in it, or in a comment a '-->' in it ended), so it opens a fence instead;
+                or one that closes a fence an HTML block held (a fence right under a tag with a blank line in it, or in a comment a '-->' in it ended), so it opens a fence instead; or a fence line in an HTML block that ended, which nothing closes
   LITERAL-COLOUR an artboard holding a colour literal (#hex, rgb(), hsl(), oklch() ...) in a style block, a style attribute, a
                 presentation attribute, or in a local stylesheet or imported artboard it loads (comments, strings and url() left out),
                 except a custom property whose name is a token's (where a screen, a :root rule or a token sheet holds a token's value), unless the screen's registry row carries a

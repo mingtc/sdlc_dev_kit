@@ -356,5 +356,5 @@ swept in the same change · residuals recorded by name.
 
 **Entering or leaving the blocked-push regime.** The regime named in the run's standing facts ·
 verdicts recorded as land-ready with gates green · branches enumerated with head SHAs · landing
-order written down if anything stacks · re-checked between issues · at landing: local-first,
+order written down if anything stacks · re-checked between issues · at landing: rehearsed in a scratch clone,
 register collision-check, no blind unions, generated artifacts re-derived per merge.

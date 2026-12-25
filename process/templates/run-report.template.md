@@ -353,7 +353,7 @@ matched at open: <list>.
 - [ ] Every removal of a test identifier or generated artifact is enumerated and justified.
 - [ ] Residue named, not counted. Zeros stated as claims.
 - [ ] The decision batch has a recommendation and an owner per item.
-- [ ] **Kit feedback:** § 9 carries its line, and every leg's `kit-finding:` line is an entry in `process/KIT-FEEDBACK.md` — `process/MANUAL.md` § Kit feedback, M4.
+- [ ] **Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`:** § 9 carries its line, and every leg's `kit-finding:` line is an entry in `process/KIT-FEEDBACK.md` — `process/MANUAL.md` § Kit feedback, M4.
 - [ ] The orchestrator's own misses section is non-empty or explicitly says why.
 - [ ] If a launch pack commissioned the run, it is stamped **SPENT against this file by name, in this
       commit**; any mid-run consult document is stamped **SUPERSEDED by this file**.

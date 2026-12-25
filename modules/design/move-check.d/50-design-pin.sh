@@ -40,11 +40,6 @@ found="$(printf '%s\n' "$out" | grep -v '^design-links:' | grep -E '^[A-Z][A-Z-]
 case "$rc" in
   0|1) [ -n "$found" ] || exit 0
      printf '%s\n' "$found"
-     # a PRD's broken fence has its own route, on its own line; the design: key's is printed only when another finding needs it
-     if printf '%s\n' "$found" | grep -q '^FENCE '; then
-       echo "Next: mend each fence as the Next on its FENCE line says, commit the PRD to the trunk, then move $id again."
-       printf '%s\n' "$found" | grep -qv '^FENCE ' || exit 3   # exit-class: internal — the check contract's refusal status
-     fi
      echo "Next: make the card's design: key list every screen its ACs cite, each entry pinned as UX-NNN#state@<commit> (the commit of the Designer's Pin-ready: line) of a screen whose gate1 is approved@<sha> (or cite a recorded [decision: D-NN] on the design: line), or take the (UI) tag or the [design: ...] marker off an AC of a card that builds no screen, commit the card to the trunk, then move $id again (requirements/design/README.md § 4)."
      exit 3   # exit-class: internal — the check contract's refusal status; the mover turns it into its own refusal
      ;;

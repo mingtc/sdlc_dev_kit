@@ -14,7 +14,7 @@ It is **off until enabled** ([`process/MODULES.md`](../../process/MODULES.md)). 
 ```
 
 Enable (or, on day one, `./scripts/kit-init.sh … --with design`), then commit what it prints, and push. Disable
-takes back every file and block still as enable wrote it; it keeps and names an edited one.
+takes back every file and block still as enable wrote it; it keeps and names an edited one, and the role layer while commits carry `[Designer]`.
 
 Push the enabling commit before expecting `[Designer]` to be known to `check-board.sh`, which reads the trunk.
 

@@ -86,9 +86,9 @@ re-checked between issues.
 
 - **The implementer and the reviewer are different instances.** Context isolation is the point:
   a reviewer that watched the work done cannot review it cold.
-- **Every close is reviewed — including a park.** A parked issue goes through a review leg that
+- **Every close is reviewed — including a park.** A card a Dev leg parks before any verdict goes through a review leg that
   verifies the park is *true*: findings evidence-backed, the issue moved to the blocked folder, no
-  half-landed residue. "Parked" and "parked and verified" are different states, and only the
+  half-landed residue. One parked after a verdict has had its review. "Parked" and "parked and verified" are different states, and only the
   second is a close. A park nobody could verify halts the run — it is the one state where you
   cannot tell whether work is finished or abandoned.
 - **A dispatched worker does not spawn subagents**: [`model-provisioning.md`](model-provisioning.md) § A, point 3.
@@ -149,7 +149,7 @@ determined, the dispatch call PRECEDES the status.** "Resuming", "next I will", 
 not actions. A turn may end exactly three ways: **a dispatch actually in flight**, **the report
 written and the pack stamped**, or **a named stop event with its batched decision list awaiting the
 human**. Dispatching first ends the turn on a tool call *by construction* rather than by remembering
-to: belt → **dispatch** → status, never belt → status → dispatch. The gap between status and dispatch
+to: checks → **dispatch** → status, never checks → status → dispatch. The gap between status and dispatch
 is where every measured instance lived.
 
 *Why an ordering and not a prohibition:* **describing the transition discharges the urge to make it**, so

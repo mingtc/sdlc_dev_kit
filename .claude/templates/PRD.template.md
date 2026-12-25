@@ -25,7 +25,7 @@ created_at: YYYY-MM-DD
 supersedes: []          # PRD IDs this replaces, if any
 references: []          # other PRDs this depends on or relates to
 pending_changes: []     # change tickets filed against this PRD and not yet landed (`new-issue.sh --changes-prd` adds
-                        #   one; its landing removes it and adds its line under ## Changes)
+                        #   one; the ticket's own commit removes it by hand and adds its line under ## Changes)
 superseded_in_part: []  # parts of THIS PRD a later ruling overturned — entries read
                         #   [<issue-id> → <section>], e.g. [<PREFIX>-356 → F2 § S3]
                         #   annotate IN THE SAME CHANGE as the ruling; orthogonal to status
