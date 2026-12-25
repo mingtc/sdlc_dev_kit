@@ -30,9 +30,9 @@
 # WHAT IT IS NOT
 #   • Not a project scaffolder — no language runtime, no build system, no source
 #     tree. It initializes the KIT, not an application.
-#   • Not a copier. There is no --from mode: the copy-list is authored in
-#     process/EXTRACTION.md § 1 and a second executable copy of it would drift.
-#     The preflight checks only a hand-listed MINIMUM of it (COPY_LIST below).
+#   • Not a copier. There is no --from mode: install-kit.sh copies, and a second
+#     copier would drift from it. The preflight checks only a hand-listed MINIMUM
+#     of the kit's files (COPY_LIST below).
 #   • Not a remote bootstrapper. See --help § "The remote precondition".
 #
 # USAGE
@@ -88,14 +88,13 @@ kit-init.sh — initialize the process kit in a repository that has already
 received the copy-list.
 
   SCOPE: CONFIGURE-ONLY. This script stamps, creates, wires and verifies. It
-  does NOT copy the kit — there is no --from mode. Copy the files named in
-  process/EXTRACTION.md § 1 first (scripts/, .claude/templates/, the role docs,
-  process/); this script's preflight then checks a hand-listed minimum of that
-  list and refuses, naming what is missing. It is not a manifest check: a file
-  that travels but is not in the minimum is not caught. It reads the shipped
-  process/KIT-MANIFEST for two other questions: it refuses while any shipped
-  path is on disk but not committed, and it replaces README.md only while that
-  still hashes to its row. Nothing is written unless every
+  does NOT copy the kit — there is no --from mode. Copy the kit's files in first
+  with install-kit.sh (process/SEED.md step 1); this script's preflight then checks
+  a hand-listed minimum of them and refuses, naming what is missing. It is not
+  a manifest check: a file that travels but is not in the minimum is not caught.
+  It reads the shipped process/KIT-MANIFEST for two other questions: it refuses
+  while any shipped path is on disk but not committed, and it replaces README.md
+  only while that still hashes to its row. Nothing is written unless every
   precondition passes.
 
 Usage:
@@ -165,8 +164,8 @@ Options:
                       member of the role set in force, or the run is refused before
                       anything is written. Set it when your project wears another hat
                       before any role is declared, or declares a set without that one.
-  --agent <name>      The coding agent this project runs under: claude, codex (not tested with a live
-                      session) or antigravity, whose hook file is written, or any other name, which
+  --agent <name>      The coding agent this project runs under: claude, codex or antigravity (the last
+                      two not tested with a live session), whose hook file is written, or any other name, which
                       gets process/AGENT.md with blanks for that agent to fill. Default: the agent
                       an existing process/AGENT.md names; else the one whose session this run is
                       in; else claude. The run prints which, and why.
@@ -803,7 +802,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
   # only the first is refused over the scratch card the others made. Each is matched on its WHOLE subject, as this
   # script writes it below (the initialization; the scratch card's mint, its two moves, the hook proof and its
   # removal), with the role tag any `[...]`: a user commit that merely mentions kit-init, a revert that quotes one,
-  # and an earlier run already undone are not taken.
+  # and an earlier run already undone are not taken: the reading stops at the undo.
   # A run cut off after a self-check move was pushed and before this checkout caught up leaves the newest commits on the
   # trunk only: read the trunk's log when this checkout is at or behind it, and make the checkout reach it first.
   # The remote-tracking ref is NOT proof of the remote's tip: a push the remote accepted and this client was killed before
@@ -859,10 +858,13 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     _lv_div="$REMOTE/$TRUNK"   # neither is an ancestor of the other: the trunk holds commits this checkout lacks
   fi
   _lv_shas="$(git -C "$ROOT" log --format='%h%x09%s' "$_lv_ref" 2>/dev/null | awk -F '\t' '
+    $2 ~ /^\[[^]]*\] undo kit-init$/ { print "undone"; exit }
     $2 ~ /^\[[^]]*\] kit-init: initialize the kit — prefix [^ ]+, trunk [^ ]+$/ { print $1; exit }
     $2 ~ /^\[[^]]*\] kit-init self-check: (mint scratch card [^ ]+|commit-msg hook accepts a role-tagged subject|remove the scratch card — the board is yours, empty)$/ { print $1 }
     $2 ~ /^\[[^]]*\] [^ ]+ → [a-z_]+: kit-init self-check → [a-z_]+$/ { print $1 }' | tr '\n' ' ' || true)"
-  _lv_shas="${_lv_shas% }"
+  _lv_shas="${_lv_shas% }"; _lv_shas="${_lv_shas% undone}"
+  _lv_how="revert the initialization commit first; on"
+  [ "$_lv_shas" != undone ] || { _lv_shas=""; _lv_how="an undo was committed already: bring this checkout level with the trunk, take out by hand what is still listed above, commit that, and run kit-init again. On"; }
   # A scratch card this checkout's HEAD does not hold (a run cut off between writing it and committing it) is out of the
   # revert's reach, and one in the index would join the undo's commit. One a run took out of the index, cut off before
   # that commit, makes the revert conflict. So the steps for both come before every other step, the owner's own commit
@@ -923,6 +925,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
           git -C "$ROOT" -c core.quotePath=off diff --cached --no-renames --name-only HEAD; } 2>/dev/null | sort -u) | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $0 }')"
     [ -z "$_lv_dirty" ] || { _lv_go=""; _lv_ff=""; _lv_prco=""; _pr_rm=""; _lv_div=""; _lv_page=""; }
   fi
+  [ -z "$_lv_div" ] || { _lv_go=""; _lv_page=""; }   # its list is short until it is up to date
   if [ -n "$_lv_shas" ]; then
     kit_refuse 1 repository-already-lived \
       "✗ kit-init REFUSES: this repository has already lived." \
@@ -957,6 +960,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_go:+"        git revert --no-commit ${_lv_shas}"} \
       ${_lv_page:+"  README.md has changed since kit-init wrote it, so the revert may stop on it. This step keeps your page:"} \
       ${_lv_page:+"        ${_lv_top}git checkout HEAD -- README.md"} \
+      ${_lv_go:+"  If the revert stops on a conflict${_lv_page:+ in any other file}, unstage your own work first, because git revert --abort deletes what is staged. Then run git revert --abort and make the changes by hand."} \
       ${_lv_go:+"        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'"} \
       ${_lv_go:+"        git push"} \
       "  On a repository that has lived, make the changes by hand."
@@ -969,8 +973,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     "  NOTHING WAS WRITTEN. An initializer that can overwrite a working board is" \
     "  worse than no initializer — and a half-stamped repository is worse still, so" \
     "  there is no resume path." \
-    "Next: do not initialize this repository. If this is a re-run you meant to make, revert the" \
-    "  initialization commit first; on a repository that has lived, make the changes by hand."
+    "Next: do not initialize this repository. If this is a re-run you meant to make, ${_lv_how}" \
+    "  a repository that has lived, make the changes by hand."
 fi
 
 # --- THE PRE-KIT BOUNDARY ------------------------------------------------------

@@ -1891,14 +1891,15 @@ HOOK
 # Kept, and said: (a) another clone pushed after this one last looked; (b) this clone pushed a commit on top of the landed one; (c) this clone pushed a commit the local branch never held;
 # (f) another clone pushed between the landing's look and its delete; (g) another clone's commit this one pulled, reset off and committed beside; (h) this clone pushed a commit and reset the local branch back. Deleted as before: (d) the local branch amended after its push,
 # (e) the remote behind the local one. The printed delete, run as printed, is refused once the branch has moved again, and deletes it where it has not.
+# The local branch is kept, and said, where a commit reached it after the last look before the landing: (i) in the --worktree checkout, which stays on it; (j) in the main checkout, as it is switched; (k) there before that, and it stays on the branch; (l) the same, an amend; (m) as it is deleted: named, with what brings it back.
 # =============================================================================
 case_finish_pr_deletes_the_remote_branch_only_where_nothing_is_lost() {
   cf_reset
-  local L="finish-pr.sh deletes the remote branch only where nothing on it is lost: a commit another clone pushed, also between the look and the delete, one pushed on top of or beside the landed branch, and one reset off after a pull are kept and named; a branch rebased or behind is deleted"
-  local id br out rc o cmd real n=0
+  local L="finish-pr.sh deletes the remote branch only where nothing on it is lost: a commit another clone pushed, also between the look and the delete, one pushed on top of or beside the landed branch, and one reset off after a pull are kept and named; a branch rebased or behind is deleted; the local branch, moved after the last look before the landing, is kept and named, and the checkout on it is not moved"
+  local id br out rc o cmd real wt on amend="" n=0
   make_sandbox
   if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
-  for o in a b c d e f g h; do seed_issue dev_complete "$SB_PREFIX-84$n" "row$o" chore "Row $o" "feature/$SB_PREFIX-84$n-row$o"; n=$((n + 1)); done
+  for o in a b c d e f g h i j k l m; do seed_issue dev_complete "$SB_PREFIX-84$n" "row$o" chore "Row $o" "feature/$SB_PREFIX-84$n-row$o"; n=$((n + 1)); done
   publish_sandbox
   o="$SB_TMP/other"; git clone -q --no-local "$SB_ORIGIN" "$o" >/dev/null 2>&1 && git -C "$o" config user.email o@example.invalid && git -C "$o" config user.name other || _fixture_die "${FUNCNAME[0]}: no second clone"
   _kept_br() { id="$SB_PREFIX-84$1"; br="feature/$id-row$2"; seed_branch "$id" "row$2" "ROW$2.txt"; }
@@ -1970,6 +1971,53 @@ SHIM
   cmd="$(_remote_at)"
   { git -C "$SB_WORK" reset -q --hard HEAD~1 && git -C "$SB_WORK" checkout -q "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (h) no reset"
   _row_land h; _row_kept h "$cmd"
+
+  # A commit made here on the branch after the last look before the landing: (i) in the --worktree checkout, before the checkouts are looked at;
+  # (j) in the main checkout, as it is being switched off the branch; (k) there, before it is looked at.
+  _late_land() {   # <row> <the checkout> <the git call it comes before> [<finish-pr argument>...]; $amend, where set, is a commit flag
+    local row="$1" read; read="$(git -C "$SB_WORK" rev-parse "$br")"; wt="$2"; on="$3"; shift 3; rm -f "$SB_TMP/shim/ran"
+    cat > "$SB_TMP/shim/git" <<SHIM
+#!/bin/sh
+case " \$* " in *" $on "*) [ -e "$SB_TMP/shim/ran" ] || { : > "$SB_TMP/shim/ran"; echo late > "$wt/LATE$row.txt"; "$real" -C "$wt" add "LATE$row.txt"; "$real" -C "$wt" -c core.hooksPath=/dev/null commit -q $amend -m "late in row $row"; } >/dev/null 2>&1 ;; esac
+exec "$real" "\$@"
+SHIM
+    rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" PATH="$SB_TMP/shim:$PATH" ./scripts/finish-pr.sh "$id" "$@" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "($row) finish-pr exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)"
+    [ -e "$SB_TMP/shim/ran" ] || _fixture_die "${FUNCNAME[0]}: ($row) the late commit was never made"
+    [ "$(git -C "$SB_WORK" log -1 --format=%s "refs/heads/$br" -- 2>/dev/null)" = "late in row $row" ] || cf "($row) the late commit is on no branch: '$br' is at '$(git -C "$SB_WORK" log -1 --format=%s "refs/heads/$br" -- 2>/dev/null || true)'"
+    printf '%s\n' "$out" | grep -F "local branch '$br' was NOT deleted" >/dev/null || cf "($row) nothing says the local branch was kept: $(printf '%s' "$out" | grep -F "'$br'" | tail -4 | tr '\n' '|' | cut -c1-500)"
+    cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git log --oneline .*\)$/\1/p' | sed -n 1p)"
+    { [ -n "$cmd" ] && ( cd "$SB_WORK" && eval "$cmd" ) 2>/dev/null | grep -F "late in row $row" >/dev/null; } || cf "($row) the printed command does not show the late commit: ${cmd:-none}"
+    # the move printed for a run that is cut off carries the tip that was read, as the landing's own note does: check-board.sh's [f4] reads it there
+    printf '%s\n' "$out" | grep "^     4\\. .* --note '.* (verdict read at $(git -C "$SB_WORK" rev-parse --short "$read"))'\$" >/dev/null || cf "($row) the printed move does not carry the tip that was read: $(printf '%s\n' "$out" | grep '^     4\.' | cut -c1-300)"
+    printf '%s\n' "$out" | grep -F "Residue: the local branch '$br'" >/dev/null || cf "($row) the Done line does not name the branch as residue"
+    origin_file_contains "progress/qa_complete/$id-row$row.md" "LOCAL BRANCH KEPT at" || cf "($row) the card's line does not say the local branch was kept"
+    [ -z "$(_remote_at)" ] || cf "($row) the remote branch, at what landed, was kept"
+  }
+  _kept_br 8 i; git -C "$SB_WORK" worktree add -q "$SB_TMP/gate-i" "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (i) no gate checkout"
+  _late_land i "$SB_TMP/gate-i" "worktree prune" --worktree "$SB_TMP/gate-i"
+  [ "$(git -C "$SB_TMP/gate-i" symbolic-ref -q --short HEAD 2>/dev/null || true)" = "$br" ] || cf "(i) the checkout the late commit was made in was moved off the branch"
+  _kept_br 9 j; git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (j) the main checkout is not on the branch"
+  _late_land j "$SB_WORK" "checkout $SB_TRUNK --quiet"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  _kept_br 10 k; git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (k) the main checkout is not on the branch"
+  _late_land k "$SB_WORK" "worktree prune"
+  [ "$(git -C "$SB_WORK" symbolic-ref -q --short HEAD 2>/dev/null || true)" = "$br" ] || cf "(k) the main checkout, where the late commit was made, was moved off the branch"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  _kept_br 11 l; git -C "$SB_WORK" checkout -q "$br" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (l) the main checkout is not on the branch"
+  amend=--amend; _late_land l "$SB_WORK" "worktree prune"
+  # (m) the branch moves as it is being deleted: the commit is named, and the printed command brings it back.
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  _kept_br 12 m; wt="$(git -C "$SB_WORK" commit-tree -p "$br" -m "late in row m" "$br^{tree}")"; rm -f "$SB_TMP/shim/ran"
+  cat > "$SB_TMP/shim/git" <<SHIM
+#!/bin/sh
+case " \$* " in *" branch -D $br "*) : > "$SB_TMP/shim/ran"; "$real" -C "$SB_WORK" update-ref "refs/heads/$br" "$wt" ;; esac
+exec "$real" "\$@"
+SHIM
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" PATH="$SB_TMP/shim:$PATH" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] && [ -e "$SB_TMP/shim/ran" ] || cf "(m, premise) finish-pr exited $rc, or the branch was never moved"
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git .*branch .*\)$/\1/p' | grep -v -e ' -D ' | sed -n 1p)"
+  [ -n "$cmd" ] && ( cd "$SB_WORK" && eval "$cmd" ) >/dev/null 2>&1 && [ "$(git -C "$SB_WORK" rev-parse --verify -q "refs/heads/$br")" = "$wt" ] || cf "(m) no printed command brings the deleted commit back: ${cmd:-none}"
   finish "$L"
   teardown
 }

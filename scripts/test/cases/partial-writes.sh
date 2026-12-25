@@ -1053,17 +1053,17 @@ case_kit_init_cut_off_before_the_checkout_caught_up_names_the_trunks_commits() {
 # CASE — THE ALREADY-LIVED NEXT OFF THE TRUNK, AND OVER A DIVERGED CHECKOUT.
 # The checkout is two commits behind a trunk that holds a whole kit-init run.
 # (branch) on another branch, and on a detached HEAD, the Next prints no `git merge`: pasting it would move that branch.
-# (diverged) after one unrelated commit on the stale trunk checkout, the Next prints no `git merge` either, every commit it
-#   reverts is in the checkout's history, and it says to `git pull --rebase` the remote's trunk and run kit-init again.
+# (diverged) after one unrelated commit on the stale trunk checkout, the Next prints no `git merge` either, says to
+#   `git pull --rebase` the remote's trunk and run kit-init again, and prints no step of the undo.
 # =============================================================================
 case_kit_init_lived_refusal_off_the_trunk_and_on_a_diverged_checkout_prints_no_merge() {
   cf_reset
-  local L="kit-init.sh, over a lived checkout behind the trunk that is on another branch, on a detached HEAD or diverged from the trunk, prints no git merge line; a diverged one names only commits in its history and says to pull --rebase first"
+  local L="kit-init.sh, over a lived checkout behind the trunk that is on another branch, on a detached HEAD or diverged from the trunk, prints no git merge line; a diverged one says to pull --rebase first and prints no step of the undo"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   publish_sandbox
-  local out rc sha cmds
+  local out rc cmds
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || { cf "(prereq) kit-init did not complete (rc=$rc): $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-300)"; finish "$L"; teardown; return; }
   git -C "$SB_WORK" reset -q --hard HEAD~2 || cf "(prereq) could not set the checkout back"
@@ -1085,9 +1085,7 @@ case_kit_init_lived_refusal_off_the_trunk_and_on_a_diverged_checkout_prints_no_m
   printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "(diverged) the re-run did not refuse as lived: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'git merge' >/dev/null && cf "(diverged) the Next prints a git merge line over a diverged checkout"
   cmds="$(printf '%s\n' "$out" | sed -n -E 's/^ *(([A-Z_]+=[A-Za-z]+ )?git .*)$/\1/p')"
-  for sha in $(printf '%s\n' "$cmds" | sed -n -E 's/.*git revert --no-commit (.*)$/\1/p'); do
-    git -C "$SB_WORK" merge-base --is-ancestor "$sha" HEAD || cf "(diverged) the Next reverts $sha, which is not in the checkout's history"
-  done
+  printf '%s\n' "$cmds" | grep -E 'git (revert|commit|push|checkout) ?' >/dev/null && cf "(diverged) the Next prints a step of the undo before the checkout is up to date: $(printf '%s\n' "$cmds" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$cmds" | grep -F "git pull --rebase origin $SB_TRUNK" >/dev/null || cf "(diverged) the Next does not say to git pull --rebase origin $SB_TRUNK: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
   finish "$L"
   teardown

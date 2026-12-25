@@ -1003,10 +1003,13 @@ KR_STEPS_EOF
 #   other staged work: committed; (staged) the same with a staged edit: stashed; (never) README.md edited and not committed since day one:
 #   stashed; (gone) README.md deleted: stashed; (other) an edit of progress.md in a checkout behind its trunk: stashed.
 # Rows off the trunk, (branch) and (detached): no step at all, and the `git switch` it names leads to an undo that runs, on the trunk.
+# Rows where the printed revert stops on a conflict, (stamped) a committed edit beside a line kit-init stamped and (readme) README.md deleted in a
+# commit: the line under the revert says what takes it back, and that command does, with the commit and the person's staged new files kept.
+# (undone) The undo is on the trunk and a card stands on the board: no step is printed, and with the card taken out day one runs.
 # =============================================================================
 case_kit_init_prints_no_undo_over_uncommitted_edits_or_off_the_trunk() {
   cf_reset
-  local L="kit-init.sh, over a lived repository with uncommitted edits in a file the undo writes, names the file and prints no revert, checkout or merge, and once they are committed or stashed prints steps that run whole and keep them; off the trunk it prints no step and names the trunk to go to"
+  local L="kit-init.sh, over a lived repository with uncommitted edits in a file the undo writes, names the file and prints no revert, checkout or merge, and once they are committed or stashed prints steps that run whole and keep them; off the trunk it prints no step and names the trunk to go to; it says what takes back a revert that stops, and prints no undo that is already made"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local rel=process/templates/README.template.md row out rc steps file line go re='^        (cd|git|rm|[A-Z_]+=[^ ]+ git) '
@@ -1063,6 +1066,47 @@ case_kit_init_prints_no_undo_over_uncommitted_edits_or_off_the_trunk() {
     [ "$rc" -eq 0 ] || cf "($row) after the undo day one exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•|rror' | head -3 | tr '\n' '|' | cut -c1-300)"
     if [ "$go" = stash ]; then
       _kun_git stash pop && _kun_holds || cf "($row) git stash pop after day one did not bring the edit of $file back"
+    fi
+    teardown
+  done
+  for row in stamped readme undone; do
+    kit_init_sandbox "my work"
+    printf '# mine\n' > "$SB_WORK/README.md"
+    if [ "$row" = readme ]; then
+      mkdir -p "$SB_WORK/process/templates"; cp "$tpl" "$SB_WORK/$rel"
+      printf '%s\n# The kit\n' "$KIT_SCAFFOLD_MARK" > "$SB_WORK/README.md"
+      printf '%s  README.md  KIT  REPLACE\n' "$(_old_sha "$SB_WORK/README.md")" > "$SB_WORK/process/KIT-MANIFEST"
+    fi
+    publish_sandbox
+    _kun_run
+    [ "$rc" -eq 0 ] || { cf "($row, premise) day one exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•' | head -3 | tr '\n' '|' | cut -c1-300)"; teardown; continue; }
+    case "$row" in
+      stamped) perl -pi -e 's/:-10\}/:-20}/ if /^QA_COMPLETE_THRESHOLD=/' "$SB_WORK/scripts/config.sh"; _kun_git commit -a -m "[PM] my settings" ;;
+      readme) _kun_git rm -q README.md; _kun_git commit -m "[PM] no page" ;;
+      undone) _kun_run; _kun_paste; mkdir -p "$SB_WORK/progress/todo"; printf 'mine\n' > "$SB_WORK/progress/todo/SBX-001-mine.md"; _kun_git add progress; _kun_git commit -m "[PM] a card" ;;
+    esac
+    _kun_git push origin "HEAD:$SB_TRUNK" || cf "($row, premise) the commit was not pushed"
+    line="$(git -C "$SB_WORK" rev-parse HEAD)"
+    _kun_run
+    [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "($row, premise) the re-run did not refuse as lived (exit $rc)"
+    if [ "$row" = undone ]; then
+      git -C "$SB_WORK" log --format=%s | grep '\] undo kit-init$' >/dev/null || cf "(undone, premise) the undo is not on the trunk"
+      [ -z "$steps" ] || cf "(undone) the undo is printed again after it was made: $(printf '%s\n' "$steps" | tr '\n' '|' | cut -c1-300)"
+      printf '%s\n' "$out" | grep -F 'an undo was committed' >/dev/null || cf "(undone) nothing says that the undo is made: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-300)"
+      _kun_git rm -q progress/todo/SBX-001-mine.md; _kun_git commit -m "[PM] no card"
+      _kun_run
+      [ "$rc" -eq 0 ] || cf "(undone) with what the refusal lists taken out, day one exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•|rror' | head -3 | tr '\n' '|' | cut -c1-300)"
+    else
+      printf 'n\n' > "$SB_WORK/notes.md"; mkdir -p "$SB_WORK/mine"; printf 'a\n' > "$SB_WORK/mine/a"; _kun_git add notes.md mine/a
+      _kun_paste
+      grep 'CONFLICT' "$SB_TMP/ku.out" >/dev/null || cf "($row, premise) the revert did not stop on a conflict: $(tr '\n' '|' < "$SB_TMP/ku.out" | cut -c1-300)"
+      go="$(printf '%s\n' "$out" | sed -n 's/^  If the revert stops on a conflict.* run \(git revert --abort\) and .*/\1/p')"
+      # Done as the line says, in its order: the abort deletes what is staged.
+      ! printf '%s\n' "$out" | grep 'stops on a conflict.* unstage .*git revert --abort' >/dev/null || _kun_git rm -q --cached -- notes.md mine/a
+      [ -n "$go" ] || go="$(printf '%s\n' "$out" | sed -n 's/^  If the revert stops .*\(git revert --abort\).*/\1/p')"
+      [ -n "$go" ] && _kun_git ${go#git } || cf "($row) nothing under the revert says what takes it back, or it failed: ${go:-none}"
+      [ -f "$SB_WORK/notes.md" ] && [ -f "$SB_WORK/mine/a" ] || cf "($row) the abort, done as the line says, deleted the person's new files"
+      [ -z "$(git -C "$SB_WORK" status --porcelain | grep -v -e '^?? notes.md$' -e '^?? mine/$')" ] && [ "$(git -C "$SB_WORK" rev-parse HEAD)" = "$line" ] || cf "($row) the checkout is not back at the person's commit: $(git -C "$SB_WORK" status --porcelain | head -3 | tr '\n' '|')"
     fi
     teardown
   done

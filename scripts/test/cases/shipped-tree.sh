@@ -2780,6 +2780,7 @@ $_s "*) : ;; *)
   rm -rf "$SB_WORK/progress/qa_complete"
   publish_sandbox
   seed_branch "$SB_PREFIX-386" codes LANDED.txt
+  local j_tip; j_tip="$(git -C "$SB_WORK" rev-parse "feature/$SB_PREFIX-386-codes")"
   # THE PLANT IS CONFIRMED ON THE REMOTE, or the landing would succeed and this arm would
   # assert 3 over a run with no reason to return it.
   origin_has_path "progress/qa_complete/.gitkeep" \
@@ -2808,6 +2809,8 @@ $_s "*) : ;; *)
   case "$out" in *"LANDED, NOT FINISHED"*|*"IS LANDED"*) : ;; *)
     cf "(j) the run never says the landing happened, so an operator reading the output cannot tell this from an ordinary refusal: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)" ;;
   esac
+  printf '%s\n' "$out" | grep "git switch .*move-issue.sh $SB_PREFIX-386 qa_complete .* (verdict read at $(git -C "$SB_WORK" rev-parse --short "$j_tip"))'\$" >/dev/null \
+    || cf "(j) the printed move does not carry the tip that was read: $(printf '%s\n' "$out" | grep 'git switch' | cut -c1-300)"
   case "$out" in *"DO NOT re-run"*|*"do NOT re-run"*) : ;; *)
     cf "(j) the run does not tell the operator NOT to re-run the script, which is the one instruction the 3 row exists to deliver: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-260)" ;;
   esac

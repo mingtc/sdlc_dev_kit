@@ -3275,6 +3275,9 @@ case_register_commit_lands_from_a_linked_worktree() {
   echo "D-07: written after the discard" >> "$disc/requirements-register.md"
   out="$( cd "$disc" && ./scripts/register-commit.sh --role "$SB_ROLE" --message "record D-07" requirements-register.md 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(discard a) the route the refusal printed did not lead out (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  # The route leaves the trunk's older copy staged; the edited copy is still exactly what landed.
+  printf '%s\n' "$out" | grep -F "copy of 'requirements-register.md' is exactly what was landed" >/dev/null && ! printf '%s\n' "$out" | grep -F 'holds work the trunk lacks' >/dev/null \
+    || cf "(discard a) after the printed route the landing's Note does not call the copy exactly what landed: $(printf '%s' "$out" | grep -F 'Note:' | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
   origin_file_contains "requirements-register.md" '^D-07: written after the discard$' || cf "(discard a) the edit made on the trunk's copy did not land"
   origin_file_contains "requirements-register.md" '^D-06: landed before the discard$' || cf "(discard a) D-06 did not survive the landing made on the trunk's copy"

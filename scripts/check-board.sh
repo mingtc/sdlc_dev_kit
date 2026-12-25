@@ -1330,6 +1330,8 @@ fi
 # file), and a landing that did it could lose work the repository does not hold. A worktree's card is read
 # off its branch (`<kind>/<ID>-<slug>`), or off its directory's name when it is detached. The population is
 # every linked worktree but the standing kanban worktree. Cards: the same done/ and qa_complete/ ids as [f3].
+# A branch that is past the tip its landing read, which the card's Activity line names, holds commits that did not land: it is
+# named on a line of its own, with no delete.
 if [ -z "$f3_ran" ]; then
   echo "      [f4] worktrees: THIS CHECK DID NOT RUN — scripts/lib/card-field.sh is missing or did not load  (skipped) — $(cb_src)"
 else
@@ -1337,7 +1339,7 @@ else
   if [ -z "$f4_porc" ]; then
     echo "      [f4] worktrees: no worktree list from $REPO_ROOT  (skipped) — inspected: git worktree list"
   else
-    f4_n=0; f4_card=0; f4_stale=""; f4_blk=0
+    f4_n=0; f4_card=0; f4_stale=""; f4_kept=""; f4_blk=0
     f4_path=""; f4_br=""; f4_locked=""
     while IFS= read -r f4_l || [ -n "$f4_l" ]; do
       case "$f4_l" in
@@ -1364,6 +1366,17 @@ else
             else
               f4_state="directory missing, git worktree remove clears it"
             fi
+            f4_read=""
+            [ -z "$f4_br" ] || f4_read="$(cat "$CB_TREE"/progress/done/"$f4_id"-*.md "$CB_TREE"/progress/qa_complete/"$f4_id"-*.md 2>/dev/null | sed -nE 's/.*verdict read at ([0-9a-f]{4,40}).*/\1/p' || true)"
+            f4_past=""
+            for f4_r in $f4_read; do
+              ! git -C "$REPO_ROOT" merge-base --is-ancestor "$f4_r" "refs/remotes/$remote/$def" 2>/dev/null || continue   # read on the trunk, after a squash made by hand
+              if git -C "$REPO_ROOT" merge-base --is-ancestor "refs/heads/$f4_br" "$f4_r" 2>/dev/null; then f4_past=""; break; fi
+              f4_past="$f4_r"
+            done
+            if [ -n "$f4_past" ]; then
+              f4_kept="${f4_kept}${f4_kept:+, }$f4_path ($f4_br; $f4_state; its landing read $f4_past${f4_locked:+;$f4_locked})"; f4_path=""; continue
+            fi
             f4_stale="${f4_stale}${f4_stale:+, }$f4_path (${f4_br:-detached}; $f4_state${f4_locked:+;$f4_locked})" ;;
         esac
       fi
@@ -1372,9 +1385,10 @@ else
     if [ -n "$f4_stale" ]; then
       # kit-route: git branch -D => the operator's act, named so on this line
       echo "      [f4] worktrees: $f4_n read, $f4_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f4_stale — the landing removes no worktree; when nothing in one is needed: git worktree remove <path> (it refuses one with changes, and deletes ignored files such as installed dependencies and any worktree under its .worktrees/, so look first), then, for a branch it held, git branch -D <branch> (the operator's act: file it through ./scripts/ask.sh and carry on) — inspected: git worktree list; cards: $(cb_src)"
-    else
+    elif [ -z "$f4_kept" ]; then
       echo "      [f4] worktrees: $f4_n read, $f4_card named for a card, none for a card in done/ or qa_complete/  ✓ — inspected: git worktree list; cards: $(cb_src)"
     fi
+    [ -z "$f4_kept" ] || echo "      [f4] worktrees on a landed card's branch that holds commits its landing did not merge  ⚠ $f4_kept — keep the branch: read them with git log --oneline <the commit its landing read>..<branch>, and what is wanted needs a card of its own (./scripts/ask.sh) — inspected: git worktree list; cards: $(cb_src)"
   fi
 fi
 
