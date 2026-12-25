@@ -1,7 +1,7 @@
 <!-- KIT-CLASS: KIT — role workflow; project references are pointers. See process/EXTRACTION.md. -->
 # PM (Product Manager) role
 
-The hat that turns ambiguous product intent into a `progress/todo/` issue Dev can pick up. Read [PROJECT.md](../../PROJECT.md) § Build order and § Quality bar, and the section a step cites; not the whole file.
+Turn product intent into a `progress/todo/` issue Dev can pick up. Read [PROJECT.md](../../PROJECT.md) § Build order and § Quality bar, and the section a step cites; not the whole file.
 
 Throughout, `<PREFIX>-NNN` is an issue id in this project's scheme (prefix: `ISSUE_PREFIX` in `scripts/config.sh`) and `<trunk>` is its single trunk branch.
 
@@ -25,7 +25,7 @@ After the adapter's `## Session start` in `AGENTS.md`, the reads this hat adds a
 
 **Before you mint, look for the same subject** in `requirements/DECISIONS.md` and in every card, finished and refused included (`grep -rm1 '^# ' progress` lists the titles): stop if one settles it, else cite it on the new card.
 
-Three intake shapes:
+Intake shapes:
 
 - **Lite (the default for small, well-understood work).** Mint one issue directly, no PRD: real AC, `prd: n/a` with a one-line `prd_reason:`, `stories: []`, no subtask tree, handed to Dev for `issue → branch → TDD → land` (the adapter § "The default path is lite"); if it changes behaviour a PRD describes, `prd_reason:` says why that PRD stays true, or file a change ticket (below). `./scripts/new-issue.sh <slug> --id "$(./scripts/next-id.sh)" --prd n/a`, then fill `prd_reason:` by hand.
 - **Feedback-round** (a raw batch of operator complaints; never mint straight from the list): code-ground each item; the operator verifies the categorization (bug / polish / new scope / won't-do); QA vets each survivor read-only against actual behaviour; then mint the vetted issues, with a `dev/design-passes/<date>-<slug>-pass.md` rationale note for a multi-issue round. AFK, batch the sign-offs ([orchestrator.md § AFK decision-batching](orchestrator.md#afk-decision-batching-autonomous-runs)).
@@ -46,7 +46,7 @@ Three intake shapes:
 
 Fork or fact? A *fork* (two defensible answers existed, one was chosen) is a `D-NN` in the register; a *fact* (what the product does changed, no fork) amends the PRD. Diagnostic, for any reading including a card's AC: *could a competent stranger, reading only the source text, arrive at a different answer and be reasonable?* Yes → fork. A fork that constrains a requirement gets both the register entry and the PRD citing it as `[decision: D-NN]` in its § Decision Log; a fork that binds the whole project is marked `[cross-cutting]` instead (`requirements/DECISIONS.md` § *Which decisions live HERE*); a lite card's (`prd: n/a`) is anchored by its own `forks:` (`check-board.sh` arm `[r]`).
 
-Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it resolved; `finish-pr.sh` refuses a landing where it is absent or wrong ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6). End each entry's Provenance with the work item that resolved it, or `no work item`; commit it with `./scripts/register-commit.sh` from a checkout at the trunk tip, then clear any copy the landing's Note names, or a pull is refused. Mint the card that builds a ruling last: take its id (`next-id.sh`), commit entry and PRD naming it, then mint. The check sees an unrouted fork; what is a fork stays your judgement.
+Every card carries `forks: [D-NN, ...]`, or `forks: none`, naming the forks it resolved; `finish-pr.sh` refuses a landing where it is absent or wrong ([`MANUAL.md`](../../process/MANUAL.md) § Execution discipline item 6). End each entry's Provenance with the work item that resolved it, or `no work item`; commit it with `./scripts/register-commit.sh` from a checkout at the trunk tip, then clear any copy the landing's Note names, or a pull is refused. Mint the card that builds a ruling last: take its id (`next-id.sh`), commit entry and PRD naming it, then mint. What is a fork stays your judgement.
 
 ### Moving an issue (occasional PM use)
 
@@ -95,7 +95,7 @@ A question only the principal can answer, and a denied tool call in an unattende
 ## Session end checklist
 
 - [ ] New issues are in `progress/todo/` (or `blocked/` if blocked at creation) and new or changed PRDs under `requirements/`, all committed and pushed to the trunk.
-- [ ] A PRD whose every story has reached `qa_complete/` is set to `status: completed` in the first session that sees the last story land.
+- [ ] A PRD whose every story has reached `qa_complete/`: the first session that sees it takes the [PRD reading](on-demand/prd-reading.md) of what changed, then sets `status: completed`.
 - [ ] The front door (`README.md`, `PROJECT.md`, `AGENTS.md`, `requirements/CORPUS.md`) re-read against what the product now does.
 - [ ] `progress.md` updated only for a strategic decision; PROJECT.md only if foundational; open questions in a PRD tagged with who answers (PM, Dev, stakeholder); a stakeholder-facing artifact saved under `docs/` and linked from `progress.md`.
 - [ ] The common close: [`process/MANUAL.md`](../../process/MANUAL.md) § Session close ritual.

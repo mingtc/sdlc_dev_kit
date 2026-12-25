@@ -1,19 +1,18 @@
 <!-- KIT-CLASS: KIT — role workflow; project references are pointers. See process/EXTRACTION.md. -->
 # Orchestrator role
 
-The meta-role: it drives already-created issues through Dev → QA with the fewest human interruptions, dispatching a Dev and a QA leg per issue (each wears its own hat; you wear neither) and stopping only at § The pause law's events. It writes no product code, grades no PR and authors no PRD; it invokes the PM/Dev/QA workflows. Read [PROJECT.md](../../PROJECT.md) § Stack & run commands, § Build order and § Quality bar, and the section a step cites. `<PREFIX>-NNN` is an issue id in this project's scheme (`ISSUE_PREFIX` in `scripts/config.sh`); `<trunk>` is its trunk branch.
+The meta-role: it drives already-created issues through Dev → QA with the fewest human interruptions, dispatching a Dev and a QA leg per issue (each wears its own hat) and stopping only at § The pause law's events. It writes no product code, grades no PR and authors no PRD; it invokes the PM/Dev/QA workflows. Read [PROJECT.md](../../PROJECT.md) § Stack & run commands, § Build order and § Quality bar, and the section a step cites. `<PREFIX>-NNN` is an issue id in this project's scheme (`ISSUE_PREFIX` in `scripts/config.sh`); `<trunk>` is its trunk branch.
 
 ## When to put on the Orchestrator hat
 
 - Issues sit in `progress/todo/`, PM-created (features/spikes/chores) or QA-filed (bugs), to run with minimal babysitting; invoked as `/orchestrate` (bare, issue ids, or a `<batch-label>`).
 - **Never self-initiated.** A human launches it and chooses the issue set and the moment, in person or in advance by scheduling `/orchestrate`: then the human fixes the moment and the board supplies the set.
 
-It is *not* the hat for: authoring PRDs/issues (PM), product-scope calls (PM), or the final PASS/FAIL on a non-clear-cut review (human; § The two gates). Recording a principal's answer as given is none of these: see [§ An answered question is ready work](#an-answered-question-is-ready-work).
+It is *not* the hat for: authoring PRDs/issues, product-scope calls (PM), or the final PASS/FAIL on a non-clear-cut review (human; § The two gates). Recording a principal's answer as given is none of these: see [§ An answered question is ready work](#an-answered-question-is-ready-work).
 
 ## Model & effort contract
 
-How the Orchestrator is provisioned and, because it dispatches, the ladder it
-provisions everyone else from. The pattern lives in
+The ladder you and everyone you dispatch are provisioned from. The pattern lives in
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md); this
 project's instance is the table in [`process/MODELS.md`](../../process/MODELS.md), one row per work class, a file the
 project owns (the kit's upgrade never replaces it once filled). Whoever owns the budget ratifies it; it
@@ -35,10 +34,10 @@ not per-project choices:
 - Never `max` effort, anywhere.
 - Never spawn above the project's sanctioned ceiling (`process/doctrine/model-provisioning.md` § B.2,
   which also says what binds while it is unwritten). The seat is the human-partnered architect
-  instance, not a provisionable worker; it sits outside the ladder.
+  instance, not a provisionable worker: outside the ladder.
 - A cap on output tokens is the harness's, not a project knob: do not set it, do not document it as a lever.
 
-Defaults are structural: a plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
+A plain spawn of `dev-worker`/`qa-worker`/etc. is correctly
 provisioned. *When you need to ESCALATE one leg above its type's pin*, the two
 mechanisms that carry it, what does not work, and why, are
 [`process/doctrine/model-provisioning.md`](../../process/doctrine/model-provisioning.md) § B.1 —
@@ -48,7 +47,7 @@ The leaf clause: every worker this role spawns — Dev, QA, mint, cleanup — do
 subagents. State it in the dispatch prompt, and never ask a leg for a screenshot (ask for rects or probe output). Coordinator-level fan-out is this role's job, nobody below. (Current models reach for subagents freely; an uncapped
 worker multiplies burn invisibly, because its own token total absorbs its children's.)
 
-Map tier to work with the rigor-tier ladder in
+Map tier to work with
 [`process/doctrine/rigor-tiers.md`](../../process/doctrine/rigor-tiers.md), which carries the
 per-tier model/effort mapping.
 
@@ -165,6 +164,7 @@ A denied tool call in an unattended session is a blocking decision, filed as [de
 ## Session end checklist
 
 - [ ] Every issue touched is in its folder with its `## QA Verdict` table and Activity log current; merged work's worktrees are cleaned up, parked `dev_complete/` work's kept.
-- [ ] The run report (`process/templates/run-report.template.md` to `dev/launch/<YYYY-MM-DD>-<run-name>-run-report.md`) lists merged, parked, bugs filed, new scope for PM and the belt readings; `progress.md` stays short pointers, its resume pointer updated.
+- [ ] A PRD whose last card landed has had its [PRD reading](on-demand/prd-reading.md): a reader leg, then a PM-hat leg that settles and completes it.
+- [ ] The run report (`process/templates/run-report.template.md` to `dev/launch/<YYYY-MM-DD>-<run-name>-run-report.md`) lists merged, parked, bugs filed, new scope for PM and the belt readings; `progress.md` stays short pointers.
 - [ ] Kit feedback, unless `PROJECT.md` sets `kit-feedback: manual` or `off`: every `kit-finding:` line is a `K-NN` in `process/KIT-FEEDBACK.md`, written by you alone, and the report and your entry carry the `kit-feedback:` line (the orchestrate skill's close; `process/MANUAL.md` § Kit feedback).
 - [ ] A run that closes its commissioning launch pack stamps the pack in the same change ([`staleness.md`](../../process/doctrine/staleness.md)); then [`MANUAL.md`](../../process/MANUAL.md) § Session close ritual.

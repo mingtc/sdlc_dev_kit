@@ -76,6 +76,9 @@ sweep produces, and one that is trivially satisfiable makes the gate certify its
 (`doctrine/instruments.md`). Once the surface list is machine-readable a gate is the better answer.
 **If you skip this twice, build the gate.**
 
+Offered before a cut and never required: the PRD reading of the whole product
+(`.claude/roles/on-demand/prd-reading.md`), which lists what it does that no requirement says.
+
 ## Shapes
 
 What the walks are not asked to look for. Look by hand, or have your agent write a throwaway search; every hit is a
