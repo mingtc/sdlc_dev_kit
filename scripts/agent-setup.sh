@@ -92,6 +92,11 @@ ODD="$(kit_aform_odd "$ROOT")"
   "Error: the hook file line of $KIT_AFORM_REL reads '$ODD', which is neither one path nor the word none, so nothing can read it." \
   "Next: write the project path of the hook file there and nothing after it, or none, then run this again." \
   "       NOTHING WAS CHANGED."
+ODD="$(kit_aform_claims_odd "$FORM")"
+[ -z "$ODD" ] || kit_refuse 1 agent-setup-claim-unknown \
+  "Error: the hooks claimed line of $KIT_AFORM_REL holds $ODD, which is none of: $KIT_AFORM_CLAIMS. Nothing would check it." \
+  "Next: $KIT_AFORM_CLAIMS_NEXT" \
+  "       Then run this again. NOTHING WAS CHANGED."
 WRITE=(); LEFT=(); BLOCKED=()
 while IFS= read -r rel; do
   state="$(kit_aform_state "$ROOT" "$AGENT" "$rel")"
@@ -126,10 +131,11 @@ fi
 for rel in ${BLOCKED[@]+"${BLOCKED[@]}"}; do
   printf '\n%s\n' "NOT WRITTEN: $rel, or a folder of it, is a link or is not what the name says, and this script writes only inside the project. Its text: ./scripts/agent-setup.sh --print $AGENT after you have replaced the link."
 done
+BLANKS="$(kit_aform_blanks "$FORM" | tr '\n' ',' | sed -e 's/,$//' -e 's/,/, /g')"
 for rel in ${LEFT[@]+"${LEFT[@]}"}; do
   if [ "$rel" = "$KIT_AFORM_REL" ]; then
     was="$(kit_aform_other "$ROOT" "$AGENT")"
-    if [ -z "$was" ]; then echo "$rel: yours, left alone"; else printf '\n%s\n' "$was"; fi
+    if [ -z "$was" ]; then echo "$rel: yours, left alone"; [ -z "$BLANKS" ] || ! kit_aform_known "$AGENT" || echo "$rel still has blanks: $BLANKS"; else printf '\n%s\n' "$was"; fi
     continue
   fi
   printf '\n%s\n' "NOT WIRED: $rel is yours and was left alone. It lacks:"
@@ -140,8 +146,7 @@ done
 
 if ! kit_aform_known "$AGENT" && [ -f "$FORM" ] && [ "$(kit_aform_get "$FORM" agent)" = "$AGENT" ]; then
   # An agent the kit holds no files for: the form is all there is, so say what it lacks and whether what it names is there.
-  blanks="$(kit_aform_blanks "$FORM")"
-  if [ -z "$blanks" ]; then
+  if [ -z "$BLANKS" ]; then
     raw="$(kit_aform_get "$FORM" "hook file")"
     if [ "$raw" = none ]; then echo "The form says $AGENT has no hook file: what git records at a commit is all there is."
     elif ! kit_aform_inside "$raw"; then echo "The form's hook file is outside the project ($raw), so nothing reads it. Name one inside it, or none."
@@ -149,7 +154,7 @@ if ! kit_aform_known "$AGENT" && [ -f "$FORM" ] && [ "$(kit_aform_get "$FORM" ag
     else echo "NOT WIRED: $raw is absent, or runs none of scripts/hooks/."; fi
     exit 0
   fi
-  printf '%s\n' "$KIT_AFORM_REL still has blanks: $(printf '%s' "$blanks" | tr '\n' ',' | sed 's/,/, /g')"
+  echo "$KIT_AFORM_REL still has blanks: $BLANKS"
 fi
 printf '\nWhat you must still do:\n'
 for rel in ${LEFT[@]+"${LEFT[@]}"} ${BLOCKED[@]+"${BLOCKED[@]}"}; do

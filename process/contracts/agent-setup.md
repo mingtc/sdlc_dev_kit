@@ -29,6 +29,8 @@ person runs; and to keep the facts about that agent in one short form that both 
   without writing is not refused.
 - A file cannot be written, or a part of the kit it needs is missing ⇒ refuse, naming it.
 - The form's hook file line is neither one path nor `none` ⇒ refuse, quoting it. The board report says the same.
+- A part of its `hooks claimed` line is none of the words of § 5 ⇒ refuse, quoting it, with the line to write; the check refuses it too, and
+  the board report names it. *Why:* a claim nothing knows owes no check, so a check would pass without having looked.
 - No answer can be read to its question, and the caller did not waive the question ⇒ write nothing.
 
 A file left alone is not a refusal: the run goes on, writes the rest, and says that the file is not wired.
@@ -54,7 +56,7 @@ The form is `process/AGENT.md`: one line for each fact, `- <name>: <value>`.
 | `session variable` | what names the session to a command, or `KIT_SESSION_ID`, set by whoever starts it | people |
 | `fresh reviewer` | how to start a session that wrote none of the code | people |
 | `sub-agents` | `told apart` (each has an id of its own in the commit record), or `one session per role` | people, the check |
-| `hooks claimed` | which hooks run, by commas: `edit gate`, `hat cleared` (at a new session), `commit record`; or `commit only` | people, the check |
+| `hooks claimed` | which hooks run, by commas: `edit gate`, `hat cleared` (at a new session), `commit record`; or `commit only`, or `none` | people, the command, the check, the board report |
 | `permissions` | what a person must allow | people |
 
 With no form, or with that line blank, the hook file is Claude Code's. A path outside the project is not read.

@@ -406,6 +406,8 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
     case "$out" in *KIT_SESSION_ID*) cf "(i) ${a%%:*}: the launch line sets KIT_SESSION_ID" ;; esac
   done
   [ "$(git -C "$SB_WORK" status --porcelain)" = "$r" ] || cf "(i) --unattended wrote a file"
+  out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended claude 2>&1 )"
+  case "$out" in *"rule below"*|*"this file"*) cf "(i) claude: the note speaks of a file the reader does not have before them: $out" ;; *dontAsk*"no allow rule covers"*"only bound"*"--bare"*) : ;; *) cf "(i) claude: the note does not say what dontAsk denies, what bounds the run, and to leave out --bare: $out" ;; esac
   x="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended claude 2>&1 | sed -n 1p )"
   case "$x" in *"--settings .claude/settings.unattended.json.example "*) : ;; *) cf "(i) claude, no copy of the profile: $x" ;; esac
   cp "$SB_WORK/.claude/settings.unattended.json.example" "$SB_WORK/.claude/settings.unattended.json"

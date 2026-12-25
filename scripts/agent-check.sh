@@ -93,6 +93,11 @@ if [ -z "$AGENT" ]; then WHY="is absent or names no agent"; elif [ -n "$BLANKS" 
 [ -z "$WHY" ] || kit_refuse 1 agent-check-form-unfit \
   "Error: $KIT_AFORM_REL $WHY. What it says and claims decides what is checked." \
   "Next: a person runs ./scripts/agent-setup.sh ${AGENT:-with the name of the agent (claude, codex, antigravity or another)} in their own terminal: it writes the form, or says what it lacks. NOTHING WAS CHANGED."
+ODD="$(kit_aform_claims_odd "$FORM")"
+[ -z "$ODD" ] || kit_refuse 1 agent-check-claim-unknown \
+  "Error: the hooks claimed line of $KIT_AFORM_REL holds $ODD, which is none of: $KIT_AFORM_CLAIMS. No check would look at it." \
+  "Next: $KIT_AFORM_CLAIMS_NEXT" \
+  "       Then run this again. NOTHING WAS CHANGED."
 # A shell that is not the agent's proves nothing about the agent. Where the kit knows its variable, that can be told.
 if [ -z "${KIT_SESSION_ID:-}" ] && printf '%s\n' "$KIT_AGENT_TABLE" | grep "^$AGENT " >/dev/null && ! kit_aform_sessions | grep "^$AGENT " >/dev/null; then
   kit_refuse 1 agent-check-not-in-session \
@@ -105,7 +110,7 @@ ROLES="$(kit_role_set "$ROOT")"
 pick_role() { case "|$ROLES|" in *"|$1|"*) echo "$1" ;; *) echo "${ROLES%%|*}" ;; esac; }
 DEV="$(pick_role Dev)"
 
-claims() { case ",$(kit_aform_get "$FORM" "hooks claimed" | sed 's/ *, */,/g')," in *",$1,"*) return 0 ;; esac; return 1; }   # return-class: predicate
+claims() { kit_aform_claimed "$FORM" "$1"; }
 act() { printf '\n%s\n' "NEXT ACT ($1):"; shift; printf '  %s\n' "$@"; exit 3; }   # exit-class: internal
 one_line() { printf '%s' "$1" | tr '\n' ' ' | cut -c1-220; }
 

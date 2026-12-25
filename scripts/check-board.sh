@@ -1316,7 +1316,7 @@ else
   f3_none="none for a card in done/ or qa_complete/"; [ -z "$f3_kept" ] || f3_none="none left over"
   if [ -n "$f3_stale" ]; then
     # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing, or a branch another clone has deleted since. Run git fetch --prune $remote first; then delete one that is still named, if nothing needs it: read it first, as a landing keeps one that may hold commits it did not merge, and the card's last Activity line says so (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing, or a branch another clone has deleted since. Run git fetch --prune $remote first; then delete one that is still named, if nothing needs it: read it first, as a landing keeps one that may hold commits it did not merge (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
     echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, $f3_none  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   fi
@@ -1644,19 +1644,22 @@ else
     # kit-route: ./setup.sh --kit-only => the operator's act, named so on this line
     echo "      git hooks: core.hooksPath is ${g_hp:-unset}, not scripts/githooks  ⚠ the commit-message and pre-commit guards do not run in this clone, and nothing else here reads them. Next: ./setup.sh --kit-only (it sets core.hooksPath in the shared .git/config; the operator's act: file it through ./scripts/ask.sh and carry on) — read from: git config core.hooksPath"
   fi
-  # A CLAUDE.md or CLAUDE.local.md at the project root or in any directory above it stops Claude Code reading AGENTS.md unless one
-  # imports it, and an import is read from the folder of the file that holds it: so the line `@AGENTS.md` reaches the project's from
-  # the project root alone. A report line, never a finding: it changes no verdict.
+  # A CLAUDE.md or CLAUDE.local.md at the project root or in any directory above it, or the project's .claude/CLAUDE.md, stops Claude
+  # Code reading AGENTS.md unless one imports it, and an import is read from the folder of the file that holds it: so the line
+  # `@AGENTS.md` reaches the project's from the project root alone, and `@../AGENTS.md` from its .claude/. A .claude/CLAUDE.md above
+  # is not read: the home folder's is the person's own and stops nothing. A report line, never a finding: it changes no verdict.
   g_root="$(cd "$REPO_ROOT" 2>/dev/null && pwd -P || true)"; g_cd="$g_root"; g_sh=""
   for g_cn in CLAUDE.md CLAUDE.local.md; do
     ! grep -Eq '(^|[[:space:]])@AGENTS\.md([[:space:]]|$)' "$g_root/$g_cn" 2>/dev/null || g_cd=""
   done
+  ! grep -Eq '(^|[[:space:]])@\.\./AGENTS\.md([[:space:]]|$)' "$g_root/.claude/CLAUDE.md" 2>/dev/null || g_cd=""
+  [ -z "$g_cd" ] || [ ! -f "$g_root/.claude/CLAUDE.md" ] || g_sh="${g_root%/}/.claude/CLAUDE.md"
   while [ -n "$g_cd" ]; do
     for g_cn in CLAUDE.md CLAUDE.local.md; do [ ! -f "$g_cd/$g_cn" ] || g_sh="$g_sh${g_sh:+, }${g_cd%/}/$g_cn"; done
     [ "$g_cd" = / ] && break
     g_cd="$(dirname "$g_cd")"
   done
-  [ -z "$g_sh" ] || echo "      $g_sh  ⚠ Claude Code reads AGENTS.md by itself only when no CLAUDE.md or CLAUDE.local.md is in the working directory or above it, and none at the project root holds the line @AGENTS.md, so this project's instructions are not read. Next: add the line @AGENTS.md to $g_root/CLAUDE.md, a new file if there is none; in a folder above, the line names that folder's AGENTS.md (the operator's act: file it through ./scripts/ask.sh and carry on) — read from: the project root and each directory above it"
+  [ -z "$g_sh" ] || echo "      $g_sh  ⚠ Claude Code reads AGENTS.md by itself only when no CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md is in the working directory or above it, and none of this project imports it, so this project's instructions are not read. Next: add the line @AGENTS.md to $g_root/CLAUDE.md, a new file if there is none; in a folder above, the line names that folder's AGENTS.md (the operator's act: file it through ./scripts/ask.sh and carry on) — read from: the project root, its .claude/, and each directory above it"
   g_find=0
   # THE MEASURED POPULATION: incremented once per CLASS OR MEMBER this arm actually read (pass or
   # fail — an unread member counts as unmeasured, never as measured-and-clean). Printed before the
@@ -1675,6 +1678,8 @@ else
   else
     g_measured=$((g_measured+1)); g_af="$CB_TREE/$KIT_AFORM_REL"; g_aa="$(kit_aform_get "$g_af" agent)"; g_av="$(kit_aform_verdict "$g_af")"
     if [ -n "$(kit_aform_get "$g_af" "day one")" ]; then g_wait=1; g_only=""; g_no="; a project with no such agent takes the \`day one\` line out of that form"; else g_wait=0; g_no=""; g_only=" (reported only)"; fi
+    g_odd="$(kit_aform_claims_odd "$g_af")"
+    [ -z "$g_odd" ] || echo "      hooks claimed: $KIT_AFORM_REL holds $g_odd, which is none of: $KIT_AFORM_CLAIMS  ⚠ no check looks at it (reported only). Next: $KIT_AFORM_CLAIMS_NEXT — $(cb_src)"
     case "$g_av" in
       passed)
         g_was="$(kit_aform_checked "$g_af" version)"; g_now="$(kit_aform_version "$g_aa")"
@@ -3221,17 +3226,17 @@ else
         }
         END { if (hit) print "yes" }' "$w_prof"
     }
-    # w_gate: prints yes when a check of § The binding gate (a code span of its `Always binding` or `Binding for` line, wrapped
-    # lines joined) runs the row's command or ./scripts/run-it.sh, whole or after a prefix, among the span's commands. The
+    # w_gate <command>: prints yes when a check of § The binding gate (a code span of its `Always binding` or `Binding for` line,
+    # wrapped lines joined) runs it, whole or after a prefix, among the span's commands. The
     # sheet's own rule, `Unattended, a check that starts the service is …`, ships to every project and says nothing of this one.
     w_gate() {
-      cb_awk -v c="$w_cmd" '
+      cb_awk -v c="$1" '
         function ends(p, x) { return p == x || (length(p) > length(x) && substr(p, length(p) - length(x)) == " " x) }
         function settle(  s, a, n, i) {
           sub(/Unattended, a check.*$/, "", b)
           while (match(b, /`[^`]+`/)) {
             s = substr(b, RSTART + 1, RLENGTH - 2); b = substr(b, RSTART + RLENGTH); n = split(s, a, /[;&|]+/)
-            for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", a[i]); if (ends(a[i], c) || ends(a[i], "./scripts/run-it.sh")) hit = 1 }
+            for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", a[i]); if (ends(a[i], c)) hit = 1 }
           }
           b = ""; on = 0
         }
@@ -3256,13 +3261,15 @@ else
         esac
       fi
     else
+      w_by=""; [ "$(w_gate ./scripts/run-it.sh)" != yes ] || w_by="PROJECT.md § The binding gate"
       case "$w_cmd" in
-        ''|'<'*|none) w_ok="" ;;
-        ./scripts/run-it.sh) w_find="the Run it row names ./scripts/run-it.sh, which is not in this source. Next: write it (PROJECT.md § The binding gate), or, when no gate starts the service, drop ./scripts/run-it.sh from the Run it row" ;;
+        ''|'<'*|none) ;;
+        ./scripts/run-it.sh) w_by="the Run it row" ;;
         *) if [ "$(w_allows "$w_cmd")" = yes ]; then w_ok="Run it is \`$w_cmd\`, which $w_pn allows"
-           elif [ "$(w_gate)" != yes ]; then w_none="Run it is \`$w_cmd\`, which $w_pn does not allow, and PROJECT.md names no gate that starts the service: nothing to compare. If a gate does, name ./scripts/run-it.sh in the row"
+           elif [ -z "$w_by" ] && [ "$(w_gate "$w_cmd")" != yes ]; then w_none="Run it is \`$w_cmd\`, which $w_pn does not allow, and PROJECT.md names no gate that starts the service: nothing to compare. If a gate does, name ./scripts/run-it.sh in the row"
            else w_find="Run it is \`$w_cmd\`, which $w_pn does not allow, so an unattended Dev parks every card whose binding gate is this run. Next: write the run as scripts/run-it.sh (PROJECT.md § The binding gate)"; fi ;;
       esac
+      [ -z "$w_by" ] || [ -n "$w_find" ] || w_find="$w_by names ./scripts/run-it.sh, which is not in this source. Next: write it (PROJECT.md § The binding gate), or, when no gate starts the service, drop ./scripts/run-it.sh from ${w_by#PROJECT.md }"
     fi
     if cb_rd_dead; then
       cb_rd_say "      "

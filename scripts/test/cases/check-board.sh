@@ -6113,7 +6113,8 @@ case_check_board_graduation_reads_the_hooks_path_back() {
 # stands, the project root's own must hold the line `@AGENTS.md`. A report line only: the verdict is the same in every run.
 # Rows: (a) no such file: no line; (b) one at the project root with the line: no line; (c) one at the root without it: a ⚠ line
 # naming the file and the line to add, and the verdict unmoved; (d) one in a PARENT directory alone: the line names it and asks for the root's file, also once
-# the parent's holds the line, which names another AGENTS.md there; (e) the root's file as asked: no line, whatever the parent's and CLAUDE.local.md hold; (f) the root's CLAUDE.local.md alone, without the line and with it.
+# the parent's holds the line, which names another AGENTS.md there; (e) the root's file as asked: no line, whatever the parent's and CLAUDE.local.md hold; (f) the root's CLAUDE.local.md alone, without the line and with it;
+# (g) the project's own .claude/CLAUDE.md alone: without a line, and with `@AGENTS.md`, which names a file in .claude/, it is reported; with `@../AGENTS.md`, or beside a root file with its line, it is not; one in a parent directory's .claude/ is not.
 # =============================================================================
 case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
   cf_reset
@@ -6172,6 +6173,23 @@ case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
   printf '@AGENTS.md\n' >> "$SB_WORK/CLAUDE.local.md"
   sec="$(cb_run | _cb_g_section)"
   printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(f) the root's CLAUDE.local.md holds the line, yet the arm printed a CLAUDE line: $sec"
+
+  # (g) the project's own .claude/CLAUDE.md.
+  rm -f "$SB_WORK/CLAUDE.local.md"; mkdir -p "$SB_WORK/.claude" "$SB_TMP/.claude"
+  for d in 'dot notes' '@AGENTS.md'; do
+    printf '%s\n' "$d" > "$SB_WORK/.claude/CLAUDE.md"
+    sec="$(cb_run | _cb_g_section)"
+    printf '%s\n' "$sec" | grep -F "$w/.claude/CLAUDE.md  ⚠" | grep -F "Next: add the line @AGENTS.md to $w/CLAUDE.md" >/dev/null || cf "(g) a .claude/CLAUDE.md that holds '$d' was not reported with the root's file as the one to write: $sec"
+  done
+  printf '@../AGENTS.md\n' > "$SB_WORK/.claude/CLAUDE.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(g) .claude/CLAUDE.md holds @../AGENTS.md, yet the arm printed a CLAUDE line: $sec"
+  printf 'dot notes\n' > "$SB_WORK/.claude/CLAUDE.md"; printf '@AGENTS.md\n' > "$SB_WORK/CLAUDE.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(g) the root's CLAUDE.md holds the line, yet .claude/CLAUDE.md beside it was reported: $sec"
+  rm -f "$SB_WORK/CLAUDE.md" "$SB_WORK/.claude/CLAUDE.md"; printf 'home notes\n' > "$SB_TMP/.claude/CLAUDE.md"
+  sec="$(cb_run | _cb_g_section)"
+  printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(g) a .claude/CLAUDE.md of a directory above, which may be the person's own, was reported: $sec"
 
   finish "$L"
   teardown
@@ -6822,6 +6840,7 @@ _cb_republish() {
 #   (copymiss) a copy without its rule: a ⚠ naming the rule;
 #   (mode) the script not executable: a ⚠; (named) the row names ./scripts/run-it.sh, which is absent: a ⚠; (reader) the arm's own awk
 #   exits 2: DID NOT RUN, no ✓, and a verdict that is not clean (process/contracts/drift-report.md item 7);
+#   (gated) § The binding gate runs ./scripts/run-it.sh, which is absent, and the row holds none, or a command the profile allows: a ⚠ naming the gate; no such gate: none;
 #   (other) a form that names another agent: a skipped line that says what holds it, no ⚠.
 # =============================================================================
 _cb_w_row() {  # <Run it cell>: rewrite PROJECT.md's Run it row
@@ -6924,6 +6943,15 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
   printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'Run it is `go run ./cmd/svc`,' >/dev/null || cf "(bold) a row whose label is bold is not read: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
   awk '{ sub(/^[|] [*][*]Run it[*][*] [|]/, "| Run it |"); print }' "$SB_WORK/PROJECT.md" > "$SB_WORK/PROJECT.md.new" && mv "$SB_WORK/PROJECT.md.new" "$SB_WORK/PROJECT.md"
+  # (gated) the gate alone names the absent script
+  for row in none '`./scripts/verify.sh`'; do
+    _cb_w_gate '`./scripts/run-it.sh`'; _cb_w_row "$row"; _cb_republish
+    out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+    printf '%s\n' "$sec" | grep -F '⚠' | grep -F 'The binding gate names ./scripts/run-it.sh, which is not in this source' >/dev/null || cf "(gated) the gate runs an absent ./scripts/run-it.sh, and with the row $row that is not a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+    _cb_w_gate '`./scripts/replay.sh`'; _cb_republish
+    out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"
+    printf '%s\n' "$sec" | grep -F '⚠' >/dev/null && cf "(gated) no gate names ./scripts/run-it.sh, yet the row $row draws a ⚠: $(printf '%s' "$sec" | tr '\n' '|' | cut -c1-400)"
+  done
   # (other) the form names another agent, which reads no allow list: skipped, by its name, with no ⚠
   mkdir -p "$SB_WORK/process"; printf '%s\n' '- agent: codex' > "$SB_WORK/process/AGENT.md"; _cb_republish
   out="$( (export KIT_UNATTENDED=1; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"

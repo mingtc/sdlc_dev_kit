@@ -449,6 +449,7 @@ Can be set up for other AI agents besides Claude Code, tests whether its safety 
 - **Day one's closing output says to run `./scripts/agent-check.sh`,** as `process/SEED.md` step 7 does now. `setup.sh`'s command for a missing board column runs in a folder with an apostrophe in its name, and a merge item no longer says that a cut-short run may have left your file part-written: none does. Nothing to do.
 - **The design module is at 0.9.1: `slice-asset.py` no longer deletes what you put in an asset's iOS image set.** It replaces its own two files and names every other as `KEPT`; the module's own notes have the rest. A project without the design module enabled has nothing to do.
 - **Discarding a branch with uncommitted changes shows them and finishes.** The `finishing-a-development-branch` skill lists them in the confirmation you answer; its removal used to refuse over them without having named them.
+- **`agent-setup.sh` and `agent-check.sh` refuse a part of the `hooks claimed` line in `process/AGENT.md` that is none of the kit's words,** such as `edit gate; hat cleared` with a `;` for the comma. No check looked at it before, and the agent check could pass. The refusal prints the line to write, and the board report names such a part too. The board report also names a `.claude/CLAUDE.md` of the project that stops Claude Code reading `AGENTS.md`, and a binding gate that runs a `scripts/run-it.sh` which is not there; `agent-setup.sh` names the blanks of a form it leaves alone. Nothing to do unless you see one of these.
 
 ## [0.16.0] — 2026-12-24
 

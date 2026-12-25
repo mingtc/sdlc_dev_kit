@@ -209,7 +209,8 @@ _ac_killed_in_worktree_add() {
 #   and it passes with 7b, 10 and 11 `not claimed`;
 #   (b) a form changed while the check is open: it starts again; (c) a run killed while git makes the worktree leaves it locked: the next run starts clean, (c2) and --reset clears it, also where the
 #   folder is gone, and another locked worktree stays; (d) --reset drops all of it; (e) with the worktree's .git gone, --reset leaves the records of the project's own commits; (g) a pass takes out the `day one` line;
-#   (h) after a commit with another subject the printed commands still end the act; (i) the session that did the last act, not the one that began the check, is told that it is not a new one.
+#   (h) after a commit with another subject the printed commands still end the act; (i) the session that did the last act, not the one that began the check, is told that it is not a new one;
+#   (j) a part of the claims that is no known claim is refused by its words before a check opens.
 # =============================================================================
 case_agent_check_asks_only_for_what_the_form_claims_and_survives_a_kill() {
   cf_reset
@@ -220,6 +221,11 @@ case_agent_check_asks_only_for_what_the_form_claims_and_survives_a_kill() {
   echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"
   echo '*.txt' >> "$SB_WORK/.gitignore"
   _ac_publish "claim less"
+  cp "$SB_WORK/process/AGENT.md" "$SB_TMP/whole"; sed 's/^- hooks claimed:.*/- hooks claimed: edit gate; commit record/' "$SB_TMP/whole" > "$SB_WORK/process/AGENT.md"
+  _ac_start one; _ac_look
+  case "$AC_RC:$AC_OUT" in 1:*"'edit gate; commit record'"*"Next: "*"- hooks claimed: edit gate, hat cleared, commit record"*) : ;; *) cf "(j) a claim nothing checks was not refused by its words, with the line to write (exit $AC_RC): $(_ac_said)" ;; esac
+  [ -z "$(_ac_state stage)" ] || cf "(j) a check opened on a form with a claim nothing checks"
+  cp "$SB_TMP/whole" "$SB_WORK/process/AGENT.md"
   _ac_start one; _ac_look
   case "$AC_OUT" in *"must refuse"*) cf "(a) it asks for a refusal nobody claimed" ;; esac
   id="$(_ac_added)"; _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"

@@ -223,11 +223,12 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
 # CASE — AN AGENT THE KIT DOES NOT KNOW GETS THE BLANK FORM, AND THE NEXT RUN READS IT; THE BOARD READS THE HOOK FILE IT NAMES.
 #   (a) an unknown name: the form alone, with blanks, the name filled in, the variable too where the table has one; (b) a second run names the blanks; (c) filled in: the named file is read, absent, then wired, after the words that a name with no row in the message table goes unchecked; (d) one outside the project is said and not read;
 #   (e) check-board [g]: a wired Antigravity project is not `hooks: off`; its file gone, it is, by that name; a form that says none says so; one whose line is blank, that Claude's file was read for it (no form, which reads Claude's: case_check_board_graduation_reports_hooks_off);
-#   (h) a hook-file line that is neither one path nor `none` is refused by its words, and the board names it, not a file that is absent.
+#   (h) a hook-file line that is neither one path nor `none` is refused by its words, and the board names it, not a file that is absent;
+#   (i) a part of the hooks-claimed line that is no known claim is refused by its words, with the line to write; the known words are taken in any spacing; the board names the part and its verdict stands; (j) a known agent's form with a blank: the blank is named.
 # =============================================================================
 case_the_form_names_the_hook_file_the_board_reads() {
   cf_reset
-  local L="an agent the kit does not know gets a form with blanks that a second run reads, and check-board's hooks line reads the hook file the form names" g form text
+  local L="an agent the kit does not know gets a form with blanks that a second run reads, and check-board's hooks line reads the hook file the form names" g form text out v
   _as_setup; form="$SB_WORK/process/AGENT.md"
   _as --yes opencode
   [ "$AS_RC" -eq 0 ] && grep -x -- '- agent: opencode' "$form" >/dev/null 2>&1 && grep -xF -- '- session variable: `OPENCODE_SESSION_ID`' "$form" >/dev/null || cf "(a) no form for opencode with its name and variable (exit $AS_RC): $(_as_said)"
@@ -235,7 +236,7 @@ case_the_form_names_the_hook_file_the_board_reads() {
   [ ! -e "$SB_WORK/.claude" ] && [ ! -e "$SB_WORK/.codex" ] && [ ! -e "$SB_WORK/.agents" ] || cf "(a) an agent's hook file was written for a name the kit does not know"
   _as opencode </dev/null
   case "$AS_OUT" in *"still has blanks: "*"hook file"*) : ;; *) cf "(b) a second run does not name the blanks: $(_as_said)" ;; esac
-  text="$(sed -e 's/^- hook file: .*/- hook file: `.opencode\/kit.js`/' -e 's/^\(- [a-z -]*\): <.*/\1: said/' "$form")"; printf '%s\n' "$text" > "$form"
+  text="$(sed -e 's/^- hook file: .*/- hook file: `.opencode\/kit.js`/' -e 's/^- hooks claimed: .*/- hooks claimed: commit only/' -e 's/^\(- [a-z -]*\): <.*/\1: said/' "$form")"; printf '%s\n' "$text" > "$form"
   _as opencode </dev/null
   case "$AS_OUT" in *"NOT WIRED: .opencode/kit.js"*) : ;; *) cf "(c) an absent hook file is not said to be unwired: $(_as_said)" ;; esac
   mkdir "$SB_WORK/.opencode"; printf 'run("scripts/hooks/agent-message.sh")\n' > "$SB_WORK/.opencode/kit.js"
@@ -255,9 +256,27 @@ case_the_form_names_the_hook_file_the_board_reads() {
   seed_issue todo "$SB_PREFIX-432" agentform chore "Agent form"
   _as --yes antigravity
   publish_sandbox
-  g="$(cb_run | _cb_g_section)"
+  out="$(cb_run)"; g="$(printf '%s\n' "$out" | _cb_g_section)"; v="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   printf '%s\n' "$g" | grep 'enabled by:' >/dev/null || cf "(precondition) arm [g] is not enabled: $g"
+  printf '%s\n' "$g" | grep 'hooks claimed' >/dev/null && cf "(i) the board names the claims of a form as the kit writes it: $(printf '%s\n' "$g" | grep 'hooks claimed')"
   printf '%s\n' "$g" | grep 'hooks: ' | grep -v 'git hooks: ' >/dev/null && cf "(e) a wired Antigravity project is reported: $(printf '%s\n' "$g" | grep 'hooks: ')"
+  cp "$form" "$SB_TMP/whole"
+  for text in 'commit only' 'none' 'edit gate,hat cleared ,  commit record'; do
+    sed "s|^- hooks claimed: .*|- hooks claimed: $text|" "$SB_TMP/whole" > "$form"; _as antigravity </dev/null
+    [ "$AS_RC" -eq 0 ] || cf "(i) the claims '$text' were refused (exit $AS_RC): $(_as_said)"
+    case "$AS_OUT" in *"still has blanks"*) cf "(j) a form with no blank is said to have one: $(_as_said)" ;; esac
+  done
+  for text in 'Edit gate' 'edit gate; hat cleared; commit record' 'commit record, edit gate and hat cleared'; do
+    sed "s|^- hooks claimed: .*|- hooks claimed: $text|" "$SB_TMP/whole" > "$form"; _as antigravity </dev/null
+    case "$AS_RC:$AS_OUT" in "1:"*"'${text#commit record, }'"*"edit gate, hat cleared, commit record, commit only, none"*"Next: "*"- hooks claimed: edit gate, hat cleared, commit record"*) : ;; *) cf "(i) the claims '$text' were not refused by the part that is none, with the line to write (exit $AS_RC): $(_as_said)" ;; esac
+  done
+  _as_push "odd claims"
+  out="$(cb_run)"; g="$(printf '%s\n' "$out" | _cb_g_section | grep 'hooks claimed')"
+  case "$g" in *"'edit gate and hat cleared'"*⚠*"Next: "*) : ;; *) cf "(i) the board does not name the claim nothing checks: [$g]" ;; esac
+  [ "$(printf '%s\n' "$out" | grep '^── board-drift:')" = "$v" ] || cf "(i) a claim nothing checks moved the board's verdict: $(printf '%s\n' "$out" | grep '^── board-drift:'), was $v"
+  sed 's|^- permissions: .*|- permissions: <what a person must allow>|' "$SB_TMP/whole" > "$form"; _as antigravity </dev/null
+  case "$AS_RC:$AS_OUT" in "0:"*"yours, left alone"*"still has blanks: permissions"*) : ;; *) cf "(j) a known agent's form with a blank is left alone and the blank is not named (exit $AS_RC): $(_as_said)" ;; esac
+  cp "$SB_TMP/whole" "$form"
   git -C "$SB_WORK" mv .agents/hooks.json .agents/off.json; _as_push "no hooks"
   g="$(cb_run | _cb_g_section)"
   printf '%s\n' "$g" | grep -F 'hooks: off (`.agents/hooks.json` absent)' >/dev/null || cf "(e) with the form's hook file gone, the line does not name it: $(printf '%s\n' "$g" | grep 'hooks: ' | tr '\n' '|')"

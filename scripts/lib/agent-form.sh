@@ -7,6 +7,8 @@
 #   kit_aform_get <form> <name>          the value of the form's `- <name>: ` line, without backticks; nothing where the line is absent, empty or still a <blank>
 #   kit_aform_hook_file <root>           the project's hook file: the form's, `none` where the form says so, Claude Code's where there is no form or its line is blank
 #   kit_aform_odd <root>                 the form's hook-file line where it is neither one path nor `none`; nothing where it can be read
+#   kit_aform_claimed <form> <claim>     0 where the form's `hooks claimed` line holds that claim
+#   kit_aform_claims_odd <form>          the parts of that line that are none of KIT_AFORM_CLAIMS, quoted; nothing where all are known
 #   kit_aform_wired <root> [<hook>]      0 where that file runs a hook of scripts/hooks/ (or the one named)
 #   kit_aform_sessions                   the agents whose session this is: `<agent> <variable>` per line
 #   kit_aform_known <agent>              0 for an agent the kit holds the files and the form of
@@ -28,6 +30,8 @@
 KIT_AFORM_REL="process/AGENT.md"
 KIT_AFORM_TEMPLATE="process/templates/AGENT.template.md"
 KIT_AFORM_KNOWN="claude codex antigravity"
+KIT_AFORM_CLAIMS="edit gate, hat cleared, commit record, commit only, none"   # the words its `hooks claimed` line may hold
+KIT_AFORM_CLAIMS_NEXT="write that line of $KIT_AFORM_REL again, with those of these words that are so and a comma between them, as in: - hooks claimed: edit gate, hat cleared, commit record"
 KIT_AFORM_RESULT="## Last check"
 KIT_AFORM_DAY_ONE="- day one: waits for ./scripts/agent-check.sh"   # a new project's form holds it until the check passes
 
@@ -45,12 +49,21 @@ kit_aform_blanks() {
 
 # What a form owes: the checks every agent must pass, and one for each thing it claims, so a claim is never taken on its word.
 kit_aform_owed() {
-  local claims; claims=",$(kit_aform_get "$1" "hooks claimed" | sed 's/ *, */,/g'),"
   printf '%s' "2 3 4 6 7"
   [ "$(kit_aform_get "$1" sub-agents)" != "told apart" ] || printf ' 7b'
-  case "$claims" in *",edit gate,"*) printf ' 10' ;; esac
-  case "$claims" in *",hat cleared,"*) printf ' 11' ;; esac
+  ! kit_aform_claimed "$1" "edit gate" || printf ' 10'
+  ! kit_aform_claimed "$1" "hat cleared" || printf ' 11'
   echo
+}
+
+_kit_aform_claims() { kit_aform_get "$1" "hooks claimed" | LC_ALL=C tr ',' '\n' | LC_ALL=C sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d'; }   # one per line
+kit_aform_claimed() { case $'\n'"$(_kit_aform_claims "$1")"$'\n' in *$'\n'"$2"$'\n'*) return 0 ;; esac; return 1; }   # return-class: predicate
+
+# A claim in other words owes no check, so whoever reads the form names it: a check would pass without having looked.
+kit_aform_claims_odd() {
+  local part odd=""
+  while IFS= read -r part; do case ", $KIT_AFORM_CLAIMS," in *", $part,"*) ;; *) [ -z "$part" ] || odd="$odd${odd:+, }'$part'" ;; esac; done <<< "$(_kit_aform_claims "$1")"
+  [ -z "$odd" ] || printf '%s\n' "$odd"
 }
 
 # The result is a line `Checked <date> with <agent>, version <version>, kit <version>: …` and a table, `| <id> | <check> | <pass|fail|…> | <what was seen> |`.
@@ -379,10 +392,16 @@ kit_aform_unattended() {   # <root> <agent>; 1, with the profile's path, where t
   deny="$( { kit_json_get 'permissions.deny.[]' < "$1/$p"; } 2>/dev/null)" || deny=""   # a file cut off is no list, though a part of one can be read
   case "$deny" in *"Bash("*) ;; *) echo "$p"; return 1 ;; esac   # return-class: predicate
   case "$2" in
-    # The key holds the command, three blanks, and what to know about it, which no shell can read.
+    # The key holds the command, three blanks, and a note that speaks of the file it stands in.
     claude) [ -n "$line" ] || { echo .claude/settings.unattended.json.example; return 1; }   # return-class: predicate
       line="${line/settings.unattended.json.example/${p##*/}}"
-      printf '%s\n\nPut your own numbers for <turns> and <dollars> before you run it. %s\n' "${line%%   *}" "${line#*   }"; return 0 ;;
+      printf '%s\n\n' "${line%%   *}"
+      cat <<'AFORM_EOF'
+Put your own numbers for <turns> and <dollars> before you run it. It reads this project's .claude/settings.json too.
+dontAsk denies a call that would ask and that no allow rule covers. The two caps are the only bound on the run: leave neither out.
+Do not add --bare: it skips the hooks.
+AFORM_EOF
+      return 0 ;;
     codex) echo "KIT_UNATTENDED=1 codex exec \"$ask\"" ;;
     antigravity) echo "KIT_UNATTENDED=1 agy -p \"$ask\"" ;;
     *) echo "The kit knows no launch line for $2. It must set KIT_UNATTENDED=1, and before each command and edit $2's hook file must run scripts/hooks/agent-message.sh with unattended-rules.sh."; kit_aform_row "$2"; return 0 ;;
