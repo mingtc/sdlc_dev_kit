@@ -1650,9 +1650,10 @@ else
   # is not read: the home folder's is the person's own and stops nothing. A report line, never a finding: it changes no verdict.
   g_root="$(cd "$REPO_ROOT" 2>/dev/null && pwd -P || true)"; g_cd="$g_root"; g_sh=""
   for g_cn in CLAUDE.md CLAUDE.local.md; do
-    ! grep -Eq '(^|[[:space:]])@AGENTS\.md([[:space:]]|$)' "$g_root/$g_cn" 2>/dev/null || g_cd=""
+    ! grep -Eq '(^|[[:space:]])@(\./)?AGENTS\.md([[:space:]]|$)' "$g_root/$g_cn" 2>/dev/null || g_cd=""
   done
-  ! grep -Eq '(^|[[:space:]])@\.\./AGENTS\.md([[:space:]]|$)' "$g_root/.claude/CLAUDE.md" 2>/dev/null || g_cd=""
+  ! grep -Eq '(^|[[:space:]])@(\./)?\.\./AGENTS\.md([[:space:]]|$)' "$g_root/.claude/CLAUDE.md" 2>/dev/null || g_cd=""
+  for g_cn in CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do [ ! "$g_root/$g_cn" -ef "$g_root/AGENTS.md" ] || g_cd=""; done   # a link to it is it
   [ -z "$g_cd" ] || [ ! -f "$g_root/.claude/CLAUDE.md" ] || g_sh="${g_root%/}/.claude/CLAUDE.md"
   while [ -n "$g_cd" ]; do
     for g_cn in CLAUDE.md CLAUDE.local.md; do [ ! -f "$g_cd/$g_cn" ] || g_sh="$g_sh${g_sh:+, }${g_cd%/}/$g_cn"; done

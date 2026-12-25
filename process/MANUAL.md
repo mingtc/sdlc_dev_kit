@@ -474,8 +474,8 @@ is the Dev's act. `finish-pr.sh` refuses code that changed after the verdict unt
      trunk); no `Blocker`/`Critical` bug; adjacent shipped behavior still works (a `Major`/`Minor`
      break there is filed, not failed — next bullet but one). Action:
      `./scripts/finish-pr.sh <ID>` (squash-merges the branch into the trunk locally, deletes the
-     branch, here and on the remote, but for one a worktree holds or one with commits it did not
-     merge, and advances `dev_complete → qa_complete`). **`finish-pr.sh` also refuses a branch that
+     branch here unless a worktree holds it, and on the remote; a copy that may hold commits it did
+     not merge stays; and advances `dev_complete → qa_complete`). **`finish-pr.sh` also refuses a branch that
      touches a declared `TEST_GLOBS` path with no well-formed `## Ablation` section** (what was
      broken, and the red line it produced — `.claude/roles/dev.md`, `doctrine/instruments.md` §
      A.2); fill it before this step, not after the refusal. Its other refusals (a board-property
@@ -770,7 +770,7 @@ Two attribution rules are the kit's:
 ### Landing code — `./scripts/finish-pr.sh <ID>`
 
 Forge-agnostic, pure version control; **no forge CLI**. It squash-merges the issue's work branch
-into the trunk locally, pushes, deletes the branch, here and on the remote, but for one a worktree holds or one with commits it did not merge, and advances the issue
+into the trunk locally, pushes, deletes the branch here unless a worktree holds it, and on the remote (a copy that may hold commits it did not merge stays), and advances the issue
 `dev_complete → qa_complete`. QA's verdict and per-AC evidence live in the **issue file's `## QA Verdict` table —
 committed on the trunk**, not on the branch (§ The Dev → QA handoff step 3) —
 there is no PR/MR object to open, approve or comment on. (A forge-PR flavor can be added later if

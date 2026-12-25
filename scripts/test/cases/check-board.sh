@@ -6114,7 +6114,8 @@ case_check_board_graduation_reads_the_hooks_path_back() {
 # Rows: (a) no such file: no line; (b) one at the project root with the line: no line; (c) one at the root without it: a ⚠ line
 # naming the file and the line to add, and the verdict unmoved; (d) one in a PARENT directory alone: the line names it and asks for the root's file, also once
 # the parent's holds the line, which names another AGENTS.md there; (e) the root's file as asked: no line, whatever the parent's and CLAUDE.local.md hold; (f) the root's CLAUDE.local.md alone, without the line and with it;
-# (g) the project's own .claude/CLAUDE.md alone: without a line, and with `@AGENTS.md`, which names a file in .claude/, it is reported; with `@../AGENTS.md`, or beside a root file with its line, it is not; one in a parent directory's .claude/ is not.
+# (g) the project's own .claude/CLAUDE.md alone: without a line, and with `@AGENTS.md`, which names a file in .claude/, it is reported; with `@../AGENTS.md`, or beside a root file with its line, it is not; one in a parent directory's .claude/ is not;
+# (h) a CLAUDE.md, at the root or in .claude/, that is a link to the project's AGENTS.md: no line; (k) the import written `@./AGENTS.md`, or `@./../AGENTS.md` in .claude/: no line.
 # =============================================================================
 case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
   cf_reset
@@ -6190,6 +6191,17 @@ case_check_board_graduation_reports_a_claude_file_that_shadows_agents() {
   rm -f "$SB_WORK/CLAUDE.md" "$SB_WORK/.claude/CLAUDE.md"; printf 'home notes\n' > "$SB_TMP/.claude/CLAUDE.md"
   sec="$(cb_run | _cb_g_section)"
   printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(g) a .claude/CLAUDE.md of a directory above, which may be the person's own, was reported: $sec"
+
+  # (h) a link to the project's AGENTS.md is that file; (k) the import with `./` before it.
+  rm -rf "$SB_TMP/.claude"; [ -f "$SB_WORK/AGENTS.md" ] || printf '# Project\n' > "$SB_WORK/AGENTS.md"
+  for d in 'CLAUDE.md AGENTS.md' '.claude/CLAUDE.md ../AGENTS.md'; do
+    ln -s "${d#* }" "$SB_WORK/${d% *}"; sec="$(cb_run | _cb_g_section)"; rm -f "$SB_WORK/${d% *}"
+    printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(h) ${d% *} is a link to AGENTS.md, yet the arm printed a CLAUDE line"
+  done
+  for d in 'CLAUDE.md @./AGENTS.md' '.claude/CLAUDE.md @./../AGENTS.md'; do
+    printf '%s\n' "${d#* }" > "$SB_WORK/${d% *}"; sec="$(cb_run | _cb_g_section)"; rm -f "$SB_WORK/${d% *}"
+    printf '%s\n' "$sec" | grep 'CLAUDE' >/dev/null && cf "(k) ${d% *} holds ${d#* }, yet the arm printed a CLAUDE line"
+  done
 
   finish "$L"
   teardown

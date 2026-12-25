@@ -210,7 +210,7 @@ echo "Branch:  ${BRANCH}"
 echo ""
 echo "Next steps:"
 echo "  1. Fill in the title, the Bug description and the acceptance lines under Expected: the move to dev_complete refuses the template's own title and lines."
-echo "  2. Of the rest, write what is known. A blank there only warns: whoever reproduces the bug fills it."
+echo "  2. Of the rest, write what is known. Whoever reproduces the bug fills the blanks; the Ablation's and QA Verdict's are refused where required, the others only warn."
 echo "  3. See .claude/roles/qa.md for the full QA workflow."
 print_push_before_move "$DEST" QA
 exit 0
