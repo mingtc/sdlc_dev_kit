@@ -311,6 +311,9 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
     done
   done
   [ "$n" -ge 7 ] || _fixture_die "only $n wiring files were asked for"
+  # A file whose folder is not there yet, in a project reached through a link.
+  [ ! -e "$SB_WORK/.codex" ] && ln -s "$SB_WORK" "$SB_TMP/link" || _fixture_die "${FUNCNAME[0]}: the folder is there, or no link could be made"
+  for a in codex antigravity; do SB_WORK="$SB_TMP/link" _ur_edit "$a" .codex/hooks.json; _ur_refused "c3: a folder not there yet, through a link" "$a"; done
   # (c2) the shell's own reading: marks inside quotes part nothing, and what stands before or around a command hides nothing
   # (the second mark of a here-document is written \074: the harness reads this file for openers, in strings too)
   n=0

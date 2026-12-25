@@ -29,7 +29,7 @@ _as_push() { git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] $1" --q
 case_agent_setup_writes_each_agents_wiring_and_a_second_run_changes_nothing() {
   cf_reset
   local L="agent-setup.sh writes each agent's hook file and its form, the hooks it writes refuse an edit with no hat, a second run changes nothing, and nothing is written outside the project"
-  local a f want got before r='"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh"' c='"$CLAUDE_PROJECT_DIR/scripts/hooks/'
+  local a f x want got before r='"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh"' c='"$CLAUDE_PROJECT_DIR/scripts/hooks/'
   [ -x "$REAL_REPO_ROOT/scripts/agent-setup.sh" ] || { cf "scripts/agent-setup.sh is not in the shipped tree or not executable"; finish "$L"; return; }
   for a in claude codex antigravity; do
     _as_setup
@@ -74,6 +74,13 @@ SessionStart - $r antigravity session-start.sh"
         for f in new-prd next-id new-issue; do   # what day one runs after kit-init.sh, beside a card's own commands
           case "$AS_OUT" in *"\"command(./scripts/$f.sh)\""*) : ;; *) cf "(a/$a) the output does not allow $f.sh, which day one runs" ;; esac
         done
+        x="$(grep -o '"Bash(\./scripts/[a-z0-9-]*\.sh' "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" | sed 's|.*/||; s|\.sh$||' | sort -u)"
+        [ "$(printf '%s\n' "$x" | grep -c .)" -gt 8 ] || _fixture_die "${FUNCNAME[0]}: the profile's allowed scripts were not read"
+        for f in $x; do   # what a card's session types, as the unattended profile lists it
+          case "$AS_OUT" in *"\"command(./scripts/$f.sh)\""*) : ;; *) cf "(a/$a) the output does not allow $f.sh, which a card's session runs" ;; esac
+        done
+        case "$AS_OUT" in *'"command(./scripts/pack.sh)"'*) cf "(a/$a) the standing allow list holds pack.sh, which is the operator's act" ;; esac
+        case "$AS_OUT" in *"allow command(./scripts/pack.sh) and command(./scripts/test/run.sh) for that session too."*) : ;; *) cf "(a/$a) the output does not say how day one's full self-test is allowed" ;; esac
         case "$AS_OUT" in *'"command(./scripts/set-models.sh)"'*) cf "(a/$a) the standing allow list holds set-models.sh, which is the operator's act" ;; esac
         case "$AS_OUT" in *"set-models.sh, the operator's act: allow command(./scripts/set-models.sh) for that session only."*) : ;; *) cf "(a/$a) the output does not say how day one's session is allowed set-models.sh" ;; esac
         f=.agents/hooks.json ;;
@@ -235,6 +242,10 @@ case_the_form_names_the_hook_file_the_board_reads() {
   _as opencode </dev/null
   case "$AS_OUT" in *".opencode/kit.js runs the kit's hooks"*) : ;; *) cf "(c) a wired hook file is not read as such: $(_as_said)" ;; esac
   case "$AS_OUT" in *"scripts/hooks/agent-message.sh"*"unchecked"*"row"*"opencode"*"runs the kit's hooks"*) : ;; *) cf "(c) it says the hooks run and not first that a name with no row in the table goes unchecked, and what to do: $(_as_said)" ;; esac
+  text="$(sed 's|^- fresh reviewer: .*|- fresh reviewer: `opencode run "<task>"`|' "$form")"; printf '%s\n' "$text" > "$form"
+  grep -F 'opencode run "<task>"' "$form" >/dev/null || _fixture_die "${FUNCNAME[0]}: the filled line that holds a placeholder was not planted"
+  _as opencode </dev/null
+  case "$AS_OUT" in *"still has blanks"*) cf "(c2) a filled line that holds <task> is called a blank: $(_as_said)" ;; esac
   text="$(sed 's|^- hook file: .*|- hook file: ../out.js|' "$form")"; printf '%s\n' "$text" > "$form"
   _as opencode </dev/null
   case "$AS_OUT" in *"outside the project (../out.js)"*) : ;; *) cf "(d) a hook file outside the project is not said to be one: $(_as_said)" ;; esac
