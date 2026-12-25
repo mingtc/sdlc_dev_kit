@@ -735,3 +735,92 @@ case_the_prd_trail_asks_git_once_a_commit_and_answers_from_the_commit_the_report
   finish "$L"
   teardown
 }
+
+# =============================================================================
+# CASE — THE DEFAULT REPORT NAMES A PRD THAT IS READY TO CLOSE, AND NO OTHER.
+# A PRD every story of which a landed card covers is set `completed` by a session that has to know it can be: pm.md's checklist
+# reaches only a session that opens it. Arm [m] names each on one `↳` line, which the folded report keeps. Silent: a PRD already
+# completed or superseded, one with a change ticket listed, a change not yet built, an open card (by prd:, changes_prd: or a
+# story), a story no landed card covers (in a heading or the index table; a declined card covers none), or no story at all.
+# =============================================================================
+# _pt_stories <F-S id>… — story headings, the body _pt_prd writes.
+_pt_stories() { local s; for s in "$@"; do printf '##### %s — a story\n\n- [ ] AC1: a thing\n\n' "$s"; done; }
+
+case_the_board_names_a_prd_that_is_ready_to_close() {
+  cf_reset
+  local L="check-board's default report names on one line each PRD every story of which has landed and that is not completed, and none with an open card, an uncovered story, a filed or unbuilt change, or a closed status; the verdict does not move"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  local p="$SB_PREFIX" out line v i n c
+  # PRD-001 and PRD-002 are ready: stories in headings and the table; a draft with CRLF line ends and a quoted, block-list card
+  PT_BODY="| F1-S1 | a | P0 | x |
+| F1-S2 | b | P1 | y |
+
+$(_pt_stories F1-S1 F1-S2)"; _pt_prd PRD-001 ready; unset PT_BODY
+  _pt_card qa_complete "$p-801" r1 "prd: PRD-001" "stories: [PRD-001-F1-S1]"
+  _pt_card done "$p-802" r2 "prd: PRD-001" "stories:" "  - \"PRD-001-F1-S2\"   # a comment"
+  printf -- '---\r\nid: PRD-002\r\nstatus: draft   # a comment\r\n---\r\n# PRD-002\r\n\r\n#### PRD-002-F1-S1 — a story\r\n' > "$SB_WORK/requirements/PRD-002-crlf.md"
+  _pt_card done "$p-803" r3 "prd: PRD-002" "stories: [PRD-002-F1-S1]"
+  _pt_publish "two PRDs, every story landed"
+  # alone: arm [m] holds no warning, so only the line's own mark keeps the folded report from hiding it
+  out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh 2>&1 )"
+  printf '%s\n' "$(_pt_m "$out")" | grep -F '⚠' >/dev/null && cf "(control) arm [m] warns on the two ready PRDs alone"
+  printf '%s\n' "$out" | grep -F 'ready to close: PRD-001 PRD-002 ' >/dev/null || cf "(folded) the default report does not show the line when nothing else in [m] warns"
+  v="$(printf '%s\n' "$out" | grep '^── board-drift:')"
+  [ "$v" = "── board-drift: clean ✓" ] || cf "the line moved the verdict, or the board is not clean without it: ${v:-none}"
+  # the silent ones: every story but one rule's is landed
+  for i in 003 004 005 006 007 008 009 010 011; do
+    PT_BODY="$(_pt_stories F1-S1)"
+    case "$i" in
+      003) _pt_prd PRD-$i closed; sed -i.bak 's/^status: approved/status: completed  # done/' "$SB_WORK/requirements/PRD-$i-closed.md" ;;
+      004) _pt_prd PRD-$i gone; sed -i.bak 's/^status: approved/status: superseded/' "$SB_WORK/requirements/PRD-$i-gone.md" ;;
+      005) _pt_prd PRD-$i pending "pending_changes: [$p-899]" ;;
+      006) _pt_prd PRD-$i open ;;
+      007) _pt_prd PRD-$i openchange ;;
+      008) _pt_prd PRD-$i openstory ;;
+      009) _pt_prd PRD-$i declined ;;
+      010) PT_BODY="$(_pt_stories F1-S1 F1-S2)"; _pt_prd PRD-$i headed ;;
+      011) PT_BODY="| F1-S1 | a | P0 | x |
+| F1-S2 | b | P1 | y |
+
+$(_pt_stories F1-S1)"; _pt_prd PRD-$i tabled ;;
+    esac
+    unset PT_BODY
+    [ "$i" = 009 ] || _pt_card done "$p-8$i" s$i "prd: PRD-$i" "stories: [PRD-$i-F1-S1]"
+  done
+  rm -f "$SB_WORK"/requirements/*.bak
+  _pt_card todo "$p-861" more "prd: PRD-006"
+  _pt_card dev_complete "$p-871" chg "changes_prd: PRD-007" "prd: n/a"
+  _pt_card blocked "$p-881" lite "prd: n/a" "stories: [PRD-008-F1-S1]"
+  _pt_card declined "$p-891" no "prd: PRD-009" "stories: [PRD-009-F1-S1]"
+  _pt_prd PRD-012 none; _pt_card done "$p-812" s012 "prd: PRD-012"
+  PT_BODY="$(_pt_stories F1-S1)
+
+## Changes
+
+- 2026-01-02 $p-860 Goals: a landed change"; _pt_prd PRD-013 unbuilt; unset PT_BODY
+  _pt_card done "$p-813" s013 "prd: PRD-013" "stories: [PRD-013-F1-S1]"
+  _pt_publish "thirteen PRDs"
+  out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh 2>&1 )"
+  line="$(printf '%s\n' "$out" | grep -F 'ready to close:')"
+  n="$(printf '%s\n' "$line" | grep -c .)"
+  [ "$n" = 1 ] || cf "the default report holds $n ready-to-close lines, not one: $(printf '%s' "$line" | tr '\n' '|' | cut -c1-240)"
+  case "$line" in *"↳ ready to close: PRD-001 PRD-002 "*) ;; *) cf "the line does not name PRD-001 and PRD-002: ${line:-no line}" ;; esac
+  for i in 003 004 005 006 007 008 009 010 011 012 013; do
+    case "$line" in *"PRD-$i"*) cf "PRD-$i is called ready to close" ;; esac
+  done
+  case "$line" in *'prd-reading.md'*'status: completed'*) ;; *) cf "the line does not say what to do: $line" ;; esac
+  # a read that fails while the trail is built drops the line, and never adds a name
+  if declare -F _nr_shim_awk_for >/dev/null 2>&1; then
+    _nr_shim_awk_for "$SB_TMP/shim-ready" 'pending_changes'
+    out="$( PATH="$SB_TMP/shim-ready:$PATH" cb_run )"
+    printf '%s\n' "$out" | grep -F 'ready to close:' >/dev/null && cf "(unread) a PRD is called ready although its pending_changes: could not be read"
+  fi
+  # the PRDs set completed: the line is gone, so it can always be cleared
+  for c in PRD-001-ready PRD-002-crlf; do sed -i.bak 's/^status: [a-z]*/status: completed/' "$SB_WORK/requirements/$c.md"; done
+  rm -f "$SB_WORK"/requirements/*.bak
+  _pt_publish "both completed"
+  cb_run | grep -F 'ready to close:' | grep -E 'PRD-00[12] ' >/dev/null && cf "a completed PRD is still called ready"
+  finish "$L"
+  teardown
+}
