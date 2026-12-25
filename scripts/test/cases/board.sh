@@ -3324,8 +3324,10 @@ case_register_commit_leads_a_taken_id_to_a_new_one() {
   done
 
   # Control: the checkout held the card when it was cut and the trunk has moved it since: one card, one route.
-  git -C "$SB_WORK" worktree add -q -b "seat-moved" "$SB_TMP/seat-moved" "origin/$SB_TRUNK" >/dev/null 2>&1 \
-    || _fixture_die "case_register_commit_leads_a_taken_id_to_a_new_one: could not make the third worktree."
+  for b in moved twice; do
+    git -C "$SB_WORK" worktree add -q -b "seat-$b" "$SB_TMP/seat-$b" "origin/$SB_TRUNK" >/dev/null 2>&1 \
+      || _fixture_die "case_register_commit_leads_a_taken_id_to_a_new_one: could not make the $b worktree."
+  done
   git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
   ( cd "$SB_WORK" && ./scripts/move-issue.sh "$id" in_progress --role Dev --note "picked up" >/dev/null 2>&1 ) \
     || _fixture_die "case_register_commit_leads_a_taken_id_to_a_new_one: the card would not move."
@@ -3344,6 +3346,75 @@ case_register_commit_leads_a_taken_id_to_a_new_one() {
   next="$(printf '%s\n' "$out" | grep '^Next: ' || true)"
   case "$next" in *next-id.sh*"make the edit in the trunk"*"progress/in_progress/$id-login.md"*) ;; *) cf "(unsure) Next: does not print the new-id route and then the trunk's path (rc=$rc): $(printf '%s' "$next" | cut -c1-300)" ;; esac
 
+  # The card moved twice: the checkout held it in todo/, writes it in in_progress/, and the trunk has it in blocked/. The same card.
+  b="$SB_TMP/seat-twice"
+  git -C "$b" fetch -q origin >/dev/null 2>&1
+  mkdir -p "$b/progress/in_progress"
+  git -C "$b" show "origin/$SB_TRUNK:progress/in_progress/$id-login.md" > "$b/progress/in_progress/$id-login.md"
+  printf '\nA line written where the card was.\n' >> "$b/progress/in_progress/$id-login.md"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$id" blocked --role Dev --note "waiting" >/dev/null 2>&1 ) \
+    || _fixture_die "case_register_commit_leads_a_taken_id_to_a_new_one: the card would not move to blocked."
+  rc=0; out="$( cd "$b" && ./scripts/register-commit.sh --role Dev --message "$id: note" "progress/in_progress/$id-login.md" 2>&1 )" || rc=$?
+  next="$(printf '%s\n' "$out" | grep '^Next: ' || true)"
+  case "$next" in *"progress/blocked/$id-login.md"*) ;; *) cf "(twice) Next: does not name the trunk's path (rc=$rc): $(printf '%s' "$next" | cut -c1-300)" ;; esac
+  case "$next" in *next-id*) cf "(twice) a card this checkout held when it was cut, in another column, is offered a new id" ;; esac
+
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE - A NEW CARD IS NOT LANDED OVER ONE FILED UNDER THE SAME ID AND THE SAME SHORT NAME.
+# Two seats mint one id and one slug. The first files the card; the second, whose checkout was cut before, writes its own over the template blanks the
+# first left (twin: the card as minted, its title still blank) or typed words holding an angle token into (token). A blank is excused only in a card that changed column
+# since the cut, so this one is refused as stale, and the route printed first gives the second card a new id.
+# =============================================================================
+case_register_commit_refuses_a_new_card_over_one_filed_under_its_name() {
+  cf_reset
+  local L="register-commit.sh refuses a new card written over one another seat filed under the same id and short name, and the printed route lands both"
+  make_sandbox
+  [ -x "$SB_WORK/scripts/register-commit.sh" ] \
+    || { skp "$L" "scripts/register-commit.sh is absent from this tree"; teardown; return; }
+  local row id new out rc next cmd b card title
+  publish_sandbox
+  # A card as the mint leaves it, with the title given: this sandbox holds no template for new-issue.sh to copy.
+  _rcn_card() { printf -- '---\nid: %s\ntitle: "%s"\ntype: chore\nbranch: feature/%s-login\n---\n\n# %s\n\n## Notes\n\nBroken: <placeholder>\n' "$id" "$1" "$id" "$id"; }
+  for row in twin token; do
+    id="$SB_PREFIX-913"; [ "$row" = twin ] || id="$SB_PREFIX-915"
+    card="progress/todo/$id-login.md"
+    b="$SB_TMP/seat-$row"
+    git -C "$SB_WORK" worktree add -q -b "seat-$row" "$b" "origin/$SB_TRUNK" >/dev/null 2>&1 \
+      || { skp "$L" "git worktree add failed in this sandbox"; teardown; return; }
+    title='<one-line summary>'; [ "$row" = twin ] || title='Add a <Suspense> fallback'
+    mkdir -p "$b/progress/todo" "$SB_WORK/progress/todo"
+    _rcn_card 'The card of the second seat' > "$b/$card"
+    _rcn_card "$title" > "$SB_WORK/$card"
+    cp "$SB_WORK/$card" "$SB_TMP/first.md"
+    ( cd "$SB_WORK" && ./scripts/register-commit.sh --role PM --message "$id: mint" "$card" >/dev/null 2>&1 ) && origin_has_path "$card" \
+      || _fixture_die "case_register_commit_refuses_a_new_card_over_one_filed_under_its_name: the first card did not land."
+
+    rc=0; out="$( cd "$b" && ./scripts/register-commit.sh --role PM --message "$id: mint" "$card" 2>&1 )" || rc=$?
+    [ "$rc" -eq 1 ] || cf "($row) the second card under $id-login was not refused (rc=$rc)"
+    git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+    git -C "$SB_WORK" show "origin/$SB_TRUNK:$card" | cmp -s - "$SB_TMP/first.md" || cf "($row) the first card changed on the trunk"
+    next="$(printf '%s\n' "$out" | grep '^Next: ' || true)"
+    case "${next%%./scripts/next-id.sh*}" in *'git checkout '*) cf "($row) a route over the trunk's copy stands before the new-id route" ;; esac
+    cmd="$(printf '%s\n' "$next" | sed -n 's/.*\(git add .* && git mv .*<new-id>[^ ]*\.md.\).*/\1/p')"
+    [ -n "$cmd" ] || { cf "($row) Next: prints no command that renames the file: $(printf '%s' "$next" | cut -c1-300)"; continue; }
+    new="$( cd "$b" && git fetch -q origin && ./scripts/next-id.sh 2>/dev/null )"
+    perl -i -pe 'BEGIN{$a=shift; $n=shift} s/\Q$a\E/$n/g' "$id" "$new" "$b/$card"
+    ( cd "$b" && eval "${cmd//<new-id>/$new}" ) >/dev/null 2>&1 || cf "($row) the printed rename command failed: $cmd"
+    rc=0; out="$( cd "$b" && ./scripts/register-commit.sh --role PM --message "$new: mint" "progress/todo/$new-login.md" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "($row) the renamed card did not land (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+    origin_file_contains "progress/todo/$new-login.md" "The card of the second seat" || cf "($row) the second card is not on the trunk under $new"
+    git -C "$SB_WORK" show "origin/$SB_TRUNK:$card" | cmp -s - "$SB_TMP/first.md" || cf "($row) the first card changed after the second landed"
+    [ -z "$(git -C "$b" status --porcelain 2>/dev/null | grep -F progress/ || true)" ] \
+      || cf "($row) the checkout still holds a change under progress/: $(git -C "$b" status --porcelain | tr '\n' '|')"
+    git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  done
+  unset -f _rcn_card
   finish "$L"
   teardown
 }
