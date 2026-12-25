@@ -2150,6 +2150,51 @@ case_release_reads_the_trunk_of_a_url_remote_from_what_it_answers() {
 }
 
 # =============================================================================
+# CASE — --approve-shipped WRITES NO DRAFT OVER A LIST. With SHIP_MANIFEST empty and release/shipped.sha256
+# there (the state the ship-manifest-missing refusal's "clear it" route leaves after a slip in the path), a
+# draft would list every tracked file over the list somebody cut down. It refuses, and both ways it names work.
+# =============================================================================
+case_release_approve_shipped_drafts_over_no_list() {
+  cf_reset
+  local L="release.sh --approve-shipped with SHIP_MANIFEST empty refuses to write a draft over release/shipped.sha256, leaving it as it was; setting SHIP_MANIFEST to it re-records with the cut and the note kept, and deleting it drafts afresh"
+  if ! has_release; then skp "$L" "scripts/release.sh absent"; return; fi
+  local out rc man="release/shipped.sha256"
+  make_sandbox
+  seed_release_files 1.1.0
+  mkdir -p "$SB_WORK/odd"; printf 'first line\n' > "$SB_WORK/odd/f.md"
+  publish_sandbox
+  ( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped >/dev/null 2>&1 ) || true
+  [ -f "$SB_WORK/$man" ] || _fixture_die "case_release_approve_shipped_drafts_over_no_list: no draft was written."
+  { grep -E '^#|^[0-9a-f]+  odd/f\.md$' "$SB_WORK/$man"; echo '# only the one file leaves'; } > "$SB_WORK/$man.keep"
+  mv "$SB_WORK/$man.keep" "$SB_WORK/$man"
+  cp "$SB_WORK/$man" "$SB_TMP/list.kept"
+
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) a draft was run over a list that was there (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  cmp -s "$SB_TMP/list.kept" "$SB_WORK/$man" || cf "(a) the list was rewritten: $(wc -l < "$SB_WORK/$man" | tr -d ' ') lines now"
+  grep -F "$man" <<< "$out" >/dev/null || cf "(a) the refusal does not name $man"
+  out="$(grep '^Next: ' <<< "$out" || true)"
+  case "$out" in *"SHIP_MANIFEST=\"$man\""*delete*) ;; *) cf "(a) Next: does not say to set SHIP_MANIFEST to the file, or delete it: $(printf '%s' "$out" | cut -c1-260)" ;; esac
+  cp "$SB_TMP/list.kept" "$SB_WORK/$man"
+
+  # The first way: the path set, a shipped file changed. The re-record keeps the cut and the note.
+  rel_set 'SHIP_MANIFEST=""' "SHIP_MANIFEST=\"$man\""
+  printf 'second line\n' >> "$SB_WORK/odd/f.md"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) with SHIP_MANIFEST set to the file the re-record exits $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  grep -qx '# only the one file leaves' "$SB_WORK/$man" || cf "(b) the re-record lost the note"
+  [ "$(grep -v '^#' "$SB_WORK/$man" | sed 's/^[^ ]*  //')" = odd/f.md ] || cf "(b) the re-record changed which files are listed: $(grep -v '^#' "$SB_WORK/$man" | tr '\n' '|' | cut -c1-200)"
+
+  # The second way: the file deleted and SHIP_MANIFEST empty again drafts afresh.
+  rel_set "SHIP_MANIFEST=\"$man\"" 'SHIP_MANIFEST=""'
+  rm -f "$SB_WORK/$man"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || rc=$?
+  { [ "$rc" -eq 0 ] && grep -q '  VERSION$' "$SB_WORK/$man"; } || cf "(c) with the file deleted no fresh draft was written (rc=$rc)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — --approve-shipped SHOWS A CHANGE THAT IS ALREADY COMMITTED, and does not say it showed what it could not.
 # A re-record names the commit it was made at; the next review diffs against it. A manifest with no such line
 # says no diff could be shown, and names the command that can.
