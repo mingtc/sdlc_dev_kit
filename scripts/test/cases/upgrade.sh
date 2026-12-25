@@ -1723,17 +1723,18 @@ case_kit_upgrade_finish_judges_with_the_new_kits_files() {
 # commit hooks, puts the checklist back, committed, and --finish then reaches its Verify: step; (f) a removal only in the
 # working tree is restored by the `checkout --` printed for it; (d) the printed discard, run as printed, leaves a clean
 # tree and the first run stages the upgrade again. And (w): a merge item for a file this project and the kit both
-# changed says a run cut short may have left it part-written, which reads the same.
+# changed does not blame a run cut short: each file is renamed into place, so none is left part-written.
 # =============================================================================
 case_kit_upgrade_names_a_checklist_gone_while_its_upgrade_is_staged() {
   cf_reset
   make_sandbox
-  local L="with the checklist removed and committed while the upgrade is staged, the first run and --dry-run say it is gone and print a restore and a discard command, --finish refuses upgrade-nothing-to-finish saying the same and not start one, each printed command run as printed gets past it, and a working-tree removal is restored by checkout --; a merge item for a file both changed names a part-written file as the other reading"
+  local L="with the checklist removed and committed while the upgrade is staged, the first run and --dry-run say it is gone and print a restore and a discard command, --finish refuses upgrade-nothing-to-finish saying the same and not start one, each printed command run as printed gets past it, and a working-tree removal is restored by checkout --; a merge item for a file both changed does not call it part-written"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   local cmd
   _ku_judge_stage g
-  grep -F 'merge b.txt' "$KU_CL" | grep -F 'a run cut short may have left it part-written' >/dev/null || cf "(w) b.txt's merge item does not name a part-written file as the other reading: $(grep -F 'merge b.txt' "$KU_CL" | cut -c1-300)"
+  cmd="$(grep -F 'merge b.txt' "$KU_CL")"
+  case "$cmd" in *part-written*) false ;; *'this project changed it, and so did the kit'*) ;; *) false ;; esac || cf "(w) b.txt's merge item does not say both changed it, or calls it part-written: $(printf '%s' "$cmd" | cut -c1-300)"
   git -C "$KU_T" rm -q -- "$KU_CHECKLIST_REL" >/dev/null 2>&1 && git -C "$KU_T" commit -qm "drop the checklist" >/dev/null 2>&1 || cf "g: the checklist's removal was not committed"
   _ku_run g-up --into "$KU_T"
   [ "$(_ku_rc g-up)" = 0 ] || cf "(a) the first run exited $(_ku_rc g-up): $(_ku_out g-up)"
@@ -1963,13 +1964,13 @@ KU_PTR_EOF
 # CASE — AN UPGRADE KILLED AT ANY CORE WRITE, RUN AGAIN, LEAVES THE CHECKLIST AN UNINTERRUPTED RUN LEAVES.
 #
 # A file a killed run had already written reads as current on the re-run, so the checklist must not depend on how
-# far the first run got. The kill is a real SIGKILL at the Nth write into the project (the counting stand-ins of
-# lib/modules.sh), for every N, and the checklists are compared byte for byte, nothing stripped from either.
+# far the first run got. The project is copied before each write of one run (the counting stand-ins of lib/modules.sh);
+# real SIGKILLs at the first, the middle and the last write must leave the copied state. Checklists are compared byte for byte.
 # =============================================================================
 case_a_killed_core_upgrade_rerun_writes_the_checklist_an_uninterrupted_run_writes() {
   cf_reset
   make_sandbox
-  local L="kit-upgrade.sh killed with SIGKILL before each of its writes in turn, then run again, writes a checklist byte-identical to an uninterrupted run's, wherever the kill fell"
+  local L="kit-upgrade.sh run again from the state a SIGKILL before each of its writes would leave writes a checklist byte-identical to an uninterrupted run's, wherever the kill falls"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the kill stand-ins cannot walk the process tree"; teardown; return; }

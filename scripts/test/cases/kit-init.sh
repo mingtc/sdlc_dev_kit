@@ -2906,7 +2906,7 @@ case_kit_init_roles_help_names_the_layer_files_as_the_other_route() {
 # =============================================================================
 case_next_steps_and_help_name_what_runs() {
   cf_reset
-  local L="the kit-init.sh lines of verify.sh, qa-gate.sh and verify-gate.md § 7 carry --prefix and --trunk, finish-pr.sh names that section for a missing runner, its help explains --dry-run, the manual names the first card's --id route, and the board-property note names no squash"
+  local L="the kit-init.sh lines of verify.sh and verify-gate.md § 7 carry --prefix and --trunk, qa-gate.sh and finish-pr.sh print none without them, finish-pr.sh names that section for a missing runner, its help explains --dry-run, the manual names the first card's --id route, and the board-property note names no squash"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox

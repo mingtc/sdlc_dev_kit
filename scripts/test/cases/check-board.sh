@@ -2023,6 +2023,7 @@ case_log_heading_is_one_bounded_declaration() {
 #        check does not count a failure;
 #   (ii) a board missing an ORIGINAL column (todo/) → still a FAILURE. Without this
 #        half, softening every column to a warning would pass (i).
+# And (iii): the remedy (i) prints is run as printed, in a folder with an apostrophe in its name.
 # =============================================================================
 case_setup_warns_on_a_later_added_column() {
   cf_reset
@@ -2052,6 +2053,12 @@ case_setup_warns_on_a_later_added_column() {
     || cf "(i) the warning does not name the command that fixes it: $out"
   printf '%s\n' "$out" | grep -i 'the board is incomplete' >/dev/null \
     && cf "(i) the later-added column was reported with the ORIGINAL-column failure text, so it is still a hard failure: $out"
+  # (iii) the printed command runs as pasted, in a folder whose name holds a space and an apostrophe.
+  local odd="$SB_TMP/it's here" line
+  cp -R "$SB_WORK" "$odd"
+  line="$( ( cd "$odd" && ./setup.sh --kit-only 2>&1 ) | grep 'mkdir -p' )"
+  ( cd / && bash -c "$line" ) >/dev/null 2>&1 && [ -n "$(git -C "$odd" ls-files -- progress/declined/.gitkeep)" ] \
+    || cf "(iii) the command printed for the missing column does not run in a folder with an apostrophe in its name: $line"
 
   # --- (ii) THE ABLATION: an ORIGINAL column must still FAIL --------------------
   # Without this, softening every column to a warning passes (i) and setup.sh stops

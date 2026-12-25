@@ -25,8 +25,8 @@
 #
 # YOUR COPY AFTER A LANDING: in the main checkout a copy that holds exactly what landed is cleared by the
 # fast-forward; in any checkout one whose path your HEAD lacks, holding exactly what landed, is removed, one
-# line a path. Any other copy stays, named in a Note, and blocks a later `git pull --ff-only` until you
-# discard it: `git checkout -- <path>`, or delete the file if it was untracked.
+# line a path. Any other copy stays and blocks a later `git pull --ff-only`: a Note names it and says how to
+# clear it (`git checkout HEAD -- <path>` where your HEAD has the path).
 #
 # What it will NOT do (each exits 1 with nothing changed on the trunk):
 #   - land a path CODE_GLOBS names (scripts/config.sh excepted): code lands through a branch and

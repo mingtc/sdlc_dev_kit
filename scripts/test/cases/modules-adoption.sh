@@ -964,7 +964,7 @@ case_a_killed_kit_upgrade_is_finished_by_running_it_again() {
     [ ! -e "$run/.kit-upgrade" ] || cf "(finish) --finish left the staging directory"
   fi
 
-  # (4) a rerun that is itself killed, at each of its first 40 writes in turn (the clean-up, the record and the module's files), is finished by a third run: the ahead rows are kept whole
+  # (4) a rerun that is itself killed, at nine of its first 40 writes, or at each with KIT_TEST_KILL_ALL=1 (the clean-up, the record and the module's files), is finished by a third run: the ahead rows are kept whole
   n1=""
   # the first kill point after the newly placed file is on disk and before the module's block is replaced
   for n in $pts; do
