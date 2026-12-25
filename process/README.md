@@ -14,7 +14,7 @@ things up, and how a newer version arrives. What the project itself does is in i
 | `README.md`, `AGENTS.md`, `PROJECT.md`, `progress.md`, `ARCHIVE.md`, and everything the kit did not bring | **Yours.** |
 | `setup.sh`, `.gitignore`, `.env.example` | The kit's, each with a part for you to fill. |
 | [`requirements/`](../requirements/README.md), [`dev/`](../dev/README.md), [`docs/`](../docs/README.md), `progress/` | The folders are the kit's idea; what is in them is yours: what the product must do and what was decided, working notes, documents others wrote, and the board. |
-| `LICENSE`, `LICENSE-CONTENT`, `LICENSE-THIRD-PARTY` | They cover the kit's files, not your project. |
+| [`process/licences/`](licences/) | The kit's licences. They cover the kit's files, not your project; its own `LICENSE` at the root is yours to write. |
 
 In `process/`, `.claude/` and `scripts/` a kit file says so near its top: `KIT-CLASS: KIT` is the kit's, `MIXED` is a kit file
 with a part for you to fill, `PROJECT` is yours. Most skills carry no marker: [their README](../.claude/skills/README.md)
@@ -45,4 +45,4 @@ New versions are on the Releases page of <https://github.com/mingtc/sdlc_dev_kit
 
 The kit's own parts are MIT and CC0; some skills and one module are adapted from others' work.
 [`.claude/skills/README.md`](../.claude/skills/README.md) § Provenance & licensing and
-[`LICENSE-THIRD-PARTY`](../LICENSE-THIRD-PARTY) say whose.
+[`licences/LICENSE-THIRD-PARTY`](licences/LICENSE-THIRD-PARTY) say whose.

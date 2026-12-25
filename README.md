@@ -177,11 +177,11 @@ The newest five versions. [All releases](https://github.com/mingtc/sdlc_dev_kit/
 
 ## License
 
-The kit's scripts, rules and skills are [MIT](LICENSE). The templates and starter files you fill in are
-[CC0](LICENSE-CONTENT). **Your project's license is yours to choose.** State it in your own README: the kit's
-license files stay at the root and cover only the kit's part.
+The kit's scripts, rules and skills are [MIT](process/licences/LICENSE). The templates and starter files you fill in are
+[CC0](process/licences/LICENSE-CONTENT). The kit's license files are in `process/licences/` and cover only the kit's part.
+**Your project's license is yours to choose:** put it in a `LICENSE` of your own at the root and name it in your README.
 
 The development skills are adapted from [superpowers](https://github.com/obra/superpowers) by Jesse Vincent (MIT).
 Two product skills are adapted from Apache-2.0 work, and the design module carries Apache-2.0 code
-([`LICENSE-THIRD-PARTY`](LICENSE-THIRD-PARTY)). Where each skill came from, and what was changed:
+([`LICENSE-THIRD-PARTY`](process/licences/LICENSE-THIRD-PARTY)). Where each skill came from, and what was changed:
 [`.claude/skills/README.md`](.claude/skills/README.md) § Provenance & licensing.

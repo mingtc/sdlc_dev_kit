@@ -27,7 +27,8 @@
 #                                                               name ending `.kit-new`) and the checklist says merge it
 #   day-one scaffolding the project has replaced                NEVER written: the checklist says so
 # With no process/KIT-MANIFEST here, or no sha256 tool, every file the kit changed that differs here is a merge item.
-# A file the kit no longer ships is listed, never deleted. The checklist also gets each Action required entry newer
+# A file the kit no longer ships is listed, never deleted, but for an untouched licence file of the kit's at the project's
+# root: it goes once its new copy in process/licences/ is written. The checklist also gets each Action required entry newer
 # than the project's version, and each open card the new landing checks would refuse. A run killed anywhere is
 # finished by running it again.
 #
@@ -1252,7 +1253,10 @@ if [ -f "$TGT/$LM_ORCH" ] && [ ! -L "$TGT/$LM_ORCH" ] && [ -z "$(link_on_path "$
   fi
 fi
 
-WRITE=(); ADDED=(); REPLACED=(); MERGE=(); MERGE_WHY=(); REMOVED=(); REMOVED_CHANGED=(); BLOCKED=()
+# moved_home <path> — where the kit now keeps a licence file it used to put at the project's root, or nothing. There, npm packs
+# LICENSE into the project's own package and a forge shows it as the project's licence (process/contracts/kit-upgrade.md § 2).
+moved_home() { case "$1" in LICENSE|LICENSE-CONTENT|LICENSE-THIRD-PARTY) printf '%s' "process/licences/$1" ;; esac; }
+WRITE=(); ADDED=(); REPLACED=(); MERGE=(); MERGE_WHY=(); MOVED=(); REMOVED=(); REMOVED_CHANGED=(); BLOCKED=()
 n_current=0; n_kept=0; NO_INSTALLER=""
 NL='
 '; TAB="$(printf '\t')"
@@ -1383,6 +1387,18 @@ while IFS="$(printf '\t')" read -r p nh oh; do
 done <<JOINED_EOF
 $JOINED
 JOINED_EOF
+# Of the files no longer shipped, the untouched ones that moved: a regular file as the old kit shipped it, whose new copy stands or
+# is written by this run. Any other stays on the list.
+stay=()
+for p in ${REMOVED[@]+"${REMOVED[@]}"}; do
+  h="$(moved_home "$p")"
+  if [ -n "$h" ] && [ -n "$SHA" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] && [ -z "$(link_on_path "$h")" ] \
+     && [ "$(sha_of "$TGT/$p")" = "$(printf '%s\n' "$JOINED" | awk -F'\t' -v p="$p" '$1 == p { h = $3 } END { print h }')" ] \
+     && { cmp -s "$SRC/$h" "$TGT/$h" || case "$NL$(printf '%s\n' ${WRITE[@]+"${WRITE[@]}"})$NL" in *"$NL$h$NL"*) ;; *) false ;; esac; }; then
+    MOVED+=("$p")
+  else stay+=("$p"); fi
+done
+REMOVED=(${stay[@]+"${stay[@]}"})
 
 # ── THE ROLE SET AN OLDER kit-init.sh --roles STAMPED INTO SCRIPTS ───────────────────────────────────────────────
 # The project's set moves to process/ROLES (a `-Role` line for each kit role it dropped, a plain line for each it added) and the
@@ -1578,7 +1594,7 @@ TPL_EOF
 
 total=$(( ${#ACTION[@]} + ${#MERGE[@]} + ${#REMOVED[@]} + ${#BLOCKED[@]} + ${#PK_MOVED[@]} + ${#PK_UNDET[@]} + ${#PK_PART[@]} + ${#MOD_ACTION[@]} + MOD_N_MERGE + MOD_N_REMOVED ))
 if [ "$CUR_V" = "$NEW_V" ] && [ "$total" -eq 0 ] && [ "${#WRITE[@]}" -eq 0 ] && [ "$MOD_N_WRITE" -eq 0 ] && [ "$MOD_N_RECORD" -eq 0 ] \
-   && [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -eq 0 ]; then
+   && [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} + ${#MOVED[@]} ))" -eq 0 ]; then
   echo "kit-upgrade: $TGT already runs kit $NEW_V, and the kit has changed nothing since this version. Nothing to do."
   exit 0
 fi
@@ -1586,7 +1602,7 @@ fi
 # ── NOTHING UNCOMMITTED WHERE IT WRITES ───────────────────────────────────────
 # process/MODULES is left out: only scripts/module.sh and this script write it, and a copy a killed run left
 # changed is finished by running this again.
-dirty="$(cd "$TGT" && git status --porcelain --untracked-files=all -- ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"} "$UPGRADE_CHECKLIST" "$STAGE_DIR" 2>/dev/null)"
+dirty="$(cd "$TGT" && git status --porcelain --untracked-files=all -- ${WRITE[@]+"${WRITE[@]}"} ${MOVED[@]+"${MOVED[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"} "$UPGRADE_CHECKLIST" "$STAGE_DIR" 2>/dev/null)"
 if [ -n "$dirty" ]; then
   # A file whose only changes are blocks of enabled modules that a killed run of this upgrade wrote is that run's work.
   if [ -n "$MOD_LIVE" ]; then
@@ -1619,6 +1635,7 @@ if [ "$DRY" = true ]; then
   echo "  Counts as a first run would print them: replaced ${#REPLACED[@]}, added ${#ADDED[@]}, to merge ${#MERGE[@]}, removed upstream ${#REMOVED[@]}, Action required ${#ACTION[@]}"
   dry_list "would replace, as shipped and untouched" "${#REPLACED[@]}" ${REPLACED[@]+"${REPLACED[@]}"}
   dry_list "would add" "${#ADDED[@]}" ${ADDED[@]+"${ADDED[@]}"}
+  dry_list "would move to process/licences/, untouched" "${#MOVED[@]}" ${MOVED[@]+"${MOVED[@]}"}
   [ -z "$NO_INSTALLER" ] || echo "  would not add: install-kit.sh, which only puts a kit into a folder that has none"
   if [ "${#MERGE[@]}" -gt 0 ]; then
     echo "  would stage a new copy and ask for a merge (${#MERGE[@]}):"
@@ -1734,7 +1751,7 @@ made_here() {
 #              there. An untracked file it had (a project that ignores .claude/) has no copy in git, and is left.
 #              So is the library scripts/config.sh reads, where that file is left for the edit it holds: without it no script starts.
 #   said       every changed tracked file of the kit's or an enabled module's not put back, and every untracked one that holds this
-#              upgrade's bytes and is left. Not a deleted file, nor one no kit ships: an upgrade wrote neither.
+#              upgrade's bytes and is left. Not a deleted file, nor one no kit ships: an upgrade wrote neither, but for the licence files it moves.
 # undo_record_ours — status 0 when process/MODULES differs from the index by nothing but `pending` sections of enabled modules: the
 # rows an upgrade records before a module's files, which no enable or disable writes. This run's or an earlier, killed one's.
 undo_record_ours() {
@@ -1757,11 +1774,19 @@ undo_mod_wrote() {
     done < <(kit_mod_pending_rows "$mn")
   done < <(printf '%s' "$MOD_LIVE")
 }
+# undo_moved — each licence file this run or an earlier one took off the root: gone here, and in the index as the old kit shipped it.
+undo_moved() {
+  local p nh oh
+  while IFS="$TAB" read -r p nh oh; do
+    [ "$nh" = - ] && [ -n "$oh" ] && [ -n "$(moved_home "$p")" ] && [ ! -e "$TGT/$p" ] || continue
+    [ "$(git -C "$TGT" show ":$p" 2>/dev/null | sha_of -)" != "$oh" ] || printf '%s\n' "$p"
+  done < <(printf '%s\n' "$JOINED")
+}
 undo_cmd() {
   local p ours="" added="" left="" tracked wrote news had modw kits
   tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
   modw="$NL$(undo_mod_wrote)$NL"
-  wrote="$modw$(undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
+  wrote="$modw$(undo_moved; undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
   news="$NL$(printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"})$NL"
   # what the project had before: the files the old kit shipped that this upgrade changes, those this run replaces, and the enabled modules'
   had="$NL$( { printf '%s\n' ${WRITE[@]+"${WRITE[@]}"}
@@ -1805,7 +1830,7 @@ fail_write() {
 # new one, and the run again finishes the rest.
 REC_UNCOMMITTED=""
 if [ "$CUR_V" = "$NEW_V" ] && [ "$total" -eq 0 ] && [ "${#WRITE[@]}" -eq 0 ] && [ "$MOD_N_WRITE" -eq 0 ] \
-   && [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} ))" -eq 0 ]; then
+   && [ "$(( ${#ADDED[@]} + ${#REPLACED[@]} + ${#MOVED[@]} ))" -eq 0 ]; then
   while IFS= read -r mn; do
     [ -n "$mn" ] || continue
     rec_paths=()
@@ -1848,6 +1873,8 @@ fi
 MOD_NEW=()   # the module files that are not here yet: this run adds them, so the undo removes them
 for p in ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"}; do [ -e "$TGT/$p" ] || [ -L "$TGT/$p" ] || MOD_NEW+=("$p"); done
 for p in ${WRITE[@]+"${WRITE[@]}"}; do put "$(write_src "$p")" "$TGT/$p" || fail_write "$p"; N_WROTE=$((N_WROTE + 1)); done
+# Only once every new copy is in place: a kill between the two leaves both.
+for p in ${MOVED[@]+"${MOVED[@]}"}; do rm -f -- "$TGT/$p" || fail_write "$p"; done
 # The enabled modules' files, and their record.
 while IFS= read -r mn; do
   [ -n "$mn" ] || continue
@@ -2070,6 +2097,7 @@ finish_module_records quiet
 
 echo "kit-upgrade: $TGT, kit $CUR_V → $NEW_V (staged; process/KIT-VERSION is unchanged)."
 echo "  replaced ${#REPLACED[@]}, added ${#ADDED[@]}, already current $n_current, unchanged upstream (kept as you have them) $n_kept"
+[ "${#MOVED[@]}" -eq 0 ] || echo "  moved off the project's root, untouched: ${MOVED[*]} (now in process/licences/). They cover the kit's files; a LICENSE at the root is the project's own to write"
 [ -z "$NO_INSTALLER" ] || echo "  not added: install-kit.sh, which only puts a kit into a folder that has none"
 [ "${#UNS_STAMPED[@]}" -eq 0 ] || echo "  stamped by an older kit-init.sh and put back to the kit's copy, with the project's values kept in scripts/config.sh and process/ROLES: ${#UNS_STAMPED[@]}"
 [ -z "$LM_STATE" ] || echo "  the model ladder: $LM_N row(s) moved from $LM_ORCH to $LM_HOME$( [ "$LM_STATE" = other ] && printf ' (this project already held that file: nothing was written there)' ); the role doc $( [ "$LM_ROLE" = proven ] && printf 'was replaced' || printf 'is a merge item' )"

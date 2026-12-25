@@ -7,8 +7,8 @@
 #
 # It reads the COMMITTED tree (HEAD), never the working tree, and refuses while a tracked file differs
 # from that commit: a manifest written over a local edit would record the edit as shipped, and a later
-# upgrade would take the file for the kit's own and overwrite it. A root .github/ is left out: it is the
-# clone's own page, not a file of the kit.
+# upgrade would take the file for the kit's own and overwrite it. A root .github/ and the root licence files are
+# left out: they are the clone's own page, not files of the kit, whose licences are in process/licences/.
 #
 # Usage: ./scripts/kit-manifest.sh
 #
@@ -100,7 +100,7 @@ nfiles=0
 while IFS= read -r -d '' ent; do
   meta="${ent%%$'\t'*}"; path="${ent#*$'\t'}"
   case "${meta%% *}" in 100644|100755) ;; *) continue ;; esac
-  case "$path" in .github/*) continue ;; esac   # the kit ships nothing there; the public mirror keeps its front page in it
+  case "$path" in .github/*|LICENSE|LICENSE-CONTENT|LICENSE-THIRD-PARTY) continue ;; esac   # the kit ships none of these; the public mirror has them for its forge
   mkdir -p "$tmp/$(dirname "$path")" && git -C "$ROOT" cat-file blob "${meta##* }" > "$tmp/$path" \
     || kit_refuse 1 read-commit-failed \
          "Error: could not read $path from the commit." \

@@ -3160,6 +3160,80 @@ file 0000000000000000000000000000000000000000000000000000000000000000 dev/aa.md'
 }
 
 # =============================================================================
+# CASE — THE KIT'S LICENCE FILES LEAVE THE PROJECT'S ROOT; THE PROJECT'S OWN STAY.
+# An untouched one goes once its new copy stands in process/licences/. One the project wrote or edited, one behind a link, one whose
+# new copy is not written, and one no manifest speaks for stay. Rows: (moved) one untouched, one edited, one a link;
+# (own) all three the project's; (linked) process/licences is a link to the root, so the root's file is the only copy; (taken) other files stand there; (no manifest); (no hash) its row holds none;
+# (killed) stopped with one gone and one not, run again; (undo) (undo twice) the undo printed after one failed run and after two.
+# =============================================================================
+_ku_licence_pair() {   # <row> — the pair, its three licence files at the old kit's root and in the new kit's process/licences/
+  local f
+  _ku_pair 0.1.0 0.2.0
+  mkdir -p "$KU_NEW/process/licences"
+  for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do printf 'kit %s\n' "$f" > "$KU_OLD/$f"; printf 'kit %s, new\n' "$f" > "$KU_NEW/process/licences/$f"; done
+  cp "$KU_OLD/LICENSE" "$KU_NEW/process/licences/LICENSE"
+  _ku_manifest "$KU_OLD"; _ku_manifest "$KU_NEW"
+  rm -rf "$KU_T"; _ku_target "$KU_T" "$KU_OLD" >/dev/null 2>&1
+  printf '.progress-records/\n' >> "$KU_T/.git/info/exclude"
+  case "$1" in
+    moved) printf 'ours\n' >> "$KU_T/LICENSE-CONTENT"; mv "$KU_T/LICENSE-THIRD-PARTY" "$KU_T/third.txt"; ln -s third.txt "$KU_T/LICENSE-THIRD-PARTY" ;;
+    own) for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do printf 'Copyright the project\n' > "$KU_T/$f"; done ;;
+    linked) ln -s .. "$KU_T/process/licences" ;;
+    taken) mkdir -p "$KU_T/process/licences"; for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do printf 'ours\n' > "$KU_T/process/licences/$f"; done ;;
+    "no manifest") rm "$KU_T/process/KIT-MANIFEST" ;;
+    "no hash") awk '$2 ~ /^LICENSE/ { sub(/^[0-9a-f]+/, "?") } { print }' "$KU_OLD/process/KIT-MANIFEST" > "$KU_T/process/KIT-MANIFEST" ;;
+  esac
+  git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "the row's own state" >/dev/null 2>&1
+}
+case_the_upgrade_moves_untouched_licence_files_off_the_root_and_never_the_projects_own() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh takes an untouched licence file of the kit off the project's root once its copy in process/licences/ is written, leaves one the project wrote, edited or linked, and the undo it prints brings the files back"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local cl="process/UPGRADE-CHECKLIST.md" f row cmd
+  _ku_licence_pair moved
+  _ku_run dry --dry-run --into "$KU_T"
+  grep -F "process/licences/" "$SB_TMP/dry.out" | grep -F 'would move' >/dev/null || cf "(moved) the dry run does not say what it would move: $(_ku_out dry)"
+  [ -f "$KU_T/LICENSE" ] || cf "(moved) the dry run took LICENSE away"
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "(moved) the upgrade exited $(_ku_rc up): $(_ku_out up)"
+  [ ! -e "$KU_T/LICENSE" ] || cf "(moved) the untouched LICENSE is still at the root"
+  cmp -s "$KU_NEW/process/licences/LICENSE" "$KU_T/process/licences/LICENSE" || cf "(moved) the kit's licence is not in process/licences/"
+  grep -F 'moved' "$SB_TMP/up.out" | grep -F ' LICENSE ' >/dev/null || cf "(moved) the run does not say that it moved LICENSE: $(_ku_out up)"
+  ! grep -F 'removed upstream: LICENSE —' "$KU_T/$cl" >/dev/null || cf "(moved) the checklist asks for a file the run moved"
+  [ "$(tail -n 1 "$KU_T/LICENSE-CONTENT" 2>/dev/null)" = ours ] || cf "(moved) the edited LICENSE-CONTENT was not kept"
+  grep -F 'removed upstream: LICENSE-CONTENT —' "$KU_T/$cl" | grep -F "this project's own now" >/dev/null || cf "(moved) no item says that the edited LICENSE-CONTENT is the project's own"
+  [ -L "$KU_T/LICENSE-THIRD-PARTY" ] && [ -f "$KU_T/third.txt" ] || cf "(moved) a link at the root was taken away"
+  for row in own linked taken "no manifest" "no hash"; do
+    _ku_licence_pair "$row"
+    _ku_run up --into "$KU_T"
+    [ "$(_ku_rc up)" = 0 ] || cf "($row) the upgrade exited $(_ku_rc up): $(_ku_out up)"
+    [ -z "$(git -C "$KU_T" status --porcelain -- LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY)" ] || cf "($row) the upgrade touched a licence file at the root: $(git -C "$KU_T" status --porcelain | tr '\n' '|' | cut -c1-200)"
+  done
+  # what a kill between two removals leaves: every file written, one licence file gone, no checklist
+  _ku_licence_pair killed
+  _ku_run up --into "$KU_T"; cp "$KU_T/$cl" "$SB_TMP/whole"
+  git -C "$KU_T" checkout -q -- LICENSE-CONTENT LICENSE-THIRD-PARTY; rm -rf "$KU_T/$cl" "$KU_T/.kit-upgrade"
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 0 ] || cf "(killed) the second run exited $(_ku_rc up): $(_ku_out up)"
+  for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do [ ! -e "$KU_T/$f" ] || cf "(killed) $f is still at the root after the second run"; done
+  cmp -s "$SB_TMP/whole" "$KU_T/$cl" || cf "(killed) the checklist differs from an uninterrupted run's: $(diff "$SB_TMP/whole" "$KU_T/$cl" | tr '\n' '|' | cut -c1-300)"
+  # a directory where the checklist is made fails the run after the files are written and moved
+  for row in undo "undo twice"; do
+    _ku_licence_pair "$row"
+    mkdir "$KU_T/$cl.new"
+    _ku_run up --into "$KU_T"; [ "$row" = undo ] || _ku_run up --into "$KU_T"
+    [ "$(_ku_rc up)" = 1 ] && [ ! -e "$KU_T/LICENSE" ] || cf "($row) (premise) the run did not fail with LICENSE moved: $(_ku_out up)"
+    cmd="$(grep '^  cd ' "$SB_TMP/up.out")"
+    ( cd "$KU_ELSE" && bash -c "$cmd" ) > "$SB_TMP/undo.out" 2>&1 || cf "($row) the printed undo failed: $(tr '\n' '|' < "$SB_TMP/undo.out" | cut -c1-300)"
+    [ -z "$(git -C "$KU_T" status --porcelain)" ] || cf "($row) after the printed undo the tree is not as it was: $(git -C "$KU_T" status --porcelain | tr '\n' '|' | cut -c1-300)"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE PRINTED UNDO KNOWS WHAT AN EARLIER FAILED RUN WROTE, AND LEAVES WHAT GIT HAS NO COPY OF.
 # The run fails at its checklist, after every kit file is written: a directory stands where the checklist is made. Rows:
 # (ignored) a project that ignores .claude/ keeps the role doc the old kit shipped, which holds the new kit's bytes too and has no

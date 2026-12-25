@@ -56,7 +56,7 @@ case below them included; *the list is the list.*
   on the one operation the skill set is designed for, and its absence would read as an unclassified
   file rather than as an update. The provenance table survives the copy because it lives outside the
   directory being replaced. *Derive what is marked:* `grep -rl 'KIT-CLASS' .claude/skills/`.
-- **The licence files at the root carry no marker.** `LICENSE`, `LICENSE-CONTENT` and `LICENSE-THIRD-PARTY` are licence texts, and travel unedited.
+- **The files in `process/licences/` carry no marker.** They are licence texts, and travel unedited. They are not at the root, where npm packs a `LICENSE` into the project's own package and a forge shows it as the project's licence.
 - **The self-test's name lists carry no marker.** `scripts/test/CASE-LIST`, a module's `test/CASE-LIST`
   and `scripts/test/full-case-names.tsv` are data the harness reads a name at a time, and they travel with it.
 - **`process/KIT-VERSION` carries no marker.** *Why:* it is a single version literal and **has no
@@ -334,9 +334,9 @@ names the guard whose job is to keep it honest.
 
 | Path | What it is |
 |---|---|
-| `LICENSE` | MIT — covers the kit's own mechanism (`scripts/`, `process/`, `.claude/`), except the PM skills `write-spec` and `product-brainstorming`: Apache-2.0, with `LICENSE` and `NOTICE` in each directory. Travels unedited; see its own text for why MIT specifically (the vendored Dev skill set). |
-| `LICENSE-CONTENT` | CC0-1.0 — covers the scaffold content you copy, edit and eventually delete (templates, the bootstrap files). Travels unedited. |
-| `LICENSE-THIRD-PARTY` | Apache-2.0 — the licence and notice of code a module vendors, kept in core because that module ships packed. Travels unedited. |
+| `process/licences/LICENSE` | MIT — covers the kit's own mechanism (`scripts/`, `process/`, `.claude/`), except the PM skills `write-spec` and `product-brainstorming`: Apache-2.0, with `LICENSE` and `NOTICE` in each directory. Travels unedited; see its own text for why MIT specifically (the vendored Dev skill set). |
+| `process/licences/LICENSE-CONTENT` | CC0-1.0 — covers the scaffold content you copy, edit and eventually delete (templates, the bootstrap files). Travels unedited. |
+| `process/licences/LICENSE-THIRD-PARTY` | Apache-2.0 — the licence and notice of code a module vendors, kept in core because that module ships packed. Travels unedited. |
 | `.gitattributes` | Pins every program the kit ships to LF line endings, so a checkout with `core.autocrlf=true` still runs them. `KIT`. Adopt unedited. |
 | `docs/README.md` | The `docs/` directory's purpose statement — reference material the project did not write. Travels unedited; **everything else you put in there is yours.** |
 | `dev/` | The working-records tree. Its index (`dev/README.md`) carries a discipline that travels and rows that are yours — every file you add there gets one; the folder READMEs travel unedited; `dev/downtime-queue.md` is `MIXED` — the queue's shape travels, every row is yours. Everything you add there is yours. |

@@ -151,10 +151,10 @@ every skill directory you keep, adopt or replace** — origin and license — in
 in the same change as the skill. A skill whose origin nobody can name is a skill nobody can safely update,
 and a license is settled by reading the upstream, never by assuming it is permissive.
 
-**Why this is the thing that constrains the top-level LICENSE.** The kit's own content (the Refactorer
+**Why this is the thing that constrains the kit's LICENSE.** The kit's own content (the Refactorer
 set and everything authored here) is free to carry whatever license this repository chooses; the PM set
 carries its upstream's Apache-2.0 terms. The Dev set is upstream MIT code, carried under MIT's own terms, and that is the reason
-the kit's top-level `LICENSE` is MIT rather than something else. **If the Dev set is ever removed
+the kit's `LICENSE` ([`process/licences/`](../../process/licences/)) is MIT rather than something else. **If the Dev set is ever removed
 or replaced with kit-authored skills, this constraint goes with it** — the license choice should be
 reconsidered at that point, not left standing on a reason that no longer applies.
 

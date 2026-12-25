@@ -88,7 +88,7 @@ the only reliable way to notice is a guard that fails.
 | `docs/` | `<bucket — reference material this project did not write. A vendor's API guide may genuinely be an input to rebuilding and belong in `corpus`; a stakeholder artifact produced to leave the project is neither. Decide per what you actually keep there, and say why>` |
 | `process/` | `<bucket>` |
 | `README.md`, `PROJECT.md`, `AGENTS.md` | `<bucket>` each |
-| `.claude/`, `scripts/`, `consumers/`, `modules/`, the pack directory (`process/MODULES.md` § Packs), `setup.sh`, `.env.example`, `.gitattributes`, `.gitignore`, `LICENSE`, `LICENSE-CONTENT`, `LICENSE-THIRD-PARTY` | `<bucket>` each |
+| `.claude/`, `scripts/`, `consumers/`, `modules/`, the pack directory (`process/MODULES.md` § Packs), `setup.sh`, `.env.example`, `.gitattributes`, `.gitignore`, your own `LICENSE` | `<bucket>` each |
 | the product's source and toolchain files | `product` |
 | `<your file or dir>` | `<bucket>` |
 
