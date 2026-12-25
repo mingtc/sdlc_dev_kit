@@ -31,6 +31,9 @@ and § A.4's findings-not-fixes rule bind all three.
 **The question:** hand a competent worker the corpus and nothing else — can it rebuild a piece of
 this product, and does the acceptance tier notice where it got the product *wrong*?
 
+**First take the PRD reading** (`.claude/roles/on-demand/prd-reading.md`) and settle its list: it finds cheaply what the
+requirements never say, and leaves the spike the gaps only a rebuild shows.
+
 **The protocol:**
 
 1. **Choose one decision-dense module and justify the choice** — a unit whose behaviour is

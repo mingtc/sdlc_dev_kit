@@ -885,7 +885,8 @@ ceremony, and ceremony measures nothing.
 
 The first two grade your **artifacts**; the round grades the **encounter**, and its findings are
 mostly about *words* — documentation, error text, naming, defaults — which is the surface the other
-two cannot see and the gates never touch.
+two cannot see and the gates never touch. Cheaper than any of them, and the first step of a spike, is the PRD reading
+(`.claude/roles/on-demand/prd-reading.md`): what does the product do that no requirement says?
 
 **Three rules bind all of them**, and they are why these are worth running rather than reading:
 

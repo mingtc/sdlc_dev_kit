@@ -29,10 +29,10 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 6. Execute the plan task by task. Seated: [subagent-driven-development](../skills/subagent-driven-development/SKILL.md) (preferred) or [executing-plans](../skills/executing-plans/SKILL.md). Dispatched: do the tasks yourself.
 7. TDD for code. A diff touching a path CODE_GLOBS or TEST_GLOBS declares is code. Red → verify red → green → verify green → refactor → commit, per [test-driven-development](../skills/test-driven-development/SKILL.md): no production code without a failing test first. Where TDD does not fit (manual/live verification, hard-to-test integrations), use characterization tests and manual verification, and record the deviation in `progress.md` for QA. A docs-only diff has no TDD cycle, and each AC still needs its own evidence pointer.
 
-   Red/green iteration needs no whole suite: use `./scripts/verify.sh --scope <item…>`, given a `select` gate. It runs what you name plus the declared drift-guard floor (only as complete as its declaration), so it is never the full-gate claim; a name matched to nothing may run nothing and read green, so check the count. **Selective-run is for the TDD inner loop only: the full suite stays mandatory at `dev_complete`, at QA and at release.** A cross-cutting guard you add or rename rides the same change as its enrolment in the runner's always-on set: split, the branch's gate misses the guard and the trunk's what it guards ([`commit-hygiene.md`](../../process/doctrine/commit-hygiene.md) § A.5).
+   Red/green iteration needs no whole suite: use `./scripts/verify.sh --scope <item…>`, given a `select` gate. It runs what you name plus the declared drift-guard floor (only as complete as its declaration); a name matched to nothing may run nothing and read green, so check the count. **Selective-run is for the TDD inner loop only: the full suite stays mandatory at `dev_complete`, at QA and at release.** A cross-cutting guard you add or rename rides the same change as its enrolment in the runner's always-on set: split, the branch's gate misses the guard and the trunk's what it guards ([`commit-hygiene.md`](../../process/doctrine/commit-hygiene.md) § A.5).
 8. Debug with [systematic-debugging](../skills/systematic-debugging/SKILL.md) on any failure: root cause before any fix. Three failed fixes in a row: stop, question the architecture, and block the card (§ Getting blocked).
-9. Review per task. Seated: [requesting-code-review](../skills/requesting-code-review/SKILL.md) (the subagent skill calls it; under [executing-plans], at task boundaries). Dispatched: read your own diff against the AC, and report that no second reader has. On QA's response use [receiving-code-review](../skills/receiving-code-review/SKILL.md).
-10. Update `progress.md` after each meaningful task: decisions, surprises, deviations, skipped tests and why.
+9. Review per task. Seated: [requesting-code-review](../skills/requesting-code-review/SKILL.md) (under [executing-plans], at task boundaries). Dispatched: read your own diff against the AC, and report that no second reader has. On QA's response use [receiving-code-review](../skills/receiving-code-review/SKILL.md).
+10. Update `progress.md` after each meaningful task: decisions, surprises, deviations, skipped tests and why, anything QA should know.
 11. Verify ([verification-before-completion](../skills/verification-before-completion/SKILL.md)): run `./scripts/verify.sh`, which wraps the gates PROJECT.md lists. A linter or typechecker is a gate only if the project configures one.
 12. Finish the branch ([finishing-a-development-branch](../skills/finishing-a-development-branch/SKILL.md)): push the work branch and create no forge PR. Evidence lands per § Where a file lands ([`dev/evidence/README.md`](../../dev/evidence/README.md)).
 13. Move the file to `dev_complete/` without switching your branch checkout to `<trunk>`: `./scripts/move-issue.sh <PREFIX>-NNN dev_complete --role Dev --note "Ready for review. Branch <branch> pushed; gates green."` Name no branch sha in the note: the card's `branch:` is the pointer, and a copied tip goes stale. The mover runs only as the trunk's committed copy and refuses a branch that changed `scripts/` or was cut before the trunk last changed it, naming them: run it from a freshly pulled trunk checkout (a rebase here would owe a force push).
@@ -51,21 +51,21 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 
 ### Getting blocked
 
-If you hit something that needs a PM decision (AC ambiguous, architectural fork, missing dependency that should have been resolved before pickup):
+If something needs a PM decision (AC ambiguous, architectural fork, a dependency missing since before pickup):
 
 1. `./scripts/move-issue.sh <PREFIX>-NNN blocked --role Dev --note "Blocked: <one-sentence blocker>. Needs PM clarification."`
 2. Append a `## Blocker` section to the issue body with the question, options considered, what unblocks you.
 3. Append a `progress.md` line.
 4. Pick another issue from `todo/`, or end the session.
 
-With a PM session watching, step 4's "end the session" is the normal close. With nobody watching, an interactive question is a hang, not a pause; ending the session on it alone is the failure [`process/doctrine/orchestration.md`](../../process/doctrine/orchestration.md) § A.5's unattended corollary names, even in a single session. Ask through `./scripts/ask.sh` (`PROJECT.md` § *Who answers when nobody is watching*) with `--card <PREFIX>-NNN`, land the question file on the trunk, as a file only your checkout holds is one nobody can open (`./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: question" <question file>`; clear any copy its Note names), and carry on under the default it records.
+With a PM session watching, step 4's "end the session" is the normal close. With nobody watching, an interactive question is a hang, not a pause, and ending the session on it alone a failure ([`orchestration.md`](../../process/doctrine/orchestration.md) § A.5). Ask through `./scripts/ask.sh` (`PROJECT.md` § *Who answers when nobody is watching*) with `--card <PREFIX>-NNN`, land the question file on the trunk, as a file only your checkout holds is one nobody can open (`./scripts/register-commit.sh --role Dev --message "<PREFIX>-NNN: question" <question file>`; clear any copy its Note names), and carry on under the default it records.
 
-A default the card's work can go on under leaves it in `in_progress/`; continue it. If the default is to wait or pause, or nothing left on the card can be done under it (now, or once the work goes past it), park the card **in the same session**, before other work: step 1's move with `--note "Blocked: <the question file's path>"`, the pair by which the answer finds the card. End the session only after that move, and only when nothing in `todo/` can be picked: a card left in `in_progress/` reads to an unattended session as ready work, so a loop of such cards ends with nothing any session can move.
+A default the card's work can go on under leaves it in `in_progress/`; continue it. If the default is to wait or pause, or nothing left on the card can be done under it (now, or once the work goes past it), park the card **in the same session**, before other work: step 1's move with `--note "Blocked: <the question file's path>"`, the pair by which the answer finds the card. End the session only after that move, and only when nothing in `todo/` can be picked: a card left in `in_progress/` reads to an unattended session as ready work.
 A denied tool call is such a question too: file it as above, and if no allowed spelling does the card's work (a rewritten form of the denied call is not one; the project's own allowed spelling of the same operation is: try it first), park the card the same way. A live run's one allowed spelling is `./scripts/run-it.sh`; when it cannot do this card's run, the question names the command needed, for the profile's owner. A keyed probe `scripts/run-it.probes` lacks is that question: print the line to add (format: `live-resources.md` § A.12), ask one yes or no; never edit the list.
 
 ### Spawning a follow-up issue
 
-A separable tech-debt task, refactor or spike found during work stays out of the current issue. A seated session mints it by [on-demand/dev-variations.md](on-demand/dev-variations.md) § Minting a follow-up. A dispatched Dev worker does not mint: it records the follow-up in Out of Scope and its report ([orchestrator.md § Discovered tech-debt and todos](orchestrator.md#discovered-tech-debt-and-todos)).
+Separable tech debt, a refactor or a spike found during work stays out of the issue. A seated session mints it by [on-demand/dev-variations.md](on-demand/dev-variations.md) § Minting a follow-up. A dispatched Dev worker does not mint: it records the follow-up in Out of Scope and its report ([orchestrator.md § Discovered tech-debt and todos](orchestrator.md#discovered-tech-debt-and-todos)).
 
 ## Variations
 
@@ -76,21 +76,21 @@ A `type: bug` or `type: refactor` card, and a seated session choosing a worktree
 Before moving the issue to `dev_complete/`, every item is true (step 11's skill is the bar):
 
 - [ ] Every AC has a passing test, or a documented justification in `progress.md` for why it cannot be automated. An AC that describes code behaviour still needs, for each behavioural claim, a test or a `file:line` QA can check it against ([qa.md](qa.md#workflow-review-pass--fail) step 4).
-- [ ] You ran `./scripts/verify.sh` with no arguments in this session (0 failures; no test skipped without a `progress.md` entry) and quote its result line in the handoff, not the run. A scoped run skips gates, so QA would be reviewing a tree the full gate never saw.
+- [ ] You ran `./scripts/verify.sh` with no arguments in this session (0 failures; no test skipped without a `progress.md` entry) and quote its result line in the handoff, not the run. A scoped run skips gates.
 - [ ] If the project declares `MUTANT_CMD`, QA's mutants for this card (`dev/evidence/<card>/mutants/`) all fail your tests: a surviving mutant refuses the landing, and its patch names the behaviour no test of yours notices; add that test.
 - [ ] If the diff touches a `TEST_GLOBS` path, the issue's `## Ablation` names what was broken, the red line it produced and any build step between the two ([`instruments.md`](../../process/doctrine/instruments.md) § A.2); `finish-pr.sh` refuses the landing otherwise.
 - [ ] The binding extra gate has run where this change class requires it (§ Project duties); a green offline suite is the floor, not a PASS, on a declared risk surface. If this tree lacks the gate's machinery (it is on an unlanded branch), run it on a tree holding this change and the gate, and name that tree and commit in the `dev_complete` note; never tick the AC from other evidence ([qa.md § Definition of Pass vs Fail](qa.md#definition-of-pass-vs-fail)).
 - [ ] A successor doc, a closed plan or an overturned conclusion stamps its predecessor in the same commit, never in a follow-up issue ([`staleness.md`](../../process/doctrine/staleness.md)).
-- [ ] A ruling that changes behavior, and any measured discovery, is recorded in the decision register (or its corpus home) in the same change: an Activity line records only this issue, so a reader asking what is currently true will not find it. The card's `forks:` names every `D-NN` it resolved, or `none`, and the entry's Provenance ends with the work item that resolved it, or `no work item`; the move to `dev_complete` and `finish-pr.sh` refuse a mismatch.
+- [ ] A ruling that changes behavior, any measured discovery, and each choice the criteria left open that a user or a caller could notice (a default, a limit, what counts as the same, a refusal, a provisional reading) is recorded in the decision register (or its corpus home) in the same change, cited by the PRD it constrains: a card records only this issue, so a rebuild loses what stands there alone. The handoff's `### Choices left open` names each such choice, or `none`; one a rebuild may make otherwise says `free` there and needs no entry. The card's `forks:` names every `D-NN` it resolved, or `none`, and the entry's Provenance ends with the work item that resolved it, or `no work item`; the move to `dev_complete` and `finish-pr.sh` refuse a mismatch.
 - [ ] A branch touching a card's id or `blocks:`/`blocked_by:`, a `[decision: D-NN]` citation, `requirements/` or the register is clean in `./scripts/check-board.sh`'s arms for what it touched; a defect already on the trunk is not yours to fix here.
 - [ ] Every step whose report and effect differ is confirmed by asking the effect, not the report (a file: re-read it; a commit: the log; a push: the remote; a card move: the board), and every claim names the route that produced it.
 - [ ] A claim in the change or the handoff meets [on-demand/dev-variations.md](on-demand/dev-variations.md) § Claims when it is a negative (*cannot / not supported / does not exist*), a forward-looking sentence in a shipped surface, a claim established by a program run outside the suite (a number, a compatibility guarantee, a spike's finding), or load-bearing (someone will act on it).
-- [ ] `progress.md` is appended: what was built, decisions, deviations, anything QA should know. A change to a surface a consumer reads (package metadata, the README, the rendered `--help`, release notes) corrects that door in the same change.
+- [ ] `progress.md` is current (step 10) and says what was built. A change to a surface a consumer reads (package metadata, the README, the rendered `--help`, release notes) corrects that door in the same change.
 - [ ] Every § Project duties entry is discharged for the surfaces this change touched.
 
 ### Output-length calibration
 
-Lead with the outcome; the final report is at most ~30 lines of pointers. Commit subjects: one line, what and why. Activity notes carry evidence pointers (`file:line`, a test name, a result line, a command and its count), never a transcript: the reader can re-run it.
+Lead with the outcome; the final report is at most ~30 lines of pointers. Commit subjects: one line, what and why. Activity notes carry evidence pointers (`file:line`, a test name, a result line, a command and its count), never a transcript.
 
 ## Project duties
 
@@ -119,7 +119,6 @@ Land this section and `## Ablation` per that table (the mover never reads your c
 ### Acceptance Criteria
 - [ ] AC1 ... (verified via `<test file>::<test name>`)
 - [ ] AC2 ... (verified manually — see evidence below)
-(from the issue; each with how it's verified)
 
 ### What changed
 <2-4 bullets — the why, not a file-by-file diff>
@@ -131,6 +130,9 @@ Land this section and `## Ablation` per that table (the mover never reads your c
 
 ### Binding-gate evidence
 <on a declared risk surface: the gate's own output, before/after; the before from a state the change never ran in, its making stated>
+
+### Choices left open
+<each choice with its `D-NN`, or `free`; or `none`>
 
 ### Known limitations
 <what QA should not flag as a bug, e.g. a case deferred to <PREFIX>-NNN>
