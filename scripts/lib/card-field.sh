@@ -219,9 +219,9 @@ kit_prd_version() {
 # across a rename, as kit_prd_version reads it), one per line. Then, for each ticket that history gives a dated line
 # under `## Changes`, `<ticket-id> <full id> <short id>` of the FIRST commit that has it there, so a line reworded or reformatted since
 # keeps its commit; `<ticket-id> - -` where that commit is a shallow clone's cut. The context is the whole file: a
-# hunk alone does not say which section it is in. Non-zero when the history could not be read.
+# hunk alone does not say which section it is in; GIT_DIFF_OPTS would override -U. Non-zero when the history could not be read.
 kit_prd_commits() {
-  { git -C "$1" log --follow --format='%H %h' -p -U1000000 --no-color --text --no-textconv "${2:-HEAD}" -- "$3" 2>/dev/null || echo unread; } \
+  { GIT_DIFF_OPTS= git -C "$1" log --follow --format='%H %h' -p -U1000000 --no-color --text --no-textconv "${2:-HEAD}" -- "$3" 2>/dev/null || echo unread; } \
     | LC_ALL=C awk -v sf="$(kit_shallow_file "$1")" '
         BEGIN { while ((getline l < sf) > 0) cut[l] = 1 }
         $0 == "unread" { bad = 1; exit }

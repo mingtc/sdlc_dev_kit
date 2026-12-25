@@ -457,6 +457,8 @@ case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
   git -C "$SB_WORK" mv "$f" requirements/PRD-004-later.md; _pt_publish "the file is renamed"
   out="$(for i in 930 931 932; do _pt_first requirements/PRD-004-later.md "$p-$i"; done | tr '\n' ' ')"
   [ "$out" = "$v1 $v2 $v3 " ] || cf "(section) the three changes are dated '$out', not '$v1 $v2 $v3 ' (first commit, heading moved, CRLF)"
+  out="$(for i in 930 931 932; do GIT_DIFF_OPTS=-u0 _pt_first requirements/PRD-004-later.md "$p-$i"; done | tr '\n' ' ')"
+  [ "$out" = "$v1 $v2 $v3 " ] || cf "(section) with GIT_DIFF_OPTS=-u0 exported the three changes are dated '$out', not '$v1 $v2 $v3 '"
   unset -f _pt_first; unset PT_BODY
   finish "$L"
   teardown

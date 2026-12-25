@@ -530,7 +530,7 @@ else
   esac
   if [ "$_rel" = 1 ]; then
     if [ -d "$ROOT/$REMOTE_URL" ]; then
-      pf "the '$REMOTE' remote URL '$REMOTE_URL' is a RELATIVE path — the kanban worktree runs git from .kanban-wt/, where it resolves somewhere else. Make it absolute:  git remote set-url $REMOTE \"\$(cd $(kit_sq "$REMOTE_URL") >/dev/null && pwd -P)\""
+      pf "the '$REMOTE' remote URL '$REMOTE_URL' is a RELATIVE path — the kanban worktree runs git from .kanban-wt/, where it resolves somewhere else. Make it absolute:  git remote set-url $REMOTE \"\$(unset CDPATH; cd $(kit_sq "$REMOTE_URL") && pwd -P)\""
     else
       pf "the '$REMOTE' remote URL '$REMOTE_URL' is a RELATIVE path that does not exist from $ROOT — the kanban worktree runs git from .kanban-wt/, where it resolves somewhere else. Set the remote to an absolute path or a URL:  git remote set-url $REMOTE <absolute-path-or-url>"
     fi
