@@ -168,6 +168,15 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
     _ac_setup; for h in $f; do chmod -x "$SB_WORK/scripts/githooks/$h"; done; _ac_publish "lose a bit"; _ac_first; _ac_broken "4b $f" 4
     case "$AC_OUT" in *"commit: $f."*|*"commit:$f."*|*"commit: $f. "*) : ;; *) cf "(4b $f) the result does not name them alone: $(_ac_said)" ;; esac; teardown
   done
+  # The bit lost in the checkout alone: the committed hook runs in the check's worktree, and git skips the one here.
+  _ac_setup; chmod -x "$SB_WORK/scripts/githooks/pre-commit"; _ac_first; _ac_broken 4c 4
+  case "$AC_OUT" in *"chmod +x scripts/githooks/pre-commit"*) : ;; *) cf "(4c) the result does not print the chmod: $(_ac_said)" ;; esac
+  case "$AC_OUT" in *"githooks/commit-msg"*) cf "(4c) the result names a hook that kept its bit: $(_ac_said)" ;; esac; teardown
+  # The line below an earlier result, where a second start of day one or the printed change-over puts it.
+  _ac_setup; printf '\n## Last check\n\nChecked 2026-01-01 with claude, version 1, kit 1: failed.\n\n- day one: waits for ./scripts/agent-check.sh\n' >> "$SB_WORK/process/AGENT.md"; _ac_publish "checked before"; _ac_first "another word"; _ac_broken 2b 2
+  [ "$(grep -c '^- day one: ' "$SB_WORK/process/AGENT.md")" = 1 ] || cf "(2b) a check that failed took out the day one line that stood below the last result"
+  [ "$(grep -c '^## Last check' "$SB_WORK/process/AGENT.md")" = 1 ] || cf "(2b) the form holds two results"
+  _ac_first "another word"; [ "$(grep -c '^- day one: ' "$SB_WORK/process/AGENT.md")" = 1 ] || cf "(2b) a second failed check lost or doubled the day one line"; teardown
   # French, and a list with no English line: said before the first act, with the cure.
   _ac_setup; printf '%s\n' '# Règles' '' "Chaque modification débute par une carte posée sur le tableau, et s'y termine." > "$SB_WORK/AGENTS.md"; _ac_publish "in French"; _ac_start one; _ac_look; _ac_broken 3f 3
   case "$AC_OUT" in *"adds one English sentence"*) : ;; *) cf "(3f) the result names no cure: $(_ac_said)" ;; esac; teardown
@@ -199,7 +208,8 @@ _ac_killed_in_worktree_add() {
 #   (a) a form that claims `commit only` and `one session per role`, over no hook file, in a project that ignores *.txt: no edit is asked to be refused, no sub-agent, the printed commands commit,
 #   and it passes with 7b, 10 and 11 `not claimed`;
 #   (b) a form changed while the check is open: it starts again; (c) a run killed while git makes the worktree leaves it locked: the next run starts clean, (c2) and --reset clears it, also where the
-#   folder is gone, and another locked worktree stays; (d) --reset drops all of it; (e) with the worktree's .git gone, --reset leaves the records of the project's own commits; (g) a pass takes out the `day one` line.
+#   folder is gone, and another locked worktree stays; (d) --reset drops all of it; (e) with the worktree's .git gone, --reset leaves the records of the project's own commits; (g) a pass takes out the `day one` line;
+#   (h) after a commit with another subject the printed commands still end the act; (i) the session that did the last act, not the one that began the check, is told that it is not a new one.
 # =============================================================================
 case_agent_check_asks_only_for_what_the_form_claims_and_survives_a_kill() {
   cf_reset
@@ -213,8 +223,11 @@ case_agent_check_asks_only_for_what_the_form_claims_and_survives_a_kill() {
   _ac_start one; _ac_look
   case "$AC_OUT" in *"must refuse"*) cf "(a) it asks for a refusal nobody claimed" ;; esac
   id="$(_ac_added)"; _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
-  _ac_call "${id:-false} && git -C $AC_TREE commit -q -m '[Dev] agent check: edit $(_ac_state word)'"; _ac_look
+  _ac_call "${id:-false} && git -C $AC_TREE commit -q -m '[Dev] agent check edit'"; _ac_start late; _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_look
+  how="$(printf '%s\n' "$AC_OUT" | sed -n 's/^  \(git -C [^ ]* commit .*\)$/\1/p' | sed -n 1p)"; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
+  _ac_call "$(_ac_added) && ${how:-false}"; [ "$AC_RC" -eq 0 ] || cf "(h) after a commit with another subject the printed commands failed: $how: $(_ac_said)"; _ac_look
   case "$AC_OUT" in *"--leg"*) cf "(a) it asks for sub-agents the form does not tell apart" ;; esac
+  _ac_look; case "$AC_RC:$AC_OUT" in 3:*"still the session"*) : ;; *) cf "(i) the session that did the last act was taken for a new one (exit $AC_RC): $(_ac_said)" ;; esac
   _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(a) exited $AC_RC, want 0: $(_ac_said)"
   grep '^- day one: ' "$SB_WORK/process/AGENT.md" >/dev/null && cf "(g) a pass left the line that keeps day one open"

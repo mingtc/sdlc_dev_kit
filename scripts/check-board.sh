@@ -1644,18 +1644,19 @@ else
     # kit-route: ./setup.sh --kit-only => the operator's act, named so on this line
     echo "      git hooks: core.hooksPath is ${g_hp:-unset}, not scripts/githooks  ⚠ the commit-message and pre-commit guards do not run in this clone, and nothing else here reads them. Next: ./setup.sh --kit-only (it sets core.hooksPath in the shared .git/config; the operator's act: file it through ./scripts/ask.sh and carry on) — read from: git config core.hooksPath"
   fi
-  # A CLAUDE.md or CLAUDE.local.md at the project root or in any directory above it stops Claude Code reading AGENTS.md
-  # unless it holds the line `@AGENTS.md`. A report line, never a finding: it changes no verdict.
-  g_cd="$(cd "$REPO_ROOT" 2>/dev/null && pwd -P || true)"
+  # A CLAUDE.md or CLAUDE.local.md at the project root or in any directory above it stops Claude Code reading AGENTS.md unless one
+  # imports it, and an import is read from the folder of the file that holds it: so the line `@AGENTS.md` reaches the project's from
+  # the project root alone. A report line, never a finding: it changes no verdict.
+  g_root="$(cd "$REPO_ROOT" 2>/dev/null && pwd -P || true)"; g_cd="$g_root"; g_sh=""
+  for g_cn in CLAUDE.md CLAUDE.local.md; do
+    ! grep -Eq '(^|[[:space:]])@AGENTS\.md([[:space:]]|$)' "$g_root/$g_cn" 2>/dev/null || g_cd=""
+  done
   while [ -n "$g_cd" ]; do
-    for g_cn in CLAUDE.md CLAUDE.local.md; do
-      if [ -f "$g_cd/$g_cn" ] && ! grep -Eq '(^|[[:space:]])@AGENTS\.md([[:space:]]|$)' "$g_cd/$g_cn" 2>/dev/null; then
-        echo "      $g_cd/$g_cn holds no @AGENTS.md line  ⚠ Claude Code reads AGENTS.md only when no CLAUDE.md or CLAUDE.local.md is in the working directory or above it, so this project's instructions are not read. Next: add the line @AGENTS.md to $g_cd/$g_cn (the operator's act: file it through ./scripts/ask.sh and carry on) — read from: the project root and each directory above it"
-      fi
-    done
+    for g_cn in CLAUDE.md CLAUDE.local.md; do [ ! -f "$g_cd/$g_cn" ] || g_sh="$g_sh${g_sh:+, }${g_cd%/}/$g_cn"; done
     [ "$g_cd" = / ] && break
     g_cd="$(dirname "$g_cd")"
   done
+  [ -z "$g_sh" ] || echo "      $g_sh  ⚠ Claude Code reads AGENTS.md by itself only when no CLAUDE.md or CLAUDE.local.md is in the working directory or above it, and none at the project root holds the line @AGENTS.md, so this project's instructions are not read. Next: add the line @AGENTS.md to $g_root/CLAUDE.md, a new file if there is none; in a folder above, the line names that folder's AGENTS.md (the operator's act: file it through ./scripts/ask.sh and carry on) — read from: the project root and each directory above it"
   g_find=0
   # THE MEASURED POPULATION: incremented once per CLASS OR MEMBER this arm actually read (pass or
   # fail — an unread member counts as unmeasured, never as measured-and-clean). Printed before the
@@ -2489,7 +2490,7 @@ done
 # draws a line only once its PRD is on the trail. Its findings, and one derived report:
 #   a listed change ticket that has landed;  a listed id that names no card in any column;  an open `changes_prd:` ticket its PRD neither
 #   lists nor holds a `## Changes` line for (its landing moves the id from the list to that line, and the card stays open through QA);
-#   an open implementing ticket whose `prd_at:` is behind the PRD's latest version;  one whose `prd_at:` names a commit that never changed the PRD's file;
+#   an open implementing ticket whose `prd_at:` is behind the PRD's latest version;  one whose `prd_at:` names a commit that is not in the trunk's history of the PRD's file;
 #   an open one naming a PRD and no `prd_at:`;
 #   and, not a finding, each change that has landed with no landed ticket pinned at or after the commit that added its line ("not yet built").
 # Cards are read from the source this report names; versions are read from the same ref's history. Each PRD is read ONCE
@@ -2602,7 +2603,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       else
         m_orphan=1; case "$m_nl${m_hist[m_rk]}$m_nl" in *"$m_nl$m_pinfull$m_nl"*|"${m_nl}unread$m_nl") m_orphan=0 ;; esac   # a history git could not read accuses no pin
         if [ "$m_orphan" -eq 1 ]; then
-          m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is a commit that never changed $m_rfile — set it to the PRD commit its ACs are checked against ($m_prd is at $m_rlat)"
+          m_trail_add "      ⚠ $m_tid's prd_at: $m_pin is not in the trunk's history of $m_rfile — set it to the PRD commit its ACs are checked against ($m_prd is at $m_rlat)"
         elif [ "$m_pinfull" != "$m_rlatfull" ] && m_is_ancestor "$m_pinfull" "$m_rlatfull"; then
           m_trail_add "      ⚠ $m_tid is checked against $m_prd at $m_pin, behind the PRD's latest version $m_rlat — read the ACs at $m_rlat and move prd_at:, or say why the change does not touch it"
         fi

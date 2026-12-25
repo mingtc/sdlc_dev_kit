@@ -305,7 +305,7 @@ if [ ${#_ab_paths[@]} -gt 0 ] && [ -z "$DELETE" ]; then
     "Error: ${#_ab_paths[@]} path(s) of this call are absent from your checkout and present on the trunk, which would delete them there:" \
     "${_ab_lines[@]}" \
     "       Nothing was changed on the trunk." \
-    "Next: if you meant to edit it, bring the trunk's copy into your checkout (git pull --ff-only on a checkout at the trunk tip, or git fetch $KWT_REMOTE and then git show $KWT_REMOTE/$DEFAULT_BRANCH:<path> > <path>), re-apply your edit and re-run; if you meant to delete it, add --delete to this call and re-run."
+    "Next: if you meant to edit it, bring the trunk's copy into your checkout (git pull --ff-only on a checkout at the trunk tip, or  git fetch $KWT_REMOTE  and then  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- <path>  , which on a branch of its own stages the copy: commit no code until the landing has printed that it Cleared it, or a Note naming what is left), re-apply your edit and re-run; if you meant to delete it, add --delete to this call and re-run."
 fi
 
 # STALE-CHECKOUT GUARD: the overlay below lands your WHOLE file, so a checkout cut before the trunk

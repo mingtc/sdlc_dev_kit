@@ -2150,7 +2150,7 @@ kit_ablation_check() {
     # --no-renames: a path RENAMED out of a declared glob must still surface under its OLD
     # name, or a weakened test moved out of TEST_GLOBS (e.g. test/*.test.js -> src/*.test.js)
     # shows only its new, undeclared path and the touched-test population silently excludes it.
-    _abl_diff_paths="$(git -C "$repo" -c core.quotePath=off diff --no-renames --name-only "${old_rev}...${new_rev}" 2>/dev/null || true)"
+    _abl_diff_paths="$(git -C "$repo" -c core.quotePath=off diff --ignore-submodules=none --no-renames --name-only "${old_rev}...${new_rev}" 2>/dev/null || true)"
     while IFS= read -r _abl_path; do
       [ -n "$_abl_path" ] || continue
       for _abl_g in "${_abl_test_globs[@]}"; do
@@ -2558,16 +2558,16 @@ _vcc_stated() {
 
 # _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.
 # Context and blob ids are left out. Line positions stay, so a moved line is a change, except in a file the trunk changed between the two revisions' bases, where they shift by
-# themselves. Each option states what a user's git config could change; xargs takes any number of paths, and `.git`, which matches none, keeps it from running git without one.
+# themselves. Each option states what a user's git config, or `ignore` in .gitmodules, could change; xargs takes any number of paths, and `.git`, which matches none, keeps it from running git without one.
 _vcc_change() {
   local base other f g
   { base="$(git -C "$1" merge-base "$2" "$3")" && other="$(git -C "$1" merge-base "$2" "$4")"; } 2>/dev/null || return 1   # return-class: predicate
   ( set -o pipefail
-    { git -C "$1" diff --raw --no-abbrev --no-renames --no-relative "$base" "$other" && echo && git -C "$1" diff -z --name-only --no-renames --no-relative "$base" "$3" | {
+    { git -C "$1" diff --raw --ignore-submodules=none --no-abbrev --no-renames --no-relative "$base" "$other" && echo && git -C "$1" diff -z --name-only --ignore-submodules=none --no-renames --no-relative "$base" "$3" | {
         printf '.git\0'
         # shellcheck disable=SC2254 # the glob is the pattern, as the pre-commit hook matches it
         while IFS= read -r -d '' f; do for g in "${_vcc_globs[@]}"; do case "$f" in $g) printf '%s\0' "$f"; break ;; esac; done; done
-      } | GIT_DIFF_OPTS="" GIT_LITERAL_PATHSPECS=1 xargs -0 git -C "$1" diff -U0 --inter-hunk-context=0 --binary --full-index --submodule=short --no-renames --no-relative --no-color --no-ext-diff --no-textconv "$base" "$3" --
+      } | GIT_DIFF_OPTS="" GIT_LITERAL_PATHSPECS=1 xargs -0 git -C "$1" diff -U0 --inter-hunk-context=0 --binary --full-index --submodule=short --ignore-submodules=none --no-renames --no-relative --no-color --no-ext-diff --no-textconv "$base" "$3" --
     } 2>/dev/null | LC_ALL=C awk '!body { if ($0 == "") body = 1; else { moved[$3]; moved[$4] }; next }
       /^index / { split($2, blob, /\.\./); next } /^@@ / && blob[1] in moved { next } { print }' | git hash-object --stdin )
 }

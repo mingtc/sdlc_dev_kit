@@ -9,7 +9,7 @@
 **This repository is a fresh unpack of a development-process kit.** It is not yet a project:
 nothing here says what you are building, because nobody has said yet. **You are reading
 scaffolding**, and it is the same for every agent. If your agent does not read it by itself, give it one line in the file it
-does read: "Read `AGENTS.md` first and follow it." (in a `CLAUDE.md`: `@AGENTS.md`).
+does read: "Read `AGENTS.md` first and follow it." (in a `CLAUDE.md` beside it: `@AGENTS.md`).
 
 ## Your one job this session is day-one setup
 
