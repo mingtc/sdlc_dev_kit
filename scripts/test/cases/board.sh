@@ -3272,6 +3272,82 @@ case_register_commit_refuses_a_second_copy_of_a_card() {
 }
 
 # =============================================================================
+# CASE — A TAKEN ID IS NOT A MOVED CARD. Two checkouts mint one id; the first card lands. register-commit.sh
+# refuses the second, and the route it prints first gives the second card a new id and leaves the first alone:
+# under another short name (register-card-moved) and under the same one (register-checkout-stale). The route's
+# commands are read from the refusal and run. Controls: a card the checkout held when it was cut and the trunk
+# has since moved is told only to edit the trunk's copy; a copy fetched after the cut is offered both routes.
+# =============================================================================
+case_register_commit_leads_a_taken_id_to_a_new_one() {
+  cf_reset
+  local L="register-commit.sh refusing a second card under a taken id prints, first, the route to a new id (run here to its end: both cards on the trunk, the first unchanged), under another short name and under the same one; a card moved since the checkout was cut is still sent to the trunk's copy"
+  make_sandbox
+  [ -x "$SB_WORK/scripts/register-commit.sh" ] \
+    || { skp "$L" "scripts/register-commit.sh is absent from this tree"; teardown; return; }
+  local id="$SB_PREFIX-910" new="$SB_PREFIX-911" out rc next cmd slug b
+  local first="progress/todo/$SB_PREFIX-910-login.md"
+  publish_sandbox
+  # Both seats cut their checkouts before either card exists.
+  for b in export login; do
+    git -C "$SB_WORK" worktree add -q -b "seat-$b" "$SB_TMP/seat-$b" "origin/$SB_TRUNK" >/dev/null 2>&1 \
+      || { skp "$L" "git worktree add failed in this sandbox"; teardown; return; }
+  done
+  seed_issue todo "$id" login chore "The first card" "feature/$id-login"
+  publish_sandbox
+
+  for slug in export login; do
+    b="$SB_TMP/seat-$slug"
+    mkdir -p "$b/progress/todo"
+    printf -- '---\nid: %s\ntitle: "The %s card of the second seat"\nbranch: feature/%s-%s\n---\n\n# %s — second\n' \
+      "$id" "$slug" "$id" "$slug" "$id" > "$b/progress/todo/$id-$slug.md"
+    rc=0; out="$( cd "$b" && ./scripts/register-commit.sh --role PM --message "$id: mint" "progress/todo/$id-$slug.md" 2>&1 )" || rc=$?
+    [ "$rc" -eq 1 ] || cf "($slug) the second card under $id was not refused (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    next="$(printf '%s\n' "$out" | grep '^Next: ' || true)"
+    case "$next" in *'./scripts/next-id.sh'*) ;; *) cf "($slug) Next: does not send a second card to ./scripts/next-id.sh: $(printf '%s' "$next" | cut -c1-300)"; continue ;; esac
+    # The safe route stands first: nothing before it has the trunk's copy brought over this file.
+    case "${next%%./scripts/next-id.sh*}" in *'git checkout '*|*'make the edit in the trunk'*) cf "($slug) a route that writes the trunk's path is printed before the new-id route" ;; esac
+    cmd="$(printf '%s\n' "$next" | sed -n 's/.*\(git add .* && git mv .*<new-id>[^ ]*\.md.\).*/\1/p')"
+    [ -n "$cmd" ] || { cf "($slug) Next: prints no command that renames the file: $(printf '%s' "$next" | cut -c1-300)"; continue; }
+    ( cd "$b" && git fetch -q origin && [ "$(./scripts/next-id.sh 2>/dev/null)" = "$new" ] ) \
+      || cf "($slug) next-id.sh did not give $new"
+    ( cd "$b" && eval "${cmd//<new-id>/$new}" ) >/dev/null 2>&1 || cf "($slug) the printed rename command failed: $cmd"
+    perl -i -pe 'BEGIN{$a=shift; $n=shift} s/\Q$a\E/$n/g' "$id" "$new" "$b/progress/todo/$new-$slug.md" 2>/dev/null
+    rc=0; out="$( cd "$b" && ./scripts/register-commit.sh --role PM --message "$new: mint" "progress/todo/$new-$slug.md" 2>&1 )" || rc=$?
+    [ "$rc" -eq 0 ] || cf "($slug) the renamed card did not land (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+    origin_file_contains "progress/todo/$new-$slug.md" "The $slug card of the second seat" || cf "($slug) the second card's text is not on the trunk under $new"
+    origin_file_contains "$first" 'The first card' || cf "($slug) the first card changed on the trunk"
+    [ -z "$(git -C "$b" status --porcelain 2>/dev/null | grep -F progress/ || true)" ] \
+      || cf "($slug) the checkout still holds a change under progress/: $(git -C "$b" status --porcelain | tr '\n' '|')"
+    new="$SB_PREFIX-912"
+  done
+
+  # Control: the checkout held the card when it was cut and the trunk has moved it since: one card, one route.
+  git -C "$SB_WORK" worktree add -q -b "seat-moved" "$SB_TMP/seat-moved" "origin/$SB_TRUNK" >/dev/null 2>&1 \
+    || _fixture_die "case_register_commit_leads_a_taken_id_to_a_new_one: could not make the third worktree."
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  ( cd "$SB_WORK" && ./scripts/move-issue.sh "$id" in_progress --role Dev --note "picked up" >/dev/null 2>&1 ) \
+    || _fixture_die "case_register_commit_leads_a_taken_id_to_a_new_one: the card would not move."
+  b="$SB_TMP/seat-moved"
+  printf '\nA line written where the card was.\n' >> "$b/$first"
+  rc=0; out="$( cd "$b" && ./scripts/register-commit.sh --role Dev --message "$id: note" "$first" 2>&1 )" || rc=$?
+  next="$(printf '%s\n' "$out" | grep '^Next: ' || true)"
+  case "$next" in *"progress/in_progress/$id-login.md"*) ;; *) cf "(moved) Next: does not name the trunk's path (rc=$rc): $(printf '%s' "$next" | cut -c1-300)" ;; esac
+  case "$next" in *next-id*) cf "(moved) a card this checkout held when it was cut is offered a new id" ;; esac
+
+  # A copy the checkout's cut did not hold (the seat that cut before the card existed, then fetched it): both routes.
+  b="$SB_TMP/seat-export"
+  git -C "$b" show "origin/$SB_TRUNK:progress/in_progress/$id-login.md" > "$b/progress/todo/$id-login.md" 2>/dev/null
+  printf '\nA line written where the card was.\n' >> "$b/progress/todo/$id-login.md"
+  rc=0; out="$( cd "$b" && ./scripts/register-commit.sh --role Dev --message "$id: note" "progress/todo/$id-login.md" 2>&1 )" || rc=$?
+  next="$(printf '%s\n' "$out" | grep '^Next: ' || true)"
+  case "$next" in *next-id.sh*"make the edit in the trunk"*"progress/in_progress/$id-login.md"*) ;; *) cf "(unsure) Next: does not print the new-id route and then the trunk's path (rc=$rc): $(printf '%s' "$next" | cut -c1-300)" ;; esac
+
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — a register-commit.sh refusal part-way through its paths leaves the shared kanban worktree
 # CLEAN. The real order: the caller names a path that exists and a second that does not; the
 # refusal for the second must not leave the first staged, or the next board op refuses on a worktree

@@ -694,6 +694,41 @@ case_release_doc_arms() {
 }
 
 # =============================================================================
+# CASE — the header-date gate counts the dates a section can already hold. A date after today is a deadline
+# the notes give their reader, not a change the release holds, and a date in an HTML comment is in no notes.
+# A header older than a change dated up to today is still refused.
+# =============================================================================
+case_release_header_date_ignores_a_date_still_to_come() {
+  cf_reset
+  local L="release.sh gate (f): a date after today, or one inside an HTML comment, does not make a section's header stale; a date up to today that is newer than the header still refuses, and the refusal names that date and not the later one"
+  if ! has_release; then skp "$L" "scripts/release.sh absent"; return; fi
+  local out rc row want body today
+  today="$(date +%Y-%m-%d)"
+  make_sandbox; seed_release_files 1.1.0; publish_sandbox; write_board_stub "$SB_TMP/board-clean.sh" clean
+  while IFS='~' read -r row want body; do
+    [ -n "$row" ] || continue
+    printf "# Release notes\n\n## [1.1.0] — 2026-07-24\n\n${body//TODAY/$today}\n\n## [1.0.0] — 2026-07-23\nseed\n" > "$SB_WORK/NOTES.md"
+    git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -qm "[Dev] notes: $row" >/dev/null 2>&1
+    git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+    rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+    if [ "$want" = passes ]; then
+      [ "$rc" -eq 0 ] || cf "($row) refused (rc=$rc): $(release_refusal_line "$out" | cut -c1-240)"
+    else
+      want="${want//TODAY/$today}"
+      case "$(release_refusal_line "$out")" in *"carries $want "*) ;; *) cf "($row) not refused naming $want (rc=$rc): $(release_refusal_line "$out" | cut -c1-240)" ;; esac
+    fi
+  done <<'ROWS'
+deadline~passes~- Make a new key before 2999-01-01.
+stale~2026-07-25~- Fixed a crash seen on 2026-07-25.\n- Make a new key before 2999-01-01.
+changed today~TODAY~- Measured on TODAY.
+comment~passes~<!-- reviewed 2026-07-25 -->\nOpens faster.\n<!-- two lines,\n     the second dated 2026-07-26 -->
+after a comment~2026-07-26~<!-- hint -->\n- Fixed on 2026-07-26.
+ROWS
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE NOTES FOR USERS: the refusals' own routes lead to a cut, and the release page's text is printed.
 #   (a) the notes file does not exist: refused naming the file, the heading and the template; the shipped template copied over
 #       it with only the heading filled is EMPTY (blanks, hints and bare headings are no content); one sentence cuts.
