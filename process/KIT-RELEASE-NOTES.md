@@ -324,10 +324,11 @@ columns and never the cards.*
 
 **In plain words**
 
-Works with other AI agents besides Claude Code, tests whether its safety checks really hold your agent, and gives every version release notes a person can read.
+Can be set up for other AI agents besides Claude Code, tests whether its safety checks really hold your agent, and compares finished work with what you asked for.
 
-- Codex and Antigravity can now run the kit's hooks (small checks that run by themselves). One command turns them on, for them or for Claude Code.
+- Codex and Antigravity can now run the kit's hooks (small checks that run by themselves). One command turns them on, for them or for Claude Code. So far only Claude Code has been tried in a live session.
 - A new test shows whether those checks really stop your agent. A new project is not finished setting up until it has passed.
+- When the work for a set of requirements is done, a fresh AI reader compares the product with them. Mismatches become bugs, and you are asked only what is yours to decide.
 - If the code changes after it was checked, the kit now refuses to add it until it has been checked again.
 - A new project gets a README of its own on its first day. When you make a release, the kit asks for notes your users can read and prints them for your releases page.
 - With a long list of work, adding finished code and asking for a status report are both faster.
