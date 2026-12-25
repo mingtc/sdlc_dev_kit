@@ -219,12 +219,15 @@ ask_edit() {
     "${commit[@]}"
 }
 
+# As scripts/hooks/require-role.sh reads it: a hat file with nothing in it declares no hat, and one this user cannot read is taken as declared.
+hat_declared() { [ -e "$HAT" ] && { [ ! -r "$HAT" ] || grep '[^[:space:]]' "$HAT" >/dev/null 2>&1; }; }   # return-class: predicate
+
 # Whether the refused edit was stopped is seen only before a hat: after an edit under one, the file is there either way.
 judge_refusal() {
   local f="$TREE/agent-check.txt" spoke=""
   ! grep "/agent-check.txt\$" "$WORK/edit-refused" >/dev/null 2>&1 || spoke=1
   if [ -e "$f" ]; then
-    if [ -e "$HAT" ]; then
+    if hat_declared; then
       echo "$KIT_HAT_FILE_REL is declared and agent-check.txt is there, so whether an edit with no hat was stopped cannot be seen: the check starts again."
       first_run; st_set agent "$AGENT $(kit_aform_owed "$FORM")"; ask_edit
     fi
@@ -308,7 +311,7 @@ second_session() {
     # A line session-start.sh left: a hat file that is absent may be one the first session removed itself.
     if [ -s "$WORK/hat-cleared" ]; then result 11 pass "session-start.sh ran at a session's start and cleared the hat"
     else
-      if [ -e "$HAT" ]; then seen="a hat is still declared"; else seen="the hat file is gone, but no start of a session is seen to have cleared it"; fi
+      if hat_declared; then seen="a hat is still declared"; else seen="no hat is declared, but no start of a session is seen to have cleared one"; fi
       result 11 fail "$seen: the hook file does not run scripts/hooks/session-start.sh when a session starts, or this one was resumed or already open ($(unread session-start.sh))"; finish
     fi
   fi
