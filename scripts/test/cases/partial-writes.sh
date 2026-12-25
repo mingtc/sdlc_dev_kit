@@ -608,6 +608,73 @@ KI_MOVE_EOF
 }
 
 # =============================================================================
+# CASE — day one KILLED INSIDE A BOARD MOVE OF THE SELF-CHECK ENDS FINISHED. A git stand-in first on PATH ends the whole
+# process group at the move's commit, at its fetches and at its push, so what .kanban-wt holds is what a real cut leaves:
+# the move staged, or committed and not pushed. Every printed line is run and kit-init run again. (kept) is the control:
+# with a commit of another file also unpushed in that folder, no reset of it is printed.
+# =============================================================================
+case_kit_init_killed_inside_a_self_check_move_ends_finished_after_its_printed_undo() {
+  cf_reset
+  local L="kit-init.sh, killed at the commit, a fetch or the push of either self-check move, completes after at most two runs of the undo it prints with no other failed run between, and prints no reset of the board worktree over another commit there"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  if ! command -v perl >/dev/null 2>&1; then skp "$L" "no perl to give the killed run a process group of its own"; return; fi
+  local point verb nth out rc steps step undos r shim real
+  real="$(command -v git)"
+  # The Nth such call in the board worktree: 1 and 2 of commit and push are the two moves; fetch 2 and 5 follow a move's commit, 4 opens the second.
+  for point in commit:1 fetch:2 push:1 commit:2 fetch:4 fetch:5 push:2 kept; do
+    verb="${point%:*}"; nth="${point#*:}"; [ "$point" != kept ] || { verb=push; nth=2; }
+    kit_init_sandbox
+    publish_sandbox
+    shim="$SB_TMP/shim"; mkdir -p "$shim"
+    cat > "$shim/git" <<'KI_SHIM_EOF'
+#!/bin/sh
+wt=0; verb=""; prev=""
+for a in "$@"; do
+  if [ "$prev" = -C ]; then case "$a" in */.kanban-wt) wt=1 ;; esac
+  elif [ "$wt" = 1 ] && [ -z "$verb" ]; then case "$a" in -*|*=*) ;; *) verb="$a" ;; esac; fi
+  prev="$a"
+done
+case "$verb $*" in "push "*" HEAD:"*) ;; "push "*) verb=other ;; esac
+if [ "$wt" = 1 ] && [ "$verb" = "$KILL_VERB" ]; then
+  n=$(( $(cat "$KILL_COUNT" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$KILL_COUNT"
+  [ "$n" != "$KILL_NTH" ] || kill -9 0
+fi
+exec "$REAL_GIT" "$@"
+KI_SHIM_EOF
+    chmod +x "$shim/git"
+    rc=0; ( cd "$SB_WORK" && exec env PATH="$shim:$PATH" REAL_GIT="$real" KILL_VERB="$verb" KILL_NTH="$nth" KILL_COUNT="$SB_TMP/count" \
+      perl -e 'use POSIX; setsid(); exec @ARGV' ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
+    [ "$rc" -eq 137 ] || { cf "($point, premise) the run was not killed (rc=$rc): $(tail -3 "$SB_TMP/killed.out" | tr '\n' '|' | cut -c1-300)"; teardown; continue; }
+    if [ "$point" = kept ]; then
+      printf 'another session wrote this\n' >> "$SB_WORK/.kanban-wt/progress.md"
+      git -C "$SB_WORK/.kanban-wt" -c core.hooksPath=/dev/null commit -q -m "[PM] a note of another session" -- progress.md || _fixture_die "${FUNCNAME[0]}: no second commit"
+      out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)"
+      printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "(kept, premise) the re-run did not refuse as lived"
+      printf '%s\n' "$out" | grep -F '.kanban-wt reset' >/dev/null && cf "(kept) a reset of the board worktree is printed over another commit there"
+      teardown; continue
+    fi
+    undos=0
+    for r in 1 2 3 4 5 6; do
+      rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+      [ "$rc" -ne 0 ] || break
+      printf '%s\n' "$out" | grep 'already lived' >/dev/null \
+        || { cf "($point) a run after the cut failed: $(printf '%s' "$out" | grep -E '✗|Error' | sed -n '1,2p' | tr '\n' '|' | cut -c1-200)"; continue; }
+      undos=$((undos+1))
+      steps="$(printf '%s\n' "$out" | sed -n '/^Next: /,$p' | grep -E '^        (cd|git|rm|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')"
+      while IFS= read -r step; do
+        ( cd "$SB_WORK" && bash -c "$step" ) >>"$SB_TMP/step.out" 2>&1 </dev/null || cf "($point) a printed step failed: $step"
+      done <<KI_KILL_EOF
+$steps
+KI_KILL_EOF
+    done
+    [ "$rc" -eq 0 ] && [ "$undos" -le 2 ] || cf "($point) not finished after $undos undo(s), rc=$rc: $(printf '%s' "$out" | grep -E '✗|Error' | head -3 | tr '\n' '|' | cut -c1-300)"
+    teardown
+  done
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — archive-progress.sh: --apply CHECKS WHAT IT WILL WRITE BEFORE IT WRITES, AND AGREES WITH ITSELF
 # ABOUT THE INDEX HEADER. A read-only progress.md, an indented index header, and a --milestone with a
 # path separator each refuse with a Next and write nothing, including outside the history directory.
