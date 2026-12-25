@@ -639,7 +639,7 @@ kwt_unlock() {
       fi
       echo "         git pull --ff-only $KWT_REMOTE ${DEFAULT_BRANCH:-}"
       # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so on this line
-      echo "      For finish-pr.sh, do not run it again (nothing is left to merge): delete the landed branch, locally and on the remote (the operator's act: file it through ./scripts/ask.sh and carry on; git -C '$MAIN_ROOT' branch -D <branch>; git -C '$MAIN_ROOT' push $KWT_REMOTE --delete <branch>), then run move-issue.sh <id> qa_complete --landed-at <the sha above> --role <role> --note '<what the review found>'."
+      echo "      For finish-pr.sh, do not run it again (nothing is left to merge): delete the landed branch, locally and on the remote (the operator's act: file it through ./scripts/ask.sh and carry on; git -C '$MAIN_ROOT' branch -D <branch>; git -C '$MAIN_ROOT' push $KWT_REMOTE --delete <branch> --force-with-lease=<branch>:<the branch tip that landed>, which git refuses where the remote branch holds anything else), then run move-issue.sh <id> qa_complete --landed-at <the sha above> --role <role> --note '<what the review found>'."
     } >&2
     KWT_UNPUSHED=""; KWT_UNPUSHED_LANDING=false
   fi

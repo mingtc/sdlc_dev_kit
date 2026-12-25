@@ -46,6 +46,7 @@
 #     branch). A checkout sitting clean on the trunk is fast-forwarded. No commit is made in any of them.
 #   - A branch that changes this script, the mover, a library either sources, check-board.sh or a hook, or that was
 #     forked before the trunk's copy of one last changed, lands from the main checkout on <trunk>, with --worktree.
+#   - It keeps a remote branch that may hold commits it did not merge, and says so.
 #   - It never rebases. If the trunk moves under it (landing-push-raced) it drops the squash and pushes nothing: re-run it.
 #   - A squash it could not push is recorded; the next board op publishes it only if the trunk has not moved.
 #   - A decomposed card lands only when all its subtasks are in qa_complete/ or declined/.
@@ -624,7 +625,8 @@ _stk_refuse_if_squashed() {
             "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role ${ROLE}${_stk_sq} --note '<what the review found>'" \
             "       Deleting it here is the operator's act, and deleting it on ${KWT_REMOTE} is the operator's act too: file both through ./scripts/ask.sh and carry on:" \
             "         git branch -D '${BRANCH}'" \
-            "         git push ${KWT_REMOTE} --delete '${BRANCH}'" \
+            "         git push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${QA_READ_FULL}'" \
+            "       (git refuses the second delete where ${KWT_REMOTE}'s branch is not at what landed: read it before deleting it)" \
             "       NOTHING WAS CHANGED."
         fi
         kit_refuse 1 stacked-branch-squashed-base \
@@ -1049,7 +1051,8 @@ if [ "$_fin_rc" -ne 0 ]; then
     "Error: push failed after the squash commit — aborting BEFORE branch deletion (${ISSUE_ID} NOT advanced)." \
     "       The squash commit is local in '$KWT', recorded as this landing (unless the record could not be written: then every later board command refuses until it is published). Once the remote answers, the next board command publishes it if ${DEFAULT_BRANCH} has not moved, the tree the gate read; if ${DEFAULT_BRANCH} has moved, it drops the squash and its record and names the re-run, which gates it on the trunk as it is then." \
     "Next: if that command's Note says it published the commits an earlier op left, the squash among them (its subject holds '(squash-merge ${BRANCH})'), finish the landing by hand (re-running finish-pr.sh would find nothing left to merge); deleting the branch is the operator's act: file it through ./scripts/ask.sh and carry on:" \
-    "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'" \
+    "         git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${QA_READ_FULL}'" \
+    "         (git refuses the second delete where ${KWT_REMOTE}'s branch is not at what landed: read it before deleting it)" \
     "         ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --note '<what the review found>'" \
     "      If its Note says it dropped the squash, run ./scripts/finish-pr.sh ${ISSUE_ID} again instead."
 fi
@@ -1063,10 +1066,11 @@ echo "Published: ${KWT_LANDED_SHA:-<unknown>} on ${DEFAULT_BRANCH} — \"${SQUAS
   echo "   Only if it stops here — killed, timed out, disconnected — the landing is"
   # kit-route: git -C '$MAIN_ROOT' => the operator's act, named so in this statement
   echo "   COMPLETE but the cleanup is NOT. Finish it with exactly these two steps (step 3 by hand is the operator's act: file it through ./scripts/ask.sh and carry on):
-     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}'"
+     3. git -C '$MAIN_ROOT' branch -D '${BRANCH}'; git -C '$MAIN_ROOT' push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${QA_READ_FULL}'"
   echo "     4. ./scripts/move-issue.sh ${ISSUE_ID} qa_complete --role $ROLE --landed-at ${KWT_LANDED_SHA:-<the published sha>} --note '<what the review found>'"
-  echo "   Both are safe to re-run: each half of step 3 may report the branch not found, and"
-  echo "   step 4 refuses an issue that is no longer in dev_complete/."
+  echo "   Both are safe to re-run: in step 3 the local half may report the branch not found, and the"
+  echo "   remote half 'stale info' (the branch there is gone, or is not at what landed: read it before"
+  echo "   deleting it); step 4 refuses an issue that is no longer in dev_complete/."
   echo ""
 } 
 # ── THE TABLE, RE-READ AT THE LANDED COMMIT: surfaced, never gating (the landing is done). The gate read each pointer where it
@@ -1122,6 +1126,9 @@ fi
 #    outcomes (present / absent / probe failed) are kept apart; each arm records the outcome the
 #    Activity note is built from. The exit status is unaffected: a surviving branch is residue.
 
+# Where this branch has been here, read before the local delete takes its log with it: the remote delete asks.
+_br_was="$(git -C "$MAIN_ROOT" log -g --format=%H "refs/heads/$BRANCH" -- 2>/dev/null || true)"
+
 # Delete the local branch unless it is still checked out somewhere.
 LOCAL_DELETE_STATE="unknown"
 if git -C "$MAIN_ROOT" worktree list --porcelain 2>/dev/null | grep -xF "branch refs/heads/$BRANCH" >/dev/null; then
@@ -1155,54 +1162,85 @@ else
   fi
 fi
 
-# Delete the remote branch only if it exists on the remote (honor $KWT_REMOTE).
+# ── THE REMOTE BRANCH IS DELETED ONLY WHERE THAT LOSES NOTHING (honor $KWT_REMOTE). Its tip may hold a commit another clone pushed, which no other ref
+#    holds. It goes where the tip is what this landing merged or an ancestor of it, or where this clone pushed that tip and the local branch was once at
+#    it and has since rewritten it (a rebase or an amend not pushed). The delete names the tip it judged, so git refuses it if a push lands in between.
+_delete_loses_nothing() {   # <the remote branch's tip>
+  git -C "$MAIN_ROOT" merge-base --is-ancestor "$1" "$QA_READ_FULL" 2>/dev/null && return 0
+  ! git -C "$MAIN_ROOT" merge-base --is-ancestor "$QA_READ_FULL" "$1" 2>/dev/null || return 1   # return-class: predicate
+  grep -qxF -- "$1" <<< "$_br_was" || return 1   # return-class: predicate
+  grep -qxF -- "$1 update by push" <<< "$(git -C "$MAIN_ROOT" log -g --format='%H %gs' "refs/remotes/$KWT_REMOTE/$BRANCH" -- 2>/dev/null || true)"
+}
+_remote_kept() {   # <the remote branch's tip>: it is left there, and the route printed loses none of it
+  REMOTE_DELETE_STATE="kept"; _rtip="$1"
+  {
+    echo "WARNING: '${KWT_REMOTE}/${BRANCH}' was NOT deleted: it is at $1, and this landing merged ${QA_READ_FULL}."
+    echo "         It may hold commits that are on no other branch. The LANDING IS FINE: what was read is merged and ${DEFAULT_BRANCH} is pushed."
+    echo "Next: keep the branch, and read what it holds beyond what landed:"
+    echo "         git fetch ${KWT_REMOTE} '${BRANCH}'"
+    echo "         git log --oneline ${QA_READ_FULL}..FETCH_HEAD"
+    # kit-route: git push ${KWT_REMOTE} --delete => the operator's act, named so in this statement
+    echo "      Work that is wanted needs a card of its own, as ${ISSUE_ID} has landed: file it through ./scripts/ask.sh and carry on.
+      Once nothing on the branch is wanted, deleting it is the operator's act (git refuses this line if the branch has moved again):
+         git push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:$1'"
+  } >&2
+}
 REMOTE_DELETE_STATE="unknown"
-_probe_out="$(git -C "$MAIN_ROOT" ls-remote --exit-code --heads "$KWT_REMOTE" "$BRANCH" 2>&1)" \
+_probe_out="$(git -C "$MAIN_ROOT" ls-remote --exit-code "$KWT_REMOTE" "refs/heads/$BRANCH" 2>&1)" \
   && _probe_rc=0 || _probe_rc=$?
+_rtip="$(printf '%s\n' "$_probe_out" | awk -F'\t' -v r="refs/heads/$BRANCH" '$2 == r { print $1 }')"
+[ "$_probe_rc" -ne 0 ] || [ -n "$_rtip" ] || _probe_rc=2
 case "$_probe_rc" in
   0)
-    _push_out="$(git -C "$MAIN_ROOT" push "$KWT_REMOTE" --delete "$BRANCH" 2>&1)" \
-      && _push_rc=0 || _push_rc=$?
-    _confirm_out="$(git -C "$MAIN_ROOT" ls-remote --heads "$KWT_REMOTE" "$BRANCH" 2>&1)" \
-      && _confirm_rc=0 || _confirm_rc=$?
-    if [ "$_push_rc" -ne 0 ]; then
-      REMOTE_DELETE_STATE="failed"
-      {
-        echo "WARNING: could NOT delete remote branch '${KWT_REMOTE}/${BRANCH}' — the push exited ${_push_rc} and git said:"
-        printf '%s\n' "$_push_out" | sed 's/^/           /'
-        echo "         The LANDING IS FINE: '${BRANCH}' is merged and ${DEFAULT_BRANCH} is pushed."
-        # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so in this statement
-        echo "         What survived is the remote branch. Finish the job (the operator's act: file it through ./scripts/ask.sh and carry on):
-           git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'"
-      } >&2
-    elif [ "$_confirm_rc" -ne 0 ]; then
-      REMOTE_DELETE_STATE="unconfirmed"
-      {
-        echo "WARNING: the delete of '${KWT_REMOTE}/${BRANCH}' reported success but could NOT be confirmed —"
-        echo "         the follow-up ls-remote exited ${_confirm_rc} and said:"
-        printf '%s\n' "$_confirm_out" | sed 's/^/           /'
-        echo "         Treat the branch as POSSIBLY STILL PRESENT. Check with:"
-        echo "           git -C '${MAIN_ROOT}' ls-remote --heads ${KWT_REMOTE} '${BRANCH}'"
-      } >&2
-    elif [ -n "$_confirm_out" ]; then
-      REMOTE_DELETE_STATE="survived"
-      {
-        echo "WARNING: '${KWT_REMOTE}/${BRANCH}' SURVIVED a delete that reported SUCCESS."
-        echo "         the delete push exited 0 and said:"
-        printf '%s\n' "$_push_out" | sed 's/^/           /'
-        echo "         ...yet ${KWT_REMOTE} still advertises the ref:"
-        printf '%s\n' "$_confirm_out" | sed 's/^/           /'
-        echo "         The LANDING IS FINE: '${BRANCH}' is merged and ${DEFAULT_BRANCH} is pushed."
-        echo "         This is residue, and an exit code cannot see it — only this measurement can."
-        echo "         Something is RE-CREATING the ref (a mirror or a sync pushing back into"
-        echo "         ${KWT_REMOTE}?), or the remote accepted the delete without applying it."
-        # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so on this line
-        echo "         Re-run (the operator's act: file it through ./scripts/ask.sh and carry on):  git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}'"
-        echo "         If it returns again, that is a REMOTE-SIDE question, not a git one."
-      } >&2
+    if ! _delete_loses_nothing "$_rtip"; then
+      _remote_kept "$_rtip"
     else
-      REMOTE_DELETE_STATE="deleted"
-      echo "Deleted remote branch '${KWT_REMOTE}/${BRANCH}' (confirmed gone by ls-remote)."
+      _push_out="$(git -C "$MAIN_ROOT" push "$KWT_REMOTE" --delete "refs/heads/$BRANCH" --force-with-lease="refs/heads/$BRANCH:$_rtip" 2>&1)" \
+        && _push_rc=0 || _push_rc=$?
+      _confirm_out="$(git -C "$MAIN_ROOT" ls-remote "$KWT_REMOTE" "refs/heads/$BRANCH" 2>&1)" \
+        && _confirm_rc=0 || _confirm_rc=$?
+      _now="$(printf '%s\n' "$_confirm_out" | awk -F'\t' -v r="refs/heads/$BRANCH" '$2 == r { print $1 }')"
+      if [ "$_confirm_rc" -eq 0 ] && [ -n "$_now" ] && [ "$_now" != "$_rtip" ]; then
+        _remote_kept "$_now"
+      elif [ "$_push_rc" -ne 0 ]; then
+        REMOTE_DELETE_STATE="failed"
+        {
+          echo "WARNING: could NOT delete remote branch '${KWT_REMOTE}/${BRANCH}' — the push exited ${_push_rc} and git said:"
+          printf '%s\n' "$_push_out" | sed 's/^/           /'
+          echo "         The LANDING IS FINE: '${BRANCH}' is merged and ${DEFAULT_BRANCH} is pushed."
+          # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so in this statement
+          echo "         What survived is the remote branch. Finish the job (the operator's act: file it through ./scripts/ask.sh and carry on):
+             git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${_rtip}'"
+        } >&2
+      elif [ "$_confirm_rc" -ne 0 ]; then
+        REMOTE_DELETE_STATE="unconfirmed"
+        {
+          echo "WARNING: the delete of '${KWT_REMOTE}/${BRANCH}' reported success but could NOT be confirmed —"
+          echo "         the follow-up ls-remote exited ${_confirm_rc} and said:"
+          printf '%s\n' "$_confirm_out" | sed 's/^/           /'
+          echo "         Treat the branch as POSSIBLY STILL PRESENT. Check with:"
+          echo "           git -C '${MAIN_ROOT}' ls-remote --heads ${KWT_REMOTE} '${BRANCH}'"
+        } >&2
+      elif [ -n "$_now" ]; then
+        REMOTE_DELETE_STATE="survived"
+        {
+          echo "WARNING: '${KWT_REMOTE}/${BRANCH}' SURVIVED a delete that reported SUCCESS."
+          echo "         the delete push exited 0 and said:"
+          printf '%s\n' "$_push_out" | sed 's/^/           /'
+          echo "         ...yet ${KWT_REMOTE} still advertises the ref:"
+          printf '%s\n' "$_confirm_out" | sed 's/^/           /'
+          echo "         The LANDING IS FINE: '${BRANCH}' is merged and ${DEFAULT_BRANCH} is pushed."
+          echo "         This is residue, and an exit code cannot see it — only this measurement can."
+          echo "         Something is RE-CREATING the ref (a mirror or a sync pushing back into"
+          echo "         ${KWT_REMOTE}?), or the remote accepted the delete without applying it."
+          # kit-route: git -C '${MAIN_ROOT}' push => the operator's act, named so on this line
+          echo "         Re-run (the operator's act: file it through ./scripts/ask.sh and carry on):  git -C '${MAIN_ROOT}' push ${KWT_REMOTE} --delete '${BRANCH}' --force-with-lease='${BRANCH}:${_rtip}'"
+          echo "         If it returns again, that is a REMOTE-SIDE question, not a git one."
+        } >&2
+      else
+        REMOTE_DELETE_STATE="deleted"
+        echo "Deleted remote branch '${KWT_REMOTE}/${BRANCH}' (confirmed gone by ls-remote)."
+      fi
     fi
     ;;
   2)
@@ -1237,6 +1275,7 @@ if [ "$NOTE_GIVEN" != "true" ]; then
     unconfirmed) _remote_clause="${KWT_REMOTE} delete UNCONFIRMED (the follow-up ls-remote failed)" ;;
     failed)      _remote_clause="${KWT_REMOTE} BRANCH NOT DELETED (the push was refused)" ;;
     probe-failed) _remote_clause="${KWT_REMOTE} NOT PROBED, no delete attempted" ;;
+    kept)        _remote_clause="${KWT_REMOTE} BRANCH KEPT at ${_rtip}, not deleted: it may hold commits this landing did not merge" ;;
     *)           _remote_clause="${KWT_REMOTE} branch state UNKNOWN" ;;
   esac
   _squash_clause=""

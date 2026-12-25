@@ -32,7 +32,7 @@ Starts from a `type: refactor` issue in `progress/todo/` (created by the Refacto
 | Multiple moves in one commit | Allowed (within a single AC slice) | **Forbidden.** Each Fowler primitive is its own commit. Horizontal sweeps may group commits by directory or rule application but never mix primitives. |
 | Verification | [verification-before-completion] on AC | Same skill, different assertion: **every behavior in "Behaviors Preserved" still passes** + the full gate runner green + **no behavior outside "Intentionally unconstrained" has observably changed**. |
 | Done bar | All AC pass | All Behaviors Preserved still pass + Move Sequence executed (no skipped moves without a `progress.md` deviation note) + no public surface changed beyond what's listed in Migration Plan. |
-| Handoff notes | Standard | Leave `## Behaviors Preserved` as written (its text is frozen once the card leaves `todo/`). Add a `## Commit-by-Move log`: each Fowler primitive and its commit SHA, then each B id and its verifying test. |
+| Handoff notes | Standard | Leave `## Behaviors Preserved` as written (its text is frozen once the card leaves `todo/`). Add a `## Commit-by-Move log` above `## Activity`: each Fowler primitive and its commit SHA, then each B id and its verifying test. |
 
 ### Disagreeing with the plan
 
@@ -48,7 +48,7 @@ The second opinion is the point of the Dev role being a separate hat from Refact
 If during execution it becomes clear that the moves are not behavior-preserving — the planning underestimated the change, or a "rename" turns out to require shape changes that callers can observe — STOP and escalate:
 
 1. `./scripts/move-issue.sh <PREFIX>-NNN blocked --role Dev --note "Refactor reveals semantic change: <one sentence>. Needs PM/Refactorer call."`
-2. Append a clear `## Blocker` section inside the issue body with what you found.
+2. Add a clear `## Blocker` section to the issue body, above `## Activity`, with what you found.
 3. Append a `progress.md` line.
 4. Pick a different issue from `todo/`, or end the session.
 

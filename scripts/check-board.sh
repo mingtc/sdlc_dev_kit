@@ -1312,7 +1312,7 @@ else
   f3_none="none for a card in done/ or qa_complete/"; [ -z "$f3_kept" ] || f3_none="none left over"
   if [ -n "$f3_stale" ]; then
     # kit-route: git push $remote --delete => the profile names this delete push as the operator's act
-    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing, or a branch another clone has deleted since. Run git fetch --prune $remote first; then delete one that is still named, if nothing needs it (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
+    echo "      [f3] remote branches: $f3_n read, $f3_card named for a card; these name a card already in done/ or qa_complete/  ⚠ $f3_stale — a leftover of a re-cut or an aborted landing, or a branch another clone has deleted since. Run git fetch --prune $remote first; then delete one that is still named, if nothing needs it: read it first, as a landing keeps one that may hold commits it did not merge, and the card's last Activity line says so (the operator's act: the unattended profile denies a delete push): git push $remote --delete <branch>$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   else
     echo "      [f3] remote branches: $f3_n read, $f3_card named for a card, $f3_none  ✓$f3_kept — inspected: refs/remotes/$remote/ as last fetched; cards: $(cb_src)"
   fi
@@ -1543,7 +1543,7 @@ else
     case "$f7_br" in ''|n/a|null) : ;; *)
       if git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/remotes/$remote/$f7_br" >/dev/null 2>&1; then  # card-read-exempt: names the card's own branch to say it is left behind
         # kit-route: git push $remote --delete => the operator's act, named so on this line
-        echo "           Its branch '$f7_br' is still on $remote as last fetched — the landing never reached the delete; once the move is made, and if it is still there, deleting it is the operator's act (file it through ./scripts/ask.sh and carry on): git push $remote --delete $f7_br"
+        echo "           Its branch '$f7_br' is still on $remote as last fetched — the landing never reached the delete; once the move is made, and if it is still there with nothing on it wanted, deleting it is the operator's act (file it through ./scripts/ask.sh and carry on): git push $remote --delete $f7_br"
       fi ;;
     esac
     drift=1

@@ -54,7 +54,7 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 If something needs a PM decision (AC ambiguous, architectural fork, a dependency missing since before pickup):
 
 1. `./scripts/move-issue.sh <PREFIX>-NNN blocked --role Dev --note "Blocked: <one-sentence blocker>. Needs PM clarification."`
-2. Append a `## Blocker` section to the issue body with the question, options considered, what unblocks you.
+2. Add a `## Blocker` section to the issue body, above `## Activity`: the question, options considered, what unblocks you.
 3. Append a `progress.md` line.
 4. Pick another issue from `todo/`, or end the session.
 

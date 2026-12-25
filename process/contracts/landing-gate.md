@@ -132,7 +132,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   table is fixed in one commit: a head line lists their rule ids, each prints its own message and `Next:`, and the
   one record carries the first's rule id; one alone prints as it always has. A missing table, a second QA Verdict heading (any
   line of one or more `#` in column 1, blanks, then `QA Verdict`: `qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone.
-  The card is read as it stands, line by line: a line in a code fence or an HTML comment is read like any other, so a criterion quoted or commented out needs its row (retire one by striking it through, with its `[decision: D-NN]`). A `|` line indented by up to three spaces is a row, in a fence too: indent tool output by four, below a blank line. A `## ` line inside a code fence or a comment in the acceptance criteria would end them early and is refused (`forks-ac-heading-hidden`). The board move into the reviewed state runs the same check on an
+  The card is read as it stands, line by line: a line in a code fence or an HTML comment is read like any other, so a criterion quoted or commented out needs its row (retire one by striking it through, with its `[decision: D-NN]`), except one inside a comment on the line that opens it (`<!-- - [ ] AC2 … -->`): that line does not begin with its `- [ ]`, so it is neither counted nor named. A `|` line indented by up to three spaces is a row, in a fence too: indent tool output by four, below a blank line. A `## ` line inside a code fence or a comment in the acceptance criteria would end them early and is refused (`forks-ac-heading-hidden`). The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
   That route loses the pre-merge gate on the tree that lands and the post-merge reading; the move's
@@ -194,7 +194,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   check did not run and refuse, unless the lander names a reason to land unchecked ([`agent-record.md`](agent-record.md)).
 - The code that lands is not the code the review verdict saw ⇒ refuse (`qa-verdict-code-changed`) until the reviewing seat has read it and stated its verdict again. *Why:* a PASS is
   of the code that was read. The comparison is one, and of content: the code change the branch makes now (its diff from where it left the trunk, lines and their places) against the one it made
-  when the item's verdict section last changed what it states: a row that only points elsewhere now (its path, line or quotation) is no new verdict, since the code that moved it may be code nobody read. So a rebase, a squash or a merge of the trunk that leaves that change equal keeps the verdict, and a decomposed item's own verdict
+  when the item's verdict section last changed what it states: a row that only points elsewhere now (its path, line, quotation or blob) is no new verdict, since the code that moved it may be code nobody read. So a rebase, a squash or a merge of the trunk that leaves that change equal keeps the verdict, and a decomposed item's own verdict
   answers for every slice on its branch. Code is a path `CODE_GLOBS` or `TEST_GLOBS` names; with no `CODE_GLOBS` declared the landing says the check did not run. What the branch held then
   is the newest entry in the landing clone's logs of it, local and last fetched, else its newest commit no younger than the verdict; where neither answers, or those logs end before other commits dated before the verdict (a clone that fetched
   late), the check is UNRUNNABLE and refuses unless the lander names a reason to land unchecked, which names this check where the same reason passes the one above. A local branch older than the one last fetched is brought to it
@@ -212,7 +212,9 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 2. The branch is **collapsed into exactly one trunk commit**, whose identifier is printed.
 3. The trunk commit is **published**, and the branch is retired everywhere it existed — or, where a
    delete was refused, did not stick or was withheld from a worktree holding the branch, the survivor
-   is **named** in the output and the activity log as residue, which does not move the status.
+   is **named** in the output and the activity log as residue, which does not move the status. A remote
+   branch that may hold commits the landing did not merge is such a survivor: it is never deleted, and the
+   delete names the tip it judged, so that a push made meanwhile refuses it.
    *Why:* a worktree still on the branch is an ordinary landing, and a status that reddens ordinary
    landings is one a caller learns to ignore.
 4. The item's **state advanced** and the landing is written into its activity log.

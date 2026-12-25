@@ -122,7 +122,8 @@ second authoring site, and the copy that drifts is the one without the warning.
 
 **Do NOT clean up the worktree, and do NOT delete the branch.** Both are needed after this point:
 the reviewer lands from the branch. Tear
-it down after the work has **landed**, not before: `cd` to the main repo root, then `git worktree remove <path>`.
+it down after the work has **landed**, not before: `cd` to the main repo root, look first, then `git worktree remove <path>`
+(it refuses one holding changes, but deletes what git ignores in it, such as another worktree under its `.worktrees/`).
 Nothing else does, and an empty `.worktrees/<branch>` lingers.
 
 **Never force-push without an explicit request.**
@@ -144,12 +145,13 @@ Report: "Keeping branch <name>. Worktree preserved at <path>."
 This will permanently delete:
 - Branch <name>
 - All commits: <commit-list>
+- Uncommitted changes: <each line of `git status --short --untracked-files=all`, or none>
 - Worktree at <path>
 
 Type 'discard' to confirm.
 ```
 
-Wait for exact confirmation.
+Wait for exact confirmation. The listed changes go with the work: where the removal or the switch refuses over them, repeat it with `--force`; over anything not listed, stop and show it. Where the switch succeeds they are still in the checkout: say so.
 
 If confirmed, from the branch's checkout: Cleanup worktree (Step 6; in a normal repo, `git switch <trunk>` instead), then force-delete branch (git refuses while a checkout holds it):
 ```bash
@@ -171,6 +173,8 @@ WORKTREE_PATH=$(git rev-parse --show-toplevel)
 **If `GIT_DIR == GIT_COMMON`:** Normal repo, no worktree to clean up. Done.
 
 **If worktree path is under `.worktrees/`, `worktrees/`, `~/.config/superpowers/worktrees/`, or the worktree directory your instructions declare:** these are the locations `using-git-worktrees` creates or adopts — the skills own this worktree, so they own the cleanup. (That third path is an external tool's; `using-git-worktrees` § Directory Selection says why it is spelled that way.)
+
+Look first: `git worktree remove` refuses one holding changes, but deletes what git ignores in it, such as another worktree under its `.worktrees/`. `git worktree list` shows one there, and `git worktree move <it> <elsewhere>` takes it out.
 
 ```bash
 MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
