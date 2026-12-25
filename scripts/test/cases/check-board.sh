@@ -7699,7 +7699,7 @@ case_check_board_names_an_upgrade_staged_in_this_checkout_and_not_on_the_trunk()
 #   (b) the squash on the trunk, the branch deleted in both places (shape B): named, with the move and with no branch delete;
 #   (c) the route as printed, run, lands the card: the line is gone and the verdict is what it was before the landings;
 #   (d) CONTROLS, silent: a card with a QA-verdict commit and no squash; a card landed once and re-cut (its squash older than its last move into dev_complete/); a card whose
-#       id another branch's squash quotes in its title;
+#       id another branch's squash quotes in its title; a card squashed by hand under a subject that does not end `(squash-merge <branch>)`, which is not found, so the clean line says which is;
 #   (e) the line says when the remote ref was last read, since the report never fetches; (g) the newer of the two checkouts' fetches; (h) never a failed one.
 # =============================================================================
 _f7_land() {  # <id> <slug> <leave-branch-on-remote: 1|0> — squash the card's branch onto the trunk the way finish-pr.sh does, push; prints the squash sha
@@ -7716,7 +7716,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   cf_reset
   local L="check-board arm [f7] names a card in dev_complete/ whose squash is on the trunk later than its move there, with the --squash move and the branch delete where the branch is still on the remote, sets the verdict, says when the remote ref was last read, and stays silent for a QA-verdict commit, a re-cut card and another branch's squash that quotes the id"
   make_sandbox
-  local ida="$SB_PREFIX-951" idb="$SB_PREFIX-952" idc="$SB_PREFIX-953" idd="$SB_PREFIX-954" ide="$SB_PREFIX-955" idf="$SB_PREFIX-957"
+  local ida="$SB_PREFIX-951" idb="$SB_PREFIX-952" idc="$SB_PREFIX-953" idd="$SB_PREFIX-954" ide="$SB_PREFIX-955" idf="$SB_PREFIX-957" idh="$SB_PREFIX-958"
   local out sec v1 v2 v3 sha_a sha_b sha_f cmd rc id n kd fh
   seed_issue dev_complete "$ida" shapea chore "Landed, branch still on the remote" "feature/$ida-shapea"
   seed_issue dev_complete "$idb" shapeb chore "Landed, branch deleted" "feature/$idb-shapeb"
@@ -7724,6 +7724,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   seed_issue dev_complete "$idd" recut chore "Landed once, moved on, re-cut" "feature/$idd-recut"
   seed_issue dev_complete "$ide" quoted chore "Another branch's squash quotes its id" "feature/$ide-quoted"
   seed_issue dev_complete "$idf" field chore "Landed from another branch than its branch: field" "feature/$idf-field"
+  seed_issue dev_complete "$idh" byhand chore "Squashed by hand, another subject" "feature/$idh-byhand"
   publish_sandbox
   _sec() { printf '%s\n' "$1" | awk '/^\[f\] A card that landed/ { f = 1; print; next } f && /^\[[a-z]/ { exit } f && /^──/ { exit } f'; }
   # The controls first. A QA-verdict commit that is not a squash:
@@ -7736,6 +7737,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
   git -C "$SB_WORK" mv "progress/in_progress/$idd-recut.md" "progress/dev_complete/$idd-recut.md" >/dev/null 2>&1; sbcommit -m "[Dev] $idd → dev_complete: ready for review again" --quiet >/dev/null 2>&1
   # Another branch's squash that quotes this card's id in its title:
   sbcommit --allow-empty -q -m "[QA] $SB_PREFIX-956: Mentions [x] $ide: in its title (squash-merge feature/$SB_PREFIX-956-other)" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the quoting commit failed"
+  sbcommit --allow-empty -q -m "[QA] $idh: hand squash" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the hand squash failed"
   git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the controls' push failed"
   out="$(cb_run)"; sec="$(_sec "$out")"; v1="$(printf '%s\n' "$out" | grep '^── board-drift:')"
   [ -n "$sec" ] || cf "(d) the report has no [f] section for a landed card still in dev_complete/: $(printf '%s' "$out" | grep -F '[f' | tr '\n' '|' | cut -c1-300)"
@@ -7744,6 +7746,7 @@ case_check_board_names_a_landed_card_still_in_dev_complete_and_sets_drift() {
     printf '%s\n' "$sec" | grep -F "$id" >/dev/null && cf "(d) control $id was named though no squash of it follows its move into dev_complete/: $sec"
   done
   printf '%s\n' "$sec" | grep -F '✓' >/dev/null || cf "(d) with only the controls the section does not read clean (✓): ${sec:-no section}"
+  printf '%s\n' "$sec" | grep -F '✓' | grep -F "subject ends '(squash-merge <branch>)'" >/dev/null || cf "(d) $idh was squashed by hand under another subject, and the clean line does not say which squash it finds: ${sec:-no section}"
   # (a) and (b): the two shapes of a half-landed landing.
   sha_a="$(_f7_land "$ida" shapea 1)"; sha_b="$(_f7_land "$idb" shapeb 0)"
   # A card whose branch: field names one branch and whose squash names another (a landing with --branch <other>): the delete is the squash's branch.

@@ -295,8 +295,8 @@ issues**. Reaching for that machinery on a small fix is **visible over-process**
 describes names that PRD and either comes with a change ticket (§ A PRD stays current, below) or gives one `prd_reason:` line
 saying why the PRD stays true; otherwise lite work is how a PRD drifts from what is built.
 
-**On by default:** the agent's hooks. `kit-init.sh` writes its hook file on day one unless `--no-hooks` is passed (`./scripts/agent-setup.sh --print <agent>`
-shows what it wires), and `process/AGENT.md`, the form that names that file ([`contracts/agent-setup.md`](contracts/agent-setup.md)). They are what lets the landing tell the agent that made a verdict from the agent that made the code, so they are on unless the human turns them off.
+**On by default:** the agent's hooks. `kit-init.sh` writes its hook file on day one unless `--no-hooks` is passed, and `process/AGENT.md`, the form
+that names that file ([`contracts/agent-setup.md`](contracts/agent-setup.md)): the file itself shows what is wired. The hooks are what lets the landing tell the agent that made a verdict from the agent that made the code, so they are on unless the human turns them off.
 
 **Opt-in — off unless you turn it on:** the unattended launch (`./scripts/agent-setup.sh --unattended <agent>` prints the line and
 what holds the run), and specs / subtasks (above).

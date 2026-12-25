@@ -387,13 +387,14 @@ fi
 # PM/human session watching; if the declared principal IS the hat this session is wearing, an
 # "ask" would resolve to the asker answering itself under a different hat.
 # The principal line is prose a person wrote ("a name or role"), so the role is compared with each part of
-# it: the text between punctuation (a comma, a parenthesis, a slash, a spaced or long dash, a backtick, a quote),
+# it: the text between punctuation (a comma, a parenthesis, a slash, `&`, `+`, a spaced or long dash, a backtick, a quote)
+# or the words "and" and "or",
 # lower-cased, Markdown emphasis, a leading article and a trailing "role"/"seat"/"hat" dropped. "the PM role",
-# "PM, Sam", "Sam (PM)" and "Sam, the `PM`" all name the PM seat; a line that opens with
+# "PM, Sam", "PM and Sam", "Sam (PM)" and "Sam, the `PM`" all name the PM seat; a line that opens with
 # "nobody", "no one" or "none" names none, and neither does what follows a "not" ("PM (not Dev, QA)").
 _ask_parts() {
   printf '%s\n' "$1" | tr 'A-Z' 'a-z' | tr -d '*' | awk '{
-    gsub(/[][,;:()`"\/|]|[.]([ \t]|$)|[ \t]-+[ \t]|–|—|“|”|‘|’/, "\n"); n = split($0, p, "\n")
+    gsub(/[][,;:()`"\/|&+]|[.]([ \t]|$)|[ \t]-+[ \t]|–|—|“|”|‘|’/, "\n"); gsub(/[ \t\n](and|or)[ \t]/, "\n"); n = split($0, p, "\n")
     for (i = 1; i <= n; i++) {
       sub(/^[ \t]+/, "", p[i]); sub(/[ \t]+$/, "", p[i]); sub(/^(the|a|an)[ \t]+/, "", p[i]); sub(/[ \t]+(role|seat|hat)$/, "", p[i])
       if (p[i] == "") continue

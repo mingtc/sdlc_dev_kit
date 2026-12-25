@@ -8,6 +8,11 @@
 #   to add    put invented ids and paths in first: ids like 00000001-0000-4000-8000-000000000001, the home folder /Users/someone, the project /private/tmp/tool-library/project, which is replaced by the sandbox's here.
 
 AM_STORE="$REAL_REPO_ROOT/scripts/test/fixtures/agents"
+# The two routes of lib/hook-json.sh. Where there is no jq a round "with jq" takes the awk route too, so it is left out, and the label says so.
+_am_ways() {   # AM_WAYS, the rounds a loop runs; AM_HOW, the label's words for them
+  AM_WAYS="jq awk"; AM_HOW="with jq and without"; ! command -v jq >/dev/null 2>&1 || return 0
+  AM_WAYS=awk; AM_HOW="without jq (NOT RUN with jq: none on this machine)"; echo "  NOT RUN: no jq on this machine — the rounds that read with it did not execute"
+}
 _am_head() { sed -n "s/^# $2: //p" "$AM_STORE/$1.message"; }   # <name> <key>
 _am_stored() { sed -e '/^# /d' -e "s|/private/tmp/tool-library/project|$SB_WORK|g" "$AM_STORE/$1.message"; }   # <name> — the message, with the sandbox as its project
 _am_recorded() { _am_stored "antigravity-1.6.3-$1"; }
@@ -102,8 +107,8 @@ case_an_edit_with_no_hat_is_refused_under_codex_and_antigravity_in_their_own_for
   cf_reset
   local r p w e n=0
   [ -x "$REAL_REPO_ROOT/scripts/hooks/agent-message.sh" ] || { cf "scripts/hooks/agent-message.sh is not in the shipped tree or not executable"; finish "an edit with no hat is refused under Codex and Antigravity, in each one's own form"; return; }
-  _am_setup; w="$SB_WORK"
-  for r in jq awk; do
+  _am_setup; _am_ways; w="$SB_WORK"
+  for r in $AM_WAYS; do
     AM_ENV=""; [ "$r" = jq ] || AM_ENV="KIT_JSON_NO_JQ=1"
     rm -f "$AM_HAT"
     while IFS= read -r p; do
@@ -151,7 +156,7 @@ case_an_edit_with_no_hat_is_refused_under_codex_and_antigravity_in_their_own_for
   done
   AM_ENV=""
   [ "$n" -gt 0 ] || cf "(a) no stored message of an edit was run"
-  finish "an edit with no hat is refused under Codex (typed messages) and Antigravity (recorded ones), in each one's own form, with jq and without: every file a patch names is judged, a key inside a file's text is not a path, and a message that cannot be read is allowed with one line and a mark"
+  finish "an edit with no hat is refused under Codex (typed messages) and Antigravity (recorded ones), in each one's own form, $AM_HOW: every file a patch names is judged, a key inside a file's text is not a path, and a message that cannot be read is allowed with one line and a mark"
   teardown
 }
 
@@ -176,8 +181,8 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
   cf_reset
   local AM_PS="" r n=0 row agent pre post want got
   [ -x "$REAL_REPO_ROOT/scripts/hooks/agent-message.sh" ] || { cf "scripts/hooks/agent-message.sh is not in the shipped tree or not executable"; finish "a commit under Codex and Antigravity is recorded to its session and its sub-agent"; return; }
-  _am_setup; publish_sandbox; rm -f "$AM_HAT"
-  for r in jq awk; do
+  _am_setup; _am_ways; publish_sandbox; rm -f "$AM_HAT"
+  for r in $AM_WAYS; do
     AM_ENV=""; [ "$r" = jq ] || AM_ENV="KIT_JSON_NO_JQ=1"
     while IFS= read -r pre; do
       n=$((n + 1)); agent="$(_am_head "$pre" agent)"; post="${pre/-pretooluse-/-posttooluse-}"
@@ -211,7 +216,7 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
   _am_codex_call codex-s1 g3 "CLAUDE_CODE_SESSION_ID=outer CODEX_SESSION_ID=codex-s2" _ar_commit g3.txt "[Dev] g3"
   [ -z "$(_am_claim)" ] || cf "(g3) a commit whose record names another Codex session is claimed [$(_am_claim)]"
   n=0
-  for got in 'x\ud83d' $'x\001' $'x\ny' cut; do for r in jq awk; do
+  for got in 'x\ud83d' $'x\001' $'x\ny' cut; do for r in $AM_WAYS; do
     n=$((n + 1)); pre="{\"session_id\":\"s-m\",\"cwd\":\"$SB_WORK\",\"tool_use_id\":\"m$n\",\"tool_name\":\"Bash\",\"tool_response\":{\"stdout\":\"$got"
     post="$pre\"}}"; [ "$got" != cut ] || post="$pre"
     ( cd "$SB_WORK" && [ "$r" = jq ] || export KIT_JSON_NO_JQ=1; printf '%s' "$pre\"}}" | scripts/hooks/agent-record.sh pre; _ar_commit "m$n.txt" "[Dev] m$n"; printf '%s' "$post" | scripts/hooks/agent-record.sh post ) >/dev/null 2>&1
@@ -244,7 +249,7 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
     [ "$AG_RC" -eq 0 ] || cf "($row) code by Claude, verdict by Codex: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | tail -4 | tr '\n' '|' | cut -c1-400)"
     teardown
   done
-  finish "a commit under Codex (typed messages) and Antigravity (recorded ones) is recorded to its session and its sub-agent, with jq and without; Antigravity's session start answers in JSON, and its sub-agent's start clears no hat"
+  finish "a commit under Codex (typed messages) and Antigravity (recorded ones) is recorded to its session and its sub-agent, $AM_HOW; Antigravity's session start answers in JSON, and its sub-agent's start clears no hat"
 }
 
 # =============================================================================
@@ -278,7 +283,7 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
   local L="under KIT_UNATTENDED=1 the hooks refuse each command and edit the unattended profile denies, for Codex (typed) and Antigravity (recorded shape), allow what it allows, and hold a Codex reply that ends on a question once" a r x n=0 _typed out
   local AM_ENV="KIT_UNATTENDED=1"
   [ -x "$REAL_REPO_ROOT/scripts/hooks/unattended-rules.sh" ] || { cf "scripts/hooks/unattended-rules.sh is not in the shipped tree or not executable"; finish "$L"; return; }
-  _am_setup; mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/"
+  _am_setup; _am_ways; mkdir -p "$SB_WORK/.claude"; cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/"
   while IFS= read -r r; do   # one agent a rule, by turns: the matching is one program, the form is each agent's
     n=$((n + 1)); a=codex; [ $((n % 2)) -eq 0 ] || a=antigravity
     x="$r"; case "$x" in *:\*) case "$x" in *" :*"|*" :**") ;; *) x="${x%:\*} y" ;; esac ;; esac; x="${x//\*\*/y}"; x="${x//\*/y}"
@@ -338,7 +343,7 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
   # (f2) the same JSON in another layout, with jq and without: all on one line, two rules on a line, "deny" before "allow"
   for x in '{"permissions":{"deny":["AskUserQuestion","Bash(git push --force:*)","Bash(git push -f:*)"],"allow":["Bash(git status:*)"]}}' $'{ "permissions": {\n "deny": ["Bash(git rebase -x*)", "Bash(git push -f:*)",\n  "Bash(git push --force:*)"],\n "allow": [ "Bash(git status:*)" ] } }'; do
     printf '%s\n' "$x" > "$SB_WORK/.claude/settings.unattended.json"
-    for r in jq awk; do
+    for r in $AM_WAYS; do
       [ "$r" = jq ] || export KIT_JSON_NO_JQ=1
       _ur_call codex 'git push --force'; _ur_refused "f2/$r" codex; _ur_call codex 'git push -f'; _ur_refused "f2/$r" codex; _ur_call codex 'git status'; _ur_passed "f2/$r" codex
       unset KIT_JSON_NO_JQ
@@ -378,11 +383,11 @@ case_every_stored_agent_message_is_read_whole_and_a_renamed_field_is_named() {
   cf_reset
   local r f d got want recorded=0 typed=0 row
   [ -x "$REAL_REPO_ROOT/scripts/hooks/agent-message.sh" ] || { cf "scripts/hooks/agent-message.sh is not in the shipped tree or not executable"; finish "every stored agent message is read whole"; return; }
-  _am_setup
+  _am_setup; _am_ways
   got="$(_am_store_faults "$AM_STORE")"; [ -z "$got" ] || cf "$got"
   for f in "$AM_STORE"/*.message; do
     f="${f##*/}"; f="${f%.message}"; case "$f" in typed-*) typed=$((typed + 1)) ;; *) recorded=$((recorded + 1)) ;; esac
-    for r in jq awk; do
+    for r in $AM_WAYS; do
       got="$( [ "$r" = jq ] || export KIT_JSON_NO_JQ=1; _am_unread_facts "$(_am_head "$f" agent)" "$(_am_head "$f" facts)" "$(_am_stored "$f")")"
       [ -z "$got" ] || cf "($f/$r) $got"
     done
@@ -403,6 +408,6 @@ case_every_stored_agent_message_is_read_whole_and_a_renamed_field_is_named() {
   done
   rm -rf "$d"; mkdir -p "$d"; cp "$AM_STORE/typed-codex-pretooluse-edit.message" "$d/"; got="$(_am_store_faults "$d")"
   [ "$got" = "typed-codex-pretooluse-edit: no typed-codex-posttooluse-edit beside it" ] || cf "(control) a call with no message after it is not found: [$got]"
-  finish "every stored agent message is read whole, with jq and without, and holds invented ids and paths: $recorded recorded, $typed typed from what the agent publishes and never sent by it; a renamed field is named with its agent"
+  finish "every stored agent message is read whole, $AM_HOW, and holds invented ids and paths: $recorded recorded, $typed typed from what the agent publishes and never sent by it; a renamed field is named with its agent"
   teardown
 }

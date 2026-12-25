@@ -260,6 +260,7 @@ ROWS
 # Rows, for every script that carries the guarded source: with a syntax error, and with lib/config-lib.sh gone, it refuses, shows the
 # shell's own words, says neither "is missing." of config.sh nor a `git checkout … -- scripts/config.sh`, and leaves the file's bytes; with
 # the file gone (the control) it still says missing and names that restore, and the command printed brings the file back whether its deletion was committed or not.
+# So does the command lib/kanban-worktree.sh prints for each helper it loads, here with the deletion committed.
 # No script that says a file is missing prints `git checkout -- <it>`, which fails once the deletion is committed, unless it names the release zip too.
 # =============================================================================
 case_a_config_that_does_not_load_is_not_called_missing() {
@@ -316,6 +317,15 @@ case_a_config_that_does_not_load_is_not_called_missing() {
     [ -n "$cmd" ] || cf "($state) next-id.sh prints no restore command: $out"
     out="$( cd "$SB_WORK" && eval "$cmd" 2>&1 )" && cmp -s "$cfg" "$SB_TMP/config.good" || cf "($state) the printed restore did not bring scripts/config.sh back: $cmd: $out"
     [ -f "$cfg" ] || cp "$SB_TMP/config.good" "$cfg"
+  done
+  for s in push-retry exit-trap refuse hold-output; do
+    s="scripts/lib/$s.sh"; cp "$SB_WORK/$s" "$SB_TMP/helper.good"
+    git -C "$SB_WORK" add -f "$s"; sbcommit -q --allow-empty -m "the helper" >/dev/null 2>&1; git -C "$SB_WORK" rm -q -f "$s" >/dev/null 2>&1; sbcommit -q -m "drop the helper" >/dev/null 2>&1
+    { [ ! -e "$SB_WORK/$s" ] && [ -z "$(git -C "$SB_WORK" ls-files -- "$s")" ]; } || _fixture_die "${FUNCNAME[0]}: the deletion of $s was not committed"
+    out="$( cd "$SB_WORK" && bash -c '. scripts/lib/kanban-worktree.sh' 2>&1 )"; cmd="$(printf '%s\n' "$out" | sed -n "s|.*\(git checkout .*-- $s\).*|\1|p")"
+    [ -n "$cmd" ] || cf "($s, deletion committed) the board library prints no restore command: $out"
+    out="$( cd "$SB_WORK" && eval "$cmd" 2>&1 )" && cmp -s "$SB_WORK/$s" "$SB_TMP/helper.good" || cf "($s, deletion committed) the printed restore did not bring it back: $cmd: $out"
+    cp "$SB_TMP/helper.good" "$SB_WORK/$s"
   done
   out="$(cd "$REAL_SCRIPTS" && grep -rnE 'missing|estore (it|them)' . --include='*.sh' --exclude-dir=test | grep -F 'git checkout -- scripts/' | grep -vE 'release zip|the kit.s copy|does not name')"
   [ -z "$out" ] || cf "a restore printed for a missing file fails once its deletion is committed: $(printf '%s' "$out" | cut -c1-200 | tr '\n' '|')"

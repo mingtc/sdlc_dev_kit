@@ -51,7 +51,7 @@ Fill the two blanks and hand it over as it stands:
 3. File a bug card for each UNMET line ([qa.md](../qa.md) § Bug filing format), without asking; where the requirement looks wrong, or two disagree, ask it below instead.
 4. Ask the owner one question: a line with a proposed answer for each GAP and UNSURE, and one for all the FREE. Dispatched, or with nobody watching, it is one `./scripts/ask.sh --role PM`, a `--point` per line, each with its `--default`; nothing enters the requirements before its answer. An empty result is one sentence.
 5. Set the PRD `completed`, without waiting for the answers.
-6. Write each answer where it belongs, and its id beside its line:
+6. Write each answer where it belongs, and its id beside its line. One given through `ask.sh` is always a `D-NN`, its Provenance citing `<path>#P<n>` too:
 
 | Answer | Where |
 |---|---|

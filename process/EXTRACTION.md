@@ -517,7 +517,8 @@ reimplements `kit-init.sh`.
 Add `--roles`, `--gate-command` or `--with <module>` as needed; `--help` has every option and the remote
 precondition, whose recipes print on refusal.
 
-**Copy the files in § 1 first, then run this.** `kit-init.sh` is **configure-only** — it does not
+**Put the kit's files in place first, then run this.** `bash <scratch>/install-kit.sh <project>` copies them all; § 1's rows
+miss some, `PROJECT.md` among them. `kit-init.sh` is **configure-only** — it does not
 copy the kit (there is no `--from` mode: the copy-list is authored here, and a second executable
 copy of it would drift). Its preflight checks a **hand-listed minimum** of that copy-list — the
 files without which nothing else can run — and refuses, naming each one that is missing. **It is
@@ -935,7 +936,7 @@ your answer, not a second place to declare it.
 ### 2.8 The agent's hook file — WRITTEN, and activating it is the decision
 
 `./scripts/agent-setup.sh <agent>` writes it, in the format of the agent you run under, with `process/AGENT.md`, the form that names it
-([`process/contracts/agent-setup.md`](contracts/agent-setup.md)); `--print` lists what it wires. One of those hooks records, around every Bash call, the agent that made each commit, which
+([`process/contracts/agent-setup.md`](contracts/agent-setup.md)); `--print` shows what it would write. One of those hooks records, around every Bash call, the agent that made each commit, which
 `finish-pr.sh` reads to refuse a QA verdict committed by the same agent, in the same session, as the code
 ([`process/contracts/agent-record.md`](contracts/agent-record.md)).
 **The human runs it.** In your own terminal, at the project root, run

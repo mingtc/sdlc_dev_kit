@@ -117,7 +117,8 @@ if [ ! -f "$KWT_LIB_DIR/hold-output.sh" ] || ! . "$KWT_LIB_DIR/hold-output.sh" \
    || ! command -v kwt_hold_output >/dev/null 2>&1; then
   echo "Error: scripts/lib/kanban-worktree.sh could not load kwt_hold_output from $KWT_LIB_DIR/hold-output.sh." >&2
   echo "       Without it a closed output pipe stops a board op between its commit and its push." >&2
-  echo "       Next: restore it with  git checkout -- scripts/lib/hold-output.sh  (or from the release zip), then re-run." >&2
+  echo "       Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/hold-output.sh) -- scripts/lib/hold-output.sh" >&2
+  echo "       If git status then shows it staged, its deletion was committed: commit it on the trunk and push it, then re-run." >&2
   return 1 2>/dev/null || exit 1   # exit-class: internal
 fi
 # ...and REACHABLE: a file that sources without defining these is the same outage.

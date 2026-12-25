@@ -316,7 +316,8 @@ case_ask_principal_phrase_is_normalised() {
   done
   # The same seat as a person fills the line without the span: quoted, with a remark in parentheses or in a comment.
   for phrase in '"PM"' '`"PM"`' 'PM <!-- wakes at 9 -->' '`PM` <!-- wakes at 9 -->' 'the PM (Sam)' '**PM** (Sam), see `process/MANUAL.md`' 'Sam (`PM`)' 'Sam, the `PM`' \
-    'PM, Sam' 'PM - Sam' 'PM—Sam' 'Sam (PM)' 'Sam (the PM), wakes at 9' 'PM: Sam' 'Sam/PM' '“PM”'; do
+    'PM, Sam' 'PM - Sam' 'PM—Sam' 'Sam (PM)' 'Sam (the PM), wakes at 9' 'PM: Sam' 'Sam/PM' '“PM”' \
+    'PM and Sam' 'Sam and the PM' 'Sam, and the PM' 'PM or Sam' 'Sam OR PM' 'PM & Sam' 'Sam&PM' 'PM + Sam' 'Sam+PM'; do
     n=$((n+1))
     printf '# PROJECT.md\n\n- **`principal:`** %s\n- **Their channel:** `dev/questions/`\n' "$phrase" > "$SB_WORK/PROJECT.md"
     out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role PM "q?" --default "d" 2>&1 )"; rc=$?
@@ -338,7 +339,14 @@ case_ask_principal_phrase_is_normalised() {
     [ "$rc" -eq 0 ] || cf "(control) --role Dev against principal '$phrase', which does not name Dev, exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   done
 
-  finish "ask.sh reads a principal written as a phrase ('the PM role', 'The PM Seat', 'PM role.') as the PM seat and refuses --role PM, and a different asker, or a 'nobody: …' principal, still asks"
+  # A name or a longer word that holds `and`, `or` or the role's letters names no seat: <role>|<principal>
+  for phrase in 'QA|Andor' 'QA|Oran' 'QA|Orqa and Sam' 'QA|Qaand' 'PM|PMO and Sam' 'PM|Sam or the PM office' 'Dev|Sam and Devlin' 'Dev|Dev-Ops & Sam'; do
+    n=$((n+1)); printf '# PROJECT.md\n\n- **`principal:`** %s\n- **Their channel:** `dev/questions/`\n' "${phrase#*|}" > "$SB_WORK/PROJECT.md"
+    out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rec-$n" ./scripts/ask.sh --role "${phrase%%|*}" "q$n?" --default "d" 2>&1 )"; rc=$?
+    [ "$rc" -eq 0 ] || cf "(control) --role ${phrase%%|*} against principal '${phrase#*|}', which does not name it, exited $rc, want 0: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  done
+
+  finish "ask.sh reads a principal written as a phrase ('the PM role', 'The PM Seat', 'PM role.') as the PM seat and refuses --role PM, also beside another name ('PM and Sam'), and a different asker, a 'nobody: …' principal, or a name that only holds such a word, still asks"
   teardown
 }
 
