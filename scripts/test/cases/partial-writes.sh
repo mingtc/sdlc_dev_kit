@@ -677,6 +677,59 @@ KI_KILL_EOF
 }
 
 # =============================================================================
+# CASE — day one KILLED INSIDE THE MINT OF ITS SCRATCH CARD: the work file it leaves is named as a cut run's leftover, never as a file of
+# the person's, and the command printed for it deletes it and nothing else. A mv stand-in first on PATH ends the run as it puts a file in place:
+# (work) the mint's `.mint.*` file; (rewrite) the scratch card's `.md.new`. A file of the person's beside it is still asked about, on its
+# own line, and no step of the undo touches the work file, which may be another card's mint in progress.
+# =============================================================================
+case_kit_init_killed_inside_its_mint_names_the_leftover_as_its_own() {
+  cf_reset
+  local L="kit-init.sh, killed while it wrote its scratch card, completes after the undo it prints and one command that deletes only the work file left behind, which it does not call a file of the person's"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  if ! command -v perl >/dev/null 2>&1; then skp "$L" "no perl to give the killed run a process group of its own"; return; fi
+  local row at out rc steps step left r real
+  real="$(command -v mv)"
+  for row in work rewrite; do
+    case "$row" in work) at='/.mint.' ;; *) at='.md.new' ;; esac
+    kit_init_sandbox
+    publish_sandbox
+    mkdir -p "$SB_TMP/shim"
+    printf '%s\n' '#!/bin/sh' 'case "$*" in *"$KILL_AT"*) kill -9 0 ;; esac' 'exec "$REAL_MV" "$@"' > "$SB_TMP/shim/mv"; chmod +x "$SB_TMP/shim/mv"
+    rc=0; ( cd "$SB_WORK" && exec env PATH="$SB_TMP/shim:$PATH" REAL_MV="$real" KILL_AT="$at" \
+      perl -e 'use POSIX; setsid(); exec @ARGV' ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
+    left="$(git -C "$SB_WORK" ls-files --others --exclude-standard -- progress | grep -F -- "$at" | sed -n 1p)"
+    [ "$rc" -eq 137 ] && [ -n "$left" ] || { cf "($row, premise) the run was not killed with its work file on disk (rc=$rc): $(tail -3 "$SB_TMP/killed.out" | tr '\n' '|' | cut -c1-300)"; teardown; continue; }
+    printf 'mine\n' > "$SB_WORK/progress/todo/my note.txt"
+    for r in 1 2 3; do
+      rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
+      [ "$rc" -ne 0 ] || break
+      steps="$(printf '%s\n' "$out" | grep -E '^        +(cd|git|rm|[A-Z_]+=[^ ]+ git) ' | sed 's/^ *//')"
+      if [ "$r" = 1 ]; then
+        printf '%s\n' "$steps" | grep -F -- "$at" >/dev/null && cf "($row) the undo deletes $left, which may be another card's"
+      else
+        printf '%s\n' "$out" | grep 'untracked file(s) of yours' | grep -F -- "$left" >/dev/null && cf "($row) the run calls its own leftover a file of the person's: $left"
+        printf '%s\n' "$out" | grep "untracked file(s) of yours.*'progress/todo/my note.txt'" >/dev/null || cf "($row) the person's own untracked file is not named"
+      fi
+      while IFS= read -r step; do
+        [ -n "$step" ] || continue
+        ( cd "$SB_WORK/scripts" && bash -c "$step" ) >"$SB_TMP/step.out" 2>&1 </dev/null || cf "($row) a printed step failed: $step — $(tr '\n' '|' < "$SB_TMP/step.out" | cut -c1-200)"
+      done <<KI_MINT_EOF
+$steps
+KI_MINT_EOF
+      if [ "$r" = 2 ]; then
+        [ ! -e "$SB_WORK/$left" ] || cf "($row) the printed command did not delete $left"
+        [ -f "$SB_WORK/progress/todo/my note.txt" ] || cf "($row) the printed command took a file of the person's"
+        rm -f "$SB_WORK/progress/todo/my note.txt"
+      fi
+    done
+    [ "$rc" -eq 0 ] || cf "($row) not finished after the undo and the deletion (rc=$rc): $(printf '%s\n' "$out" | grep -E '✗|•' | head -3 | tr '\n' '|' | cut -c1-300)"
+    teardown
+  done
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — archive-progress.sh: --apply CHECKS WHAT IT WILL WRITE BEFORE IT WRITES, AND AGREES WITH ITSELF
 # ABOUT THE INDEX HEADER. A read-only progress.md, an indented index header, and a --milestone with a
 # path separator each refuse with a Next and write nothing, including outside the history directory.

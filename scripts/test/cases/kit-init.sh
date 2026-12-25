@@ -995,6 +995,82 @@ KR_STEPS_EOF
 }
 
 # =============================================================================
+# CASE — kit-init.sh PRINTS NO UNDO WHERE FOLLOWING IT WOULD LOSE WORK OR UNDO THE WRONG BRANCH.
+# Day one is done over the kit's page. Rows with edits not committed in a file the undo writes: the refusal names the file and prints no
+# revert, no checkout and no merge; every line it did print is run, and the edits are still there. Then the person does one of the two
+# things it asks, runs kit-init again, pastes the steps whole, and runs kit-init once more:
+#   (unstaged) README.md filled in and committed, then edited again: committed; (both) the same, a staged edit and an unstaged one, beside
+#   other staged work: committed; (staged) the same with a staged edit: stashed; (never) README.md edited and not committed since day one:
+#   stashed; (gone) README.md deleted: stashed; (other) an edit of progress.md in a checkout behind its trunk: stashed.
+# Rows off the trunk, (branch) and (detached): no step at all, and the `git switch` it names leads to an undo that runs, on the trunk.
+# =============================================================================
+case_kit_init_prints_no_undo_over_uncommitted_edits_or_off_the_trunk() {
+  cf_reset
+  local L="kit-init.sh, over a lived repository with uncommitted edits in a file the undo writes, names the file and prints no revert, checkout or merge, and once they are committed or stashed prints steps that run whole and keep them; off the trunk it prints no step and names the trunk to go to"
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local rel=process/templates/README.template.md row out rc steps file line go re='^        (cd|git|rm|[A-Z_]+=[^ ]+ git) '
+  local tpl="$REAL_REPO_ROOT/$rel"
+  [ -f "$tpl" ] || { skp "$L" "$rel absent"; return; }
+  _kun_run() { rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --no-hooks --skip-self-check 2>&1 </dev/null)" || rc=$?; steps="$(printf '%s\n' "$out" | grep -E "$re" | sed 's/^ *//')"; }
+  _kun_paste() { ( cd "$SB_WORK" && bash -c "$steps" ) >"$SB_TMP/ku.out" 2>&1 </dev/null; }
+  _kun_git() { git -C "$SB_WORK" -c core.hooksPath=/dev/null "$@" >/dev/null 2>&1; }
+  _kun_holds() { [ "$row" = gone ] && [ ! -e "$SB_WORK/README.md" ] || grep -F "$line" "$SB_WORK/$file" >/dev/null 2>&1; }
+  for row in unstaged both staged never gone other branch detached; do
+    kit_init_sandbox "my work"
+    mkdir -p "$SB_WORK/process/templates"; cp "$tpl" "$SB_WORK/$rel"
+    printf '%s\n# The kit\n\nThis page is about the kit.\n' "$KIT_SCAFFOLD_MARK" > "$SB_WORK/README.md"
+    printf '%s  README.md  KIT  REPLACE\n' "$(_old_sha "$SB_WORK/README.md")" > "$SB_WORK/process/KIT-MANIFEST"
+    publish_sandbox
+    _kun_run
+    [ "$rc" -eq 0 ] || { cf "($row, premise) day one exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•' | head -3 | tr '\n' '|' | cut -c1-300)"; teardown; continue; }
+    file=README.md; line="an edit of mine"; go=stash
+    case "$row" in unstaged|both|staged|other)
+      printf '# My page\n\nmy first words\n' > "$SB_WORK/README.md"; _kun_git commit -m "[PM] the page" -- README.md && _kun_git push origin "HEAD:$SB_TRUNK" ;;
+    esac
+    case "$row" in
+      unstaged) printf '%s\n' "$line" >> "$SB_WORK/README.md"; go=commit ;;
+      staged) printf '%s\n' "$line" >> "$SB_WORK/README.md"; _kun_git add README.md ;;
+      both) printf 'a staged edit\n' >> "$SB_WORK/README.md"; printf 'x\n' > "$SB_WORK/mine.txt"; _kun_git add README.md mine.txt; printf '%s\n' "$line" >> "$SB_WORK/README.md"; go=commit ;;
+      never) printf '%s\n' "$line" >> "$SB_WORK/README.md" ;;
+      gone) rm "$SB_WORK/README.md" ;;
+      other) file=progress.md; _kun_git reset --hard HEAD~1; printf '%s\n' "$line" >> "$SB_WORK/progress.md" ;;
+      branch) _kun_git checkout -b side; printf 'f\n' > "$SB_WORK/f.txt"; _kun_git add f.txt; _kun_git commit -m "[Dev] f" ;;
+      detached) _kun_git checkout --detach ;;
+    esac
+    _kun_run
+    [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "($row, premise) the re-run did not refuse as lived (exit $rc)"
+    printf '%s\n' "$out" | grep -E 'git (revert|merge|push|pull|commit)|git checkout HEAD' >/dev/null && cf "($row) the refusal prints a step of the undo: $(printf '%s\n' "$steps" | tr '\n' '|' | cut -c1-300)"
+    [ -z "$steps" ] || _kun_paste
+    case "$row" in
+      branch|detached)
+        [ "$(git -C "$SB_WORK" log --format=%s | grep -c 'undo kit-init')" -eq 0 ] || cf "($row) what was printed put the undo on the person's own branch"
+        go="$(printf '%s\n' "$out" | sed -n "s/.*'\(git switch [^']*\)'.*/\1/p")"
+        [ -n "$go" ] && ( cd "$SB_WORK" && bash -c "$go" ) >/dev/null 2>&1 || cf "($row) the refusal names no git switch that runs: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-300)"
+        [ "$(git -C "$SB_WORK" symbolic-ref --short HEAD 2>/dev/null)" = "$SB_TRUNK" ] || { cf "($row) what it names does not lead to the trunk"; teardown; continue; } ;;
+      *)
+        printf '%s\n' "$out" | grep "not committed.*: $file\\. " >/dev/null || cf "($row) the refusal does not name $file as edited and not committed: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-400)"
+        _kun_holds || cf "($row) the edit of $file is gone after the printed lines were run"
+        if [ "$go" = commit ]; then _kun_git commit -a -m "[PM] my words"; else _kun_git stash push; fi || cf "($row, premise) the $go failed" ;;
+    esac
+    _kun_run
+    printf '%s\n' "$steps" | grep '^git revert ' >/dev/null || cf "($row) the next run prints no undo: $(printf '%s\n' "$out" | sed -n '/^Next/,$p' | tr '\n' '|' | cut -c1-300)"
+    _kun_paste
+    [ -z "$(git -C "$SB_WORK" status --porcelain)" ] && git -C "$SB_ORIGIN" log -1 --format=%s "$SB_TRUNK" | grep 'undo kit-init' >/dev/null \
+      || cf "($row) the steps, pasted whole, did not end with the undo on the trunk and a clean checkout: $(tr '\n' '|' < "$SB_TMP/ku.out" | cut -c1-300)"
+    [ "$go" != commit ] || _kun_holds || cf "($row) the undo dropped the committed edit of $file"
+    _kun_run
+    [ "$rc" -eq 0 ] || cf "($row) after the undo day one exited $rc: $(printf '%s\n' "$out" | grep -E '✗|•|rror' | head -3 | tr '\n' '|' | cut -c1-300)"
+    if [ "$go" = stash ]; then
+      _kun_git stash pop && _kun_holds || cf "($row) git stash pop after day one did not bring the edit of $file back"
+    fi
+    teardown
+  done
+  unset -f _kun_run _kun_paste _kun_git _kun_holds
+  finish "$L"
+}
+
+# =============================================================================
 # CASE — kit-init --roles WRITES THE SET ONCE, AND EVERY READER FOLLOWS IT.
 #
 # The set lives in process/ROLES. kit-init edits no script and no hook, so there is no seam to leave out; what is
