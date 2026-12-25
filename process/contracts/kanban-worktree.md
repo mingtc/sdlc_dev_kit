@@ -160,11 +160,13 @@ whole payload.
   `pre-commit-metadata-off-trunk`: a commit made off the trunk that stages no path the project
   declares as code ⇒ refuse, naming `scripts/register-commit.sh` as the route
   that lands the same content on the trunk, and the code commit to amend when the branch's code is
-  what makes the change true. `MSG_OK=1` is the declared bypass. Two commits pass: every path under
+  what makes the change true. `MSG_OK=1` is the declared bypass. Three commits pass: the one that finishes a
+  merge whose every head is the trunk's (`origin`'s or the local one's); every path under
   `dev/evidence/<card>/` for the card the branch's last name segment carries; and every path a card under
   `progress/<column>/` put back to the blob and mode the merge base of `HEAD` and `<remote>/<trunk>` holds at that
   path (the newer base, where the local trunk's is newer). A staged `dev/evidence/` path
-  the trunk holds is refused in any commit, code or not, as `pre-commit-evidence-trunk-file` (`dev/evidence/README.md`).
+  the trunk holds, with other content or mode or removed, is refused in any commit, code or not, as
+  `pre-commit-evidence-trunk-file` (`dev/evidence/README.md`); the trunk's own copy, as a merge stages it, is not.
 - **A hand-made move into `qa_complete/`**, raised by the same hook as `pre-commit-qa-verdict`: a commit
   that stages a card newly in `progress/qa_complete/` runs the QA Verdict table check (`move-issue.sh` runs the
   same check first) on the staged copy, on any branch and on the trunk. Evidence pointers are read at `HEAD`,

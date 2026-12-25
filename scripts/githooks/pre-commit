@@ -6,7 +6,8 @@
 # metadata (none matches CODE_GLOBS) is refused on any branch OTHER THAN the trunk, naming
 # scripts/register-commit.sh as the route, or adding it to the code commit it describes. An amend is
 # judged on HEAD's paths plus the staged ones. The one exemption: a commit whose every path is under
-# dev/evidence/<card>/ for the card the branch's own name carries (dev/evidence/README.md).
+# dev/evidence/<card>/ for the card the branch's own name carries (dev/evidence/README.md). Two more
+# pass: a card put back as the merge base has it, and the commit that finishes a merge of the trunk.
 #
 # It also refuses ANY commit while no hat is declared (process/contracts/role-gate.md § 2), whatever
 # the paths; the HAT GATE block below says what counts as declared and what is exempt. It refuses
@@ -393,18 +394,30 @@ PC_STAGED
 
 # A FILE THE TRUNK ALREADY HOLDS UNDER dev/evidence/ IS NEVER CHANGED FROM A BRANCH, code commit or not: a QA
 # row may cite its blob sha, and landing the branch would put other bytes under it (dev/evidence/README.md).
-# Any staged path there that exists at the trunk is refused, edited, deleted or re-added.
+# Refused: a judged path the trunk holds whose staged mode or blob is not the trunk's, or that is staged away.
+# A staged entry that IS the trunk's changes nothing: a merge of the trunk that stopped on a conflict stages
+# every such file the trunk gained. One diff-index answers for all of them, and names paths as STAGED does.
 _ev_ref="refs/remotes/$KWT_REMOTE/$TRUNK"
 git -C "$ROOT" rev-parse --verify -q "$_ev_ref" >/dev/null 2>&1 || _ev_ref="refs/heads/$TRUNK"   # card-read-exempt: resolves the trunk ref, not a card's branch
+_ev_differs() { git -C "$ROOT" -c core.quotePath=off diff-index --cached --name-only --no-renames "$@" -- dev/evidence 2>/dev/null || true; }
+_ev_both() { LC_ALL=C awk 'NR == FNR { a[$0] = 1; next } $0 != "" && ($0 in a)' <(printf '%s\n' "$1") <(printf '%s\n' "$2"); }
 _ev_held=""; _nl=$'\n'
-while IFS= read -r _path; do
-  case "$_path" in
-    dev/evidence/*)
-      if git -C "$ROOT" cat-file -e "$_ev_ref:$_path" 2>/dev/null; then _ev_held="${_ev_held}${_ev_held:+$_nl}    $_path"; fi ;;
-  esac
-done <<PC_HELD
-$JUDGED
-PC_HELD
+_ev_moved="$(_ev_differs --diff-filter=a "$_ev_ref")"   # a: not the paths the trunk has no file at
+if [ -n "$_ev_moved" ]; then
+  # A local trunk AHEAD of the tracking ref is the trunk too (commits not pushed yet). A local one behind is not: its bytes are old.
+  if git -C "$ROOT" merge-base --is-ancestor "$_ev_ref" "refs/heads/$TRUNK" 2>/dev/null; then  # card-read-exempt: the trunk, not a card branch
+    _ev_moved="$(_ev_both "$_ev_moved" "$(_ev_differs "refs/heads/$TRUNK")")"
+  fi
+  # In a merge, a file the incoming commit brought can be dropped or put back to HEAD's bytes, and then it is not staged against HEAD at
+  # all: what differs from MERGE_HEAD is this commit's doing too.
+  _ev_judged="$JUDGED"
+  if git -C "$ROOT" rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+    _ev_judged="$(printf '%s\n%s\n' "$JUDGED" "$(_ev_differs MERGE_HEAD)")"
+  fi
+  while IFS= read -r _path; do
+    [ -z "$_path" ] || _ev_held="${_ev_held}${_ev_held:+$_nl}    $_path"
+  done < <(_ev_both "$_ev_moved" "$_ev_judged")
+fi
 if [ -n "$_ev_held" ]; then
   ev1="✗ pre-commit guard: this commit changes dev/evidence file(s) the trunk ('$TRUNK') already holds, and HEAD is on '$BRANCH' — a branch of its own."
   ev2="  A QA verdict row may cite such a file by its blob sha, and landing this branch would put other bytes under that sha (dev/evidence/README.md)."
@@ -416,6 +429,22 @@ if [ -n "$_ev_held" ]; then
   fi
   printf '%s\n' "$ev1" "$ev2" "" "$ev3" "" "$ev4" "$_ev_held" "" "$ev5" >&2
   exit 1   # exit-class: fallback
+fi
+
+# A MERGE OF THE TRUNK THAT STOPPED ON A CONFLICT IS FINISHED HERE, and is no metadata edit of this branch's: where the trunk gained
+# cards and notes only, every path it stages is metadata. Exempt when every head in MERGE_HEAD is the trunk's (the tracking ref's history,
+# or the local trunk's). A clean merge never runs this hook, so this gives the conflicted one nothing that one lacks.
+if [ "$ANY_CODE" -eq 0 ]; then
+  _mg_file="$(git -C "$ROOT" rev-parse --git-path MERGE_HEAD 2>/dev/null || true)"
+  case "$_mg_file" in /*) ;; *) _mg_file="$ROOT/$_mg_file" ;; esac
+  if [ -s "$_mg_file" ]; then
+    _mg_ok=1
+    while IFS= read -r _mg_sha; do
+      git -C "$ROOT" merge-base --is-ancestor "$_mg_sha" "refs/remotes/$KWT_REMOTE/$TRUNK" 2>/dev/null \
+        || git -C "$ROOT" merge-base --is-ancestor "$_mg_sha" "refs/heads/$TRUNK" 2>/dev/null || _mg_ok=0  # card-read-exempt: the trunk, not a card branch
+    done < "$_mg_file"
+    [ "$_mg_ok" -eq 0 ] || exit 0
+  fi
 fi
 
 # THE ONE EXEMPTION: a work branch's OWN card's Dev evidence (`dev/evidence/<card>/…`, see
