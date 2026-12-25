@@ -18,7 +18,7 @@
 # No landing reads the result: the kit's promises rest on the git hooks and the scripts, not on this file.
 #
 # Exit codes:
-#   0  every check the form owes has passed; the result is in process/AGENT.md
+#   0  every check the form owes has passed, and the result is in process/AGENT.md; or --reset or --leg did its part
 #   1  a check failed (the result says which, and what to do), or refused
 #   2  usage error
 #   3  an act is left: it is printed

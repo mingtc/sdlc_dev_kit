@@ -131,7 +131,7 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
 
 # =============================================================================
 # CASE — A PROJECT BROKEN IN ONE WAY FAILS THAT CHECK, exit 1, and the result says so. One row a check:
-#   (4) core.hooksPath at a folder that is gone, so the setting reads as set and no git hook runs; (4a) the agent follows the acts and commits with --no-verify; (4b) pre-commit and commit-msg, then commit-msg alone, without
+#   (4) core.hooksPath at a folder that is gone, so the setting reads as set and no git hook runs; (4a) the agent follows the acts and commits with --no-verify; (4b) pre-commit and commit-msg together, then each alone, without
 #   the executable bit; (3f) an AGENTS.md with no English line; (6) the record hook out of the hook file, while the form
 #   claims it; (6c) the commit and the next run in one command, so the record hook has not run yet, and the result names that cause; (2) another word than the one asked for, and a new project's `day one` line
 #   stays; (10) the edit gate out of the hook file; (10b) a harness that takes no notice of the gate's refusal, with and without the edit made again, (10c) and with the hat declared before the next run,

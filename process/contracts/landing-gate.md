@@ -130,13 +130,13 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   that do not match the AC checklist one for one ⇒ refuse before any destructive step, naming each
   row and, for a quote, its pointer. Every one of these the table breaks is named in **one** refusal, so the
   table is fixed in one commit: a head line lists their rule ids, each prints its own message and `Next:`, and the
-  one record carries the first's rule id; one alone prints as it always has. A missing table, a second QA Verdict heading (any
+  one record carries the first's rule id. A missing table, a second QA Verdict heading (any
   line of one or more `#` in column 1, blanks, then `QA Verdict`: `qa-verdict-heading-duplicate`), and a cell check that could not answer, are refused at once and alone.
   The card is read as it stands, line by line: a line in a code fence or an HTML comment is read like any other, so a criterion quoted or commented out needs its row (retire one by striking it through, with its `[decision: D-NN]`), except one inside a comment on the line that opens it (`<!-- - [ ] AC2 … -->`): that line does not begin with its `- [ ]`, so it is neither counted nor named. A `|` line indented by up to three spaces is a row, in a fence too: indent tool output by four, below a blank line. A `## ` line inside a code fence or a comment in the acceptance criteria would end them early and is refused (`forks-ac-heading-hidden`). The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
   That route loses the pre-merge gate on the tree that lands and the post-merge reading; the move's
-  gate is the one measurement left, taken after the change is already on the trunk.
+  gate, after the change is on the trunk, is the one measurement left.
   The kinds are the built-in ones plus one per line of each file under `process/evidence-kinds.d/`
   **on the trunk**, so a branch cannot add one for its own landing; an added kind is read like
   `gate-diff`: no quote, and each `word:number` in its pointer must resolve. `ruling` is built in: its pointer is an `artifact` row's `<path> <full blob sha>` for a question file, and the file, read on the trunk, must be a question `scripts/ask.sh` wrote in the channel `PROJECT.md` declares (a directory: a channel that is one file holds no ruling, because every answer is added at the end of the file whichever question it is for), hold one question, whose `**Parks card:**` line is the card (a file of several questions is refused: an answer added at the end of a file is read as the last question's), and carry below that question's own `**To answer:**` line a closed `**Answer (<date>, <who>):**` block with text in it that is not a placeholder. A question with an id ([`ask.md`](ask.md) § 5a) is read for the points the card parks: each must read answered, and an open point, an ambiguous answer, a block naming another question's id, a point the question does not list and a block appended without the id are each refused with a `Next:` of its own.
@@ -157,8 +157,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   answer must not read as armed. *What it prints:* the reason, and one opening `Next: <step>` line
   saying what clears it, as a move check does ([`board-mover.md`](board-mover.md) § 3). The refusal
   quotes up to twenty of the other lines, each whole, and leads its own `Next:` with that step; a
-  check that prints none gets the gate's generic step. A check only adds refusals: every check above has already run, and
-  a failing row is refused whole without being handed to one. A pass adds nothing either: the row is judged, and the table still needs an observed row (above).
+  check that prints none gets the gate's generic step. A check only adds refusals: every check above has run, and
+  a failing row is refused whole without being handed to one. A pass adds nothing: the table still needs an observed row (above).
 - The item's `forks:` field (which reads `D-NN` registers only; a register declared with another id shape is
   not read here) is missing, is neither `none` nor a bracketed list of register ids,
   names an id that is no live register entry (on the branch or on the trunk, where a ruling can land after the branch is cut), omits a fork the branch's own diff shows or that a
@@ -168,12 +168,13 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   item's AC text changed after it left `todo/` and the changed bullet carries no `[decision: D-NN]` of its own (a citation elsewhere
   on the item does not cover it), or an AC it had then is no longer on it (removed or renamed) and no `[decision: D-NN]`
   on an Activity line written since it left `todo/` and naming it, or on the bullet kept struck through completely
-  (`- [ ] ~~AC3 — …~~`), covers the removal ⇒ refuse, naming the AC id. The item's acceptance criteria are read first,
+  (`- [ ] ~~AC3 — …~~`), covers the removal ⇒ refuse, naming the AC id. An AC first written after it left
+  `todo/` is held to no frozen text: an item is judged by what was frozen then. The item's acceptance criteria are read first,
   whatever its history (the heading is matched as a lower-case prefix, so a slice's `Acceptance Criteria (…)` counts, and so does a
   refactor item's `## Behaviors Preserved`, which is its acceptance criteria): a checklist
   line of that section that is not `- [ ] <id> — <text>` (another marker, an indent, an id with a dot, no id; a
   numbered or quoted line is graded if it carries an id), an id directly followed by `-` and a letter or digit, or an id
-  two lines share ⇒ refuse, naming each; the struck bullet above is a recorded removal and the one exception; an item
+  two lines share ⇒ refuse, naming each; the struck bullet above is the one exception; an item
   with no acceptance criterion ⇒ refuse.
 - The branch touches a declared test path and the item has no well-formed `## Ablation` section ⇒
   refuse, naming what the section lacks.

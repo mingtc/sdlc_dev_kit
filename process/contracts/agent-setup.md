@@ -50,7 +50,7 @@ The form is `process/AGENT.md`: one line for each fact, `- <name>: <value>`.
 | `agent` | the name given to the command | the command, the initializer, the board report, the check |
 | `checked with` | the version, how it was checked, and when | people |
 | `instruction file` | what the agent reads by itself at session start | people |
-| `hook file` | the project file that wires the kit's hooks, or `none` | the board report |
+| `hook file` | the project file that wires the kit's hooks, or `none` | the command, the check, the landing, the board report |
 | `session variable` | what names the session to a command, or `KIT_SESSION_ID`, set by whoever starts it | people |
 | `fresh reviewer` | how to start a session that wrote none of the code | people |
 | `sub-agents` | `told apart` (each has an id of its own in the commit record), or `one session per role` | people, the check |

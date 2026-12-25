@@ -172,10 +172,10 @@ Options:
                       in; else claude. The run prints which, and why.
   --no-hooks          Leave the agent's hooks off: neither its files nor process/AGENT.md is written,
                       and the closing output names the human's own command. By default the hooks are WIRED:
-                      the files ./scripts/agent-setup.sh --print <name> shows are written and committed
-                      with the rest, because the landing's same-agent check, which
-                      holds the Dev -> QA boundary for a branch landed through finish-pr.sh,
-                      needs them. One that exists and differs is the project's own: it is
+                      the agent's hook files and process/AGENT.md (./scripts/agent-setup.sh --print <name>
+                      shows those not there yet) are written and committed with the rest, because
+                      the landing's same-agent check, which holds the Dev -> QA boundary for a
+                      branch landed through finish-pr.sh, needs them. One that exists and differs is the project's own: it is
                       never overwritten, the run finishes, and the closing output says how to merge.
   --enable-hooks      Accepted, and what the default already does (a README or a persona that
                       names it keeps working).
@@ -1467,6 +1467,7 @@ fi
 
 # The closing words about the agent's hooks, printed on every successful exit.
 hooks_note() {
+  local _hn_check="Then have a session of $AGENT run ./scripts/agent-check.sh until it passes: day one waits for it."
   say ""
   if [ "$ENABLE_HOOKS" != "true" ]; then
     say "  The agent's hooks are OFF. To turn them on, in your own terminal, at the project root:"
@@ -1475,9 +1476,11 @@ hooks_note() {
   elif [ -n "$HOOKS_LEFT" ]; then
     say "  Not all of $AGENT's hooks are wired by this run:$HOOKS_LEFT"
     say "  In your own terminal, at the project root, run ./scripts/agent-setup.sh $AGENT: it writes what is missing, and shows what to merge into a file of yours. Then restart the session."
+    say "  $_hn_check"
   else
     say "  For $AGENT's hooks you must still do this:"
     kit_aform_after "$ROOT" "$AGENT" | sed 's/^/      /'
+    say "      $_hn_check"
   fi
 }
 

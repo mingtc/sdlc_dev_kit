@@ -563,7 +563,7 @@ case_hat_file_lives_outside_the_harness_directory() {
   rm -f "$SB_WORK/scripts/lib/hat-file.sh"
   out="$(printf '%s' "$payload" | CLAUDE_PROJECT_DIR="$SB_WORK" bash "$hook" 2>&1)"; rc=$?
   [ "$rc" -eq 2 ] || cf "with scripts/lib/hat-file.sh gone the gate exited $rc, want 2 (a gate that allows on doubt reads as armed)"
-  case "$out" in *"git checkout -- scripts/lib/hat-file.sh"*) : ;; *) cf "the lib-missing refusal names no restore: $out" ;; esac
+  case "$out" in *"git checkout "*"-- scripts/lib/hat-file.sh"*) : ;; *) cf "the lib-missing refusal names no restore: $out" ;; esac
 
   finish "the hat file lives outside .claude/ ($rel), is defined once in lib/hat-file.sh, is read by the gate and cleared by SessionStart, and the old literal is in no file the kit owns (a path edited since it shipped is the project's and is not judged; the scan is shown on a fabricated tree to flag a shipped file and spare an edited log)"
   teardown
@@ -2919,7 +2919,7 @@ case_kit_init_roles_help_names_the_layer_files_as_the_other_route() {
 # =============================================================================
 case_next_steps_and_help_name_what_runs() {
   cf_reset
-  local L="the kit-init.sh lines of verify.sh, qa-gate.sh and verify-gate.md § 7 carry --prefix and --trunk, finish-pr.sh names that section for a missing runner, its help explains --dry-run, the manual names the first card's --id route, and the board-property note names no squash"
+  local L="the kit-init.sh lines of verify.sh and verify-gate.md § 7 carry --prefix and --trunk, qa-gate.sh and finish-pr.sh print none without them, finish-pr.sh names that section for a missing runner, its help explains --dry-run, the manual names the first card's --id route, and the board-property note names no squash"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   make_sandbox

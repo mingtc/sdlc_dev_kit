@@ -261,7 +261,8 @@ ROWS
 # shell's own words, says neither "is missing." of config.sh nor a `git checkout … -- scripts/config.sh`, and leaves the file's bytes; with
 # the file gone (the control) it still says missing and names that restore, and the command printed brings the file back whether its deletion was committed or not.
 # So does the command lib/kanban-worktree.sh prints for each helper it loads, here with the deletion committed.
-# No script that says a file is missing prints `git checkout -- <it>`, which fails once the deletion is committed, unless it names the release zip too.
+# And the edit gate's and the commit guard's five, two of them for the whole of scripts/lib, after a plain rm, a git rm and a committed one.
+# No script that says a file is missing prints `git checkout -- <it>`, which fails once the deletion is staged or committed.
 # =============================================================================
 case_a_config_that_does_not_load_is_not_called_missing() {
   cf_reset
@@ -327,7 +328,70 @@ case_a_config_that_does_not_load_is_not_called_missing() {
     out="$( cd "$SB_WORK" && eval "$cmd" 2>&1 )" && cmp -s "$SB_WORK/$s" "$SB_TMP/helper.good" || cf "($s, deletion committed) the printed restore did not bring it back: $cmd: $out"
     cp "$SB_TMP/helper.good" "$SB_WORK/$s"
   done
-  out="$(cd "$REAL_SCRIPTS" && grep -rnE 'missing|estore (it|them)' . --include='*.sh' --exclude-dir=test | grep -F 'git checkout -- scripts/' | grep -vE 'release zip|the kit.s copy|does not name')"
+  # The edit gate and the commit guard: five refusals, each printed restore run after a plain rm, after git rm, and after that is committed.
+  # The two for the whole of scripts/lib run beside a library with a staged edit and one with an unstaged edit, which they keep, and once
+  # where the lost file's new version is staged, which is what comes back. A library that is there and damaged they leave: the text says how.
+  local rel payload pc="$SB_WORK/scripts/githooks/pre-commit" rr="$SB_WORK/scripts/hooks/require-role.sh" row want
+  local es="scripts/lib/push-retry.sh" eu="scripts/lib/exit-trap.sh"
+  payload="$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s/x.txt"},"cwd":"%s"}' "$SB_WORK" "$SB_WORK")"
+  mkdir -p "$SB_WORK/process" "$SB_WORK/dev"
+  ( cd "$SB_WORK" && for rel in scripts/lib/*.sh; do printf '0  %s  KIT  -\n' "$rel"; done ) > "$SB_WORK/process/KIT-MANIFEST"
+  git -C "$SB_WORK" add -f process/KIT-MANIFEST scripts; sbcommit -q --allow-empty -m "the kit" >/dev/null 2>&1
+  cp "$SB_WORK/$es" "$SB_TMP/es.good"; cp "$SB_WORK/$eu" "$SB_TMP/eu.good"
+  _pv_guard_run() {   # <row> — the refusal's text in out
+    local br="$SB_TRUNK"
+    case "$1" in
+      edit:*)   out="$(printf '%s' "$payload" | env CLAUDE_PROJECT_DIR="$SB_WORK" "$rr" 2>&1)"; return 0 ;;
+      qa:*)     mkdir -p "$SB_WORK/progress/qa_complete"; cp "$SB_WORK/ARCHIVE.md" "$SB_WORK/progress/qa_complete/SBX-1-x.md"; git -C "$SB_WORK" add progress ;;
+      mutant:*) mkdir -p "$SB_WORK/dev/evidence/SBX-1/mutants"; echo x > "$SB_WORK/dev/evidence/SBX-1/mutants/m.patch"; git -C "$SB_WORK" add -f dev/evidence/SBX-1 ;;
+      glob:*)   br=late; mkdir -p "$SB_WORK/dev"; echo x > "$SB_WORK/dev/note.md"; git -C "$SB_WORK" add -f dev/note.md; git -C "$SB_WORK" update-ref refs/heads/late "$SB_TRUNK" ;;
+    esac
+    git -C "$SB_WORK" symbolic-ref HEAD "refs/heads/$br"
+    out="$( cd "$SB_WORK" && env -u MSG_OK KIT_COMMIT_HAT=Dev "$pc" 2>&1 )"
+  }
+  _pv_guard_reset() {
+    git -C "$SB_WORK" symbolic-ref HEAD "refs/heads/$SB_TRUNK"
+    git -C "$SB_WORK" rm -q -f --ignore-unmatch -- progress/qa_complete/SBX-1-x.md dev/evidence/SBX-1/mutants/m.patch dev/note.md >/dev/null 2>&1
+    cp "$SB_TMP/helper.good" "$SB_WORK/$rel"; cp "$SB_TMP/es.good" "$SB_WORK/$es"; cp "$SB_TMP/eu.good" "$SB_WORK/$eu"
+    git -C "$SB_WORK" add -f scripts; sbcommit -q --allow-empty -m "the helpers are back" >/dev/null 2>&1
+  }
+  for row in edit:hat-file hat:hat-file qa:card-field mutant:mutants glob:glob-array; do
+    rel="scripts/lib/${row#*:}.sh"; cp "$SB_WORK/$rel" "$SB_TMP/helper.good"
+    for state in "deleted here" "deletion staged" "deletion committed" "new version staged, deleted here"; do
+      want="$SB_TMP/helper.good"
+      case "$state" in
+        "deleted here") rm -f "$SB_WORK/$rel" ;;
+        new*) case "$row" in qa:*|mutant:*) ;; *) continue ;; esac
+              want="$SB_TMP/helper.new"; { cat "$SB_TMP/helper.good"; echo "# the new version"; } > "$want"
+              cp "$want" "$SB_WORK/$rel"; git -C "$SB_WORK" add -f "$rel"; rm -f "$SB_WORK/$rel" ;;
+        *) git -C "$SB_WORK" rm -q -f -- "$rel" >/dev/null 2>&1 ;;
+      esac
+      [ "$state" != "deletion committed" ] || sbcommit -q -m "drop the helper" >/dev/null 2>&1
+      [ ! -e "$SB_WORK/$rel" ] || _fixture_die "${FUNCNAME[0]}: $rel is still there ($state)"
+      echo "# a staged edit" >> "$SB_WORK/$es"; git -C "$SB_WORK" add -f "$es"; echo "# an unstaged edit" >> "$SB_WORK/$eu"
+      _pv_guard_run "$row"
+      cmd="$(printf '%s\n' "$out" | sed -n 's/^Next: restore .*  \(.*git checkout .*\)  (or .*release zip).*/\1/p')"
+      [ -n "$cmd" ] || cf "(${row%%:*}, $state) no restore command is printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+      out="$( cd "$SB_WORK" && eval "$cmd" 2>&1 )"; cmp -s "$SB_WORK/$rel" "$want" || cf "(${row%%:*}, $state) the printed restore did not bring $rel back: $cmd: $(printf '%s' "$out" | tail -n 1)"
+      grep -x '# a staged edit' "$SB_WORK/$es" >/dev/null && git -C "$SB_WORK" show ":$es" | grep -x '# a staged edit' >/dev/null || cf "(${row%%:*}, $state) the printed restore threw away the staged edit of another library"
+      grep -x '# an unstaged edit' "$SB_WORK/$eu" >/dev/null || cf "(${row%%:*}, $state) the printed restore threw away the unstaged edit of another library"
+      _pv_guard_reset
+    done
+    case "$row" in qa:*|mutant:*) ;; *) continue ;; esac
+    for state in "damaged" "damage staged"; do
+      printf 'if then\n' >> "$SB_WORK/$rel"; [ "$state" = "damaged" ] || git -C "$SB_WORK" add -f "$rel"
+      _pv_guard_run "$row"
+      printf '%s\n' "$out" | sed '/^Next:/,$d' | grep -F "/${rel##*/}: line " >/dev/null || cf "(${row%%:*}, $state) no line above the Next: names the damaged $rel: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+      case "$state" in
+        "damaged") cmd="$(printf '%s\n' "$out" | sed -n 's/.* that file alone: \(git checkout -- \)<file>.*/\1/p')" ;;
+        *)         cmd="$(printf '%s\n' "$out" | sed -n 's/.* that file alone: .*, or \(git checkout HEAD -- \)<file>.*/\1/p')" ;;
+      esac
+      ( cd "$SB_WORK" && [ -n "$cmd" ] && eval "$cmd$rel" ) >/dev/null 2>&1; cmp -s "$SB_WORK/$rel" "$SB_TMP/helper.good" || cf "(${row%%:*}, $state) the text gives no command that mends the damaged $rel: $(printf '%s\n' "$out" | sed -n '/^Next:/p' | cut -c1-500)"
+      _pv_guard_reset
+    done
+  done
+  unset -f _pv_guard_run _pv_guard_reset
+  out="$(cd "$REAL_SCRIPTS" && grep -rnE 'missing|unreadable|estore (it|them|the kit)' . --include='*.sh' --include=pre-commit --exclude-dir=test | grep -F 'git checkout -- scripts/' | grep -vE 'the kit.s copy|does not name')"
   [ -z "$out" ] || cf "a restore printed for a missing file fails once its deletion is committed: $(printf '%s' "$out" | cut -c1-200 | tr '\n' '|')"
   # some git versions print no commit for a lower-case filter where no diff is asked for, so that command becomes the plain checkout again
   out="$(cd "$REAL_REPO_ROOT" && grep -rnE 'log -1 [^)]*--diff-filter=[a-z]' scripts setup.sh .claude process --exclude-dir=test 2>/dev/null)"
