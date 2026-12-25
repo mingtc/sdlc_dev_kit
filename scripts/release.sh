@@ -1283,15 +1283,15 @@ echo "── annotated tag $TAG created."
 echo "── pushing commit + tag to $REMOTE/$DEFAULT_BRANCH..."
 # Under push.recurseSubmodules=only git pushes neither the commit nor the tag, and exits 0; `check` pushes them, once the submodules' commits are on
 # their remotes. The tag has its own push, after the trunk took the commit: the one git keeps push.followTags from sending it along with a refused one.
-_rel_push() { local only=""; [ "$(git config push.recurseSubmodules || true)" != only ] || only=1; git push ${only:+--recurse-submodules=check} "$REMOTE" "$1"; }
-if ! _rel_push "HEAD:$DEFAULT_BRANCH"; then
+_rel_rs=""; [ "$(git config push.recurseSubmodules || true)" != only ] || _rel_rs="--recurse-submodules=check "
+if ! git push $_rel_rs"$REMOTE" "HEAD:$DEFAULT_BRANCH"; then
   echo "release.sh: pushing the release commit FAILED. The commit + tag exist LOCALLY but are NOT on $REMOTE." >&2
-  echo "            Recover: git push $REMOTE HEAD:$DEFAULT_BRANCH && git push $REMOTE $TAG" >&2
+  echo "            Recover: git push $_rel_rs$REMOTE HEAD:$DEFAULT_BRANCH && git push $_rel_rs$REMOTE $TAG" >&2
   exit 1   # exit-class: internal
 fi
-if ! _rel_push "refs/tags/$TAG"; then
+if ! git push $_rel_rs"$REMOTE" "refs/tags/$TAG"; then
   echo "release.sh: pushing tag $TAG FAILED. The commit is on $REMOTE but the tag is only LOCAL." >&2
-  echo "            Recover: git push $REMOTE $TAG" >&2
+  echo "            Recover: git push $_rel_rs$REMOTE $TAG" >&2
   exit 1   # exit-class: internal
 fi
 

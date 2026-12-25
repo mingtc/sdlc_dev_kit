@@ -901,7 +901,7 @@ fi
 
 # ── Empty merge: the branch has no net change vs the trunk. Abort non-zero WITHOUT deleting the
 #    branch or advancing the issue.
-if git -C "$KWT" diff --cached --quiet 2>/dev/null; then
+if git -C "$KWT" diff --cached --quiet --ignore-submodules=none 2>/dev/null; then
   git -C "$KWT" reset --hard "$KWT_REMOTE/$DEFAULT_BRANCH" --quiet 2>/dev/null || true
   # kit-route: git branch -D => the operator's act, named so in this Next:
   kit_refuse 1 branch-no-net-change \

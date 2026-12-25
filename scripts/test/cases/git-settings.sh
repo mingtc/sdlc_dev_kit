@@ -350,17 +350,13 @@ case_two_different_changes_are_never_read_as_one_landing() {
 }
 
 # =============================================================================
-# CASE — A CARD LANDS, AND A BOARD MOVE IS PUBLISHED, WHATEVER THE PERSON'S SETTINGS FOR merge AND push SAY; a stacked branch stays refused.
-#   For each setting, on a trunk that moved after the branch was cut: (a) a move that loses a push race is published; (b) the plain card lands,
-#   with the board property check read; (c) no tag of the person's own goes out with either; (d) under the settings that widen a hunk, a
-#   branch that still carries its squash-landed base is refused, the trunk having changed a line near by.
-# =============================================================================
 # =============================================================================
 # CASE — A PERSON'S SETTINGS FOR merge, push, THE HUNK AND SUBMODULES CHANGE NOTHING A LANDING OR A CUT DOES.
 #   (a) under those that widen a hunk or spoil its blank lines, a branch that still carries its squash-landed base is refused, the trunk
 #   having changed a line near by; (b) on a trunk that moved, a card lands with its board property check read and its branch deleted, and a
 #   move is published, with no tag of the person's own; (c) the release's clean-tree gate refuses a submodule at another commit than the one
-#   recorded; (d) a cut under push.recurseSubmodules=only and push.followTags=true puts the commit and its one tag on the remote.
+#   recorded; (d) a cut under push.recurseSubmodules=only and push.followTags=true puts the commit and its one tag on the remote; (e) a card
+#   whose whole change is a submodule's new commit lands, though a setting hides that submodule.
 # =============================================================================
 case_a_card_lands_and_a_tree_is_judged_clean_whatever_a_persons_merge_push_and_submodule_settings() {
   cf_reset
@@ -369,7 +365,7 @@ case_a_card_lands_and_a_tree_is_judged_clean_whatever_a_persons_merge_push_and_s
   { echo; seq 1 60; } | sed 's/^9$//' > "$SB_WORK/lines.txt"
   ! has_release || seed_release_files 1.1.0
   seed_issue dev_complete "$b" two chore "Stacked" "feature/$b-two"; seed_issue todo "$m" mv chore "Moved" "feature/$m-mv"
-  for id in 753 754 755; do seed_issue dev_complete "$SB_PREFIX-$id" p chore "Plain" "feature/$SB_PREFIX-$id-p"; done
+  for id in 753 754 755 756; do seed_issue dev_complete "$SB_PREFIX-$id" p chore "Plain" "feature/$SB_PREFIX-$id-p"; done
   publish_sandbox
   for id in 753 754 755; do before_the_verdict seed_branch "$SB_PREFIX-$id" p "P$id.txt"; done
   git -C "$SB_WORK" switch -q -c feature/base; perl -pi -e 's/^10$/ten/; s/^31$/thirty-one/' "$SB_WORK/lines.txt"; git -C "$SB_WORK" add -A; before_the_verdict sbcommit -q -m "[Dev] the base" >/dev/null 2>&1
@@ -420,8 +416,15 @@ case_a_card_lands_and_a_tree_is_judged_clean_whatever_a_persons_merge_push_and_s
     [ "$rc" -eq 0 ] || cf "(d) the cut exited $rc: $(_gs_brief "$out")"
     [ "$(git --git-dir "$SB_ORIGIN" tag)" = v1.1.0 ] || cf "(d) the remote's tags are [$(git --git-dir "$SB_ORIGIN" tag | tr '\n' ' ')] and not the cut's one"
     [ "$(git --git-dir "$SB_ORIGIN" rev-parse "$SB_TRUNK")" = "$(git -C "$SB_WORK" rev-parse HEAD)" ] || cf "(d) the cut says it was pushed and its commit is not on the trunk"
+    id="$SB_PREFIX-756"; way="$(git -C "$SB_WORK/sub" rev-parse HEAD)"
+    git -C "$SB_WORK" switch -q -c "feature/$id-p"; git -C "$SB_WORK/sub" -c user.name=t -c user.email=t@sandbox.invalid commit -q --allow-empty -m three; rc="$(git -C "$SB_WORK/sub" rev-parse HEAD)"
+    git -C "$SB_WORK" add sub; before_the_verdict sbcommit -q -m "[Dev] $id: the submodule moves" >/dev/null 2>&1
+    git -C "$SB_WORK" push -q --no-follow-tags --recurse-submodules=no origin "feature/$id-p" 2>/dev/null; git -C "$SB_WORK" switch -q "$SB_TRUNK"; git -C "$SB_WORK/sub" checkout -q "$way"
+    git -C "$SB_WORK" config submodule.sub.ignore all
+    out="$(_gs_land "$id")"
+    [ "$(git --git-dir "$SB_ORIGIN" rev-parse "$SB_TRUNK:sub")" = "$rc" ] || cf "(e) a card that moves a submodule a setting hides does not land: $(_gs_brief "$out" 4)"
   fi
-  finish "whatever a person sets for merge, push, the diff's hunk and submodules, a stacked branch is refused, a move is published and a card lands on a trunk that moved, no tag of the person's own goes out, a cut refuses a submodule at another commit and publishes its commit and its one tag"
+  finish "whatever a person sets for merge, push, the diff's hunk and submodules, a stacked branch is refused, a move is published and a card lands on a trunk that moved, no tag of the person's own goes out, a cut refuses a submodule at another commit and publishes its commit and its one tag, and a card that only moves a hidden submodule lands"
   teardown
 }
 
