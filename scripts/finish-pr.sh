@@ -587,8 +587,8 @@ kit_branch_remote_drift "$MAIN_ROOT" "$BRANCH" "$KWT_REMOTE" >&2
 #          saw (`$BRANCH..$KWT_REMOTE/$DEFAULT_BRANCH`).
 #    Either way this refuses with the exact `git rebase --onto` step, before the branch-existence
 #    gate above runs anything expensive. PRECISION: (a) names a real ref, not a guess; landedness, in
-#    both shapes, is the one patch-id match below, "reasonably unique" per git-patch-id(1) — a
-#    coincidental match on an unrelated commit is possible but not observed. NEITHER CATCHES stacking
+#    both shapes, is the one patch-id match below, confirmed byte for byte (lib/kanban-worktree.sh
+#    kwt_same_change): two like changes are never taken for one. NEITHER CATCHES stacking
 #    done by cherry-pick rather than by branching: a cherry-picked commit is a NEW commit,
 #    reachable from no ref and with no patch-id relationship this check derives.
 _stk_trunk="$KWT_REMOTE/$DEFAULT_BRANCH"
@@ -598,19 +598,19 @@ _stk_mb="$(git -C "$MAIN_ROOT" merge-base "$QA_READ_FULL" "$_stk_trunk" 2>/dev/n
 _stk_trunk_only="$(git -C "$MAIN_ROOT" log --format=%H "${QA_READ_FULL}..${_stk_trunk}" 2>/dev/null || true)"
 # _stk_refuse_if_squashed <candidate commits, one per line> [<base ref left behind>]
 #   Refuses `stacked-branch-squashed-base` when a candidate prefix of $BRANCH's own commits, diffed
-#   from the merge-base, has the same patch-id as a commit the trunk gained that $BRANCH never saw.
+#   from the merge-base, is the same change as a commit the trunk gained that $BRANCH never saw.
+_stk_trunk_ids=""
 _stk_refuse_if_squashed() {
   local cands="$1" left="${2:-}" cand cand_pid t t_pid note=""
   [ -n "$_stk_mb" ] && [ -n "$_stk_trunk_only" ] || return 0
   [ -z "$left" ] || note="       The base's branch '${left}' was left behind (for example held by a worktree)."
+  [ -n "$_stk_trunk_ids" ] || _stk_trunk_ids="$(while IFS= read -r t; do printf '%s %s\n' "$(kwt_patch_id "$MAIN_ROOT" "$t^" "$t")" "$t"; done <<< "$_stk_trunk_only")"
   while IFS= read -r cand; do
     [ -n "$cand" ] || continue
-    cand_pid="$(git -C "$MAIN_ROOT" diff --no-ext-diff --no-textconv --text "$_stk_mb" "$cand" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}')"
+    cand_pid="$(kwt_patch_id "$MAIN_ROOT" "$_stk_mb" "$cand" || true)"
     [ -n "$cand_pid" ] || continue
-    while IFS= read -r t; do
-      [ -n "$t" ] || continue
-      t_pid="$(git -C "$MAIN_ROOT" show --no-textconv --text "$t" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}')"
-      if [ -n "$t_pid" ] && [ "$cand_pid" = "$t_pid" ]; then
+    while IFS=' ' read -r t_pid t; do
+      if [ "$cand_pid" = "$t_pid" ] && kwt_same_change "$MAIN_ROOT" "$_stk_mb" "$cand" "$t"; then
         # The tip itself is the squash: the branch has landed, and a landing cut short after its push leaves exactly this.
         if [ "$cand" = "$QA_READ_FULL" ]; then
           # --squash, never --landed-at: this runs before any check of the branch, and a squash on the trunk does not show who made it. The mover takes only a
@@ -639,7 +639,7 @@ _stk_refuse_if_squashed() {
           "         git fetch ${KWT_REMOTE} && git rebase --onto ${KWT_REMOTE}/${DEFAULT_BRANCH} ${cand} '${BRANCH}'" \
           "       NOTHING WAS CHANGED."
       fi
-    done <<< "$_stk_trunk_only"
+    done <<< "$_stk_trunk_ids"
   done <<< "$cands"
 }
 if [ -n "$_stk_ahead" ]; then
@@ -850,7 +850,7 @@ kit_on_exit '_squash_reset; kwt_unlock'
 echo ""
 echo "Squash-merging '${BRANCH}' → ${DEFAULT_BRANCH}..."
 _squash_pending=true
-if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
+if ! git -C "$KWT" merge --squash --ff --no-verify-signatures "$QA_READ_FULL" >/dev/null 2>&1; then
   # Name the issue file only when it IS a conflicted path, matched by basename (the mover may
   # already have moved it on the trunk).
   _fpr_conflicted="$(git -C "$KWT" -c core.quotePath=off diff --name-only --diff-filter=U 2>/dev/null)"
@@ -1196,7 +1196,7 @@ case "$_probe_rc" in
     if ! _delete_loses_nothing "$_rtip"; then
       _remote_kept "$_rtip"
     else
-      _push_out="$(git -C "$MAIN_ROOT" push "$KWT_REMOTE" --delete "refs/heads/$BRANCH" --force-with-lease="refs/heads/$BRANCH:$_rtip" 2>&1)" \
+      _push_out="$(git -C "$MAIN_ROOT" push --recurse-submodules=no "$KWT_REMOTE" --delete "refs/heads/$BRANCH" --force-with-lease="refs/heads/$BRANCH:$_rtip" 2>&1)" \
         && _push_rc=0 || _push_rc=$?
       _confirm_out="$(git -C "$MAIN_ROOT" ls-remote "$KWT_REMOTE" "refs/heads/$BRANCH" 2>&1)" \
         && _confirm_rc=0 || _confirm_rc=$?

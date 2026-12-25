@@ -2361,7 +2361,7 @@ kit_board_property_check() {
     esac
   done
   if [ -n "$_BPC_DEAD" ]; then _bpc_refuse_dead base; fi
-  if [ "$old_sha" != "$new_sha" ] && ! git -C "$tree" merge --squash "$new_sha" >/dev/null 2>&1; then
+  if [ "$old_sha" != "$new_sha" ] && ! git -C "$tree" merge --squash --ff --no-verify-signatures "$new_sha" >/dev/null 2>&1; then
     _bpc_cleanup
     echo "BOARD_PROPERTY_CHECK: did not run — ${new_rev} does not merge cleanly into ${old_rev}, so there is no landed tree to read; resolve the conflict on the branch."
     return 0

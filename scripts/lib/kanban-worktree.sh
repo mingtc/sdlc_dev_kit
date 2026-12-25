@@ -569,9 +569,27 @@ kwt__rebase_is_ours() {
   [ -n "$orig" ] && [ -n "${KWT_UNPUSHED:-}" ] || return 1   # return-class: predicate
   [ "$orig" = "$KWT_UNPUSHED" ] && return 0
   git -C "$KWT" merge-base --is-ancestor "$KWT_UNPUSHED" "$orig" 2>/dev/null && return 0
-  mine="$(git -C "$KWT" show --no-textconv --text "$KWT_UNPUSHED" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 || true)"
-  [ -n "$mine" ] && [ "$mine" = "$(git -C "$KWT" show --no-textconv --text "$orig" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 || true)" ]
+  mine="$(kwt_patch_id "$KWT" "$KWT_UNPUSHED^" "$KWT_UNPUSHED" || true)"
+  [ -n "$mine" ] && [ "$mine" = "$(kwt_patch_id "$KWT" "$orig^" "$orig" || true)" ] && kwt_same_change "$KWT" "$KWT_UNPUSHED^" "$KWT_UNPUSHED" "$orig"
 }
+
+# kwt_patch_id <repo> <from> <to> — the change's patch id, a first look only: git leaves blanks and line numbers out of it, and reads a line
+# as far as its first NUL, so each NUL is made another byte. `diff-tree` runs no diff program or converter, and obeys no diff setting but these.
+kwt_patch_id() {
+  GIT_DIFF_OPTS="" git -C "$1" -c diff.suppressBlankEmpty=false diff-tree -p --text --ignore-submodules=none "$2" "$3" 2>/dev/null \
+    | LC_ALL=C tr '\000' '\001' | git patch-id --stable 2>/dev/null | cut -d' ' -f1
+}
+
+# kwt_same_change <repo> <from> <to> <commit> — true only where <commit> is the change <from>..<to>, byte for byte and at its place: git's
+# three-way merge of that change into <commit>'s parent gives <commit>'s own tree. It works in an index and a directory of its own, and anything
+# that stops it answers no. Never act on an equal patch id without it: what hangs on the answer drops or deletes commits.
+kwt_same_change() (
+  par="$(git -C "$1" rev-parse --verify --quiet "$4^")" && tree="$(git -C "$1" rev-parse --verify --quiet "$4^{tree}")" \
+    && GIT_DIR="$(git -C "$1" rev-parse --absolute-git-dir)" && tmp="$(mktemp -d "${TMPDIR:-/tmp}/kit-same-change.XXXXXX")" \
+    && trap 'rm -rf "$tmp"' EXIT && export GIT_DIR GIT_WORK_TREE="$tmp/tree" GIT_INDEX_FILE="$tmp/index" \
+    && mkdir "$tmp/tree" && cd "$tmp/tree" && git read-tree -i -m --aggressive "$2" "$par" "$3" \
+    && git merge-index -o git-merge-one-file -a && [ "$(git write-tree)" = "$tree" ]
+) >/dev/null 2>&1
 
 kwt_unlock() {
   # Local git only below, so ignoring signals here cannot hang: a second one must not skip the text or the lock removal.

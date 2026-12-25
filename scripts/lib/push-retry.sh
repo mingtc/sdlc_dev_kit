@@ -78,9 +78,10 @@ git_push_with_retry() {
   while [ "$attempt" -lt "$max" ]; do
     attempt=$(( attempt + 1 ))
 
-    # THE PUSH'S OWN WORDS ARE KEPT: they are the only place the remote says why it refused.
+    # THE PUSH'S OWN WORDS ARE KEPT: they are the only place the remote says why it refused. The option: push.recurseSubmodules=only would
+    # push submodules alone, and exit 0.
     local push_err push_rc=0
-    push_err="$(git -C "$repo" push "$remote" "HEAD:$branch" --quiet 2>&1)" || push_rc=$?
+    push_err="$(git -C "$repo" push --recurse-submodules=no "$remote" "HEAD:$branch" --quiet 2>&1)" || push_rc=$?
     if [ "$push_rc" -eq 0 ]; then
       echo "git_push_with_retry: pushed HEAD -> $remote/$branch (attempt $attempt/$max)."
       kit_agent_records_push "$repo" "$remote"
