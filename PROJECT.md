@@ -25,7 +25,7 @@ section a step cites, never the whole file.**
 | Install dependencies | `<install command>`, or `none`; also `POST_MERGE_PREP` in `scripts/config.sh` |
 | Run the tests | `<test command>` |
 | Build / package | `<build command>` |
-| Run it | `<run command>`; unattended: `./scripts/run-it.sh` |
+| Run it | `<run command>`; if a gate starts the service, also `./scripts/run-it.sh` |
 | The whole gate, in order | `./scripts/verify.sh` |
 
 - **Language / runtime:** `<name and version policy>`
@@ -33,7 +33,7 @@ section a step cites, never the whole file.**
   narrow class, if any, that is exempt and why>`
 - **What the tooling floor is:** `<the kit's core requires git + bash, at the floor process/EXTRACTION.md states; its optional
   extra, the Node visual companion, is never a gate, and a module you enable may need more
-  (process/MODULES.md). Name anything else a contributor must have installed>`
+  (process/MODULES.md). Name anything else needed>`
 
 > Put your test gate in `./scripts/verify.sh`, which `./scripts/finish-pr.sh` refuses to land without
 > (an executable, committed runner); `./setup.sh` only invokes it, so the gate has one definition.

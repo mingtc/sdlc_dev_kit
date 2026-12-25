@@ -3130,14 +3130,17 @@ fi
 
 # ── [w] PROJECT.md's Run it row against the unattended profile. A live run has one spelling the shipped profile
 #    allows, ./scripts/run-it.sh: starting a service with its settings takes `env`, a `VAR=` prefix or a background
-#    process, which no exact rule allows without allowing every command. So a project that runs unattended and names
-#    another run command, with no rule for it, parks every card whose binding gate is that run, mid-night. Read only
+#    process, which no exact rule allows without allowing every command. So a project that runs unattended and whose
+#    gate starts the service by another command, with no rule for it, parks every card with that gate, mid-night. The
+#    sheet says that a gate starts it in one of two places: the row names ./scripts/run-it.sh, or § The binding gate
+#    runs the row's command or that script. Where it says neither, the command is a fact and draws no ⚠. Read only
 #    where the project runs unattended: its own copy of the profile exists, or this run is under KIT_UNATTENDED=1
 #    (the profile sets it, so the start of an unattended session reads it). The profile read is the copy, else the
 #    shipped example; a rule covers the command when it is `Bash(<it>)` or a `Bash(<prefix>:*)` it starts with.
 #    LIMITS (it reports only, so each is a false line, never a refusal): the profile is read one rule per line,
 #    up to the allow list's first `]`; a mid-pattern `*` and the deny list are not read; a `|` inside the row's
-#    code span splits the row. Removable: delete this block, BEGIN to END.
+#    code span splits the row; a gate that starts the service in prose, or with arguments the row lacks, is not seen
+#    (the skipped line says what to name). Removable: delete this block, BEGIN to END.
 echo
 echo "[w] The Run it row against the unattended profile (reports only; never changes the verdict below unless it could not run) — $(cb_src):"
 # BEGIN run-it arm
@@ -3155,7 +3158,7 @@ else
   else
     cb_rd_begin
     # the row's command: ./scripts/run-it.sh when any code span of its second cell names it (the template's shape,
-    # `<run command>`; unattended: `./scripts/run-it.sh`), else the cell's first code span, else the cell's own words
+    # `<run command>`; if a gate starts the service, also `./scripts/run-it.sh`), else the cell's first code span, else the cell's own words
     # up to a semicolon or a parenthesis. The label may be bold. "None" and "N/A", in a span or not, are none.
     w_cmd="$(cb_awk -F'|' '$2 ~ /^[ \t*_]*Run it[ \t*_]*$/ { c = $3; f = ""; b = c
       gsub(/[*]/, "", b); sub(/[;(].*$/, "", b); gsub(/^[ \t_]+/, "", b); gsub(/[ \t_]+$/, "", b)
@@ -3175,7 +3178,27 @@ else
         }
         END { if (hit) print "yes" }' "$w_prof"
     }
-    w_find=""; w_ok=""
+    # w_gate: prints yes when a check of § The binding gate (a code span of its `Always binding` or `Binding for` line, wrapped
+    # lines joined) runs the row's command or ./scripts/run-it.sh, whole or after a prefix, among the span's commands. The
+    # sheet's own rule, `Unattended, a check that starts the service is …`, ships to every project and says nothing of this one.
+    w_gate() {
+      cb_awk -v c="$w_cmd" '
+        function ends(p, x) { return p == x || (length(p) > length(x) && substr(p, length(p) - length(x)) == " " x) }
+        function settle(  s, a, n, i) {
+          sub(/Unattended, a check.*$/, "", b)
+          while (match(b, /`[^`]+`/)) {
+            s = substr(b, RSTART + 1, RLENGTH - 2); b = substr(b, RSTART + RLENGTH); n = split(s, a, /[;&|]+/)
+            for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", a[i]); if (ends(a[i], c) || ends(a[i], "./scripts/run-it.sh")) hit = 1 }
+          }
+          b = ""; on = 0
+        }
+        /^### The binding gate/ { f = 1; next }
+        f && /^#/ { settle(); f = 0 }
+        f && /^[-*] / { settle(); on = ($0 ~ /^[-*] [*][*](Always binding|Binding for)/) }
+        f && on { l = $0; sub(/^[ \t]+/, "", l); sub(/[ \t\r]+$/, "", l); b = b " " l }
+        END { settle(); if (hit) print "yes" }' "$CB_TREE/PROJECT.md"
+    }
+    w_find=""; w_ok=""; w_none="the Run it row names no command and scripts/run-it.sh is absent: no live run to read"
     if [ -e "$CB_TREE/scripts/run-it.sh" ]; then
       if [ ! -x "$CB_TREE/scripts/run-it.sh" ]; then
         # kit-route: chmod +x scripts/run-it.sh => the operator's act, named so on this line
@@ -3192,8 +3215,9 @@ else
     else
       case "$w_cmd" in
         ''|'<'*|none) w_ok="" ;;
-        ./scripts/run-it.sh) w_find="the Run it row names ./scripts/run-it.sh, which is not in this source. Next: write it (PROJECT.md § The binding gate), or, when the binding gate is no live run, set the Run it row to none" ;;
+        ./scripts/run-it.sh) w_find="the Run it row names ./scripts/run-it.sh, which is not in this source. Next: write it (PROJECT.md § The binding gate), or, when no gate starts the service, drop ./scripts/run-it.sh from the Run it row" ;;
         *) if [ "$(w_allows "$w_cmd")" = yes ]; then w_ok="Run it is \`$w_cmd\`, which $w_pn allows"
+           elif [ "$(w_gate)" != yes ]; then w_none="Run it is \`$w_cmd\`, which $w_pn does not allow, and PROJECT.md names no gate that starts the service: nothing to compare. If a gate does, name ./scripts/run-it.sh in the row"
            else w_find="Run it is \`$w_cmd\`, which $w_pn does not allow, so an unattended Dev parks every card whose binding gate is this run. Next: write the run as scripts/run-it.sh (PROJECT.md § The binding gate)"; fi ;;
       esac
     fi
@@ -3204,9 +3228,9 @@ else
     elif [ -n "$w_ok" ]; then
       echo "      ✓ $w_ok"
     else
-      echo "      – the Run it row names no command and scripts/run-it.sh is absent: no live run to read  (skipped)"
+      echo "      – $w_none  (skipped)"
     fi
-    unset -f w_allows
+    unset -f w_allows w_gate
   fi
 fi
 # END run-it arm
