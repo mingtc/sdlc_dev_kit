@@ -355,7 +355,7 @@ case_two_different_changes_are_never_read_as_one_landing() {
 #   (a) under those that widen a hunk or spoil its blank lines, a branch that still carries its squash-landed base is refused, the trunk
 #   having changed a line near by; (b) on a trunk that moved, a card lands with its board property check read and its branch deleted, and a
 #   move is published, with no tag of the person's own; (c) the release's clean-tree gate refuses a submodule at another commit than the one
-#   recorded; (d) a cut under push.recurseSubmodules=only and push.followTags=true puts the commit and its one tag on the remote; (e) a card
+#   recorded, and passes one at that commit that holds only what the project's .gitmodules says to ignore; (d) a cut under push.recurseSubmodules=only and push.followTags=true puts the commit and its one tag on the remote; (e) a card
 #   whose whole change is a submodule's new commit lands, though a setting hides that submodule.
 # =============================================================================
 case_a_card_lands_and_a_tree_is_judged_clean_whatever_a_persons_merge_push_and_submodule_settings() {
@@ -400,7 +400,9 @@ case_a_card_lands_and_a_tree_is_judged_clean_whatever_a_persons_merge_push_and_s
     git -C "$SB_WORK" fetch -q origin; git -C "$SB_WORK" switch -q "$SB_TRUNK"; git -C "$SB_WORK" reset -q --hard "origin/$SB_TRUNK"
     git init -q "$SB_TMP/subsrc"; git -C "$SB_TMP/subsrc" -c user.name=t -c user.email=t@sandbox.invalid commit -q --allow-empty -m one
     git -C "$SB_WORK" -c protocol.file.allow=always submodule add -q "$SB_TMP/subsrc" sub >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the submodule was not added"
-    sbcommit -q -m "[Dev] a submodule" >/dev/null 2>&1; git -C "$SB_WORK" push -q --no-follow-tags --recurse-submodules=no origin "$SB_TRUNK" 2>/dev/null
+    git -C "$SB_WORK" config -f .gitmodules submodule.sub.ignore untracked; git -C "$SB_WORK" add .gitmodules; sbcommit -q -m "[Dev] a submodule" >/dev/null 2>&1; git -C "$SB_WORK" push -q --no-follow-tags --recurse-submodules=no origin "$SB_TRUNK" 2>/dev/null
+    echo built > "$SB_WORK/sub/out.o"; out="$( cd "$SB_WORK" && ./scripts/release.sh 1.1.0 --dry-run 2>&1 )"; rm -f "$SB_WORK/sub/out.o"
+    { _has_text "$out" 'preflight' && ! _has_text "$out" 'working tree is not clean'; } || cf "(c) build output the project's .gitmodules ignores stops a cut: $(_gs_brief "$out")"
     git -C "$SB_WORK/sub" -c user.name=t -c user.email=t@sandbox.invalid commit -q --allow-empty -m two
     for way in none diff.ignoreSubmodules=all submodule.sub.ignore=all; do
       [ "$way" = none ] || git -C "$SB_WORK" config "${way%%=*}" "${way#*=}"

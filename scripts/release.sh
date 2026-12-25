@@ -724,10 +724,12 @@ if [ "$CURRENT_BRANCH" != "$DEFAULT_BRANCH" ]; then
     "release.sh: must run on the trunk ('$DEFAULT_BRANCH'); you are on '${CURRENT_BRANCH:-<detached>}'." \
     "Next: git switch $DEFAULT_BRANCH, then re-run."
 fi
-if [ -n "$(git status --porcelain --ignore-submodules=none 2>/dev/null)" ]; then
+# Asked twice: as the project's .gitmodules has it, and for any submodule at another commit than the one recorded, which a setting can hide.
+_rel_dirty="$( { git -c core.quotePath=off status --porcelain; git -c core.quotePath=off status --porcelain --ignore-submodules=dirty; } 2>/dev/null | sort -u )"
+if [ -n "$_rel_dirty" ]; then
   kit_refuse 1 working-tree-dirty \
     "release.sh: working tree is not clean (a cut must be reproducible)." \
-    "$(git -c core.quotePath=off status --short --ignore-submodules=none 2>&1)" \
+    "$_rel_dirty" \
     "Next: commit or stash the changes above, then re-run."
 fi
 
