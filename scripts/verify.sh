@@ -55,7 +55,7 @@ if [ ! -f "$SCRIPT_DIR/lib/usage.sh" ] || ! . "$SCRIPT_DIR/lib/usage.sh" \
   kit_usage() {
     echo "usage: verify.sh [--quick] [--scope <items…>] [--list] [--help]"
     echo "(scripts/lib/usage.sh could not be loaded, so the full header could not be"
-    echo " rendered. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/usage.sh) -- scripts/lib/usage.sh)" >&2
+    echo " rendered. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/usage.sh) -- scripts/lib/usage.sh)" >&2
   }
 fi
 

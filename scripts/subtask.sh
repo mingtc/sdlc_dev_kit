@@ -279,7 +279,7 @@ if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then
     "       It is the configuration SEAM, and this script sources it for the shared" \
     "       validators (process/contracts/config-seam.md). It reads no prefix from it," \
     "       so there is nothing to guess and nothing to fall back to." \
-    "Next: restore it (git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/config.sh) -- scripts/config.sh) — the way back on a tree" \
+    "Next: restore it (git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/config.sh) -- scripts/config.sh) — the way back on a tree" \
     "       that HAD it. ON A FRESH REPO, initialize the kit instead (it refuses one" \
     "       that has already lived; the operator's act: file it through ./scripts/ask.sh and carry on):" \
     "         ./scripts/kit-init.sh --prefix <P> --trunk <trunk>"
@@ -292,7 +292,7 @@ if [ ! -f "$CARDLIB" ] || ! . "$CARDLIB"; then
     "Error: scripts/lib/card-head.sh is missing — it strips the" \
     "       template's KIT-CLASS marker and writes the live-card head in its place." \
     "       (This check sees ABSENCE only — an unsourceable file aborts before this message.)" \
-    "Next: restore it (git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/card-head.sh) -- scripts/lib/card-head.sh), then re-run."
+    "Next: restore it (git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/card-head.sh) -- scripts/lib/card-head.sh), then re-run."
 fi
 
 # A leading '-' is never a name (process/contracts/issue-creation.md § 3). Guard
@@ -405,7 +405,7 @@ case "$CMD" in
     TEMPLATE="$KWT/.claude/templates/SUBTASK.template.md"
     [ -f "$TEMPLATE" ] || kit_refuse 1 template-missing \
       "Error: template not found at ${TEMPLATE#"$KWT"/}." \
-      "Next: the trunk has no ${TEMPLATE#"$KWT"/}, which the kit ships. In a checkout of the trunk, git checkout \$(git log -1 --format=%h --diff-filter=d -- ${TEMPLATE#"$KWT"/}) -- ${TEMPLATE#"$KWT"/} brings its last copy back; commit and push it, then re-run."
+      "Next: the trunk has no ${TEMPLATE#"$KWT"/}, which the kit ships. In a checkout of the trunk, git checkout \$(git log -1 --format=%h --diff-filter=AM -- ${TEMPLATE#"$KWT"/}) -- ${TEMPLATE#"$KWT"/} brings its last copy back; commit and push it, then re-run."
 
     # THE PARENT MUST EXIST (issue-creation.md § 3): creation here publishes, so an orphan would
     # reach the trunk. Searched on the published board ($KWT), the surface the mover reads.

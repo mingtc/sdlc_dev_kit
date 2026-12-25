@@ -16,7 +16,7 @@ sha="$(git rev-parse -q --verify HEAD 2>/dev/null)" || exit 0
 id="$(kit_agent_git_identity "$PPID" 2>/dev/null)" || exit 0
 [ -n "$id" ] || exit 0
 agent="${id#agent=}"; agent="${agent%% *}"; session="${id##*session=}"
-# Beneath it, the keys of the processes above the commit (kit_agent_git_lines): the Claude hook's post reads them to know its own session's commit, and the landing to compare a commit made with KIT_SESSION_ID and one made without.
+# Beneath it, the keys of the processes above the commit (kit_agent_git_lines): the Claude hook's post reads them to know its own session's commit, and the landing to tell an agent's own variable from another session's process.
 lineage="$(kit_agent_git_lines "$PPID" "$id" 2>/dev/null)"
 kit_agent_claim "$ROOT" "$sha" "$agent" "$session" "$KIT_AGENT_GIT_NS" "$lineage" >/dev/null 2>&1 || true
 exit 0

@@ -46,7 +46,7 @@ for _l in agent-record.sh agent-form.sh role-set.sh hat-file.sh; do
   # shellcheck disable=SC1090
   . "$SCRIPT_DIR/lib/$_l" 2>/dev/null || kit_refuse 1 agent-check-kit-file-missing \
     "Error: scripts/lib/$_l is missing or broken, so nothing can be checked." \
-    "Next: git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/$_l) -- scripts/lib/$_l" \
+    "Next: git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/$_l) -- scripts/lib/$_l" \
     "       NOTHING WAS CHANGED."
 done
 cd "$ROOT" || exit 1   # exit-class: internal

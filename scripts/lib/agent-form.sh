@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # KIT-CLASS: KIT — one agent's wiring: the files the kit writes for it, and the form process/AGENT.md. See process/contracts/agent-setup.md.
 #
-# Sourced by scripts/agent-setup.sh and scripts/kit-init.sh (which write), and by scripts/check-board.sh and
-# scripts/lib/agent-record.sh (which ask which hook file is in force). It prints and returns; it never exits.
+# Sourced by scripts/agent-setup.sh and scripts/kit-init.sh (which write), scripts/agent-check.sh, and scripts/check-board.sh
+# (which asks which hook file is in force); scripts/lib/agent-record.sh loads it for them. It prints and returns; it never exits.
 #
 #   kit_aform_get <form> <name>          the value of the form's `- <name>: ` line, without backticks; nothing where the line is absent, empty or still a <blank>
 #   kit_aform_hook_file <root>           the project's hook file: the form's, `none` where the form says so, Claude Code's where there is no form or its line is blank

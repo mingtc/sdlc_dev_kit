@@ -671,24 +671,24 @@ row above; none is safe to ignore; and what a lifecycle change costs each one di
 - **They mention one column in a comment or an example string.** `scripts/verify.sh` names
   `dev_complete` in a comment and an echo; `scripts/githooks/commit-msg` names `qa_complete` inside
   an example subject in its refusal help; `scripts/lib/config-lib.sh` names `in_progress` in a
-  command it prints; `scripts/lib/progress-record.sh` and `scripts/register-commit.sh` name a column in a header example; `scripts/lib/agent-record.sh` names `qa_complete` in a command it prints and `scripts/lib/branch-rev.sh` in a comment; `scripts/read-verdict.sh` names in its header comment the columns it compares (its row above). **Nothing breaks if these are missed — the text simply goes stale**, which is the cheapest
+  command it prints; `scripts/lib/progress-record.sh` names a column in a header example and `scripts/register-commit.sh` in a refusal it prints; `scripts/lib/agent-record.sh` names `qa_complete` in a command it prints and `scripts/lib/branch-rev.sh` in a comment; `scripts/read-verdict.sh` names in its header comment the columns it compares (its row above). **Nothing breaks if these are missed — the text simply goes stale**, which is the cheapest
   class here and the easiest to leave for years.
 - **THE AGENT-FACING TREE UNDER `.claude/` NAMES COLUMNS TOO, AND IT IS THE LARGEST CARRIER OF THEM.**
-  The leg brief gives `move-issue.sh <id> <column>` invocations and describes the board to
+  The leg brief (outside it, in `process/templates/leg-brief.template.md`) gives `move-issue.sh <id> <column>` invocations and describes the board to
   agents; the item templates state where a card sits at each stage; the role docs and
   worker definitions name the columns their hat moves between; the skills that walk the flow are the ones `grep -rlE 'in_progress|qa_complete' .claude/skills/` returns. **Most of them carry
   the set MINUS `done`** — a leg's brief and an issue template describe the working lifecycle, and
   nothing there closes an issue — **and none spells the mover's legal target list: `.claude/roles/pm.md`
   points at `./scripts/move-issue.sh --help`, which prints the complete set, `done` included.** Derive the carriers
-  (`grep -rl in_progress .claude/`) rather than trusting the quantifier. **What a missed column costs here is a WRONG INSTRUCTION rather than a
+  (`grep -rl in_progress .claude/ process/templates/`) rather than trusting the quantifier. **What a missed column costs here is a WRONG INSTRUCTION rather than a
   broken script:** the agent is told to move an issue to a column that does not exist, and the failure
   surfaces as the mover refusing mid-run, at whatever hour the run reached that step.
 
 Derive both populations, and do not trust a single-column probe (the first finds what carries the SET, the second what names ANY column):
 
 ```sh
-grep -rlE '(todo[|, ]+in_progress|STATUS_FOLDERS)' scripts/ setup.sh .claude/
-grep -rlE 'in_progress|dev_complete|qa_complete'   scripts/ setup.sh .claude/
+grep -rlE '(todo[|, ]+in_progress|STATUS_FOLDERS)' scripts/ setup.sh .claude/ process/templates/
+grep -rlE 'in_progress|dev_complete|qa_complete'   scripts/ setup.sh .claude/ process/templates/
 ```
 
 Neither returns `setup.sh` (it loads the declaration), a row above.

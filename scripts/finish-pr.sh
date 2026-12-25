@@ -384,7 +384,7 @@ if [ -n "$WORKTREE" ]; then
       "Error: $_err — refusing before any destructive step." \
       "       --worktree must name a genuine worktree of this repo that holds scripts/verify.sh committed and" \
       "       unmodified (the gate itself runs in a fresh detached worktree of the squash that would land; the executable is never caller-chosen)." \
-      "Next: pass --worktree <path> naming a worktree of THIS repo (git worktree list) whose scripts/verify.sh is committed and unmodified, or omit --worktree to gate the main checkout."
+      "Next: pass --worktree <path> naming a worktree of THIS repo (git worktree list) whose scripts/verify.sh is committed and unmodified (process/contracts/verify-gate.md § 7 brings a runner back), or omit --worktree to gate the main checkout."
   fi
   # ABSOLUTE: the post-merge reading runs the gate from inside this checkout, where a relative
   # spelling names a path that does not exist.

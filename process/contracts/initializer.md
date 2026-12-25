@@ -94,6 +94,7 @@ the only thing that can, because a clone starts with neither.
 
 ## 3. REFUSAL CONDITIONS
 
+- It was started in a Windows shell (Git Bash, MSYS2 or Cygwin) ⇒ refuse before anything is written, naming WSL 2 as the way.
 - Any file in the preflight's **hand-listed minimum** — the files without which nothing else can
   run — is missing ⇒ refuse, naming each one. **This is a minimum presence check, not a manifest
   check**, and the difference is not an oversight. *The live reason:* a shipped file the adopter

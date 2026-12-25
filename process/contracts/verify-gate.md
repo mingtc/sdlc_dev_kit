@@ -187,10 +187,11 @@ there is one runner, one order and one summary* is the contract.
 ## 7. BRINGING THE RUNNER BACK
 
 `finish-pr.sh` refuses a landing whose gate checkout holds no committed, unmodified, executable `scripts/verify.sh`: it prints "the
-landing gate is `MISSING`", `NOT EXECUTABLE`, `NOT TRACKED` or `LOCALLY MODIFIED`. It refuses one that would leave the trunk without a
-runner: "pre-merge gate COULD NOT RUN". Never write a new runner over one that is there: its gates go with it. The gate checkout is
-the one the refusal names, the main one or `--worktree`'s. What its commit holds decides the row; run there (after "pre-merge gate
-COULD NOT RUN", in a checkout of the card's branch). It prints the mode, the type, the id and the size:
+landing gate is `MISSING`", `NOT EXECUTABLE`, `NOT TRACKED` or `LOCALLY MODIFIED`, or says the same of the `--worktree` you named. It
+refuses one that would leave the trunk without a runner: "pre-merge gate COULD NOT RUN". `move-issue.sh` refuses a move to `qa_complete/`
+where "the trunk … has no executable scripts/verify.sh". Never write a new runner over one that is there, or in place of one that was: its
+gates go with it. The gate checkout is the one the refusal names, the main one or `--worktree`'s. What its commit holds decides the row;
+run there (after "pre-merge gate COULD NOT RUN", in a checkout of the card's branch). It prints the mode, the type, the id and the size:
 
 ```sh
 git ls-tree -l HEAD -- scripts/verify.sh
@@ -200,6 +201,7 @@ git ls-tree -l HEAD -- scripts/verify.sh
 |---|---|
 | `100755`, and the refusal says "the landing gate is …": the file is missing, edited, or lost its bit in this checkout only | **(a)** in that checkout; an edit of the file is dropped, so land one you want on a branch first |
 | `100755`, and it says "pre-merge gate COULD NOT RUN": `<trunk>`'s runner changed after the branch was cut (`git fetch origin`, then the same command with `origin/<trunk>` for `HEAD`) | **(f)** if it prints `100644` there; **(g)**, then **(f)**, if it prints nothing or size `0` there |
+| anything, and `move-issue.sh` says "the trunk … has no executable scripts/verify.sh": only `<trunk>`'s copy counts (`git fetch origin`, then the same command with `origin/<trunk>` for `HEAD`) | **(f)** if it prints `100644` there; **(g)**, then **(f)**, if it prints nothing or size `0`; **(e)**, then **(f)**, in a checkout at `<trunk>`'s tip, if `<trunk>` never held one (last row) |
 | size `0`: an empty file | **(c)** if the branch emptied it; if it is empty on `<trunk>` too, **(g)**, then **(f)** |
 | `100644`: committed without its executable bit | **(b)** on the card's branch; **(f)** where the branch's commit holds the bit and `<trunk>`'s does not |
 | `120000`: a link | (a) if the link itself is missing or edited; otherwise the row that fits the file it names, with that file's path in the commands |
@@ -230,7 +232,7 @@ git checkout HEAD -- scripts/verify.sh
 ```
 
 - **(e)** A file that is there and untracked: (b), then commit it. No file: write one on the branch (the kit ships it as a frame with an
-  empty gate table) and declare your gates, or, on a fresh repository, generate it with `./scripts/kit-init.sh --prefix <P> --trunk
+  empty gate table) and declare your gates, or, in a repository that holds no card yet, generate it with `./scripts/kit-init.sh --prefix <P> --trunk
   <trunk> --gate-command '<your test command>'`, the operator's act.
 - **The commit.** Where `CODE_GLOBS` is declared and does not name `scripts/verify.sh`, the pre-commit hook refuses the runner committed
   alone on a branch: stage it by name with the branch's next code change. With no code left to change, committing it alone under

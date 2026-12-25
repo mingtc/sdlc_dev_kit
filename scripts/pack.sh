@@ -74,7 +74,7 @@ esac
 [ "$CMD" != remove ] || [ "$ARG" != "--all" ] || kit_refuse 1 pack-remove-all "Error: remove takes one pack's name, not --all." "Next: name the pack: $(basename "$0") remove <name>; $(basename "$0") list names them."
 
 READER="$SCRIPT_DIR/lib/kitpack.sh"
-[ -f "$READER" ] || kit_refuse 1 pack-no-reader "Error: scripts/lib/kitpack.sh is missing." "Next: restore it from the kit you took this project from: git checkout \$(git log -1 --format=%h --diff-filter=d -- scripts/lib/kitpack.sh) -- scripts/lib/kitpack.sh."
+[ -f "$READER" ] || kit_refuse 1 pack-no-reader "Error: scripts/lib/kitpack.sh is missing." "Next: restore it from the kit you took this project from: git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/kitpack.sh) -- scripts/lib/kitpack.sh."
 # The directory and the extension are the reader's to name, once.
 read -r PACK_DIR PACK_EXT <<< "$( . "$READER" >/dev/null 2>&1; printf '%s %s' "$KIT_PACK_DIR" "$KIT_PACK_EXT" )"
 [ -n "$PACK_DIR" ] && [ -n "$PACK_EXT" ] || kit_refuse 1 pack-no-reader "Error: scripts/lib/kitpack.sh does not name the pack directory." "Next: restore it from the kit you took this project from: git checkout -- scripts/lib/kitpack.sh."
