@@ -864,7 +864,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     $2 ~ /^\[[^]]*\] [^ ]+ → [a-z_]+: kit-init self-check → [a-z_]+$/ { print $1 }' | tr '\n' ' ' || true)"
   _lv_shas="${_lv_shas% }"; _lv_shas="${_lv_shas% undone}"
   _lv_how="revert the initialization commit first; on"
-  [ "$_lv_shas" != undone ] || { _lv_shas=""; _lv_how="the undo is made: bring this checkout level with the trunk, take out what is still listed above, commit that, and run kit-init again. On"; }
+  [ "$_lv_shas" != undone ] || { _lv_shas=""; _lv_how="an undo was committed already: bring this checkout level with the trunk, take out by hand what is still listed above, commit that, and run kit-init again. On"; }
   # A scratch card this checkout's HEAD does not hold (a run cut off between writing it and committing it) is out of the
   # revert's reach, and one in the index would join the undo's commit. One a run took out of the index, cut off before
   # that commit, makes the revert conflict. So the steps for both come before every other step, the owner's own commit
@@ -960,7 +960,7 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_go:+"        git revert --no-commit ${_lv_shas}"} \
       ${_lv_page:+"  README.md has changed since kit-init wrote it, so the revert may stop on it. This step keeps your page:"} \
       ${_lv_page:+"        ${_lv_top}git checkout HEAD -- README.md"} \
-      ${_lv_go:+"  If the revert stops on a conflict${_lv_page:+ in any other file}, git revert --abort takes it back. Then make the changes by hand."} \
+      ${_lv_go:+"  If the revert stops on a conflict${_lv_page:+ in any other file}, unstage your own work first, because git revert --abort deletes what is staged. Then run git revert --abort and make the changes by hand."} \
       ${_lv_go:+"        ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] undo kit-init'"} \
       ${_lv_go:+"        git push"} \
       "  On a repository that has lived, make the changes by hand."

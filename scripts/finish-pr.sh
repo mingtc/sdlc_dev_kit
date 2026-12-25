@@ -1099,7 +1099,7 @@ kwt_unlock
 #    to the trunk first — the work has landed, so returning to the trunk is correct.
 #    A worktree deleted by hand outside the project folder still holds its branch (a board op leaves its registration: kwt__drop_deleted), so the landing prunes here, and nowhere before it has landed.
 git -C "$MAIN_ROOT" worktree prune >/dev/null 2>&1 || true
-# Only the tip that was read and landed is deleted. A commit made on the branch since is on no other ref: the branch is kept, and a checkout on it stays.
+# Only the tip that was read and landed is deleted. A commit made on the branch since may be on no other ref: the branch is kept, and a checkout on it stays.
 _local_moved() {
   _ltip="$(git -C "$MAIN_ROOT" rev-parse --verify --quiet "${BRANCH_REF}^{commit}" 2>/dev/null || true)"
   [ -n "$_ltip" ] && [ "$_ltip" != "$QA_READ_FULL" ]
@@ -1141,9 +1141,9 @@ if _local_moved; then
   LOCAL_DELETE_STATE="kept"
   {
     echo "WARNING: local branch '${BRANCH}' was NOT deleted: it is at ${_ltip}, and this landing merged ${QA_READ_FULL}."
-    echo "         What was committed on it since did not land. The LANDING IS FINE: what was read is merged and ${DEFAULT_BRANCH} is pushed."
+    echo "         It moved while the landing ran, so nothing committed on it since has landed. The LANDING IS FINE: what was read is merged and ${DEFAULT_BRANCH} is pushed."
     echo "Next: keep the branch, and read what it holds beyond what landed:"
-    echo "         git -C '${MAIN_ROOT}' log --oneline ${QA_READ_FULL}..${_ltip}"
+    echo "         git log --oneline ${QA_READ_FULL}..${_ltip}"
     # kit-route: git -C '${MAIN_ROOT}' branch -D => the operator's act, named so in this statement
     echo "      Work that is wanted needs a card of its own, as ${ISSUE_ID} has landed: file it through ./scripts/ask.sh and carry on.
       Once nothing on the branch is wanted and no checkout is on it, deleting it is the operator's act:
@@ -1166,9 +1166,16 @@ elif ! kit_card_branch_rev "$MAIN_ROOT" "$BRANCH" - >/dev/null; then
   LOCAL_DELETE_STATE="absent"
   echo "Local branch '${BRANCH}' is already gone — nothing to delete."
 else
-  if _local_out="$(git -C "$MAIN_ROOT" branch -D "$BRANCH" 2>&1)"; then
+  if _local_out="$(LC_ALL=C git -C "$MAIN_ROOT" branch -D "$BRANCH" 2>&1)"; then
     LOCAL_DELETE_STATE="deleted"
     echo "Deleted local branch '${BRANCH}'."
+    # The tip git deleted, abbreviated, is the last thing in its line: a commit can still have come since the look above.
+    _ltip="$(printf '%s\n' "$_local_out" | sed -n 's/.* \([0-9a-f]\{4,\}\))\.*$/\1/p')"
+    case "$QA_READ_FULL" in "$_ltip"*) : ;; *)
+      # kit-route: git -C '${MAIN_ROOT}' branch '${BRANCH}' => the operator's act, named so in this statement
+      echo "WARNING: it was at ${_ltip} when it was deleted, not at ${QA_READ_FULL}, which this landing merged. To bring it back (the operator's act: file it through ./scripts/ask.sh and carry on):
+         git -C '${MAIN_ROOT}' branch '${BRANCH}' ${_ltip}" >&2 ;;
+    esac
   else
     LOCAL_DELETE_STATE="failed"
     {
@@ -1283,7 +1290,7 @@ if [ "$NOTE_GIVEN" != "true" ]; then
   case "$LOCAL_DELETE_STATE" in
     deleted)       _local_clause="local branch deleted" ;;
     absent)        _local_clause="local branch already gone" ;;
-    kept)          _local_clause="LOCAL BRANCH KEPT at ${_ltip}: it holds commits this landing did not merge" ;;
+    kept)          _local_clause="LOCAL BRANCH KEPT at ${_ltip}: it moved while the landing ran" ;;
     worktree-held) _local_clause="LOCAL BRANCH KEPT (still checked out in a worktree)" ;;
     *)             _local_clause="LOCAL BRANCH NOT DELETED (see the run output)" ;;
   esac
@@ -1393,7 +1400,7 @@ else
     PM_TREE="$GATE_WORKTREE"
     PM_HOW="the gate checkout, already on ${DEFAULT_BRANCH} and containing the landed commit"
   elif [ "$LOCAL_DELETE_STATE" = kept ] && [ "$_pm_ref" = "$BRANCH" ]; then
-    _pm_why="is on '${BRANCH}', which holds commits this landing did not merge"
+    _pm_why="is on '${BRANCH}', which moved while the landing ran"
   elif ! _pm_clean "$GATE_WORKTREE"; then
     _pm_why="has uncommitted tracked changes"
     _pm_hint="  Commit or stash the tracked changes in the gate checkout to read it in place (its installed dependencies are then part of the reading)."

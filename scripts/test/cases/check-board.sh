@@ -5957,7 +5957,22 @@ case_check_board_reports_a_worktree_left_by_a_landed_card() {
   printf '%s\n' "$sec" | grep -F '1 read, 1 named for a card, none for a card in done/' >/dev/null \
     || cf "(b) with the landed cards' worktrees removed the line did not read clean with its population: ${sec:-no section}"
   [ "$verdict0" = "$verdict1" ] || cf "(b) the report moved the verdict: '$verdict0' then '$verdict1'"
-  finish "check-board arm [f]: a linked worktree whose card is in done/ or qa_complete/ is named with its population and whether it holds changes, a worktree of an open card is not, nothing is removed, the verdict does not move, and removing the worktree clears the line"
+
+  # (c) a landed card's branch with a commit its landing did not merge, as the card's Activity line dates the landing: said, and no delete printed.
+  local late="feature/$SB_PREFIX-944-late" read_at
+  read_at="$(git -C "$SB_WORK" rev-parse --short HEAD)"
+  git -C "$SB_WORK" worktree add -q -b "$late" "$wt/late" HEAD >/dev/null 2>&1 || _control_did_not_run "add a worktree on the kept branch"
+  printf -- '---\nid: %s\ntype: chore\nbranch: %s\n---\n\n## Activity\n\n- 2026-01-01 [QA] → qa_complete: Review — PASS. (verdict read at %s)\n' "$SB_PREFIX-944" "$late" "$read_at" > "$SB_WORK/progress/qa_complete/$SB_PREFIX-944-late.md"
+  git -C "$SB_WORK" add progress >/dev/null 2>&1; sbcommit -m "[QA] board: 944 landed" --quiet >/dev/null 2>&1; git -C "$SB_WORK" push origin "$SB_TRUNK" --quiet >/dev/null 2>&1
+  printf 'late\n' > "$wt/late/late.txt"; git -C "$wt/late" add late.txt; git -C "$wt/late" -c core.hooksPath=/dev/null commit -q -m late || _control_did_not_run "commit on the kept branch"
+  sec="$(_sec "$(cb_run)")"
+  printf '%s\n' "$sec" | grep -F "$wt/late ($late; " | grep -F 'did not merge' >/dev/null || cf "(c) a landed card's branch that holds a commit its landing did not merge is not named so: $sec"
+  printf '%s\n' "$sec" | grep -F 'git branch -D' >/dev/null && cf "(c) the delete of a branch that holds a commit no landing merged is printed: $sec"
+  # (c2) control: at the tip the landing read, it is a leftover like any other
+  git -C "$wt/late" reset -q --hard "$read_at"
+  sec="$(_sec "$(cb_run)")"
+  printf '%s\n' "$sec" | grep -F "$wt/late ($late; clean)" >/dev/null && printf '%s\n' "$sec" | grep -F 'git branch -D' >/dev/null || cf "(c2) a branch at the tip its landing read is not named as a leftover: $sec"
+  finish "check-board arm [f]: a linked worktree whose card is in done/ or qa_complete/ is named with its population and whether it holds changes, a worktree of an open card is not, nothing is removed, the verdict does not move, removing the worktree clears the line, and for a branch that holds commits its landing did not merge no delete is printed"
   teardown
 }
 

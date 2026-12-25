@@ -449,8 +449,8 @@ Can be set up for other AI agents besides Claude Code, tests whether its safety 
 - **Day one's closing output says to run `./scripts/agent-check.sh`,** as `process/SEED.md` step 7 does now. `setup.sh`'s command for a missing board column runs in a folder with an apostrophe in its name, and a merge item no longer says that a cut-short run may have left your file part-written: none does. Nothing to do.
 - **The design module is at 0.9.1: `slice-asset.py` no longer deletes what you put in an asset's iOS image set.** It replaces its own two files and names every other as `KEPT`; the module's own notes have the rest. A project without the design module enabled has nothing to do.
 - **Discarding a branch with uncommitted changes shows them and finishes.** The `finishing-a-development-branch` skill lists them in the confirmation you answer; its removal used to refuse over them without having named them.
-- **A landing keeps your local branch where a commit reached it while the landing ran.** `finish-pr.sh` deleted it, and the commit was left on no branch. It is now kept and named, with the command that shows what it holds, and a checkout on it is not moved. Nothing to do.
-- **`kit-init.sh` prints the undo of day one only where it applies.** Once the undo is made it says so, on a checkout that has diverged from the trunk it prints only the pull, and it says that `git revert --abort` takes back a revert that stops on a conflict. Nothing to do.
+- **A landing keeps your local branch where a commit reached it while the landing ran.** `finish-pr.sh` deleted it, and the commit was left on no branch. It is now kept and named, with the command that shows what it holds, and a checkout on it is not moved; `check-board.sh`'s `[f4]` no longer prints a delete for such a branch. Nothing to do.
+- **`kit-init.sh` prints the undo of day one only where it applies.** Once an undo is committed it says so, on a checkout that has diverged from the trunk it prints only the pull, and it says how to take back a revert that stops on a conflict without losing files you had staged. Nothing to do.
 
 ## [0.16.0] — 2026-12-24
 
