@@ -212,7 +212,7 @@ case_a_term_to_the_ops_pid_alone_does_not_report_a_landing_push_as_unpublished()
   printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "the exit text names no next action for the steps the op did not reach: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s\n' "$out" | grep -F 'pull --ff-only' >/dev/null || cf "the exit text does not say how to bring the main checkout up to the trunk"
   printf '%s\n' "$out" | grep -F 'progress record' >/dev/null || cf "the exit text does not name the progress record among what did not run: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s\n' "$out" | grep -F -e '--delete' >/dev/null || cf "the exit text does not say to delete the landed branch on the remote too: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -F -e '--delete <branch> --force-with-lease=<branch>:' >/dev/null || cf "the exit text does not say to delete the landed branch on the remote too, naming the tip: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   git -C "$SB_ORIGIN" log --format=%s -3 "$SB_TRUNK" 2>/dev/null | grep -F 'landed anyway' >/dev/null || cf "the push had not landed when the op ended"
   [ ! -d "$SB_WORK/.kanban-wt.lock" ] || cf "the lock is still there after the op ended"
   cmds="$(printf '%s\n' "$out" | sed -n 's/^ *\(git pull --ff-only.*\)$/\1/p')"

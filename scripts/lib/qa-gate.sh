@@ -165,7 +165,7 @@ KIT_AC_LEAD='(>[[:space:]]*)?(-|[0-9]+[.)]) \[[ xX]\] '
 
 # A CARD IS READ AS IT STANDS, line by line: a line in a code fence or an HTML comment is a line like any other. So every
 # reader below sees the same lines, and none hides one a person sees. What it costs: a criterion quoted in a fence or
-# commented out is a criterion (retire one by striking it through). A `## ` line ends its section wherever it stands,
+# commented out on its own line is a criterion (retire one by striking it through). A `## ` line ends its section wherever it stands,
 # and _qav_refuse_hidden_heading refuses the one place that would hide a criterion.
 
 # _qav_ac_idlines <body> — the id-shaped bullet lines of <body>, in order. An id directly followed by
@@ -219,12 +219,12 @@ _qav_ac_section_lines() { _qav_section_lines 'acceptance criteria' 'behaviors pr
 # on its line (with an id, under any heading: it does not begin with its '- [ ]', so no reader would count it), an id directly
 # followed by '-' and an alphanumeric, an id with no text after its separator, and an id two lines share ('<id> (on more than one line above `## QA Verdict`)').
 # A bullet struck through completely ('- [ ] ~~AC3 — …~~', optionally ending '[decision: D-NN]') is a
-# recorded removal, not a stray.
+# recorded removal, not a stray (the line's first checkbox is the struck one); a comment may follow it, and so may the bare '-->' that closes a comment opened above.
 _qav_ac_stray_bullets() {
   local cand dup
   cand="$( { printf '%s\n' "$1" | _qav_ac_section_lines; printf '%s\n' "$1" | tr -d '\r' | grep -E -- "-->[[:space:]]*${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" || true; } | awk '!seen[$0]++' \
     | { grep -E '^(.*-->)?[[:space:]]*(>[[:space:]]*)*([-*+]|[0-9]+[.)])[[:space:]]+\[[ xX]\]' || true; } \
-    | { grep -vE '\[[ xX]\][[:space:]]+~~([^~]|~[^~])*~~[[:space:]]*(\[decision:[^]]*\][[:space:]]*)?(<!--.*-->[[:space:]]*)?$' || true; })"
+    | { grep -vE '^([^[]|\[[^] xX]|\[[ xX][^]])*\[[ xX]\][[:space:]]+~~([^~]|~[^~])*~~[[:space:]]*(\[decision:[^]]*\][[:space:]]*)?((<!--.*)?-->[[:space:]]*)?$' || true; })"
   dup="$(_qav_ac_idlines "$1" | sed -E "s/^${KIT_AC_LEAD}//; s/${KIT_AC_SEP}.*\$//" | sort | uniq -d)"
   {
     printf '%s\n' "$cand" | { grep -vE "^${KIT_AC_LEAD}[A-Za-z][A-Za-z0-9]*${KIT_AC_SEP}" || true; }
@@ -1077,7 +1077,7 @@ kit_qa_verdict_check() {
       "Error: ${issue_id} has no '## QA Verdict' table." \
       "       QA fills one row per AC id plus the fixed 'shadow-check' row before a PASS lands." \
       "       (.claude/roles/qa.md step 4.)" \
-      "Next: walk the AC (.claude/roles/qa.md step 4) and add the table to the card — one row per AC id plus the shadow-check row, each carrying the evidence you observed; commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+      "Next: walk the AC (.claude/roles/qa.md step 4) and add the table to the card under '## QA Verdict', above '## Activity' — one row per AC id plus the shadow-check row, each carrying the evidence you observed; commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
       "       NOTHING WAS CHANGED."
   fi
 
@@ -2167,7 +2167,7 @@ kit_ablation_check() {
           "       Touched test path(s): $(printf '%s' "$_abl_touches_test" | tr '\n' ' ')" \
           "       State what was broken and the red line it produced." \
           "       (process/doctrine/instruments.md § A.2; .claude/roles/dev.md Definition of Done.)" \
-          "Next: break the behaviour the changed test covers, run the test and see it go red, restore it, then add the '## Ablation' section to the card with 'Broken:' and 'Red line:' from that run; commit the card and re-run the command that refused." \
+          "Next: break the behaviour the changed test covers, run the test and see it go red, restore it, then add the '## Ablation' section to the card, above '## Activity', with 'Broken:' and 'Red line:' from that run; commit the card and re-run the command that refused." \
           "       NOTHING WAS CHANGED."
       fi
       _abl_body="$(LC_ALL=C awk '/^## Ablation[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$src")"
@@ -2495,7 +2495,7 @@ kit_verdict_code_check() {
     old="$(_kit_agent_verdict_section "$repo" "$c^" "$id" progress 2>/dev/null || true)"
     [ -n "$new" ] && [ "$new" != "$old" ] || continue
     if [ "$(_vcc_stated "$new")" != "$(_vcc_stated "$old")" ]; then at="$(git -C "$repo" show -s --format=%at "$c")"; break; fi
-    moved="; a row re-pointed since (its path, line or quotation) states no new verdict"
+    moved="; a row re-pointed since (its path, line, quotation or blob) states no new verdict"
   done <<< "$(git -C "$repo" log --format=%H "$trunk" -- ":(glob)progress/*/${id}-*.md" 2>/dev/null)"
 
   # What the branch held then: the newest entry in this clone's logs of it and of what was last fetched of it, else its newest commit no younger than the verdict. The commits' dates come last and
@@ -2550,10 +2550,10 @@ kit_verdict_code_check() {
     "       Only where VERDICT_CODE_CHECK printed UNRUNNABLE, --unchecked \"<reason>\" on the landing passes this check, and records the reason; where that reason passes AGENT_CHECK too, it names VERDICT_CODE_CHECK. NOTHING WAS CHANGED."
 }
 
-# _vcc_stated <verdict section> — the section without where its evidence stands: each `path:line` and `path:"name"`, each quotation, an `and` before a pointer, and all punctuation and blanks. Every other word is the verdict's.
+# _vcc_stated <verdict section> — the section without where its evidence stands: each `path:line` and `path:"name"`, each `<path> <blob>` of an `artifact` or `ruling` row, each quotation, an `and` before a pointer, and all punctuation and blanks. Every other word is the verdict's.
 # The quotations go first, leaving one `"`: a quoted `word:12` is no pointer.
 _vcc_stated() {
-  printf '%s\n' "$1" | LC_ALL=C sed -E 's/\\"|`//g; s/"[^"]*"/"/g; s/([[:space:]]and[[:space:]]+)?[^[:space:]|]*:([0-9]+(-[0-9]+)?|")//g; s/—//g; s/[[:space:][:punct:]]//g'
+  printf '%s\n' "$1" | LC_ALL=C sed -E 's/\\"|`//g; s/"[^"]*"/"/g; /\|[[:space:]]*(artifact|ruling)[[:space:]]*\|/s/([[:space:]]and[[:space:]]+)?[^[:space:]|;,"]+[[:space:];,"]+[0-9a-fA-F]{40}([0-9a-fA-F]{24})?//g; s/([[:space:]]and[[:space:]]+)?[^[:space:]|]*:([0-9]+(-[0-9]+)?|")//g; s/—//g; s/[[:space:][:punct:]]//g'
 }
 
 # _vcc_change <repo> <trunk-rev> <rev> <other-rev> — one hash of what <rev> changes in the paths the caller's _vcc_globs name since it left the trunk; where git fails it does too, and what it printed means nothing.
