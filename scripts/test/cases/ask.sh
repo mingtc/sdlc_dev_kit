@@ -986,6 +986,7 @@ case_unattended_profile_denies_the_tool() {
   [ -s "$base" ] || cf "(control) agent-form.sh prints no settings file for Claude Code"
   ! _ask_denies_ask_user_question "$base" \
     || cf "(control) the settings agent-setup.sh writes ALSO deny AskUserQuestion — the deny is meant to be opt-in, not the default every project gets"
+  rm -f "$base"
 
   finish "settings.unattended.json.example is brace-balanced and denies AskUserQuestion via permissions.deny (checked with floor tools only, its own instrument proven on a planted control); the settings agent-setup.sh writes do not"
 }
