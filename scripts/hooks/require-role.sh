@@ -122,7 +122,7 @@ esac
 [ -r "$REPO_ROOT/scripts/lib/refuse.sh" ] && . "$REPO_ROOT/scripts/lib/refuse.sh"
 if [ -z "$ROLE_REL" ]; then
   msg1="✗ Role-declaration gate: scripts/lib/hat-file.sh is unreadable, so the hat file's path is unknown — refusing to mutate a repo file."
-  msg3="Next: restore it with  git checkout -- scripts/lib/hat-file.sh  (or from the release zip), then retry the edit."
+  msg3="Next: restore it with  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh  (or from the release zip), then retry the edit."
   msg4="  Read-only work needs no role; paths outside the repo are never gated."
 else
   msg1="✗ Role-declaration gate: no $ROLE_REL — refusing to mutate a repo file."

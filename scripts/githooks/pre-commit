@@ -85,7 +85,7 @@ if [ "$_hat_exempt" -eq 0 ]; then
   if [ -z "$KIT_HAT_FILE_REL" ] || [ -z "$KIT_HAT_ENV" ]; then
     # Without the lib the hat file's path is unknown, and a gate that allows on doubt reads as armed.
     hm1="✗ pre-commit guard: scripts/lib/hat-file.sh is unreadable, so the hat file's path is unknown — refusing the commit."
-    hm4="Next: restore it with  git checkout -- scripts/lib/hat-file.sh  (or from the release zip), then commit again."
+    hm4="Next: restore it with  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh  (or from the release zip), then commit again."
   else
     _hat_main=""
     _hat_common="$(git rev-parse --git-common-dir 2>/dev/null || true)"
@@ -151,6 +151,8 @@ fi
 # library's own card-content refusal refuses under pre-commit-qa-check-broken, never allows.
 # ONE READ OF THE INDEX SERVES BOTH CHECKS BELOW (the QA verdict's, and the mutant files' after it): a commit pays one `git diff --cached` for the two, so adding the second check cost no process.
 _qa_new=""; _mu_new=""
+# `git checkout -- scripts/lib` restores from the index, so it brings back no file whose deletion is staged or committed, and exits 0. This takes each library the manifest names from the last commit that held it.
+_lib_restore="for f in \$(awk '\$2 ~ \"^scripts/lib/\" { print \$2 }' process/KIT-MANIFEST); do git checkout \$(git log -1 --format=%h --diff-filter=AM -- \$f) -- \$f; done"
 if [ "$_hat_exempt" -eq 0 ]; then
   # -z: a path with non-ASCII characters is not quoted by git, so the names read here are the names on disk.
   while IFS= read -r -d '' _pc_st && IFS= read -r -d '' _pc_path; do
@@ -215,7 +217,7 @@ if [ "$_hat_exempt" -eq 0 ]; then
             qb2="Next: follow the library's own Next above, then commit again; the move stays out of qa_complete/ until the check can run."
             qb3="$_qa_libmsg"
           else
-            qb2="Next: restore the kit's libraries, then commit again:  git checkout -- scripts/lib  (or copy scripts/lib from the release zip). If that does not clear it, report it as a defect in the kit."
+            qb2="Next: restore the kit's libraries, then commit again:  $_lib_restore  (or copy scripts/lib from the release zip). If that does not clear it, report it as a defect in the kit."
             qb3="$(printf '%s\n' "$_qa_out" | tail -n 5)"
           fi
           if command -v kit_refuse >/dev/null 2>&1; then
@@ -286,7 +288,7 @@ if [ "$_hat_exempt" -eq 0 ]; then
       exit 1   # exit-class: fallback
     elif [ "$_mu_rc" -ne 0 ]; then
       mu1="✗ pre-commit guard: a mutant file is staged and the library that reads its format could not answer (exit ${_mu_rc}). This is not a finding about the file."
-      mu2="Next: restore the kit's libraries, then commit again:  git checkout -- scripts/lib  (or copy scripts/lib from the release zip). If that does not clear it, report it as a defect in the kit."
+      mu2="Next: restore the kit's libraries, then commit again:  $_lib_restore  (or copy scripts/lib from the release zip). If that does not clear it, report it as a defect in the kit."
       if command -v kit_refuse >/dev/null 2>&1; then
         kit_refuse 1 pre-commit-mutant-check-broken "$mu1" "" "$mu2"
       fi
@@ -330,7 +332,7 @@ if [ -r "$CFG" ]; then
   fi
   if [ "$KIT_GLOB_LIB_OK" -eq 0 ]; then
     gm1="✗ pre-commit guard: scripts/lib/glob-array.sh is unreadable, so CODE_GLOBS cannot be read — refusing the commit."
-    gm2="Next: restore it with  git checkout -- scripts/lib/glob-array.sh  (or from the release zip), then commit again."
+    gm2="Next: restore it with  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/glob-array.sh) -- scripts/lib/glob-array.sh  (or from the release zip), then commit again."
     if command -v kit_refuse >/dev/null 2>&1; then
       kit_refuse 1 pre-commit-glob-lib-missing "$gm1" "$gm2"
     fi
