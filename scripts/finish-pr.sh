@@ -605,11 +605,11 @@ _stk_refuse_if_squashed() {
   [ -z "$left" ] || note="       The base's branch '${left}' was left behind (for example held by a worktree)."
   while IFS= read -r cand; do
     [ -n "$cand" ] || continue
-    cand_pid="$(git -C "$MAIN_ROOT" diff "$_stk_mb" "$cand" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}')"
+    cand_pid="$(git -C "$MAIN_ROOT" diff --no-ext-diff --no-textconv --text "$_stk_mb" "$cand" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}')"
     [ -n "$cand_pid" ] || continue
     while IFS= read -r t; do
       [ -n "$t" ] || continue
-      t_pid="$(git -C "$MAIN_ROOT" show "$t" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}')"
+      t_pid="$(git -C "$MAIN_ROOT" show --no-textconv --text "$t" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}')"
       if [ -n "$t_pid" ] && [ "$cand_pid" = "$t_pid" ]; then
         # The tip itself is the squash: the branch has landed, and a landing cut short after its push leaves exactly this.
         if [ "$cand" = "$QA_READ_FULL" ]; then
