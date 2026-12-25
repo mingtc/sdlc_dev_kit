@@ -1885,6 +1885,88 @@ HOOK
 }
 
 # =============================================================================
+# CASE — THE REMOTE BRANCH IS DELETED ONLY WHERE THAT LOSES NOTHING. The landing merges the local branch; a commit on the remote one that it did not merge is on no other ref once that is deleted.
+# Kept, and said: (a) another clone pushed after this one last looked; (b) this clone pushed a commit on top of the landed one; (c) this clone pushed a commit the local branch never held;
+# (f) another clone pushed between the landing's look and its delete; (g) another clone's commit this one pulled and reset off. Deleted as before: (d) the local branch amended after its push,
+# (e) the remote behind the local one. The printed delete, run as printed, is refused once the branch has moved again, and deletes it where it has not.
+# =============================================================================
+case_finish_pr_deletes_the_remote_branch_only_where_nothing_is_lost() {
+  cf_reset
+  local L="finish-pr.sh deletes the remote branch only where nothing on it is lost: a commit another clone pushed, also between the look and the delete, one pushed on top of or beside the landed branch, and one reset off after a pull are kept and named; a branch rebased or behind is deleted"
+  local id br out rc o cmd real n=0
+  make_sandbox
+  if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  for o in a b c d e f g; do seed_issue dev_complete "$SB_PREFIX-84$n" "row$o" chore "Row $o" "feature/$SB_PREFIX-84$n-row$o"; n=$((n + 1)); done
+  publish_sandbox
+  o="$SB_TMP/other"; git clone -q "$SB_ORIGIN" "$o" >/dev/null 2>&1 && git -C "$o" config user.email o@example.invalid && git -C "$o" config user.name other || _fixture_die "${FUNCNAME[0]}: no second clone"
+  _kept_br() { id="$SB_PREFIX-84$1"; br="feature/$id-row$2"; seed_branch "$id" "row$2" "ROW$2.txt"; }
+  _other_push() {   # <file> — a second clone adds a commit to the branch and pushes it
+    { git -C "$o" fetch -q origin && git -C "$o" checkout -q -B w "origin/$br" && echo theirs > "$o/$1" && git -C "$o" add "$1" && git -C "$o" commit -q -m "another clone: $1" && git -C "$o" push -q origin "w:refs/heads/$br"; } >/dev/null 2>&1 \
+      || _fixture_die "${FUNCNAME[0]}: the second clone could not push $1 to $br"
+  }
+  _aside() {   # <amend|add> — this clone pushes a commit from a detached HEAD; the local branch stays where it is
+    { git -C "$SB_WORK" checkout -q --detach "$br" && echo aside > "$SB_WORK/ASIDE.txt" && git -C "$SB_WORK" add ASIDE.txt \
+        && if [ "$1" = amend ]; then sbcommit -q --amend --no-edit; else sbcommit -q -m "[Dev] $id: aside"; fi \
+        && git -C "$SB_WORK" push -q -f origin "HEAD:refs/heads/$br" && git -C "$SB_WORK" checkout -q "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: no commit aside of $br"
+  }
+  _row_land() { rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?; [ "$rc" -eq 0 ] || cf "($1) finish-pr exited $rc: $(printf '%s' "$out" | tail -8 | tr '\n' '|' | cut -c1-500)"; }
+  _remote_at() { git -C "$SB_ORIGIN" rev-parse --verify -q "refs/heads/$br" 2>/dev/null || true; }
+  _row_kept() {   # <row> <the tip that must survive>
+    [ "$(_remote_at)" = "$2" ] || cf "($1) the remote branch is not at the commit it held: '$(_remote_at)', want $2"
+    printf '%s\n' "$out" | grep -F "'origin/$br' was NOT deleted" >/dev/null || cf "($1) nothing says the branch was kept: $(printf '%s' "$out" | grep -F origin | tail -4 | tr '\n' '|' | cut -c1-500)"
+    printf '%s\n' "$out" | grep -F "Residue: the origin branch '$br'" >/dev/null || cf "($1) the Done line does not name the branch as residue"
+    origin_file_contains "progress/qa_complete/$id-row$1.md" "origin BRANCH KEPT" || cf "($1) the card's line does not say the branch was kept"
+  }
+  _row_gone() {
+    [ -z "$(_remote_at)" ] || cf "($1) the remote branch was kept: $(printf '%s' "$out" | grep -F origin | tail -4 | tr '\n' '|' | cut -c1-500)"
+    origin_file_contains "progress/qa_complete/$id-row$1.md" "origin branch deleted (confirmed gone)" || cf "($1) the card's line does not say the branch was deleted"
+  }
+
+  # (a), and the printed commands as printed
+  _kept_br 0 a; _other_push THEIRS.txt; cmd="$(_remote_at)"; _row_land a; _row_kept a "$cmd"
+  real="$(printf '%s\n' "$out" | sed -n 's/^ *\(git fetch origin .*\)$/\1/p' | sed -n 1p)"
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git log --oneline .*\)$/\1/p' | sed -n 1p)"
+  { [ -n "$real" ] && [ -n "$cmd" ] && ( cd "$SB_WORK" && eval "$real" >/dev/null 2>&1 && eval "$cmd" ) | grep -F 'another clone: THEIRS.txt' >/dev/null; } || cf "(a) the printed commands do not show the kept commit: ${real:-none}; ${cmd:-none}"
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git push origin --delete .*\)$/\1/p' | sed -n 1p)"
+  _other_push THEIRS2.txt; real="$(_remote_at)"
+  ( cd "$SB_WORK" && [ -n "$cmd" ] && eval "$cmd" ) >/dev/null 2>&1 || true
+  [ "$(_remote_at)" = "$real" ] || cf "(a) the printed delete took a commit pushed after it was printed: ${cmd:-none printed}"
+  ( cd "$SB_WORK" && [ -n "$cmd" ] && eval "${cmd%%:*}:$real'" ) >/dev/null 2>&1 || true
+  [ -z "$(_remote_at)" ] || cf "(a) the printed delete, naming the tip the branch is at, does not delete it: ${cmd:-none printed}"
+
+  _kept_br 1 b; _aside add; cmd="$(_remote_at)"; _row_land b; _row_kept b "$cmd"
+  _kept_br 2 c; _aside amend; cmd="$(_remote_at)"; _row_land c; _row_kept c "$cmd"
+
+  _kept_br 3 d
+  { git -C "$SB_WORK" checkout -q "$br" && echo again >> "$SB_WORK/ROWd.txt" && git -C "$SB_WORK" add ROWd.txt && sbcommit -q --amend --no-edit && git -C "$SB_WORK" checkout -q "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (d) no amend"
+  _row_land d; _row_gone d
+
+  _kept_br 4 e
+  { git -C "$SB_WORK" checkout -q "$br" && echo more >> "$SB_WORK/ROWe.txt" && git -C "$SB_WORK" add ROWe.txt && sbcommit -q -m "[Dev] $id: not pushed" && git -C "$SB_WORK" checkout -q "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) no commit"
+  _row_land e; _row_gone e
+
+  # (f) a git that, on the landing's delete push alone, lets the second clone push first
+  _kept_br 5 f; real="$(command -v git)"; mkdir -p "$SB_TMP/shim"; git -C "$o" fetch -q origin >/dev/null 2>&1
+  { git -C "$o" checkout -q -B w "origin/$br" && echo late > "$o/LATE.txt" && git -C "$o" add LATE.txt && git -C "$o" commit -q -m "another clone: late"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (f) no late commit"
+  cat > "$SB_TMP/shim/git" <<SHIM
+#!/bin/sh
+case " \$* " in *" push "*" --delete "*"$br"*) [ -e "$SB_TMP/shim/ran" ] || { : > "$SB_TMP/shim/ran"; "$real" -C "$o" push -q origin "w:refs/heads/$br" >/dev/null 2>&1; } ;; esac
+exec "$real" "\$@"
+SHIM
+  chmod +x "$SB_TMP/shim/git"
+  rc=0; out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" PATH="$SB_TMP/shim:$PATH" ./scripts/finish-pr.sh "$id" 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(f) finish-pr exited $rc"
+  [ -e "$SB_TMP/shim/ran" ] || _fixture_die "${FUNCNAME[0]}: (f) the push between the look and the delete never ran"
+  _row_kept f "$(git -C "$o" rev-parse w)"
+
+  _kept_br 6 g; _other_push PULLED.txt; cmd="$(_remote_at)"
+  { git -C "$SB_WORK" checkout -q "$br" && git -C "$SB_WORK" pull -q --ff-only origin "$br" && git -C "$SB_WORK" reset -q --hard HEAD~1 && git -C "$SB_WORK" checkout -q "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (g) no pull and reset"
+  _row_land g; _row_kept g "$cmd"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — the printed recovery's step 3 finishes either half of the branch delete, run as printed.
 #
 # A squash-merged local branch with no upstream is "not fully merged", and an already-deleted one

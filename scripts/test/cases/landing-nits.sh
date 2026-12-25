@@ -957,7 +957,8 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
 #   (c) the trunk alone moved the cited line, the branch rebased: the row re-pointed alone passes; (d) that landing, its branch held by a worktree outside the project deleted by hand: the plan keeps
 #   that registration, a deleted detached worktree's too, and the landing frees and deletes the branch;
 #   (e) the row re-pointed to two pointers with a comma, `and` or a dash between them, one with code marks and brackets, or a quote that begins with `word:12`: refused each time (one read as a verdict makes those after it red too); (f) a changed token, a changed
-#   word, a new criterion and a `Re-read at` line each state the verdict anew.
+#   word, a new criterion and a `Re-read at` line each state the verdict anew;
+#   (g) an `artifact` row whose blob alone is changed after the code changed: refused; (h) the same for each form a `<path> <blob>` pair takes, and a hash outside such a row is still a word.
 # =============================================================================
 case_finish_pr_takes_a_re_pointed_row_for_no_new_verdict() {
   cf_reset
@@ -1024,6 +1025,43 @@ case_finish_pr_takes_a_re_pointed_row_for_no_new_verdict() {
   for to in "${tbl/PASS/FAIL_AC}" "${tbl/none/one, kept}" "$tbl"$'\n| AC2 | PASS | file:line | src/e.txt:1 "the reviewed line" |' "$tbl"$'\n\nRe-read at the tip: the lines around'; do
     { [ -n "$(_rpv_stated "$tbl")" ] && [ "$(_rpv_stated "$to")" != "$(_rpv_stated "$tbl")" ]; } || cf "(f) this is read as the same verdict: $(printf '%s' "$to" | tr '\n' '/')"
   done
+
+  # (g) an artifact row: the code changes, the artefact is committed again and only the row's blob is changed
+  local ev sha
+  _vca_branch 835; ev="dev/evidence/$id/run.txt"
+  _vca_code -10 src/g.txt "the reviewed line"; _vca_push -9
+  _vca_git -5 checkout -q "$SB_TRUNK"; mkdir -p "$SB_WORK/dev/evidence/$id"; printf 'run one\n' > "$SB_WORK/$ev"; _vca_git -5 add "$ev"; _vca_git -5 commit -q -m "[QA] $id: the run"
+  sha="$(git -C "$SB_WORK" rev-parse "$SB_TRUNK:$ev")"
+  _vca_verdict
+  _vca_restate 1 "s/^(\\| AC1 .*)\$/\$1\\n| AC2 | PASS | artifact | \`dev\\/evidence\\/$id\\/run.txt\` $sha |/; s/^(- \\[ \\] AC1 .*)\$/\$1\\n- [ ] AC2 — the run is kept./"
+  grep -F "| AC2 | PASS | artifact |" "$SB_WORK/progress/dev_complete/$id-code.md" >/dev/null || _fixture_die "${FUNCNAME[0]}: (g) no artifact row"
+  _vca_land --dry-run; _vca_passes "g, a control"
+  _vca_git 10 checkout -q "$br"; _vca_code 10 src/g.txt unseen; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused "g, the code changed" qa-verdict-code-changed
+  printf 'run two\n' > "$SB_WORK/$ev"; _vca_git 20 add "$ev"
+  _vca_restate 20 "s/$sha/$(git -C "$SB_WORK" hash-object "$ev")/"
+  _vca_land --dry-run; _vca_refused "g, the blob alone" qa-verdict-code-changed
+  _vca_restate 30 's/^(\| shadow-check.*)$/$1\n\nRe-read at the tip: the late line, AC1 and AC2 walked again/'
+  _vca_land --dry-run; _vca_passes "g, stated again"
+
+  # (h) the forms a pair takes in a row, and what beside it still states a verdict
+  local a b p='dev/evidence/x/run.txt'
+  a="$(printf '%040d' 1)"; b="$(printf '%040d' 2)"
+  _rpv_row() { printf '| AC1 | PASS | %s | %s |' "$1" "$2"; }
+  _rpv_same() {   # <kind> <the cell> <the cell re-pointed>
+    { [ -n "$(_rpv_stated "$(_rpv_row "$1" "$2")")" ] && [ "$(_rpv_stated "$(_rpv_row "$1" "$2")")" = "$(_rpv_stated "$(_rpv_row "$1" "$3")")" ]; } \
+      || cf "(h) a new verdict is read in a $1 row re-pointed from [$2] to [$3]"
+  }
+  _rpv_same artifact "$p $a" "$p $b"
+  _rpv_same artifact "\`$p\` \`$a\`" "$p $b"
+  _rpv_same artifact "$p, $a; q.txt $a" "$p $b"
+  _rpv_same artifact "$p $a and q.txt $a" "$p $b"
+  _rpv_same artifact "$p $a$(printf '%024d' 3)" "moved/run.txt $b"
+  _rpv_same artifact "$p \"the run\" $a" "$p $b"
+  _rpv_same '`ruling`' "dev/questions/q.md $a \"said \\\"go\\\"\"" "dev/questions/q.md $b"
+  [ "$(_rpv_stated "$(_rpv_row artifact "$p $a")")" != "$(_rpv_stated "$(_rpv_row gate-diff "$p $a")")" ] || cf "(h) the evidence kind is not part of the verdict"
+  [ "$(_rpv_stated "$(_rpv_row gate-diff "before $a after $a")")" != "$(_rpv_stated "$(_rpv_row gate-diff "before $a after $b")")" ] || cf "(h) a hash in another kind of row is taken for a pointer"
+  [ "$(_rpv_stated "Re-read at $a: the run")" != "$(_rpv_stated "Re-read at $b: the run")" ] || cf "(h) a Re-read line naming a new commit is taken for no new verdict"
   finish "$L"
   teardown
 }

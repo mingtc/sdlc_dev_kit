@@ -2214,8 +2214,38 @@ case_the_freeze_and_the_count_read_a_card_as_it_stands() {
   done
   out="$(_ac_run "$one" "$one"$'\n- [ ] ~~AC2 — two.~~ <!-- why -->' - yes)"
   _ac_want p "$out" 0
+  # A criterion parked in a comment whose line also closes it, struck on that line as the refusal says, with the comment left as it was.
+  out="$(_ac_run "$one" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ [decision: D-01] -->' - yes)"
+  _ac_want q "$out" 0
+  out="$(_ac_run "$one"$'\n'"$two" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ [decision: D-01]-->' - yes)"
+  _ac_want "r: a removal" "$out" 0
+  out="$(_ac_run "$one" "$one"$'\n<!--\n- [ ] ~~AC2 — two.~~ --> * [ ] it is fast' - yes)"
+  _ac_want s "$out" 1 "cannot grade one for one"
   finish "a criterion in a code fence or an HTML comment is counted and frozen like any other; one behind a comment on its own line, and a '## ' line inside a fence or a comment of the criteria section, are refused by name, and closed fences and comments stop nothing"
   teardown
+}
+
+# =============================================================================
+# CASE — A CARD SECTION A SHIPPED TEXT ASKS FOR GOES ABOVE '## Activity'. The mover adds its lines at the card's end, so a section appended there
+# takes every later line, and a removal cited on one of them is not read. Read: each role doc's line that asks for a `## ` section, and the gate's two
+# printed routes that add one. A line that puts it in the Handoff-to-QA notes has its place from them.
+# =============================================================================
+case_a_shipped_instruction_to_add_a_card_section_puts_it_above_activity() {
+  cf_reset
+  local L="every shipped instruction to add a section to a card puts it above ## Activity" f out n=0 bad=""
+  if [ ! -f "$REAL_REPO_ROOT/.claude/roles/dev.md" ]; then skp "$L" ".claude/roles/dev.md absent"; return; fi
+  for f in "$REAL_REPO_ROOT"/.claude/roles/*.md "$REAL_REPO_ROOT"/.claude/roles/on-demand/*.md; do
+    out="$(LC_ALL=C awk '/([Aa]dd|[Aa]ppend)[^`]* `## [^`]+`/ && !/Handoff-to-QA notes/ { print (/above `## Activity`/ ? "ok " : "no ") FILENAME ":" FNR }' "$f")"
+    n=$((n + $(printf '%s\n' "$out" | grep -c . || true)))
+    bad="$bad$(printf '%s\n' "$out" | sed -n 's/^no / /p' | tr -d '\n')"
+  done
+  [ "$n" -ge 3 ] || cf "(a) the role docs hold $n such line(s), want the two blocker steps and the refactor log at least"
+  [ -z "$bad" ] || cf "(a) no place above ## Activity is named at:$bad"
+  for f in "add the table to the card" "add the '## Ablation' section to the card"; do
+    out="$(grep -F -- "$f" "$REAL_SCRIPTS/lib/qa-gate.sh" || true)"
+    case "$out" in *"above '## Activity'"*) : ;; *) cf "(b) the printed route '$f' names no place above ## Activity" ;; esac
+  done
+  finish "$L"
 }
 
 # _forks_midwork_entry <id> <slug> <entry-id> <forks-value> — the card is picked up, its branch is cut,
