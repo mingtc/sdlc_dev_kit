@@ -636,6 +636,20 @@ SHIPPED_PACK_EOF
   return 0
 }
 
+# _setup_kit_half <root> — <root>/setup.sh as the self-test reads and runs it, on standard output. A copy the manifest records is
+# all the kit's and comes whole. In any other, what stands between the FILL markers is the project's: it comes out as blank
+# lines (line numbers hold), with the GATE the closing report prints set. Status 1 without one pair of markers.
+_setup_kit_half() {
+  local h; h="$(_ku_sha "$1/setup.sh")"
+  if [ -n "$h" ] && grep -qF "$h  setup.sh  " "$1/process/KIT-MANIFEST"; then cat "$1/setup.sh"; return 0; fi
+  awk '
+    /^#.*FILL: END/   { e++; skip = 0 }
+    skip              { print ""; next }
+    /^#.*FILL: BEGIN/ { b++; skip = 1; print "GATE=\"not run by the self-test\"   " $0; next }
+    { print }
+    END { exit !(b == 1 && e == 1 && !skip) }' "$1/setup.sh"
+}
+
 # _member_removed <path from the tree root> — is this OPTIONAL member (a DELETE-IF-UNUSED member the
 # shipped manifest names) absent from a tree that has been adopted? Only then may a case skip what
 # it would do with the member; on a tree that has not been adopted its absence is a defect and the
