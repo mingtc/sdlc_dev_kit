@@ -310,7 +310,7 @@ case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory() {
   _scratch_register "$d"
   printf '%s\n' '#!/bin/sh' 'here="$(cd "$(dirname "$0")" && pwd)"' > "$d/none.sh"
   printf '%s\n' '#!/bin/sh' 'here="$(cd x && pwd)"' 'unset CDPATH' > "$d/late.sh"
-  printf '%s\n' '#!/bin/sh' 'unset CDPATH' 'cd x' 'cat > y <<E' '#!/bin/sh' 'r="\$(cd x && pwd)"' 'E' > "$d/written.sh"
+  printf '%s\n' '#!/bin/sh' 'unset CDPATH' 'cd x' 'cat > y <'\<'E' '#!/bin/sh' 'r="\$(cd x && pwd)"' 'E' > "$d/written.sh"
   printf '%s\n' '#!/bin/sh' '. "$d/lib/moves.sh"' > "$d/sourced.sh"
   printf '%s\n' '#!/bin/sh' '# cd x' 'unset CDPATH' 'here="$(cd x && pwd)"' > "$d/clean.sh"
   for f in none late written sourced; do
