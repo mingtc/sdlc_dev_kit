@@ -377,7 +377,7 @@ case_a_card_lands_and_a_tree_is_judged_clean_whatever_a_persons_merge_push_and_s
   printf '#!/bin/sh\necho same\n' > "$SB_TMP/same"; chmod +x "$SB_TMP/same"
   for way in none diff.context=25 diff.suppressBlankEmpty=true GIT_DIFF_OPTS=-u25 GIT_EXTERNAL_DIFF="$SB_TMP/same"; do
     case "$way" in diff.*) git -C "$SB_WORK" config "${way%%=*}" "${way#*=}" ;; esac
-    out="$( cd "$SB_WORK"; case "$way" in GIT_*) export "$way" ;; esac; env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" ./scripts/finish-pr.sh "$b" --dry-run 2>&1 )"; rc=$?
+    out="$( cd "$SB_WORK"; case "$way" in (GIT_*) export "$way" ;; esac; env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" ./scripts/finish-pr.sh "$b" --dry-run 2>&1 )"; rc=$?
     { [ "$rc" -eq 1 ] && _has_text "$out" 'already squash-landed'; } || cf "(a, ${way%%/*}) a branch that still carries its squash-landed base is not refused for it (rc=$rc): $(_gs_brief "$out" 3)"
     case "$way" in diff.*) git -C "$SB_WORK" config --unset "${way%%=*}" ;; esac
   done
