@@ -1931,12 +1931,13 @@ case_the_hooks_verify_line_binds_only_what_every_project_has() {
 #   (b) control, a remote that accepts them: exit 0, nothing printed, both refs on the remote;
 #   (c) a push that fails for another cause (no such remote): exit 0, the generic Note quoting git's own fatal line, no guess between two causes, and not the commits-only cause;
 #   (d) a remote that rejects them for a reason of its own (a hook saying "permission denied"): exit 0, git's own rejected line quoted, the same consequence, and no claim that the remote takes only commits;
-#   (e) a remote that holds a different record for the same commit: exit 0, the generic Note quoting git's own [rejected] line for that ref.
+#   (e) a second identity claims a commit whose record the remote has: exit 0, nothing printed at that push or the next, and the remote's record not overwritten;
+#   (f) the same beside a record the remote rejects for a reason of its own: exit 0, the Note quotes that one's line and not the second claim's.
 # =============================================================================
 case_a_remote_that_refuses_the_agent_record_refs_is_named_as_the_cause_and_the_push_stays_non_fatal() {
   cf_reset
-  local L="kit_agent_records_push names a remote's refusal of the agent-record refs (records stay local, a landing elsewhere is UNRUNNABLE and needs --unchecked), prints nothing to a remote that accepts them, quotes git's own line for another failure, ends every form with nothing to do and the --unchecked consequence and never reads as a refusal, and returns 0 in each"
-  local lib="$REAL_SCRIPTS/lib/agent-record.sh" d sha out rc
+  local L="kit_agent_records_push names a remote's refusal of the agent-record refs (records stay local, a landing elsewhere is UNRUNNABLE and needs --unchecked), prints nothing to a remote that accepts them, quotes git's own line for another failure, prints nothing where the remote only holds an earlier claim on the commit, which it keeps, ends every form with nothing to do and the --unchecked consequence and never reads as a refusal, and returns 0 in each"
+  local lib="$REAL_SCRIPTS/lib/agent-record.sh" d sha two was n out rc
   [ -f "$lib" ] || { skp "$L" "scripts/lib/agent-record.sh is absent from this tree"; return; }
   d="$(mktemp -d)"; _scratch_register "$d"
   git init -q "$d/work" >/dev/null 2>&1
@@ -1978,13 +1979,25 @@ case_a_remote_that_refuses_the_agent_record_refs_is_named_as_the_cause_and_the_p
   case "$out" in *"holds a different record"*) cf "(d) the old two-cause Note was printed for a rejecting remote" ;; esac
   _ar_note_act d "$out"
 
-  git -C "$d/work" update-ref "refs/kit-agent/$sha" "$(printf 'agent=a2 session=s2\n' | git -C "$d/work" hash-object -w --stdin)"
+  was="$(git -C "$d/ok.git" rev-parse "refs/kit-agent/$sha")"
+  bash -c '. "$1"; kit_agent_claim "$2" "$3" a2 s2' _ "$lib" "$d/work" "$sha" >/dev/null 2>&1
+  [ "$(git -C "$d/work" rev-parse "refs/kit-agent/$sha")" != "$was" ] || cf "(e) (premise) the second claim left the record as it was"
+  case "$(git -C "$d/work" push ok "refs/kit-agent/*:refs/kit-agent/*" 2>&1)" in *"(needs force)"*) : ;; *) cf "(e) (premise) git does not refuse the second claim's record with needs force" ;; esac
+  for n in 1 2; do
+    rc=0; out="$(bash -c '. "$1"; kit_agent_records_push "$2" "$3"' _ "$lib" "$d/work" ok 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] || cf "(e) push $n after a second claim exited $rc, want 0"
+    [ -z "$out" ] || cf "(e) push $n after a second claim drew a Note: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  done
+  [ "$(git -C "$d/ok.git" rev-parse "refs/kit-agent/$sha")" = "$was" ] || cf "(e) the record on the remote was overwritten"
+
+  cp "$d/deny.git/hooks/update" "$d/ok.git/hooks/update"
+  ( cd "$d/work" && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m two ) >/dev/null 2>&1; two="$(git -C "$d/work" rev-parse HEAD)"
+  bash -c '. "$1"; kit_agent_claim "$2" "$3" a1 s1' _ "$lib" "$d/work" "$two" >/dev/null 2>&1
   rc=0; out="$(bash -c '. "$1"; kit_agent_records_push "$2" "$3"' _ "$lib" "$d/work" ok 2>&1 >/dev/null)" || rc=$?
-  [ "$rc" -eq 0 ] || cf "(e) a remote holding a different record made the push exit $rc, want 0"
-  [ -n "$out" ] || cf "(e) (premise) a remote holding a different record drew no Note, so the push did not fail"
-  case "$out" in *"did not reach"*"git said: [rejected]"*"refs/kit-agent/$sha"*) : ;; *) cf "(e) the Note does not quote git's own [rejected] line for the ref: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$out" in *"accepts only commits"*|*"refs/tags"*) cf "(e) a different record was named as the commits-only cause" ;; esac
-  _ar_note_act e "$out"
+  [ "$rc" -eq 0 ] || cf "(f) a second claim beside a rejected record made the push exit $rc, want 0"
+  case "$out" in *"[remote rejected] refs/kit-agent/$two"*) : ;; *) cf "(f) beside a second claim, a record refused for another reason is not the one named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$out" in *"needs force"*) cf "(f) the Note names the second claim's record" ;; esac
+  _ar_note_act f "$out"
   finish "$L"
 }
 # _ar_note_act <row> <note> — the Note ends with the leg's act (nothing), then the consequence for a landing from another clone, and reads as no refusal.
