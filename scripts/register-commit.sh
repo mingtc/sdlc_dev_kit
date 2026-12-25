@@ -458,7 +458,7 @@ for rel in "${PATHS[@]}"; do
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: run  git fetch $KWT_REMOTE  first. If your edit only adds lines, run  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy: keep the lines you added, not the whole file) and add them there, or add to your copy the lines it lacks of the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")); then run the same command again.$_stale_br If your edit changes or removes a line, run instead  git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH  , make this command's edits there, in the trunk's copy (never your file copied over it), and run the same command there."
+      "Next: run  git fetch $KWT_REMOTE  first. If your edit only adds lines, run  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy: keep the lines you added, not the whole file) and add them there, or edit your copy until it is the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")) plus the lines you added; then run the same command again.$_stale_br If your edit changes or removes a line, run instead  git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH  , make this command's edits there, in the trunk's copy (never your file copied over it), and run the same command there."
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \
