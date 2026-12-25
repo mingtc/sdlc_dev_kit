@@ -284,6 +284,19 @@ if [ -n "$KEEP_LAST" ]; then
   echo "Log holds $TOTAL_ENTRIES entr(ies); keeping the newest $KEEP_LAST, rotating the oldest $CUT_AFTER."
 fi
 
+# A "## DATE" entry takes each "### DATE" under it into itself, which no count shows: name its line, on every run.
+awk -v log_re="$LOG_RE" '
+  $0 ~ log_re && !in_log { in_log = 1; next }
+  !in_log { next }
+  /^##[[:space:]]/ && !/^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { exit }
+  /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { h = NR; next }
+  /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && h {
+    print "Note: progress.md line " h " is a dated `## ` heading: it and the dated `### ` entries under it count and move as ONE entry."
+    print "      To have them rotate one by one, change that `## ` to `### ` before the rotation."
+    h = 0
+  }
+' "$PROGRESS"
+
 awk -v before="$BEFORE" \
     -v log_re="$LOG_RE" \
     -v cut_after="$CUT_AFTER" \

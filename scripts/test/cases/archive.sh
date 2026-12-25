@@ -495,10 +495,21 @@ Preamble line, not part of the Log.
 EOF
   cp "$R/progress.md" "$R/original.md"
 
-  local out rc
+  # A dated `## ` holding a dated `### ` takes it into one entry: its line is named on a dry run, on a run that
+  # rotates nothing, and on --apply. The one that holds none (2026-07-28) is not.
+  local out rc k held
+  held="progress.md line $(grep -n '^## 2026-07-22' "$R/progress.md" | cut -d: -f1) "
+  for k in "--before 2026-07-25" "--keep-last 9"; do
+    # shellcheck disable=SC2086 # $k is two words on purpose
+    out="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone named $k 2>&1 )"
+    printf '%s\n' "$out" | grep -F "$held" >/dev/null || cf "($k dry run) the dated '## ' holding a '### ' is not named: $(printf '%s' "$out" | tr '\n' '|')"
+    [ "$(printf '%s\n' "$out" | grep -c 'progress\.md line ')" = 1 ] || cf "($k) want one heading named: $(printf '%s' "$out" | tr '\n' '|')"
+  done
+
   out="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" \
             --milestone mix --before 2026-07-25 --apply 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "--apply exited $rc (expected 0): $out"
+  printf '%s\n' "$out" | grep -F "$held" >/dev/null || cf "(--apply) the dated '## ' holding a '### ' is not named"
 
   local chunk="$R/progress/history/mix.md"
   if [ ! -f "$chunk" ]; then
