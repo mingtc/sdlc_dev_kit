@@ -2833,6 +2833,62 @@ case_pre_commit_lets_a_trunk_merge_through_with_the_trunks_own_evidence() {
   [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'register-commit.sh' >/dev/null || cf "(i) a metadata-only merge of the trunk and another branch was not refused as metadata (rc $rc): $out"
   git -C "$SB_WORK" reset -q --hard
 
+  # (j) git's merge follows renames and the incoming list does not: where either side renamed a document, only a stray CARD is named.
+  teardown; make_sandbox
+  cfg="$SB_WORK/scripts/config.sh"
+  _array_set_body "$cfg" CODE_GLOBS '  "src/*"'
+  mkdir -p "$SB_WORK/src" "$SB_WORK/docs"
+  local i
+  for i in 1 2 3 4 5 6 7 8 9; do echo "guide line $i"; done > "$SB_WORK/docs/guide.md"
+  for i in 1 2 3 4 5 6 7 8 9; do echo "other line $i"; done > "$SB_WORK/docs/other.md"
+  printf 'a line\n' > "$SB_WORK/docs/x.md"
+  seed_issue todo "$SB_PREFIX-070" c070 chore "Another card"
+  publish_sandbox
+  c70="progress/todo/$SB_PREFIX-070-c070.md"
+  git -C "$SB_WORK" config diff.renames false; git -C "$SB_WORK" config diff.renameLimit 1; git -C "$SB_WORK" config diff.noprefix true
+  _branch() {  # <branch> : commit what is in the tree with code, on a new branch, and go back to the trunk
+    mkdir -p "$SB_WORK/src"; printf 'int v;\n' > "$SB_WORK/src/${1##*-}.c"; git -C "$SB_WORK" add -A >/dev/null 2>&1; _commit "branch $1"
+    [ "$rc" -eq 0 ] || _fixture_die "${FUNCNAME[1]}: the commit on $1 was refused: $out"
+    git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+  }
+  git -C "$SB_WORK" checkout -q -b "feature/$card-file"
+  git -C "$SB_WORK" mv docs/guide.md docs/handbook.md; printf 'the branch line\n' > "$SB_WORK/docs/x.md"; _branch "feature/$card-file"
+  git -C "$SB_WORK" checkout -q -b "feature/$card-dir"
+  mkdir -p "$SB_WORK/manual"; for f in guide other x; do git -C "$SB_WORK" mv "docs/$f.md" "manual/$f.md"; done
+  printf 'the branch line\n' > "$SB_WORK/manual/x.md"; _branch "feature/$card-dir"
+  git -C "$SB_WORK" checkout -q -b "feature/$card-mine"
+  printf 'mine\n' > "$SB_WORK/docs/mine.md"; printf 'the branch line\n' > "$SB_WORK/docs/x.md"; _branch "feature/$card-mine"
+  printf 'trunk edit\n' >> "$SB_WORK/docs/guide.md"; printf 'the trunk line\n' > "$SB_WORK/docs/x.md"; printf 'new\n' > "$SB_WORK/docs/new.md"
+  _trunk_commit "trunk edits"; _publish
+
+  _resolve() {  # <branch> <the conflicted document> : merge the trunk and resolve
+    git -C "$SB_WORK" checkout -q "$1"
+    ( cd "$SB_WORK" && git merge "$SB_TRUNK" ) >/dev/null 2>&1 && _fixture_die "${FUNCNAME[1]}: the merge into $1 did not conflict"
+    printf 'resolved\n' > "$SB_WORK/$2"; git -C "$SB_WORK" add -A >/dev/null 2>&1
+  }
+  _resolve "feature/$card-file" docs/x.md
+  printf 'stray\n' >> "$SB_WORK/$c70"; git -C "$SB_WORK" add "$c70"; _commit "merge with a stray card beside a rename"
+  [ "$rc" -ne 0 ] || cf "(j) a stray card beside a renamed document was ACCEPTED"
+  _printed 'git restore --staged' | grep -F "$c70" >/dev/null || cf "(j) the refusal beside a rename does not name the stray card: $out"
+  printf '%s' "$out" | grep -F 'handbook.md' >/dev/null && cf "(j) the refusal names the trunk's edit under the branch's new name: $out"
+  git -C "$SB_WORK" restore --staged -- "$c70" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q -- "$c70"
+  _commit "merge trunk over a renamed document"
+  [ "$rc" -eq 0 ] || cf "(j) a merge was refused after the branch renamed a document the trunk edited: $out"
+  git -C "$SB_WORK" show HEAD:docs/handbook.md 2>/dev/null | grep -F 'trunk edit' >/dev/null || cf "(j) the merge commit lost the trunk's edit of the renamed document"
+  git -C "$SB_WORK" reset -q --hard
+
+  _resolve "feature/$card-dir" manual/x.md; _commit "merge trunk over a renamed directory"
+  [ "$rc" -eq 0 ] || cf "(j) a merge was refused after the branch renamed a directory the trunk added to: $out"
+  git -C "$SB_WORK" cat-file -e HEAD:manual/new.md 2>/dev/null || cf "(j) the trunk's added file is not under the directory's new name"
+  git -C "$SB_WORK" reset -q --hard
+
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK"
+  mkdir -p "$SB_WORK/manual"; for f in guide new other x; do git -C "$SB_WORK" mv "docs/$f.md" "manual/$f.md"; done
+  _trunk_commit "trunk moves docs to manual"; _publish
+  _resolve "feature/$card-mine" manual/x.md; _commit "merge a trunk that renamed the directory"
+  [ "$rc" -eq 0 ] || cf "(j) a merge was refused after the trunk renamed a directory the branch added a file to: $out"
+  git -C "$SB_WORK" cat-file -e HEAD:manual/mine.md 2>/dev/null || cf "(j) the branch's added file is not under the directory's new name"
+
   finish "$L"
   teardown
 }

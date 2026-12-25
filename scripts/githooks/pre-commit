@@ -458,9 +458,12 @@ fi
 # A MERGE OF THE TRUNK THAT STOPPED ON A CONFLICT IS FINISHED HERE, and what it brought is no metadata edit of this branch's: where the trunk
 # gained cards and notes only, every path it stages is metadata. Exempt when every head in MERGE_HEAD is the trunk's, every staged path is one
 # the incoming side changed since the merge base or carries that side's own bytes, and no card it changed was dropped or kept as HEAD had it.
-# Anything else staged is the branch's own (a swept-in edit, a moved card), which the landing would carry to the trunk.
+# Anything else staged is the branch's own (a swept-in edit, a moved card), which the landing would carry to the trunk. Where either side renamed
+# a path outside progress/, only a stray card is named: git's merge carries changes across a rename, to paths these lists do not hold.
 _ev_minus() { LC_ALL=C awk 'NR == FNR { a[$0] = 1; next } $0 != "" && !($0 in a) && !s[$0]++' <(printf '%s\n' "$1") <(printf '%s\n' "$2"); }
 _mg_names() { git -C "$ROOT" -c core.quotePath=off diff-index --cached --name-only --no-renames "$@" 2>/dev/null || true; }
+# What a side renamed outside progress/ since the merge base. Detection is asked for here, unlimited, whatever the user's diff settings say.
+_mg_renamed() { git -C "$ROOT" -c core.quotePath=off diff -M -l0 --diff-filter=R --name-only "$1" -- . ':(exclude)progress' 2>/dev/null || true; }
 # The paths of a list, as arguments a shell takes back.
 _mg_args() {
   local p q="'" e="'\\''"
@@ -477,11 +480,12 @@ PC_ARGS
 if [ "$ANY_CODE" -eq 0 ]; then
   _mg_heads
   if [ -n "$_mg_trunk" ] && [ "$_mg_other" -eq 0 ]; then
-    _mg_in=""; _mg_stray="$STAGED"; _mg_lost=""; _mg_rm=""
+    _mg_in=""; _mg_stray="$STAGED"; _mg_lost=""; _mg_rm=""; _mg_ren=""
     for _mg_sha in $_mg_trunk; do
       _mg_inh="$(git -C "$ROOT" -c core.quotePath=off diff --name-only --no-renames "HEAD...$_mg_sha" 2>/dev/null || true)"
       _mg_in="$_mg_in$_nl$_mg_inh"
       _mg_stray="$(_ev_both "$_mg_stray" "$(_mg_names "$_mg_sha")")"
+      _mg_ren="$_mg_ren$(_mg_renamed "HEAD...$_mg_sha")$(_mg_renamed "$_mg_sha...HEAD")"
       # A card the incoming side changed: the index lacks it though that head has it, or it differs from that head and is not staged at all.
       _mg_cards="$(_mg_names --diff-filter=D "$_mg_sha" -- 'progress/*/*.md')$_nl$(_ev_minus "$STAGED" "$(_mg_names "$_mg_sha" -- 'progress/*/*.md')")"
       _mg_cards="$(_ev_both "$_mg_inh" "$_mg_cards")"
@@ -491,6 +495,7 @@ if [ "$ANY_CODE" -eq 0 ]; then
       _mg_lost="$_mg_lost$_nl$(_ev_minus "$_mg_added" "$_mg_cards")"
     done
     _mg_stray="$(_ev_minus "$_mg_in" "$_mg_stray")"
+    [ -z "$_mg_ren" ] || _mg_stray="$(printf '%s\n' "$_mg_stray" | LC_ALL=C awk '/^"?progress\//')"
     _mg_lost="$(_mg_args "$_mg_lost")"; _mg_rm="$(_mg_args "$_mg_rm")"
     [ -n "$_mg_stray$_mg_lost$_mg_rm" ] || exit 0
     ms1="✗ pre-commit guard: this commit finishes a merge of the trunk ('$TRUNK') on '$BRANCH', a branch of its own, and not all its metadata is as the merge brought it."
@@ -502,7 +507,7 @@ if [ "$ANY_CODE" -eq 0 ]; then
       ms4="  Staged by this branch, not brought by the merge. This takes them out of the index; they stay in the working tree (unattended, it is the operator's act: file it through ./scripts/ask.sh and carry on):"$'\n'"    git restore --staged --$(_mg_args "$_mg_stray")"
     fi
     if [ -n "$_mg_lost" ]; then
-      ms5="  Cards the trunk changed that this commit drops, or keeps as this branch had them. Take the trunk's:"$'\n'"    git checkout MERGE_HEAD --$_mg_lost"
+      ms5="  Cards the trunk changed that this commit drops, or keeps as this branch had them. Take the trunk's (this replaces what the working tree holds at those paths):"$'\n'"    git checkout MERGE_HEAD --$_mg_lost"
     fi
     if [ -n "$_mg_rm" ]; then
       # kit-route: git rm -q => the operator's act: the fix names it, and no allowed spelling removes a tracked file
