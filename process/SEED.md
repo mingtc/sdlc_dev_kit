@@ -65,8 +65,8 @@ Add `--roles`, `--gate-command`, `--prep-command` or `--with <module>` as needed
 
 It writes your values into the files that are yours, creates the board, wires the git hooks path and then **proves the result with a
 self-check**. (The agent's hooks are wired by default, unless you pass `--no-hooks`, for the agent whose session runs this, else Claude Code; `--agent <name>` names yours. To turn them on after a `--no-hooks` run, in your own terminal, at the project root, run
-`./scripts/agent-setup.sh <agent>`, then restart the session — or approve the prompt, if an
-interactive session shows one. `process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
+`./scripts/agent-setup.sh <agent>`, then restart the session.
+`process/MANUAL.md` § The default path is lite has the rule.) A second run **refuses**; so does a run against a repository that has already lived.
 
 **`--gate-command` is for this run only, and that matters HERE because of the order of operations.**
 A re-run refuses (above), so a project that has not settled its gate command when it stamps cannot come

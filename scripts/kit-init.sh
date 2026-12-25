@@ -1431,7 +1431,7 @@ hooks_note() {
   if [ "$ENABLE_HOOKS" != "true" ]; then
     say "  The agent's hooks are OFF. To turn them on, in your own terminal, at the project root:"
     say "      ./scripts/agent-setup.sh $AGENT"
-    say "  then restart the session — or approve the prompt, if an interactive session shows one."
+    say "  then restart the session."
   elif [ -n "$HOOKS_LEFT" ]; then
     say "  Not all of $AGENT's hooks are wired by this run:$HOOKS_LEFT"
     say "  In your own terminal, at the project root, run ./scripts/agent-setup.sh $AGENT: it writes what is missing, and shows what to merge into a file of yours. Then restart the session."

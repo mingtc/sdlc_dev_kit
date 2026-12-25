@@ -396,7 +396,7 @@ AFORM_EOF
 kit_aform_after() {
   local root="$1"
   case "$2" in
-    claude) printf '%s\n' "Restart the session, or approve the prompt, if an interactive session shows one: the hooks are read at its start." ;;
+    claude) printf '%s\n' "Restart the session: the hooks are read at its start." ;;
     codex) cat <<'AFORM_EOF'
 Not tested with a live session: these steps are from Codex's documentation.
 1. Start codex in this project and trust the project. Its hooks and its permission profile load only then.

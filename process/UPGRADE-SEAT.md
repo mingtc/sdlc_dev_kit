@@ -60,12 +60,12 @@ paths that are not, and land the code by the project's code route. Make few land
 tree and checklist (step 2), the marked checklist (step 3), the archive (step 6), the handoff (step 7).
 
 1. **Declare your hat in the main checkout this session started in** (`.kit/session-role`, one line
-   `<Role> <scope>`; [`contracts/role-gate.md`](contracts/role-gate.md)). The editor gate reads only that
+   `<Role> <scope>`: `Dev`, unless the project says otherwise; [`contracts/role-gate.md`](contracts/role-gate.md)). The editor gate reads only that
    checkout: a hat written only in the worktree refuses your first edit there. Then **stage in a
    worktree inside the project**, off the trunk, under `.claude/worktrees/` (a path outside the project
    is gated by the harness):
    `git worktree add -b chore/kit-upgrade-<version> .claude/worktrees/kit-upgrade <trunk>`.
-   Do all of the work there.
+   Do all of the work there; first run the project's `POST_MERGE_PREP` (`scripts/config.sh`) in it, if it declares one, or its tests lack their packages.
 2. **Run the new release's copy, from outside the project:**
    `unzip -q <zip> -d <scratch outside the project> && <scratch>/scripts/kit-upgrade.sh --into <the worktree>`.
    It takes what the project never changed, stages the rest, writes `process/UPGRADE-CHECKLIST.md` and
@@ -78,6 +78,12 @@ tree and checklist (step 2), the marked checklist (step 3), the archive (step 6)
    (`--finish` runs it against the tree: [`contracts/kit-upgrade.md`](contracts/kit-upgrade.md) § 7). An item you cannot apply as written is a `K-NN` in
    `process/KIT-FEEDBACK.md` (kit feedback is off if `PROJECT.md` says so); an item blocked on the
    project's own decision is a card on its board.
+   **One kind is different: an act only a person can do,** which is turning the agent's hooks on, or changing a file your
+   harness refused to let you write (you tried and were refused; never a guess). What you can do yourself is never one. Try no
+   other route, and do the rest first. If the act is still open then, put it on a card in `blocked/` that says what the person
+   does and what the next session does after, name the card in the handoff, mark the item, and finish. An owner's recorded no
+   to the hooks needs no card. The item's `Verify:` line still runs: one that fails until the person has acted keeps the
+   upgrade open (§ If you are stopped).
 4. **Verify the kit's side, in the worktree:** `./scripts/test/run.sh`, which runs the install smoke alone unless
    `./scripts/pack.sh unpack --all` ran first (then `./scripts/pack.sh remove <name>` before the landing for each pack you do not keep, so what that
    unpack wrote is not committed; `remove` keeps a member the project already committed). The full run is longer than one tool call,
@@ -103,8 +109,19 @@ tree and checklist (step 2), the marked checklist (step 3), the archive (step 6)
    in the same landing to the day after today, so it still sorts newest (today's `-standing-handoff.md`
    would sort before today's `-upgrade.md`), and add one line to it
    saying that an upgrade handoff landed during the arc and why it was re-dated
-   ([`dev/handoffs/README.md`](../dev/handoffs/README.md) § The standing-handoff pattern). Land it. Then
-   stop, and start nothing else.
+   ([`dev/handoffs/README.md`](../dev/handoffs/README.md) § The standing-handoff pattern). Land it.
+   **If the hooks are still off, send the owner this,** blanks filled. `<project folder>` is the project's own folder, not the
+   worktree; if the landing did not bring `scripts/agent-setup.sh` there, run `git pull --ff-only` in it first. (Where
+   `./scripts/agent-setup.sh --print <agent>` says NOT WIRED, the line is not enough: a person merges what it prints.)
+   > The upgrade is done. One switch is still off, and only a person can turn it on. Open the Terminal app, paste this line and press Return:
+   >
+   > `cd '<project folder>' && ./scripts/agent-setup.sh <agent>`
+   >
+   > It shows two pages of text and asks one question: type y and press Return. What it prints after that is for your agent.
+   > Then close this session and start a new one. Whoever helps with your computer can do it for you. Until then the kit cannot
+   > tell two helpers of one session apart, so each piece of work has to be checked from a separate session.
+
+   Then stop, and start nothing else.
 
 ## If you are stopped
 
