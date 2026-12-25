@@ -135,7 +135,7 @@ the publication result — and a dry mode that prints all of it and mutates noth
   the version, which documents are required, what the number means, and whether anything is
   published at all are the project's law.
 - `release.sh --approve-shipped` is the re-record route for the ship manifest that `SHIP_MANIFEST` in its
-  config block names; with none declared it writes a draft to review.
+  config block names; with none declared and no file at the draft's path, it writes a draft to review.
 - The required-documents refusal wants a regression test of its own in the project's suite; it is
   the refusal most likely to be softened by whoever is mid-release at the time.
 - Version literals in these contract sheets use the deliberately fictional `42.x`, so no example

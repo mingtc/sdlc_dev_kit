@@ -916,6 +916,18 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
     row='| **QA** | `m-d` | `low` default; higher for `Major` reviews |'; [ "$cell" = Effort ] || row='| **QA** | `m-d`, not `m-old` | `low` |'
     [ "$rc" -eq 0 ] && grep -qxF "$row" "$lad" || cf "(d2) the Next followed for the $cell cell exits $rc or writes another row: $(grep -F '| **QA**' "$lad")"
   done
+  # (d3) emphasis around the name is part of the cell, not words before it; a bare name in bold is still no value.
+  cp "$lad" "$SB_TMP/lad.d3"
+  row='| **QA** | **`m-c`** | _`high`_ default; higher for `Major` reviews |'
+  awk -v r="$row" 'index($0, "| **QA**") == 1 { print r; next } { print }' "$SB_TMP/lad.d3" > "$lad"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class qa --model m-d --effort low 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] && grep -qxF '| **QA** | **`m-d`** | _`low`_ default; higher for `Major` reviews |' "$lad" \
+    || cf "(d3) a name inside emphasis exits $rc or is written wrong: $(grep -F '| **QA**' "$lad")"
+  row='| **QA** | `m-c` | **high** default; higher for `Major` reviews |'
+  awk -v r="$row" 'index($0, "| **QA**") == 1 { print r; next } { print }' "$SB_TMP/lad.d3" > "$lad"
+  out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class qa --model m-d --effort low 2>&1 )"; rc=$?
+  [ "$rc" -eq 1 ] && grep -qxF "$row" "$lad" || cf "(d3) a bare name in bold exits $rc: $(grep -F '| **QA**' "$lad")"
+  cp "$SB_TMP/lad.d3" "$lad"
   # (e) two tokens in one cell, one of them holding an escaped pipe.
   awk 'index($0, "| **QA**") == 1 { print "| **QA** | `a \\| b`, then `c` | `d` or `e` |"; next } { print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
   grep -qF '`a \| b`' "$lad" || _fixture_die "the escaped pipe did not reach the ladder"
