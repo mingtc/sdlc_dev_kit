@@ -23,6 +23,7 @@
 #   2  usage error
 #   3  an act is left: it is printed
 set -uo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"

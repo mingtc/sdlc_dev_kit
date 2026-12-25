@@ -26,6 +26,7 @@
 # Idempotent: re-running refreshes the copies in place.
 
 set -euo pipefail
+unset CDPATH
 
 # Usage and unknown-option arms sit above every preflight and cd
 # (process/contracts/issue-creation.md § 3): --help always succeeds, in any position; an unknown option exits 2.

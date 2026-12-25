@@ -7,6 +7,7 @@
 # start-server.sh makes one), as written and as it resolves. Persistent directories (.brainstorm/) are
 # kept so mockups can be reviewed later. Removes state/server-info and writes state/server-stopped.
 
+unset CDPATH
 SESSION_DIR="$1"
 
 if [[ -z "$SESSION_DIR" ]]; then

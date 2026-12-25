@@ -77,7 +77,7 @@ KWT_TRUNK_LAST_RESORT="${KWT_TRUNK_LAST_RESORT:-main}"
 # misreports it as a push failure (contracts/config-seam.md § 2: a degraded path refuses and
 # names the seam).
 # ---------------------------------------------------------------------------
-KWT_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+KWT_LIB_DIR="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 # shellcheck source=push-retry.sh
 if [ ! -f "$KWT_LIB_DIR/push-retry.sh" ] || ! . "$KWT_LIB_DIR/push-retry.sh"; then
   {

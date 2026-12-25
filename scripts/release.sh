@@ -80,6 +80,7 @@
 #                        Set it if you NARROWED your role set and it does not contain
 #                        Architect, or the cut's own commit is refused by your hook.
 set -euo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

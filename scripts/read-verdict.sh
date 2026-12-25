@@ -46,6 +46,7 @@
 #          ./scripts/read-verdict.sh --branch <PREFIX>-012
 
 set -uo pipefail
+unset CDPATH
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 # shellcheck source=lib/refuse.sh

@@ -36,6 +36,7 @@
 #   The `--role` value above IS AN EXAMPLE VALUE: this tree accepts the set rendered at `<R> =`.
 
 set -euo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/refuse.sh

@@ -63,6 +63,7 @@
 # Review with `git status` / `git diff` and stage + commit yourself.
 
 set -euo pipefail
+unset CDPATH
 
 # Defaults
 DRY_RUN=true; SAW_APPLY=false; SAW_DRY=false

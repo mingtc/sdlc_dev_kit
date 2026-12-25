@@ -34,6 +34,7 @@
 # It rewrites nothing, blocks nothing and prints nothing: all output is discarded and it always
 # exits 0, so a defect here can never stop a Bash call. A payload it cannot read records nothing.
 set -u
+unset CDPATH
 
 mode="${1:-}"
 payload="$(cat 2>/dev/null || true)"

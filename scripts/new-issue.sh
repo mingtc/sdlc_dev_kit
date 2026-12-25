@@ -18,6 +18,7 @@
 # the next number). Get it from ./scripts/next-id.sh, sanity-check it, pass --id.
 
 set -euo pipefail
+unset CDPATH
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

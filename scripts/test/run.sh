@@ -119,6 +119,7 @@
 #   has no pipe and is unaffected. A variable that holds a list is read through a
 #   here-string (`grep -qx -- "$id" <<< "$list"`), never piped from `printf`.
 set -uo pipefail
+unset CDPATH
 exec </dev/null   # no case reads the caller's input: a loop that feeds this run its names would lose some
 
 # A USAGE REQUEST IS ALWAYS LEGAL AND ALWAYS SUCCEEDS, IN ANY POSITION (process/contracts/issue-creation.md § 3). It is answered before anything asks git

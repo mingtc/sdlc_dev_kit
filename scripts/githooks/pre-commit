@@ -33,6 +33,7 @@
 # Bypass:  MSG_OK=1 git commit …   (the SAME escape commit-msg documents; one bypass knob, not
 #          two names for a caller to remember). Not for your own commits.
 set -uo pipefail
+unset CDPATH
 
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P || true)"
 # The example id in a refusal carries this project's own prefix once kit-init has stamped scripts/config.sh; until then it stays a placeholder.

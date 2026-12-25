@@ -7,6 +7,7 @@
 # Example: ./scripts/new-prd.sh feature-resource
 
 set -euo pipefail
+unset CDPATH
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

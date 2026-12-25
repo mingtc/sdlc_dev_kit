@@ -38,6 +38,7 @@
 # It never commits: the upgrade is ordinary work, committed through the project's own board.
 
 set -uo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=lib/usage.sh

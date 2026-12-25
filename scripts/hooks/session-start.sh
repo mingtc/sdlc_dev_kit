@@ -19,6 +19,7 @@
 # FAIL-SOFT: a hook must never block a session start, so every step is best-effort
 # and we always exit 0.
 set -uo pipefail
+unset CDPATH
 
 # scripts/hooks/session-start.sh → repo root is two levels up. Prefer the harness's
 # CLAUDE_PROJECT_DIR when present.

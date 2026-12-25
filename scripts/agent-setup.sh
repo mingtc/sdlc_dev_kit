@@ -27,6 +27,7 @@
 #   1  refused: run inside an agent's session, a file it could not write, or a part of the kit it needs is missing
 #   2  usage error, or no answer could be read and --yes was not given; nothing was written
 set -uo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"

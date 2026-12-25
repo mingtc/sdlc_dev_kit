@@ -44,6 +44,7 @@
 # (scripts/hooks/session-start.sh), release.sh gate (d), kit-init.sh self-check (3).
 # Exit 0 whatever it finds; 2 on a usage error. Read-only; it never mutates.
 set -uo pipefail
+unset CDPATH
 # Every arm reads cards and registers byte-wise: an awk that fails on a byte its locale cannot decode
 # prints nothing, and nothing reads as "no finding" (process/contracts/drift-report.md § 4 item 7).
 # The caller's own LC_ALL is kept (set or not) and restored for a check-board.d arm, which is the

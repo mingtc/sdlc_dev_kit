@@ -85,6 +85,7 @@
 #   scripts/lib/role-set.sh (process/EXTRACTION.md § 2.4). Substitute one of yours.
 
 set -uo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=lib/usage.sh

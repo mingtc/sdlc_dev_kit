@@ -41,6 +41,7 @@
 # Run --help for the full option list and the refusal recipes.
 # =============================================================================
 set -euo pipefail
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -1221,6 +1222,7 @@ write)
 # landing script names a 3 "COULD NOT RUN" — so a gate that fails with its own 2 or 3
 # must not reach them as the runner's.
 set -uo pipefail
+unset CDPATH
 REPO_ROOT="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
 cd "\$REPO_ROOT"
 

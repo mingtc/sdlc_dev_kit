@@ -21,6 +21,7 @@
 # does not reach this hook: git skips only pre-commit and commit-msg under it, and `cherry-pick` has no
 # such flag.
 set -uo pipefail
+unset CDPATH
 
 MSG_FILE="${1:-}"; SOURCE="${2:-}"
 [ -n "$MSG_FILE" ] && [ "$SOURCE" = "message" ] || exit 0
