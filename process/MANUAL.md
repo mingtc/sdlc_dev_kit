@@ -348,9 +348,9 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
   `git log --follow --name-status -- requirements/<PRD file>` gives), so a later edit cannot move the target under a ticket in flight. The release a
   version shipped in is `git tag --contains <commit>`, never written.
 - **The board warns and never refuses** (`check-board.sh` arm [m]): a listed change ticket that has landed; an open change
-  ticket its PRD does not list; an open ticket whose `prd_at:` is behind the PRD's latest version, or that names a PRD and no
+  ticket its PRD neither lists nor holds a `## Changes` line for; an open ticket whose `prd_at:` is behind the PRD's latest version, or that names a PRD and no
   `prd_at:`. All are silent for a PRD that lists no change ticket and holds no `## Changes` line, and a ticket with no
-  `prd_at:` is warned about only once its PRD is on that trail: a PRD or ticket made before this keeps working untouched, and its
+  `prd_at:` is warned about only once its PRD is on that trail: older PRDs and tickets work untouched, and a PRD's
   first version is the commit it is at.
 
 ## The Dev → QA handoff (the boundary)

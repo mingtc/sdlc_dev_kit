@@ -231,10 +231,10 @@ case_the_board_warns_a_listed_change_ticket_that_has_landed() {
 
 case_the_board_warns_an_open_change_ticket_its_prd_does_not_list() {
   cf_reset
-  local L="check-board arm [m] warns when an open changes_prd: ticket is missing from its PRD's pending_changes:, and not when the PRD lists it; the verdict does not move"
+  local L="check-board arm [m] warns when an open changes_prd: ticket is missing from its PRD's pending_changes:, and not when the PRD lists it or holds its ## Changes line; the verdict does not move"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
-  local p="$SB_PREFIX" out m v1 v2
+  local p="$SB_PREFIX" out m v1 v2 i
   _pt_prd PRD-001 probe "pending_changes: [$p-962]"
   _pt_card todo "$p-962" listed "changes_prd: PRD-001" "prd: n/a"
   _pt_publish "an open change ticket, listed"
@@ -256,6 +256,25 @@ case_the_board_warns_an_open_change_ticket_its_prd_does_not_list() {
   out="$(cb_run)"; m="$(_pt_m "$out")"
   printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-964 is an open change ticket against PRD-002" >/dev/null \
     || cf "(b) the board did not find PRD-002 by its file name, the lookup the creating scripts use: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-300)"
+  # (c) the landing moved the id from the list to a `## Changes` line, and the card is open through QA: nothing to add back. An id that only begins
+  # the same, either way round, is another ticket.
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-965 Goals: a landed change
+- 2026-01-02 $p-9660: Goals: another"
+  _pt_prd PRD-003 moved "pending_changes: []"; unset PT_BODY
+  _pt_card dev_complete "$p-965" landed "changes_prd: PRD-003" "prd: n/a"
+  _pt_card dev_complete "$p-9660" landedtoo "changes_prd: PRD-003" "prd: n/a"
+  _pt_card todo "$p-9651" longer "changes_prd: PRD-003" "prd: n/a"
+  _pt_card todo "$p-966" shorter "changes_prd: PRD-003" "prd: n/a"
+  _pt_publish "two change tickets landed on the PRD, their cards still open, and two of a near id"
+  m="$(_pt_m "$(cb_run)")"
+  for i in 965 9660; do
+    printf '%s\n' "$m" | grep -F "$p-$i is an open change ticket" >/dev/null && cf "(c) $p-$i, which the PRD holds a ## Changes line for, is asked back into pending_changes:"
+  done
+  for i in 9651 966; do
+    printf '%s\n' "$m" | grep -F '⚠' | grep -F "$p-$i is an open change ticket against PRD-003" >/dev/null || cf "(c) $p-$i, in neither the list nor a ## Changes line, is not warned about: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"
+  done
   finish "$L"
   teardown
 }
@@ -321,10 +340,10 @@ case_the_board_warns_an_open_ticket_that_names_a_prd_on_the_trail_and_no_prd_at(
 
 case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
   cf_reset
-  local L="check-board arm [m] reports, without a warning, a PRD whose last change has landed and that no landed ticket's prd_at: reaches, and stops once a landed ticket is pinned at or after it"
+  local L="check-board arm [m] reports, without a warning, each landed change of a PRD that no landed ticket's prd_at: reaches, and stops once one is pinned at or after the commit that added its line, whatever the PRD's later commits change"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
-  local p="$SB_PREFIX" out m ver
+  local p="$SB_PREFIX" out m ver i
   PT_BODY="## Changes
 
 - 2026-01-02 $p-960 Goals: a landed change"
@@ -338,6 +357,38 @@ case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
   _pt_publish "a landed ticket checked against the change"
   out="$(cb_run)"; m="$(_pt_m "$out")"
   printf '%s\n' "$m" | grep -F 'not yet built' >/dev/null && cf "a change a landed ticket was checked against still reads not yet built: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  # (later) a later commit to the PRD that lands no change (the last card's `status: completed`) does not make the change unbuilt
+  sed -i.bak 's/^status: approved/status: completed/' "$SB_WORK/requirements/PRD-001-probe.md" && rm -f "$SB_WORK/requirements/PRD-001-probe.md.bak"
+  _pt_publish "the PRD is completed"
+  [ "$(_pt_version PRD-001-probe.md)" != "$ver" ] || _fixture_die "prd-trail.sh: the status edit made no new PRD commit"
+  m="$(_pt_m "$(cb_run)")"
+  printf '%s\n' "$m" | grep -F 'not yet built' >/dev/null && cf "(later) a built change reads not yet built once the PRD's status changed: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  # (moved) the file renamed and the line reworded since: the change keeps the commit that first added it
+  git -C "$SB_WORK" mv requirements/PRD-001-probe.md requirements/PRD-001-renamed.md; _pt_publish "the PRD file is renamed"
+  sed -i.bak "s/^- 2026-01-02 $p-960 .*/- 2026-01-02 $p-960 Goals: the landed change, reworded/" "$SB_WORK/requirements/PRD-001-renamed.md" && rm -f "$SB_WORK/requirements/PRD-001-renamed.md.bak"
+  _pt_publish "its line is reworded"
+  m="$(_pt_m "$(cb_run)")"
+  printf '%s\n' "$m" | grep -F 'not yet built' >/dev/null && cf "(moved) a built change reads not yet built once its line was reworded in a renamed file: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-240)"
+  # (each) every change is judged by its own commit: one in the first, two in the second
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-91 Goals: the first"
+  _pt_prd PRD-002 each; _pt_publish "the first change"; ver="$(_pt_version PRD-002-each.md)"
+  PT_BODY="$PT_BODY
+- 2026-01-03 $p-910 Goals: the second
+- 2026-01-03 $p-911 Goals: the third"
+  _pt_prd PRD-002 each; unset PT_BODY; _pt_publish "two more changes in one commit"
+  m="$(_pt_m "$(cb_run)")"
+  for i in 91 910 911; do printf '%s\n' "$m" | grep -F "PRD-002: change $p-$i landed" >/dev/null || cf "(each) $p-$i, which no landed ticket is checked against, is not named: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"; done
+  printf '%s\n' "$m" | grep -F "PRD-002: change $p-91 landed (PRD at $ver)" >/dev/null || cf "(each) $p-91 is not reported at $ver, the commit that added its line: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"
+  _pt_card done "$p-967" first "prd: PRD-002" "prd_at: $ver"; _pt_publish "a landed ticket checked against the first change"
+  m="$(_pt_m "$(cb_run)")"
+  printf '%s\n' "$m" | grep -F "change $p-91 landed" >/dev/null && cf "(each) $p-91 reads not yet built beside a landed ticket pinned at its commit"
+  for i in 910 911; do printf '%s\n' "$m" | grep -F "PRD-002: change $p-$i landed" >/dev/null || cf "(each) $p-$i, landed after the only pin, is not named: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"; done
+  # a pin after them all, at a commit that changed something else, covers them all
+  _pt_card done "$p-969" last "prd: PRD-002" "prd_at: $(git -C "$SB_WORK" log -1 --format=%h)"; _pt_publish "a landed ticket checked after every change"
+  m="$(_pt_m "$(cb_run)")"
+  printf '%s\n' "$m" | grep -F 'not yet built' >/dev/null && cf "(each) a change reads not yet built beside a landed ticket pinned after it: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"
   finish "$L"
   teardown
 }
@@ -639,7 +690,7 @@ case_the_prd_trail_asks_git_once_a_commit_and_answers_from_the_commit_the_report
   _pt_m "$(cb_run)" | grep -F 'behind the PRD' >/dev/null || cf "(moved, control) read afresh, the same pins are not behind the PRD"
   git -C "$SB_WORK" update-ref "refs/remotes/origin/$SB_TRUNK" HEAD
   # only what git is asked about pins is counted: other sections of the report still start programs a card
-  _pg_shim pins 'case " $* " in *" --follow "*|*"^{commit} "*|*" merge-base "*) echo pin >> "$PG_LOG" ;; esac'
+  _pg_shim pins 'case " $* " in *" --follow "*|*"^{commit} "*|*" merge-base "*|*" rev-list "*) echo pin >> "$PG_LOG" ;; esac'
   PATH="$SB_TMP/pins:$PATH" PG_GIT="$real" PG_LOG="$SB_TMP/n3" cb_run >/dev/null; n3="$(grep -c . "$SB_TMP/n3")"
   for i in 1 2 3 4 5 6 7 8 9; do _pt_card todo "$p-95$i" open "prd: PRD-001" "prd_at: $v1"; _pt_card done "$p-94$i" landed "prd: PRD-001" "prd_at: $v1"; done
   _pt_publish "nine more of each"

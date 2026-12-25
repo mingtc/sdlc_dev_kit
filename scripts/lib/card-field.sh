@@ -215,9 +215,20 @@ kit_prd_version() {
 }
 
 # kit_prd_commits <repo-root> <ref> <path-under-root> — the full id of every commit in the file's history on <ref> (followed
-# across a rename, as kit_prd_version reads it), one per line. Non-zero when the history could not be read.
+# across a rename, as kit_prd_version reads it), one per line. Then, for each ticket whose dated `## Changes` line that history
+# adds, `<ticket-id> <full id> <short id>` of the commit that FIRST added it, so a line reworded or reformatted since keeps its
+# commit; `<ticket-id> - -` where that commit is a shallow clone's cut. Non-zero when the history could not be read.
 kit_prd_commits() {
-  git -C "$1" log --follow --format=%H "${2:-HEAD}" -- "$3" 2>/dev/null
+  { git -C "$1" log --follow --format='%H %h' -p -U0 "${2:-HEAD}" -- "$3" 2>/dev/null || echo unread; } \
+    | LC_ALL=C awk -v sf="$(kit_shallow_file "$1")" '
+        BEGIN { while ((getline l < sf) > 0) cut[l] = 1 }
+        $0 == "unread" { bad = 1; exit }
+        /^[0-9a-f]+ [0-9a-f]+$/ && length($1) >= 40 { print $1; at = ($1 in cut) ? "- -" : $0; next }
+        sub(/^\+[ \t]*[-*+][ \t]+/, "") && $1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ && match($2, /^[A-Za-z0-9_-]+/) {
+          t = substr($2, 1, RLENGTH); if (!(t in add)) ids[++n] = t
+          add[t] = at   # newest first, so the last one kept is the first commit that added it
+        }
+        END { if (bad) exit 1; for (i = 1; i <= n; i++) print ids[i], add[ids[i]] }'
 }
 
 # kit_shallow_file <repo-root> — the path of the repository's shallow file, which need not exist (non-empty when the clone is shallow).

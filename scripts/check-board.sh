@@ -2480,12 +2480,13 @@ done
 # have printed: it never turns the count above into DID NOT RUN). A PRD is on the trail once it lists a change ticket in
 # `pending_changes:` or holds a line under `## Changes`; a PRD with neither draws nothing, and a ticket with no `prd_at:`
 # draws a line only once its PRD is on the trail. Its findings, and one derived report:
-#   a listed change ticket that has landed;  a listed id that names no card in any column;  an open `changes_prd:` ticket its PRD does not list;
+#   a listed change ticket that has landed;  a listed id that names no card in any column;  an open `changes_prd:` ticket its PRD neither
+#   lists nor holds a `## Changes` line for (its landing moves the id from the list to that line, and the card stays open through QA);
 #   an open implementing ticket whose `prd_at:` is behind the PRD's latest version;  one whose `prd_at:` names a commit that never changed the PRD's file;
 #   an open one naming a PRD and no `prd_at:`;
-#   and, not a finding, a change that has landed with no landed ticket checked against it yet ("not yet built").
+#   and, not a finding, each change that has landed with no landed ticket pinned at or after the commit that added its line ("not yet built").
 # Cards are read from the source this report names; versions are read from the same ref's history. Each PRD is read ONCE
-# into a table (id|file|on-trail|latest|latest-full|pending|changes|last-ticket|number), with the commits that touched it in m_hist[number], and each ticket looks its PRD up there.
+# into a table (id|file|on-trail|latest|latest-full|pending|changes|change-tickets|number), with the commits that touched it in m_hist[number], and each ticket looks its PRD up there.
 m_trail=""
 m_trail_add() { m_trail="${m_trail}${m_trail:+
 }$1"; }
@@ -2511,7 +2512,7 @@ m_is_ancestor() {
 m_row() {
   local r=""
   case "$m_nl$m_tab" in *"$m_nl$1|"*) r="$m_nl$m_tab"; r="${r#*"$m_nl$1|"}"; r="$1|${r%%"$m_nl"*}" ;; esac
-  IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast m_rk <<< "$r"
+  IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rchg m_rk <<< "$r"
 }
 m_tab=""; m_landed=""; m_k=0; m_hist=()
 # The columns the trail reads. A ticket that has landed or been refused sits in a landed column; every other column of the
@@ -2529,8 +2530,8 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
     # so a ticket's prd: or changes_prd: reaches the same file here as at its mint, whatever the file's own id: line says.
     m_pid="$(basename "$pf" .md | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)-.*$/\1/p')"; [ -n "$m_pid" ] || continue
     m_pend="$(kit_card_list "$pf" pending_changes | tr '\n' ' ')"; m_pend="${m_pend% }"
-    m_chg="$(awk '/^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; t = $3 } END { print n + 0, t }' "$pf" 2>/dev/null || true)"
-    m_nchg="${m_chg%% *}"; m_last="${m_chg#* }"; [ "$m_last" != "$m_chg" ] || m_last=""
+    m_chg="$(awk '/^## Changes[ \t\r]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; if (match($3, /^[A-Za-z0-9_-]+/)) { i = substr($3, 1, RLENGTH); if (!(i in s)) { s[i] = 1; t = t " " i } } } END { print (n + 0) t }' "$pf" 2>/dev/null || true)"
+    m_nchg="${m_chg%% *}"; m_ids="${m_chg#* }"; [ "$m_ids" != "$m_chg" ] || m_ids=""
     case "$m_nchg" in ''|*[!0-9]*) m_nchg=0 ;; esac
     m_on=0; { [ -n "$m_pend" ] || [ "$m_nchg" -gt 0 ]; } && m_on=1
     m_lat=""; m_latfull=""
@@ -2540,7 +2541,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       m_hist[m_k]="$(kit_prd_commits "$REPO_ROOT" "$m_rev" "requirements/${pf##*/}")" || m_hist[m_k]=unread
     fi
     m_tab="${m_tab}${m_tab:+
-}$m_pid|${pf##*/}|$m_on|$m_lat|$m_latfull|$m_pend|$m_nchg|$m_last|$m_k"
+}$m_pid|${pf##*/}|$m_on|$m_lat|$m_latfull|$m_pend|$m_nchg|$m_ids|$m_k"
     m_k=$((m_k+1))
   done
   for col in $m_open_cols; do
@@ -2552,7 +2553,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       if [ -n "$m_cp" ]; then
         m_row "$m_cp"
         if [ -n "$m_rid" ]; then
-          case " $m_rpend " in *" $m_tid "*) ;; *) m_trail_add "      ⚠ $m_tid is an open change ticket against $m_cp, which does not list it in pending_changes: — add it there ($m_rfile)" ;; esac
+          case " $m_rpend $m_rchg " in *" $m_tid "*) ;; *) m_trail_add "      ⚠ $m_tid is an open change ticket against $m_cp, which does not list it in pending_changes: — add it there ($m_rfile)" ;; esac
         fi
         continue
       fi
@@ -2578,7 +2579,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       fi
     done <<< "$(kit_card_rows 'id changes_prd prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"}; printf .)"
   done
-  while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rlast m_rk; do
+  while IFS='|' read -r m_rid m_rfile m_ron m_rlat m_rlatfull m_rpend m_rn m_rchg m_rk; do
     [ -n "$m_rid" ] || continue
     for m_tid in $m_rpend; do
       m_seen=0
@@ -2591,8 +2592,9 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       done
       [ "$m_seen" -eq 1 ] || m_trail_add "      ⚠ $m_rid lists $m_tid in pending_changes:, but no card of that id is in any column — remove it there, or find the card it named"
     done
-    # not yet built: the last change has landed, and no landed ticket's pin is at or after the PRD's latest commit
-    [ "$m_rn" -gt 0 ] && [ -n "$m_rlast" ] && [ -n "$m_rlatfull" ] || continue
+    # not yet built: a change whose line's first commit no landed ticket's pin is at or after. A line that history does not hold
+    # (not committed yet, or older than a shallow clone) draws nothing.
+    [ -n "$m_rchg" ] || continue
     if [ -z "$m_landed" ]; then   # the landed cards' (PRD, pin) pairs, read once, and only when some PRD has a landed change
       m_landed="-"
       for col in qa_complete done; do
@@ -2604,12 +2606,27 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
         done <<< "$(kit_card_rows 'prd prd_at' ${CB_COL_CARDS[@]+"${CB_COL_CARDS[@]}"})"
       done
     fi
-    m_built=0
+    m_pins=""
     while IFS='|' read -r m_lp m_lc; do
-      [ "$m_lp" = "$m_rid" ] && [ -n "$m_lc" ] || continue
-      { [ "$m_lc" = "$m_rlatfull" ] || m_is_ancestor "$m_rlatfull" "$m_lc"; } && m_built=1
+      [ "$m_lp" = "$m_rid" ] && [ -n "$m_lc" ] && m_pins="$m_pins $m_lc"
     done <<< "$m_landed"
-    [ "$m_built" -eq 1 ] || m_trail_add "      · $m_rid: change $m_rlast landed (PRD at $m_rlat); no landed ticket is checked against it yet — not yet built"
+    m_h="$m_nl${m_hist[m_rk]}$m_nl"; m_want=""; m_at=""
+    for m_tid in $m_rchg; do
+      case "$m_h" in *"$m_nl$m_tid "*) ;; *) continue ;; esac
+      m_add="${m_h##*"$m_nl$m_tid "}"; m_add="${m_add%%"$m_nl"*}"
+      case "$m_pins - " in *" ${m_add%% *} "*) continue ;; esac   # pinned at that very commit, or a shallow clone's cut
+      m_want="$m_want$m_tid $m_add$m_nl"; m_at="$m_at ${m_add%% *}"
+    done
+    [ -n "$m_want" ] || continue
+    # ONE git call a PRD, however many changes and pins: which of these commits no pin has in its history
+    m_far="$m_at"
+    if [ -n "$m_pins" ]; then
+      # shellcheck disable=SC2086  # both are lists of commit ids
+      m_far="$(git -C "$REPO_ROOT" rev-list $m_at --not $m_pins 2>/dev/null | tr '\n' ' ')" || continue
+    fi
+    while read -r m_tid m_c m_add; do
+      case " $m_far " in *" ${m_c:-none} "*) m_trail_add "      · $m_rid: change $m_tid landed (PRD at $m_add); no landed ticket is checked against it yet — not yet built" ;; esac
+    done <<< "$m_want"
   done <<< "$m_tab"
 fi
 KIT_CARD_FAIL_FILE="$m_kcf_saved"
