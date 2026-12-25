@@ -1898,7 +1898,7 @@ case_finish_pr_deletes_the_remote_branch_only_where_nothing_is_lost() {
   if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
   for o in a b c d e f g h; do seed_issue dev_complete "$SB_PREFIX-84$n" "row$o" chore "Row $o" "feature/$SB_PREFIX-84$n-row$o"; n=$((n + 1)); done
   publish_sandbox
-  o="$SB_TMP/other"; git clone -q "$SB_ORIGIN" "$o" >/dev/null 2>&1 && git -C "$o" config user.email o@example.invalid && git -C "$o" config user.name other || _fixture_die "${FUNCNAME[0]}: no second clone"
+  o="$SB_TMP/other"; git clone -q --no-local "$SB_ORIGIN" "$o" >/dev/null 2>&1 && git -C "$o" config user.email o@example.invalid && git -C "$o" config user.name other || _fixture_die "${FUNCNAME[0]}: no second clone"
   _kept_br() { id="$SB_PREFIX-84$1"; br="feature/$id-row$2"; seed_branch "$id" "row$2" "ROW$2.txt"; }
   _other_push() {   # <file> — a second clone adds a commit to the branch and pushes it
     { git -C "$o" fetch -q origin && git -C "$o" checkout -q -B w "origin/$br" && echo theirs > "$o/$1" && git -C "$o" add "$1" && git -C "$o" commit -q -m "another clone: $1" && git -C "$o" push -q origin "w:refs/heads/$br"; } >/dev/null 2>&1 \
