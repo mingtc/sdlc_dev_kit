@@ -794,6 +794,7 @@ case_set_models_unknown_class_refuses() {
 #   (c) a row whose Model cell says DECLARED NONE: --all and --class leave the row and its pin byte for byte, say so, and --all writes the others.
 #   (d) a name typed without backticks in the Model cell, then in the Effort cell: --all and --class refuse as ladder-cell-bare naming the row and the cell, and
 #       nothing changes; `<fill in>` written there as the Next says, the same command writes each value into its own cell;
+#   (d2) the same where the cell names something else in backticks further along, as the shipped QA row does: refused, and nothing changes;
 #   (e) a Model cell holding `a \| b` and a second token after its first: only the first token of each cell is replaced.
 #   (f) other tables around the ladder with bold class rows, one before it and one after, with and without backticks, and a class of the project's
 #       own that begins with a kit label, standing first: --class and --all write the ladder's own row and leave every other line, and the
@@ -869,6 +870,23 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
     out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class qa --model m-d --effort low 2>&1 )"; rc=$?
     row='| **QA** | `m-d` | `low`, more for risk |'; [ "$cell" = Effort ] || row='| **QA** | `m-d` | `low` more for risk |'
     [ "$rc" -eq 0 ] && grep -qxF "$row" "$lad" || cf "(d) the Next followed for the $cell cell exits $rc or writes another row: $(grep -F '| **QA**' "$lad")"
+  done
+  # (d2) a name in backticks further along a cell is not the cell's value: the shipped QA row names `Major` there.
+  for cell in Model Effort; do
+    row='| **QA** | `m-c` | high default; higher for `Major` reviews |'; [ "$cell" = Effort ] || row='| **QA** | opus-x, not `m-old` | `high` |'
+    awk -v r="$row" 'index($0, "| **QA**") == 1 { print r; next } { print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
+    rm -rf "$SB_TMP/claude.d"; cp -R "$SB_WORK/.claude" "$SB_TMP/claude.d"; cp "$lad" "$SB_TMP/lad.d"
+    for target in "--class qa" --all; do
+      out="$( cd "$SB_WORK" && ./scripts/set-models.sh $target --model m-d --effort low 2>&1 )"; rc=$?
+      [ "$rc" -eq 1 ] && grep -F "'QA' row" <<< "$out" | grep -F "cell ($cell)" >/dev/null && grep -F 'Next: ' <<< "$out" | grep -F '`<fill in>`' >/dev/null \
+        || cf "(d2) $target over a $cell cell that opens with a bare name exited $rc: $(grep -F '| **QA**' "$lad")"
+      cmp -s "$SB_TMP/lad.d" "$lad" && diff -r "$SB_TMP/claude.d" "$SB_WORK/.claude" >/dev/null || cf "(d2) $target over a $cell cell that opens with a bare name changed a file: $(grep -F '| **QA**' "$lad")"
+      cp "$SB_TMP/lad.d" "$lad"
+    done
+    sed -e '/^| \*\*QA\*\*/s/opus-x/`<fill in>`/' -e '/^| \*\*QA\*\*/s/| high default/| `<fill in>` default/' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
+    out="$( cd "$SB_WORK" && ./scripts/set-models.sh --class qa --model m-d --effort low 2>&1 )"; rc=$?
+    row='| **QA** | `m-d` | `low` default; higher for `Major` reviews |'; [ "$cell" = Effort ] || row='| **QA** | `m-d`, not `m-old` | `low` |'
+    [ "$rc" -eq 0 ] && grep -qxF "$row" "$lad" || cf "(d2) the Next followed for the $cell cell exits $rc or writes another row: $(grep -F '| **QA**' "$lad")"
   done
   # (e) two tokens in one cell, one of them holding an escaped pipe.
   awk 'index($0, "| **QA**") == 1 { print "| **QA** | `a \\| b`, then `c` | `d` or `e` |"; next } { print }' "$lad" > "$lad.new" && mv "$lad.new" "$lad"

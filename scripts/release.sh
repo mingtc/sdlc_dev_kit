@@ -34,7 +34,7 @@
 #          own file and what to write. A shared message leaves the author guessing
 #          which file is missing a section; fail-fast, first-declared first.
 #     7. no declared document's section HEADER DATE is older than the newest date
-#        written inside that section                           (gate f)
+#        up to today written inside that section               (gate f)
 #     8. SHIP_MANIFEST's paths hash as approved                (gate g)
 #
 #   THE SECTION DATE IS THE CUTTER'S — set it, here, at the cut. An un-cut section
@@ -367,6 +367,12 @@ _approved_at_line() {  # → the manifest's header line naming the commit this r
 if [ "$APPROVE_SHIPPED" = true ]; then
   if [ -z "$SHIP_MANIFEST" ]; then
     _as_out="release/shipped.sha256"
+    # A list that is there may be somebody's, cut down and noted: a draft over it would put every tracked file back.
+    if [ -e "$REPO_ROOT/$_as_out" ] || [ -L "$REPO_ROOT/$_as_out" ]; then
+      kit_refuse 1 ship-manifest-draft-exists \
+        "release.sh: SHIP_MANIFEST is empty and $_as_out is already there. A draft lists every tracked file, so writing one over it would lose what was deleted from it and noted in it. Nothing was written." \
+        "Next: if that file is your list, set SHIP_MANIFEST=\"$_as_out\" in the config block and run  ./scripts/release.sh --approve-shipped  again: it re-records the files listed in it and adds none. For a fresh draft instead, delete the file and run the same command again."
+    fi
     mkdir -p "$REPO_ROOT/$(dirname "$_as_out")"
     {
       echo "# What this project ships. One '<sha256>  <path>' line per file."
@@ -925,33 +931,29 @@ done
 # ── Preflight 7 (gate f): the section HEADER DATE is not older than its own body.
 # One-directional on purpose: an OLDER date in the body is ordinary (a measurement
 # taken weeks ago, a superseded ruling), and only a date the header cannot yet have
-# known about is a defect. Only the TARGET section is read — history is not swept,
-# and a later section's dates are not this cut's business.
+# known about is a defect. A date AFTER today (this host's, as the header the gate (e)
+# refusal prints is) is a deadline the notes give their reader, not a change, and is not
+# compared. Only the TARGET section is read, as gate (e) reads it, HTML comments left out —
+# history is not swept, and a later section's dates are not this cut's business.
 for rec in ${RELEASE_DOCS[@]+"${RELEASE_DOCS[@]}"}; do
   doc="${rec%%|*}"
   echo "[f] ${doc}'s [$NUM] header date is not older than its own content..."
-  verdict="$(LC_ALL=C awk -v num_re="^## \\\\[$NUM_RE\\\\]" '
-    BEGIN { inside = 0; header = ""; newest = "" }
-    /^## \[/ {
-      if (inside) { exit }
-      if ($0 ~ num_re) {
-        inside = 1
-        if (match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) {
-          header = substr($0, RSTART, RLENGTH)
-        }
-        next
-      }
+  # The heading line first, then the lines under it.
+  verdict="$({ LC_ALL=C grep -m1 -E "^## \[$NUM_RE\]" "$REPO_ROOT/$doc"; _doc_section "$doc"; } 2>/dev/null | LC_ALL=C awk -v today="$(date +%Y-%m-%d)" '
+    NR == 1 {
+      if (match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) { header = substr($0, RSTART, RLENGTH) }
+      next
     }
-    inside {
+    {
       line = $0
       while (match(line, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) {
         found = substr(line, RSTART, RLENGTH)
-        if (found > newest) { newest = found }
+        if (found <= today && found > newest) { newest = found }
         line = substr(line, RSTART + RLENGTH)
       }
     }
     END { print header "\t" newest }
-  ' "$REPO_ROOT/$doc" 2>/dev/null)"
+  ')"
   header_date="${verdict%%$'\t'*}"
   newest_date="${verdict##*$'\t'}"
   # A MISSING HEADER DATE IS A REFUSAL, NOT A SKIP: nothing in the kit stamps that date, so

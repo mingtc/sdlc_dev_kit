@@ -31,7 +31,7 @@
 # --class, --all and --list read process/MODELS.md and refuse, before any write, when it is missing or holds no
 # ladder row (ladder-home-missing), or while orchestrator.md's § Model & effort contract still holds ladder rows
 # (ladder-unmoved: the rows of a kit older than the move, which kit-upgrade.sh moves). --class and --all also refuse a
-# row they would write whose Model or Effort cell holds no name in backticks (ladder-cell-bare).
+# row they would write whose Model or Effort cell does not begin with a name in backticks (ladder-cell-bare).
 #
 # Every file it will write is checked for shape and writability before the first write, so those refusals change
 # nothing. A write that fails anyway (a full disk) refuses as pin-write-failed, naming the file that failed
@@ -250,8 +250,9 @@ kit_set_pin() {
   kit_model_record_set "$CLAUDE_DIR" "$1" "$MODEL" "$EFFORT" || kit_write_failed "$CLAUDE_DIR/$KIT_MODEL_RECORD_NAME"
 }
 
-# kit_check_ladder_row <label> — refuse a ladder with no row for <label>, or whose row has a Model or Effort cell with nothing in
-# backticks: the write replaces what the backticks hold, and words outside them may be the owner's. Writes nothing.
+# kit_check_ladder_row <label> — refuse a ladder with no row for <label>, or whose row has a Model or Effort cell that does not
+# begin with a name in backticks: the write replaces the first one in the cell, and words outside it may be the owner's, a name
+# in backticks among them (the shipped QA row's `Major`). Writes nothing.
 kit_check_ladder_row() {
   local bare n
   n="$(kit_model_ladder_line "$LADDER" "$1")"
@@ -259,13 +260,13 @@ kit_check_ladder_row() {
   bare="$(LC_ALL=C awk -v n="$n" "$BP_AWK_CELLS"'
     NR == n {
       bp_cells($0, f)
-      if (f[3] !~ /`[^`]*`/) b = "second cell (Model)"
-      if (f[4] !~ /`[^`]*`/) b = (b == "" ? "" : b " and its ") "third cell (Effort)"
+      if (f[3] !~ /^[[:space:]]*`[^`]*`/) b = "second cell (Model)"
+      if (f[4] !~ /^[[:space:]]*`[^`]*`/) b = (b == "" ? "" : b " and its ") "third cell (Effort)"
       print b; exit
     }' "$LADDER")"
   [ -z "$bare" ] || kit_refuse 1 ladder-cell-bare \
-    "Error: line $n of $LADDER, the '${1}' row, holds no name in backticks in its $bare, so there is no value there to replace. Nothing was changed." \
-    "Next: on line $n, in its $bare, write \`<fill in>\`, backticks included, in place of the name typed there (words after it may stay), then re-run. A class this project has no use for says DECLARED NONE in its row instead."
+    "Error: line $n of $LADDER, the '${1}' row, does not begin with a name in backticks in its $bare, so there is no value there to replace. Nothing was changed." \
+    "Next: on line $n, at the start of its $bare, write \`<fill in>\`, backticks included, in place of the name typed there (words after it may stay), then re-run. A class this project has no use for says DECLARED NONE in its row instead."
   kit_check_writable "$LADDER"
 }
 

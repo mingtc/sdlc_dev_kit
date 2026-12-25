@@ -435,12 +435,25 @@ _card_elsewhere() {   # $1 = rel; prints the trunk's path for the id when the la
   done < <(find "$KWT/progress" -type f \( -name "${id}.md" -o -name "${id}-*.md" \) 2>/dev/null | sort)
   return 1
 }
+# ONE ID IS NOT PROOF OF ONE CARD: two checkouts that mint the same id reach the two refusals below, and a route
+# that sends the second to the trunk's path writes it over the first. Where the merge-base held the path, the file
+# started as the trunk's card; where it did not, nothing here tells them apart, so the route to a new id comes first.
+_cut_held() { [ -n "$BASE" ] && git -C "$KWT" cat-file -e "$BASE:$1" 2>/dev/null; }   # $1 = rel
+_new_id_route() {   # $1 = rel, a card file; prints how it takes a free id with its text kept
+  local id name take="run  git fetch $KWT_REMOTE  and  ./scripts/next-id.sh"
+  id="$(kit_card_id_of_path "$1")"; name="${1##*/}"
+  case "$id" in *-s[0-9]*) take="pick a suffix no other slice of its parent holds" ;; esac
+  printf '%s' "$take, change $id to that id inside your file (id:, the heading, branch:) and wherever else you wrote it for this card (a PRD's pending_changes:, a branch name), THEN rename the file (  git add $(kwt__sq "$1") && git mv $(kwt__sq "$1") $(kwt__sq "${1%/*}/<new-id>${name#"$id"}")  ), and run this command again with the new path, and the new id in --message"
+}
 for rel in "${PATHS[@]}"; do
   if _trunk_path="$(_card_elsewhere "$rel")"; then
+    _moved_next="make the edit in the trunk's copy — bring '$_trunk_path' into your checkout, re-apply your edit there, and land that path."
+    _cut_held "$rel" \
+      || _moved_next="both carry the id $(kit_card_id_of_path "$rel"), which does not make them one card: read the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_trunk_path")). If it is ANOTHER card than yours, your id is taken and that card stays as it is: $(_new_id_route "$rel"). Only if it is your own card, moved or renamed on the trunk: $_moved_next"
     kit_refuse 1 register-card-moved \
       "Error: '$rel' would create a second copy of a card the trunk already holds at '$_trunk_path'." \
       "       Nothing was changed on the trunk." \
-      "Next: make the edit in the trunk's copy — bring '$_trunk_path' into your checkout, re-apply your edit there, and land that path."
+      "Next: $_moved_next"
   fi
 done
 for rel in "${PATHS[@]}"; do
@@ -455,11 +468,17 @@ for rel in "${PATHS[@]}"; do
         _stale_br=" This checkout is $_stale_on, and its HEAD lacks the path, where that  git checkout  stages the trunk's copy as an add: commit no code until the landing has printed that it Cleared the copy, or a Note naming what is left."
       fi
     fi
+    _stale_taken=""
+    case "$rel" in progress/*.md)
+      if [ -n "$(kit_card_id_of_path "$rel")" ] && ! _cut_held "$rel"; then
+        _stale_taken="if you wrote '$rel' as a new card and the trunk's file there is ANOTHER card (read it: git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")), take neither route after this one, which would put one card over the other: your id is taken — $(_new_id_route "$rel"). Otherwise: "
+      fi ;;
+    esac
     kit_refuse 1 register-checkout-stale \
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: run  git fetch $KWT_REMOTE  first. If your edit only adds lines, run  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy: keep the lines you added, not the whole file) and add them there, or edit your copy until it is the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")) plus the lines you added; then run the same command again.$_stale_br If your edit changes or removes a line, run instead  git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH  , make this command's edits there, in the trunk's copy (never your file copied over it), and run the same command there."
+      "Next: ${_stale_taken}run  git fetch $KWT_REMOTE  first. If your edit only adds lines, run  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy: keep the lines you added, not the whole file) and add them there, or edit your copy until it is the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")) plus the lines you added; then run the same command again.$_stale_br If your edit changes or removes a line, run instead  git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH  , make this command's edits there, in the trunk's copy (never your file copied over it), and run the same command there."
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \

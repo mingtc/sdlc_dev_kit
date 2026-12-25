@@ -694,6 +694,41 @@ case_release_doc_arms() {
 }
 
 # =============================================================================
+# CASE — the header-date gate counts the dates a section can already hold. A date after today is a deadline
+# the notes give their reader, not a change the release holds, and a date in an HTML comment is in no notes.
+# A header older than a change dated up to today is still refused.
+# =============================================================================
+case_release_header_date_ignores_a_date_still_to_come() {
+  cf_reset
+  local L="release.sh gate (f): a date after today, or one inside an HTML comment, does not make a section's header stale; a date up to today that is newer than the header still refuses, and the refusal names that date and not the later one"
+  if ! has_release; then skp "$L" "scripts/release.sh absent"; return; fi
+  local out rc row want body today
+  today="$(date +%Y-%m-%d)"
+  make_sandbox; seed_release_files 1.1.0; publish_sandbox; write_board_stub "$SB_TMP/board-clean.sh" clean
+  while IFS='~' read -r row want body; do
+    [ -n "$row" ] || continue
+    printf "# Release notes\n\n## [1.1.0] — 2026-07-24\n\n${body//TODAY/$today}\n\n## [1.0.0] — 2026-07-23\nseed\n" > "$SB_WORK/NOTES.md"
+    git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -qm "[Dev] notes: $row" >/dev/null 2>&1
+    git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+    rc=0; out="$(run_release 1.1.0 --dry-run)" || rc=$?
+    if [ "$want" = passes ]; then
+      [ "$rc" -eq 0 ] || cf "($row) refused (rc=$rc): $(release_refusal_line "$out" | cut -c1-240)"
+    else
+      want="${want//TODAY/$today}"
+      case "$(release_refusal_line "$out")" in *"carries $want "*) ;; *) cf "($row) not refused naming $want (rc=$rc): $(release_refusal_line "$out" | cut -c1-240)" ;; esac
+    fi
+  done <<'ROWS'
+deadline~passes~- Make a new key before 2999-01-01.
+stale~2026-07-25~- Fixed a crash seen on 2026-07-25.\n- Make a new key before 2999-01-01.
+changed today~TODAY~- Measured on TODAY.
+comment~passes~<!-- reviewed 2026-07-25 -->\nOpens faster.\n<!-- two lines,\n     the second dated 2026-07-26 -->
+after a comment~2026-07-26~<!-- hint -->\n- Fixed on 2026-07-26.
+ROWS
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — THE NOTES FOR USERS: the refusals' own routes lead to a cut, and the release page's text is printed.
 #   (a) the notes file does not exist: refused naming the file, the heading and the template; the shipped template copied over
 #       it with only the heading filled is EMPTY (blanks, hints and bare headings are no content); one sentence cuts.
@@ -2111,6 +2146,51 @@ case_release_reads_the_trunk_of_a_url_remote_from_what_it_answers() {
   _has_text "$out" 'git remote add origin <url>' || cf "(e) the refusal does not give the command that adds the remote: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   _has_text "$out" 'one of those names' && cf "(e) the refusal points at remote names where there are none: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   finish "a RELEASE_REMOTE that is a URL has its trunk read from the remote's own HEAD (no set-head printed), offline the fallback names a named remote instead of a set-head on the URL, a mistyped remote name is refused (release-remote-unknown) with the remotes there are, a repository with no remote is told so, and a user-less scp-style URL is not taken for one"
+  teardown
+}
+
+# =============================================================================
+# CASE — --approve-shipped WRITES NO DRAFT OVER A LIST. With SHIP_MANIFEST empty and release/shipped.sha256
+# there (the state the ship-manifest-missing refusal's "clear it" route leaves after a slip in the path), a
+# draft would list every tracked file over the list somebody cut down. It refuses, and both ways it names work.
+# =============================================================================
+case_release_approve_shipped_drafts_over_no_list() {
+  cf_reset
+  local L="release.sh --approve-shipped with SHIP_MANIFEST empty refuses to write a draft over release/shipped.sha256, leaving it as it was; setting SHIP_MANIFEST to it re-records with the cut and the note kept, and deleting it drafts afresh"
+  if ! has_release; then skp "$L" "scripts/release.sh absent"; return; fi
+  local out rc man="release/shipped.sha256"
+  make_sandbox
+  seed_release_files 1.1.0
+  mkdir -p "$SB_WORK/odd"; printf 'first line\n' > "$SB_WORK/odd/f.md"
+  publish_sandbox
+  ( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped >/dev/null 2>&1 ) || true
+  [ -f "$SB_WORK/$man" ] || _fixture_die "case_release_approve_shipped_drafts_over_no_list: no draft was written."
+  { grep -E '^#|^[0-9a-f]+  odd/f\.md$' "$SB_WORK/$man"; echo '# only the one file leaves'; } > "$SB_WORK/$man.keep"
+  mv "$SB_WORK/$man.keep" "$SB_WORK/$man"
+  cp "$SB_WORK/$man" "$SB_TMP/list.kept"
+
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || rc=$?
+  [ "$rc" -eq 1 ] || cf "(a) a draft was run over a list that was there (rc=$rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  cmp -s "$SB_TMP/list.kept" "$SB_WORK/$man" || cf "(a) the list was rewritten: $(wc -l < "$SB_WORK/$man" | tr -d ' ') lines now"
+  grep -F "$man" <<< "$out" >/dev/null || cf "(a) the refusal does not name $man"
+  out="$(grep '^Next: ' <<< "$out" || true)"
+  case "$out" in *"SHIP_MANIFEST=\"$man\""*delete*) ;; *) cf "(a) Next: does not say to set SHIP_MANIFEST to the file, or delete it: $(printf '%s' "$out" | cut -c1-260)" ;; esac
+  cp "$SB_TMP/list.kept" "$SB_WORK/$man"
+
+  # The first way: the path set, a shipped file changed. The re-record keeps the cut and the note.
+  rel_set 'SHIP_MANIFEST=""' "SHIP_MANIFEST=\"$man\""
+  printf 'second line\n' >> "$SB_WORK/odd/f.md"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) with SHIP_MANIFEST set to the file the re-record exits $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+  grep -qx '# only the one file leaves' "$SB_WORK/$man" || cf "(b) the re-record lost the note"
+  [ "$(grep -v '^#' "$SB_WORK/$man" | sed 's/^[^ ]*  //')" = odd/f.md ] || cf "(b) the re-record changed which files are listed: $(grep -v '^#' "$SB_WORK/$man" | tr '\n' '|' | cut -c1-200)"
+
+  # The second way: the file deleted and SHIP_MANIFEST empty again drafts afresh.
+  rel_set "SHIP_MANIFEST=\"$man\"" 'SHIP_MANIFEST=""'
+  rm -f "$SB_WORK/$man"
+  rc=0; out="$( cd "$SB_WORK" && ./scripts/release.sh --approve-shipped 2>&1 )" || rc=$?
+  { [ "$rc" -eq 0 ] && grep -q '  VERSION$' "$SB_WORK/$man"; } || cf "(c) with the file deleted no fresh draft was written (rc=$rc)"
+  finish "$L"
   teardown
 }
 
