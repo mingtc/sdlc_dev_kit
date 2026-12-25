@@ -140,6 +140,7 @@ MKDIR_EOF
 # SIGKILL runs no trap, so the scratch the killed program made under TMPDIR (module.sh's kit-module.*, kit-upgrade.sh's
 # kit-upgrade-*.*, marker-block's mktemp files) is never removed by it; in the sandbox, teardown removes it, where in
 # the machine's temp directory every run of the self-test would add to what is left there.
+_md_kill_tmp() { mkdir -p "$SB_TMP/tmp" && printf '%s' "$SB_TMP/tmp"; }
 # _md_real_kills <write>… — of the kill points given in order, the first, the middle and the last: where a case still makes the kill itself.
 _md_real_kills() { printf '%s\n' "$@" | awk '{ a[NR] = $0 } END { m = int((NR + 1) / 2); print a[1]; if (m > 1) print a[m]; if (NR > m) print a[NR] }'; }
 # _md_same_state <label> <killed tree> <copied tree> — a case failure when they are not one state.
@@ -167,7 +168,6 @@ _md_seen_state() {
   case "$_MD_STATES" in *" $k "*) _MD_SAME=$((_MD_SAME + 1)); return 0 ;; esac
   _MD_STATES="$_MD_STATES$k "; return 1
 }
-_md_kill_tmp() { mkdir -p "$SB_TMP/tmp" && printf '%s' "$SB_TMP/tmp"; }
 # _md_kill_enable <destination suffix> [<module>] — enable under that stand-in, with _md_kill_tmp's TMPDIR; the
 # status is left in _md_rc.
 _md_kill_enable() {

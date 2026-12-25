@@ -39,7 +39,7 @@ as not compared there and recorded so in <name>.slice.json. The rule is read on 
 
 Refused, exit 2, nothing written: BAD-NAME, BAD-SVG, BAD-RECORD, PROVENANCE-INCOMPLETE, BAD-INSETS (not whole pixels, negative, or no
 centre cell at a density), BAD-DENSITY, BAD-RASTER, RASTER-SIZE, DECORATION-OUTSIDE-CORNERS, INPUT-IN-OUTPUT (the SVG, its record or a
-raster is a file the run would replace), an argument error. Exit 1: Chrome ran and gave no raster of the art (RASTER-FAILED), nothing
+raster is a file the run would replace), an argument error. Exit 1: Chrome did not start or gave no raster of the art (RASTER-FAILED), nothing
 written; or an output could not be written (WRITE-FAILED), which says what is left. Exit 3: everything a run could write is written, and
 the rule was not checked: CHROME-ABSENT, as above, or DECORATION-UNCHECKED, a cell no density could compare. Exit 0: everything written,
 each cell compared on one raster at least. A TERM, HUP or INT stops Chrome and removes the scratch directory.

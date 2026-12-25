@@ -49,13 +49,14 @@ belongs in the body, where removing the classification cannot remove it.
 **Carve-outs to the marker itself, each a derivation rather than a preference**, the class-as-data
 case below them included; *the list is the list.*
 
-- **A vendored third-party directory inside a module carries no in-file class; it travels and is deletable with its module.** The directory holds third-party code and data under its own licence (the kit's only non-MIT shipped code is a module's Apache-2.0 vendor directory); its `LICENSE` is that text, its `NOTICE` lists every change (it records licence and changes, not a class), and the files keep their upstream headers and carry no `KIT-CLASS:` marker (an upstream re-copy would erase one).
+- **A vendored third-party directory inside a module carries no in-file class; it travels and is deletable with its module.** The directory holds third-party code and data under its own licence; its `LICENSE` is that text, its `NOTICE` lists every change (it records licence and changes, not a class), and the files keep their upstream headers and carry no `KIT-CLASS:` marker (an upstream re-copy would erase one).
 - **Vendored skill directories are classified by the `Class` column of
   `.claude/skills/README.md`'s provenance table, not in-file.** *Why:* updating a skill from upstream is a **re-fetch and copy the folder over**, which
   **erases an in-file marker** — so a marker there would be a classification that silently disappears
   on the one operation the skill set is designed for, and its absence would read as an unclassified
   file rather than as an update. The provenance table survives the copy because it lives outside the
   directory being replaced. *Derive what is marked:* `grep -rl 'KIT-CLASS' .claude/skills/`.
+- **The licence files at the root carry no marker.** `LICENSE`, `LICENSE-CONTENT` and `LICENSE-THIRD-PARTY` are licence texts, and travel unedited.
 - **The self-test's name lists carry no marker.** `scripts/test/CASE-LIST`, a module's `test/CASE-LIST`
   and `scripts/test/full-case-names.tsv` are data the harness reads a name at a time, and they travel with it.
 - **`process/KIT-VERSION` carries no marker.** *Why:* it is a single version literal and **has no
@@ -333,9 +334,9 @@ names the guard whose job is to keep it honest.
 
 | Path | What it is |
 |---|---|
-| `LICENSE` | MIT — covers the kit's own mechanism (`scripts/`, `process/`, `.claude/`). Travels unedited; see its own text for why MIT specifically (the vendored Dev skill set). |
+| `LICENSE` | MIT — covers the kit's own mechanism (`scripts/`, `process/`, `.claude/`), except the PM skills `write-spec` and `product-brainstorming`: Apache-2.0, with `LICENSE` and `NOTICE` in each directory. Travels unedited; see its own text for why MIT specifically (the vendored Dev skill set). |
 | `LICENSE-CONTENT` | CC0-1.0 — covers the scaffold content you copy, edit and eventually delete (templates, the bootstrap files). Travels unedited. |
-| `LICENSE-THIRD-PARTY` | Apache-2.0 — the licence and notice of code a module vendors, kept in core because that module ships packed. Travels unedited; no in-file class, as `LICENSE`. |
+| `LICENSE-THIRD-PARTY` | Apache-2.0 — the licence and notice of code a module vendors, kept in core because that module ships packed. Travels unedited. |
 | `.gitattributes` | Pins every program the kit ships to LF line endings, so a checkout with `core.autocrlf=true` still runs them. `KIT`. Adopt unedited. |
 | `docs/README.md` | The `docs/` directory's purpose statement — reference material the project did not write. Travels unedited; **everything else you put in there is yours.** |
 | `dev/` | The working-records tree. Its index (`dev/README.md`) carries a discipline that travels and rows that are yours — every file you add there gets one; the folder READMEs travel unedited; `dev/downtime-queue.md` is `MIXED` — the queue's shape travels, every row is yours. Everything you add there is yours. |
@@ -650,6 +651,7 @@ left to open by hand.
 | `scripts/lib/qa-gate.sh` | `STATUS_FOLDERS` as the trunk's declaration holds it — **and the columns `todo` and `dev_complete` as literals in executing code**, as the git-history pathspecs `:(glob)**/todo/<id>-*.md` and `:(glob)**/dev_complete/<id>-*.md` that find the commit a card left `todo/` and the commit that put it in `dev_complete/` (the `forks:` drift and attribution windows), and again in the refusal text | a renamed `todo` or `dev_complete` finds no departure commit, so the window has no start and the check reports itself unrunnable while the constant beside it reads correctly |
 | `scripts/lib/mutants.sh` | `dev_complete` **by name**, in executing code: the `git ls-tree` pathspec that finds the card whose branch a mutant check reads, and the line that says the card is not there | a renamed `dev_complete` finds no card, so the mutant check reports that it did not run |
 | `scripts/lib/addon-check.sh` | `KIT_STATUS_FOLDERS` as the sourced declaration holds it, **read** to note a `move-check.d/<name>/` that is no status folder — a reader of the declaration, not a copy | nothing: it follows the declaration |
+| `scripts/kit-manifest.sh` | `KIT_STATUS_FOLDERS` as the sourced declaration holds it, **read** to tell a started project from a clone | nothing: it follows the declaration |
 | `scripts/lib/modules.sh` | the declaration, **read** from `lib/status-folders.sh` as text (`_kit_mod_status_folders`) — **and `qa_complete` as a literal**, compared where it decides which landing script a module's move check needs | a renamed `qa_complete` leaves that comparison answering about the old name while the read beside it is correct |
 | `scripts/lib/board-properties.sh` | `STATUS_FOLDERS` as the trunk's declaration holds it (`kit_bp_load_declarations`) — **and the landed columns, `done` and `qa_complete`, by name** in its `for pcol in …` loop (arm `[p]`'s landed subset) | the arm answers about the old landed set: a card in a new landed column is not counted as landed |
 | `scripts/kit-upgrade.sh` | `in_progress`, `dev_complete` and `blocked` **by name** in the loop that re-checks open cards, and `todo` for the cards it only counts | a renamed or added open column is never re-checked, and the upgrade reports the cards it did not read as fine |

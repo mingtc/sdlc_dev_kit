@@ -4539,9 +4539,9 @@ ROWS
 
 # =============================================================================
 # CASE — THE DEPENDENCY READER OF MANY CARDS GIVES WHAT THE READERS OF ONE CARD GIVE.
-# kit_card_deps reads `id:`, `blocks:` and `blocked_by:` of a whole board with one program, where kit_card_field and kit_card_list start three a card, so a landing no longer
+# kit_card_deps reads `id:`, `blocks:` and `blocked_by:` of a whole board with two awk, where kit_card_field and kit_card_list start three a card, so a landing no longer
 # slows with every card on the board. Each row is a card, by itself and in the board of all of them; its record is typed here and must also be the one the two readers of one card give.
-#   (starts) the whole board costs one awk. (failed) with a card that cannot be read, the others read as before and the failure is noted as before.
+#   (starts) the whole board costs two awk. (failed) with a card that cannot be read, the others read as before and the failure is noted as before.
 # =============================================================================
 case_the_dependency_reader_of_many_cards_agrees_with_the_readers_of_one() {
   cf_reset

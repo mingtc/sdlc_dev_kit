@@ -1,4 +1,4 @@
-# KIT-CLASS: KIT — one hook message, as the agent sends it. See scripts/test/cases/agent-messages.sh.
+# KIT-CLASS: KIT — one hook message, typed from what the agent publishes. See scripts/test/cases/agent-messages.sh.
 # agent: codex
 # version: none, typed from its published schema
 # date: 2026-12-24

@@ -12,8 +12,8 @@ added and silently wrong from then on (`process/doctrine/staleness.md` § C: *de
 not state*).
 
 The skill set is **stack-agnostic**. Nothing here assumes a language, a test runner, a build
-tool or a forge. Where a skill needs a concrete command it says
-`<the project's test command>` and expects the **project adapter** (`AGENTS.md`) and the
+tool or a forge. Where a skill needs a concrete command it names
+the project's own and expects the **project adapter** (`AGENTS.md`) and the
 **project facts** (`PROJECT.md`) to supply the real one. The floor the kit's core **requires** is
 **git + bash**; a module you enable (`process/MODULES.md`) places its own skills and may need more,
 which its manifest states.
@@ -193,7 +193,7 @@ which of them carry one rather than trusting this paragraph: `grep -rl 'KIT-CLAS
 | Refactorer | Authored for this kit | Same as this repo | `KIT` |
 | `orchestrate` | Authored for this kit | Same as this repo | `KIT` — and marked in-file |
 | `start` | Authored for this kit | Same as this repo | `KIT` |
-| `finishing-a-development-branch` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries THIS kit's landing law (the landing script, the Dev role doc); on a card it takes Option 1 without asking, and its closing lists of mistakes and red flags are cut because its steps say the same; Discard removes the worktree before it leaves it; a blind re-copy erases it |
+| `finishing-a-development-branch` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries THIS kit's landing law (the landing script, the Dev role doc); on a card it takes Option 1 without asking, and its closing lists of mistakes and red flags are cut because its steps say the same; Discard reads the worktree's path before it leaves it; a blind re-copy erases it |
 | `requesting-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its mandatory-review trigger and the reviewer's verdict field say "hand off", not "merge", because the Dev does not land (`process/MANUAL.md` § The Dev → QA handoff); and a leaf worker self-reviews and reports an independent review owed; and its worked example shows the kit's plan filename; and it says to start a sub-agent, not to use one agent's tool; a blind re-copy erases it |
 | `subagent-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its worked example says "ready to hand off", not "ready to merge", for the same reason, and its Advantages line says implementers are isolated, not parallel-safe, because they run one at a time; its worked example shows the kit's plan filename; its model rule cites this kit's ladder and ceiling, its implementer prompt gives the commit's role tag, and its prompts name no agent's tool; a blind re-copy erases them |
 | `using-git-worktrees` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — setup commands demoted to named examples, an external-directory note, the branch taken from the card's `branch:` and cut from the trunk, and the Dev role's worktree rule as the declared preference, and its steps numbered consecutively (setup is Step 2), and its closing lists of mistakes and red flags cut because its steps say the same; a blind re-copy erases it |
@@ -201,7 +201,7 @@ which of them carry one rather than trusting this paragraph: `grep -rl 'KIT-CLAS
 | `executing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its description draws the INLINE-versus-delegated line against `subagent-driven-development`; a blind re-copy erases it |
 | `writing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves plans under this kit's id-keyed name, and states that its code blocks are neutral pseudocode to be written in the project's language; a blind re-copy erases both |
 | `systematic-debugging` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its `find-polluter.sh` takes its runner from `TEST_CMD`, refuses a clean result over zero matched files, a pre-existing path or a `TEST_CMD` that is not a runnable command, and runs each matched path whole; its body carries a paragraph making an environment-behaviour finding a hypothesis until an off-environment control has run; a blind re-copy erases it |
-| `test-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries a language-agnostic note over its Good/Bad snippets and `<the project's single-file test command>` in place of one runner's command, and names the Dev role doc as the home of this kit's TDD exception rule, in place of the upstream's list and its "Refactoring" line; a blind re-copy erases them |
+| `test-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries a language-agnostic note over its Good/Bad snippets, names the project's single-file test command in place of one runner's, and names the Dev role doc as the home of this kit's TDD exception rule, in place of the upstream's list and its "Refactoring" line; a blind re-copy erases them |
 | `receiving-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — the review-thread reply command is demoted to a named example; a blind re-copy erases it |
 | `<a skill that departs from its set>` | `<fill in>` | `<fill in>` | `<MIXED\|PROJECT, and why>` |
 

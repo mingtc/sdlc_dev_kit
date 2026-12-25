@@ -37,7 +37,7 @@ spawn subagents* — is [`model-provisioning.md`](model-provisioning.md) § A, p
 - **What the seat's own time is for** is [`orchestration.md`](orchestration.md) § A.1's: where a task is
   mechanical, repetitive, or large, dispatch it.
 
-### A.2 — Provision every dispatch explicitly; inheritance is a leak
+### A.2 — Choose every dispatch's provisioning; an inheritance nobody chose is a leak
 
 **The pattern is [`model-provisioning.md`](model-provisioning.md)** — the ladder, its axes, and its
 standing riders — with the per-issue rigor line in

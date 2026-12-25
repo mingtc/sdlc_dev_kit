@@ -67,7 +67,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   Nor can a branch where git has no one name for a commit the hooks recorded, while the hooks recorded none for another.
   *Why:* one session can carry a name of each kind, so two kinds that differ show nothing. A name of git's is a session's, and where the hooks
   show agents at work a match in it may be two of them, Dev and QA: neither a refusal nothing waives nor a pass. A match in the hooks' record names the agent, and is refused whatever the other commits lack.
-- **A commit with no Claude record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
+- **A commit with no hook record falls back to a record git writes, not the harness.** `scripts/githooks/post-commit`
   (and `post-merge` for a merge commit, which git makes without running `post-commit`) writes `refs/kit-agent-git/<sha>` (`agent=<id> session=<id>`) from `KIT_SESSION_ID` and `KIT_AGENT_ID` where a
   harness exports them, else from the agent's own session variable (`KIT_AGENT_TABLE` in `scripts/lib/agent-record.sh`: every one that is set, each with its agent's name, since an agent started from another's shell inherits that one's; one with no variable of its own is recorded under the outer one's name alone), and otherwise from the commit's PROCESS LINEAGE: the nearest ancestor of the committing process that is not a shell, git or a transparent wrapper (`env timeout gtimeout nohup xargs nice stdbuf sudo`), as `<pid>@<start
   time in UTC>@<machine id>`. The machine id is the machine-id file (`/etc/machine-id`, then `/var/lib/dbus/machine-id`) or the platform UUID (`/usr/sbin/ioreg` on macOS), never a hostname, which moves with the network; with none the key is `unstable`. The walk calls `ps` and `ioreg` by absolute path and no other external tool, so a commit made under `env -i` or `PATH=/usr/bin:/bin` keys the same session as a plain one, and a tool that is missing leaves no key, never a weaker one. Beneath a stable identity the git record
@@ -83,7 +83,7 @@ type; the harness's identity is not, so the bar rises from switching hats to for
   `python3` driver that outlives ten minutes, or a backgrounded one, is not caught; nor, on Linux, one session across a step of the system clock (a virtual machine waking), since the key holds a start time that follows it: `KIT_SESSION_ID` and the hooks do not depend on it. A different OS user or a container separates two
   agents with no mechanism at all, and is the strong tier. `KIT_SESSION_ID`, `KIT_AGENT_ID`, and the self-test's three seams (`KIT_AGENT_PS`, `KIT_AGENT_IOREG`, `KIT_AGENT_MACHINE_ID_FILES`) can each be set by an author to give a different key: deliberate evasion, out of scope.
   *Where it fails closed:* a long-lived shared ancestor (a tmux server, an editor's pty host) gives two terminals one key; a harness hosted on Windows with WSL as its shell has a fresh Relay and
-  SessionLeader for every call and no stable ancestor, so it reads UNRUNNABLE and its route is the Claude hook record or the two variables.
+  SessionLeader for every call and no stable ancestor, so it reads UNRUNNABLE and its route is the hook record or the two variables.
 
 ## 3. REFUSAL CONDITIONS
 

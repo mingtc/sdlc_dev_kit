@@ -1663,8 +1663,8 @@ _qvp_refused() {
 
 # =============================================================================
 # CASE — A CARD LONGER THAN A PIPE IS READ LIKE ANY OTHER.
-# The rows are read from a pipe, so a reader that leaves at the next heading ends its writer by SIGPIPE once the rest does not fit, and
-# pipefail ends the landing: exit 141, nothing printed. (a) a sound card with 200 KB below its table lands; (b) the same length
+# The rows are read from the file by name. Behind a pipe, a reader that leaves at the next heading would end its writer by SIGPIPE once the
+# rest does not fit, and pipefail the landing: exit 141, nothing printed. (a) a sound card with 200 KB below its table lands; (b) the same length
 # below a FAIL_AC row is refused, by its rule.
 # =============================================================================
 case_finish_pr_reads_the_verdict_of_a_card_longer_than_a_pipe() {

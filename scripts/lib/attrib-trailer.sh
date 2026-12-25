@@ -111,7 +111,7 @@ _kit_trailer_names_a_tool() {
 #   Echoes the first line of stdin that carries a generated-attribution line, normalized (Unicode
 #   hyphens folded), or nothing if none does. Three arms, each anchored at a line start behind
 #   optional whitespace, a list bullet and a backtick: (a) a `<word>-by:` trailer that is a tool's own
-#   (_kit_trailer_names_a_tool), (b) "generated (with|by) …" prose naming a tool or carrying a link (a banner), (c) "written (with|by) …"
+#   (_kit_trailer_names_a_tool), (b) "generated (with|by) …" prose naming a tool or carrying a Markdown link (a banner), (c) "written (with|by) …"
 #   prose naming a tool. The wording list and the markers are the ones the hook declares. Returns 1 for no
 #   match AND when either declaration cannot be read: a caller that must not accept on an unreadable
 #   declaration checks kit_attrib_trailer_words first.

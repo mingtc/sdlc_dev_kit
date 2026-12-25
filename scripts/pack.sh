@@ -33,8 +33,8 @@
 #           Run on a pack with no record, it does nothing and says so.
 # -h, --help  this text.
 #
-# Exit 0: done (for verify, every pack named is whole). Exit 1: a refusal; the message names the file
-# and the next step. Exit 2: a usage error.
+# Exit 0: done (for verify, every pack named is whole). Exit 1: a refusal, a surplus argument included; the
+# message names the file and the next step. Exit 2: a usage error.
 
 set -uo pipefail
 

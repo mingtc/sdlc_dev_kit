@@ -204,7 +204,7 @@ discipline with a longer checklist. **`RETIRED_OK` means retired and verified; a
 cannot verify halts the run as `RETIREMENT_UNVERIFIED`, and the correct remedy for an
 unverifiable retirement is always to park instead.** The leg brief's § Park review serves the park pair
 only: these two tokens are this sheet's vocabulary for a retirement leg the project builds, and no
-runner, role doc or verdict table carries them. A fresh-eyes reviewer, **not the retiring
+role doc or verdict table carries them. A fresh-eyes reviewer, **not the retiring
 worker**, confirms:
 
 1. **The fetch-back RAN.** The reviewer executes the row's verbatim command itself and confirms the

@@ -278,7 +278,7 @@ version control by the initializer, not left for each actor to discover
 
 **Default (lite) — small, well-understood work:** for **code**, `issue → branch → TDD → finish-pr`: create one issue (`new-issue.sh`), work it on a work branch, TDD,
 land via `finish-pr.sh`. For a **pure docs/process change** there is no branch to squash — it commits **direct to the trunk** (per § The code-vs-metadata rule) and
-lands via `move-issue.sh <ID> qa_complete` instead of `finish-pr.sh`. Either way: **no spec, no subtask tree** — a one-file fix should cost **one issue, not five artifacts.**
+lands via `move-issue.sh <ID> qa_complete --role QA` instead of `finish-pr.sh`. Either way: **no spec, no subtask tree** — a one-file fix should cost **one issue, not five artifacts.**
 
 **A prototype the owner asks to see before any AC exist is a `type: spike` card**, not a cardless path: its AC is "the owner has answered", it is built on the usual branch and parked with `ask.sh --card`, and QA closes it without landing it (`.claude/roles/qa.md` § Definition of Pass vs Fail); the PM mints the feature card's AC from the answer. Its branch is the record its findings cite, so it stays unmerged on the remote, deleted only when a card carrying its code forward lands.
 
@@ -343,7 +343,7 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
   ruling that overturned part of one, and a change ticket is the route for a planned change.
 - **A ticket that implements a PRD names the version it is checked against:** `prd_at: <commit>`, beside `prd: PRD-NNN`. A
   PRD's version is the newest commit that changed its file other than its `pending_changes:` line (filing a ticket is not a
-  new state of the requirements). The creating scripts write it, so nobody types a hash; QA reads the ACs at that version
+  new state of the requirements). The creating scripts write it once the PRD is committed; QA reads the ACs at that version
   (`git show <prd_at>:requirements/<PRD file>`; a PRD renamed since is read under its old name, which
   `git log --follow --name-status -- requirements/<PRD file>` gives), so a later edit cannot move the target under a ticket in flight. The release a
   version shipped in is `git tag --contains <commit>`, never written.
@@ -364,9 +364,8 @@ is the Dev's act. `finish-pr.sh` refuses code that changed after the verdict unt
    `in_progress → dev_complete` with a note.
 2. **QA reads context.** The issue file, its AC, and the linked spec stories. **AC is the
    contract** — anything not in AC is out of scope for this review.
-3. **QA checks out the branch** (`git switch <branch>` from the issue's `branch:` frontmatter, or
-   the Dev's worktree when it still holds the branch — `.claude/roles/qa.md` step 2) and runs
-   **`./scripts/verify.sh`** — the **full** run, not a narrowed one. Anything red that isn't
+3. **QA checks out the branch** (the issue's `branch:` frontmatter), or a worktree of it, as
+   `.claude/roles/qa.md` step 2 says, and runs **`./scripts/verify.sh`** — the **full** run, not a narrowed one. Anything red that isn't
    pre-existing → **FAIL outright**, Dev fixes first. **If the branch changes the gate runner, the
    trunk's copy is the gate**, as it is at landing; `.claude/roles/qa.md` step 3 has the command.
 
@@ -605,11 +604,11 @@ reaches a `## QA Verdict` row.
 
 ### The direct-to-trunk lite variant (docs / process / metadata issues)
 
-The steps above are the **code-work** boundary — they assume a pushed work branch and a `git
-switch` to it. An issue that touches **none of the project's code paths** (see § The
+The steps above are the **code-work** boundary — they assume a pushed work branch and a
+checkout of it. An issue that touches **none of the project's code paths** (see § The
 code-vs-metadata rule) — a docs, process, role-doc, script, or other metadata change — is worked
 **direct on the trunk**: Dev commits the change straight to the trunk with a Dev prefix, then
-`move-issue.sh <ID> dev_complete`. **QA verifies on the trunk itself** — there is **no branch to
+`./scripts/move-issue.sh <ID> dev_complete --role Dev --note "…"`. **QA verifies on the trunk itself** — there is **no branch to
 check out** and **no `finish-pr.sh`** (nothing to squash-merge) — and lands the issue with
 `./scripts/move-issue.sh <ID> qa_complete --role QA --note "…"`, which refuses a card whose `## QA
 Verdict` table is not filled on the trunk — commit it first (`./scripts/register-commit.sh`). Steps 2 (read context), 4 (walk
@@ -968,7 +967,7 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`lookup-tables.md`](doctrine/lookup-tables.md) | **A large consulted document is addressed, not read** — a size trigger, one index budget, a stable-address requirement (never a bare `file:line`), and generated-over-hand-kept as a preference order. | Pointed at from several sheets — derive with `grep -rl lookup-tables process/` |
 | [`rigor-tiers.md`](doctrine/rigor-tiers.md) | **Ceremony weight AND provisioning follow the issue's tier** — tiers by change shape; the binding-gate decision rule (run it iff a declared risk surface moved; when in doubt, run it); the tier is stated per issue at run-plan time so the human can veto it. | § The default path is lite — and the orchestrator role doc's run-plan duties |
 | [`live-resources.md`](doctrine/live-resources.md) | **Consent, budget and evidence for anything created outside the repository** — a check against a real external system runs against a **disposable** target, never a real one, deletes what it created and reads that back, and records what it spent. | § The default path is lite, "a green unit suite is a floor" |
-| [`orchestration.md`](doctrine/orchestration.md) | **The seat, the runner, and the pack between them** — the rationale behind the delegation patterns, the pause law and the run-plan gates. The role docs are the enforcement; where the two differ, **the role doc binds**. | Here — and `doctrine/subagent-control.md`, which item 2 names |
+| [`orchestration.md`](doctrine/orchestration.md) | **The seat, the Orchestrator, and the pack between them** — the rationale behind the delegation patterns, the pause law and the run-plan gates. The role docs are the enforcement; where the two differ, **the role doc binds**. | Here — and `doctrine/subagent-control.md`, which item 2 names |
 | [`subagent-control.md`](doctrine/subagent-control.md) | **How to brief a worker that has none of your context, and what to believe from work you did not watch** — an adversarial brief outperforms a confirmatory one; a returned report is a claim that carries its own evidence or is re-measured; a handoff owes an enumeration of what is HELD; a file that means two things has no correct writer; and the cadence a spawner owes PROMPTED peers, written into the project's working agreement. | § Execution discipline, item 2 |
 | [`distribution.md`](doctrine/distribution.md) | **Shipping a project into other repositories** — what an artifact owes a consumer that pins it, and the thin machinery that keeps the two in step. **If your project ships to nobody, none of it binds you except § A.8 (kit feedback).** | Here |
 | `dogfooding.md` (`rituals` *pack*) | **A round grades how the shipped thing is MET, not whether it works** — its instruments are checked against the shape a participant actually *produces*; a self-report is never a measurement; whatever *delivers* a provocation may never *judge* the response; a Blocker halts its scenario, not the round. | § The measurement rituals |

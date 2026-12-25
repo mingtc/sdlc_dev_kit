@@ -124,21 +124,25 @@ git worktree add --no-track -b "$BRANCH_NAME" "$path" <remote>/<trunk>
 cd "$path"
 ```
 
+Where the branch exists already, the second command is `git worktree add "$path" "$BRANCH_NAME"`.
+
 **Sandbox fallback:** If `git worktree add` fails with a permission error (sandbox denial), tell the user the sandbox blocked worktree creation and you're working in the current directory instead. Then run setup and baseline tests in place.
 
 ## Step 2: Project Setup
 
 Prefer the project's own declared setup command (`PROJECT.md` names it — commonly a
 `setup.sh` at the repo root). If there is none, auto-detect from the dependency manifest
-present. The project's declared setup wins when it exists; the rest are examples across ecosystems, not exhaustive:
+present; these are examples across ecosystems, not exhaustive:
 
 ```bash
-if [ -x ./setup.sh ]; then ./setup.sh; fi
-if [ -f package.json ];      then npm ci || npm install; fi
-if [ -f Cargo.toml ];        then cargo build; fi
-if [ -f go.mod ];            then go mod download; fi
-if [ -f Gemfile ];           then bundle install; fi
-if [ -f requirements.txt ];  then pip install -r requirements.txt; fi
+if [ -x ./setup.sh ]; then ./setup.sh
+else
+  if [ -f package.json ];      then npm ci || npm install; fi
+  if [ -f Cargo.toml ];        then cargo build; fi
+  if [ -f go.mod ];            then go mod download; fi
+  if [ -f Gemfile ];           then bundle install; fi
+  if [ -f requirements.txt ];  then pip install -r requirements.txt; fi
+fi
 ```
 
 ## Step 3: Verify Clean Baseline

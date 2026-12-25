@@ -10,7 +10,7 @@ precondition the process depends on and then demonstrating each one working.
 
 - **It CONFIGURES; it does not copy the process in, and it writes no kit file.** The list of what travels is authored in the
   manifest, and the initializer does not carry a second copy of it. What it writes is the project's own: the values in
-  `scripts/config.sh`, the blanks of `PROJECT.md`, the project's `README.md`, the gate in `scripts/verify.sh` and the role set in `process/ROLES`. Every
+  `scripts/config.sh`, the blanks of `PROJECT.md`, the project's `README.md`, the gate in `scripts/verify.sh`, the role set in `process/ROLES`, and the agent's form and hook files ([`agent-setup.md`](agent-setup.md)). Every
   other file stays the bytes the zip carried, so an upgrade replaces it; a file the initializer stamped was a hand merge at every release.
   *Why:* two copy-lists drift, and the executable one wins by accident.
   The build ships a machine-readable manifest, `process/KIT-MANIFEST`, generated from the tree;

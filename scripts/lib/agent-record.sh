@@ -64,7 +64,7 @@
 # is the strong tier and needs no mechanism. An ancestor younger than 600 s is not a session (every intermediate that holds one git command for one tool call lives no longer than the harness's own
 # foreground limit), so the key is `unstable`, which reads as UNRUNNABLE and never as a second agent. Long-lived shared ancestors (a tmux server, an editor's pty host, the extension host when a human
 # commits from its terminal) make two terminals share a key and fail closed; a Windows-hosted harness with WSL as its shell has no stable ancestor at all (a fresh Relay for each call) and reads
-# UNRUNNABLE, its route being the Claude hook record or the two variables. Beneath a stable identity the record also holds one `lineage=<key>` line for every ancestor on the
+# UNRUNNABLE, its route being the hook record or the two variables. Beneath a stable identity the record also holds one `lineage=<key>` line for every ancestor on the
 # chain that is old enough to have a key (kit_agent_lineage_keys). kit_agent_of takes none of them (it reads `agent=<id> session=<id>` lines alone); the Claude hook's post reads them to tell its
 # own session's commit, made through a long-lived program such as `make` whose key is the identity, from another session's. Beneath an identity from a variable the nearest one
 # is also a `key=` line, which the landing reads where one agent's name stands on two commits (kit_agent_landing_check).

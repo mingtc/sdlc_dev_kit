@@ -314,7 +314,7 @@ case_kit_upgrade_scans_modules_in_packs() {
 }
 
 # =============================================================================
-# CASE — an upgrade over a pack, killed before each of its writes in turn and run again, ends as an uninterrupted one
+# CASE — an upgrade over a pack, run again from the state a kill before each of its writes leaves, ends as an uninterrupted one
 # =============================================================================
 # The pack file is replaced where the manifest puts it, before the checklist: a run killed after that starts again with no old pack in
 # the working tree, and the old side of every member's row (its hash in the old pack) would be unknown, so a member the project had
@@ -323,7 +323,7 @@ case_kit_upgrade_scans_modules_in_packs() {
 _upk_killed_at_every_write() {   # <mode of _upk_world> <the label's words for it>
   cf_reset
   make_sandbox
-  local L="kit-upgrade.sh over a pack, killed with SIGKILL before each of its writes in turn and then run again, leaves the project and its checklist exactly as an uninterrupted run does, wherever the kill fell, $2"
+  local L="kit-upgrade.sh over a pack, run again from the state a SIGKILL before each of its writes would leave, ends with the project and its checklist exactly as an uninterrupted run leaves them, wherever the kill falls, $2"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
   command -v ps >/dev/null 2>&1 || { skp "$L" "no ps: the kill stand-ins cannot walk the process tree"; teardown; return; }

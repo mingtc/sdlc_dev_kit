@@ -9,16 +9,16 @@ things up, and how a newer version arrives. What the project itself does is in i
 
 | Where | Whose |
 |---|---|
-| `process/`, `.claude/`, `scripts/` | **The kit's.** Leave them unedited and an upgrade replaces them for you; one you changed is handed to you to merge. |
-| Inside those: `scripts/config.sh`, `scripts/verify.sh`, `process/ROLES`, `process/MODELS.md`, `process/LOCAL-PROCEDURES.md`, `process/KIT-FEEDBACK.md`, `process/AGENT.md`, `.claude/settings.json` | **Yours:** this project's settings, checks, roles, models, local rules, notes about the kit, and your agent's wiring. |
+| `process/`, `.claude/`, `scripts/`, `modules/`, the packs ([`MODULES.md`](MODULES.md) § Packs), `consumers/`, `install-kit.sh`, `.gitattributes` | **The kit's.** Leave them unedited and an upgrade replaces them for you; one you changed is handed to you to merge. |
+| Inside those: `scripts/config.sh`, `scripts/verify.sh`, `process/ROLES`, `process/MODELS.md`, `process/LOCAL-PROCEDURES.md`, `process/KIT-FEEDBACK.md`, `process/AGENT.md`, `.claude/settings.json` | **Yours to fill:** this project's settings, checks, roles, models, local rules, notes about the kit, and your agent's wiring. |
 | `README.md`, `AGENTS.md`, `PROJECT.md`, `progress.md`, `ARCHIVE.md`, and everything the kit did not bring | **Yours.** |
 | `setup.sh`, `.gitignore`, `.env.example` | The kit's, each with a part for you to fill. |
 | [`requirements/`](../requirements/README.md), [`dev/`](../dev/README.md), [`docs/`](../docs/README.md), `progress/` | The folders are the kit's idea; what is in them is yours: what the product must do and what was decided, working notes, documents others wrote, and the board. |
 | `LICENSE`, `LICENSE-CONTENT`, `LICENSE-THIRD-PARTY` | They cover the kit's files, not your project. |
 
 In `process/`, `.claude/` and `scripts/` a kit file says so near its top: `KIT-CLASS: KIT` is the kit's, `MIXED` is a kit file
-with a part for you to fill, `PROJECT` is yours. [`EXTRACTION.md`](EXTRACTION.md) says what each file is for, and what
-must be done with it on day one.
+with a part for you to fill, `PROJECT` is yours. Most skills carry no marker: [their README](../.claude/skills/README.md)
+has their class. [`EXTRACTION.md`](EXTRACTION.md) says what each file is for, and what must be done with it on day one.
 
 ## Where to look
 

@@ -1926,7 +1926,7 @@ MODNAMES_EOF
   # +H: without it an interactive bash reads a `!` inside double quotes as history, as zsh does, and runs nothing.
   echo "To run one yourself, start \`bash +H\`, paste it there, and leave with \`exit\`."
   if [ "${#MERGE[@]}" -gt 0 ]; then
-    echo "Git can do a merge item three ways: process/KIT-RELEASE-NOTES.md § Or let git do step 3, \"One merge item\"."
+    echo "Git can do a merge item as a three-way merge: process/KIT-RELEASE-NOTES.md § Or let git do step 3, \"One merge item\"."
   fi
   echo "Until every item is marked, keep this file committed: it is the upgrade's record for whoever"
   echo "comes next. Then \`./scripts/kit-upgrade.sh --finish --into .\` stamps process/KIT-VERSION,"

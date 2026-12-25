@@ -121,7 +121,7 @@ _model_ladder_row() {
 # `$(_model_pins_vs_ladder ...)`, and command substitution runs in a SUBSHELL — a cf() call
 # inside it would mutate a copy of $_cf that vanishes when the subshell exits, so the finding
 # would be silently lost, and a genuine mismatch in arm (c) below would read green. So this prints one
-# "MISMATCH <message>" line per problem found and "SUMMARK <checked> <na>" last; the caller reads
+# "MISMATCH <message>" line per problem found and "SUMMARY <checked> <na>" last; the caller reads
 # the last line for the counts and cf()s every MISMATCH line itself, in its own (non-subshell)
 # context.
 #

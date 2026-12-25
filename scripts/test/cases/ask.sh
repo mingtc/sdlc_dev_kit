@@ -26,13 +26,6 @@ _ask_fill_pm() {
   _ask_pm_section 'Sam, the owner' 'dev/questions/' > "$dir/PROJECT.md"
 }
 
-# _ask_pm_section_bare <principal-bare-text> <channel-backtick-span> — the SAME two-line shape,
-# but `principal:` filled WITHOUT backticks — a natural fill (`PM`, `nobody`) the way a person
-# reads the shipped prompt, not the first-backtick-span-only shape _ask_pm_section tests.
-_ask_pm_section_bare() {
-  printf '<!-- KIT-CLASS: KIT -->\n# PROJECT.md\n\n## Who answers when nobody is watching\n\n- **`principal:`** %s\n- **Their channel:** `%s`\n' "$1" "$2"
-}
-
 # _ask_unfilled_pm <dir> — a synthetic PROJECT.md with `principal:` and its channel left as the
 # shipped blank shape (`<angle-bracket>`, whole span) — the precondition
 # case_ask_refuses_with_no_principal (b) needs, independent of whether the REAL PROJECT.md in
@@ -136,7 +129,7 @@ case_ask_principal_field_reads_either_form() {
 
   # _pm_row <principal-field, as it appears after the marker, backticks included if any>
   #   Writes PROJECT.md with that EXACT text after `` `principal:` `` (never through
-  #   _ask_pm_section/_ask_pm_section_bare, which each commit to one shape) and drives BOTH
+  #   _ask_pm_section, which commits to one shape) and drives BOTH
   #   readers against it, asserting they agree.
   _pm_row() {
     local label="$1" field="$2" want_filled="$3"   # want_filled: 1 = both read it as filled, 0 = both refuse/unfilled

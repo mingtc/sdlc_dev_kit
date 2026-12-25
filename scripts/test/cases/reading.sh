@@ -134,9 +134,6 @@ _rd_text() {
   esac
 }
 
-# _rd_bytes <root> <file> <section> — the bytes a row counts, 0 for one that does not resolve.
-_rd_bytes() { _rd_text "$@" 2>/dev/null | wc -c | tr -d ' '; }
-
 # _rd_range <root> <file> <start ERE> <end ERE> — the lines from the first start match to the next end match.
 _rd_range() {
   RD_S="$3" RD_E="$4" awk '
