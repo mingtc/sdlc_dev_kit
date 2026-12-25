@@ -114,7 +114,7 @@ kit_aform_sessions() {
 kit_aform_other() {
   local was; [ -f "$1/$KIT_AFORM_REL" ] || return 0
   was="$(kit_aform_get "$1/$KIT_AFORM_REL" agent)"
-  [ "$was" = "$2" ] || printf '%s\n' "$KIT_AFORM_REL describes ${was:-no agent}, not $2, and was left alone, so the board and the landing still read its hook file. To change over, delete $KIT_AFORM_REL and, in your own terminal, run ./scripts/agent-setup.sh $2."
+  [ "$was" = "$2" ] || printf '%s\n' "$KIT_AFORM_REL describes ${was:-no agent}, not $2, and was left alone, so the board still reads its hook file. To change over, delete $KIT_AFORM_REL and, in your own terminal, run ./scripts/agent-setup.sh $2."
 }
 
 kit_aform_row() {

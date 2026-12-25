@@ -289,10 +289,6 @@ _ar_landing() {
     git -C "$SB_WORK" worktree add -q --detach "$runin" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "_ar_landing: could not cut the linked worktree."
     mkdir -p "$runin/$(dirname "$(_sandbox_hat_file)")" && printf '%s\n' "$wthat" > "$runin/$(_sandbox_hat_file)"
   fi
-  if [ -n "${AR_SETTINGS:-}" ]; then   # a settings file that wires the harness hook, kept out of the tree the landing judges
-    mkdir -p "$SB_WORK/.claude"; printf '%s\n' '.claude/settings.json' >> "$SB_WORK/.git/info/exclude"
-    printf '%s\n' '{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"scripts/hooks/agent-record.sh post"}]}]}}' > "$SB_WORK/.claude/settings.json"
-  fi
   [ -z "${AR_BEFORE_LAND:-}" ] || "$AR_BEFORE_LAND" "$id"   # a function a case runs on the records before the landing reads them
   AR_OUT="$( cd "$runin" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$id" ${AR_ARGS[@]+"${AR_ARGS[@]}"} 2>&1 )"; AR_RC=$?
 }
@@ -348,7 +344,7 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   [ "$AR_RC" -eq 1 ] || cf "(g) QA's evidence on the branch: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
   case "$AR_OUT" in *"touches only dev/evidence/$id/"*"register-commit.sh --role QA, never on the work branch"*) : ;;
     *) cf "(g) the Next does not name QA's evidence on the branch and its trunk route: $(printf '%s' "$AR_OUT" | grep -F 'Next:' | cut -c1-300)" ;; esac
-  case "$AR_OUT" in *"So: have a dispatched QA agent, or a fresh session"*"Or drop those commits instead (the operator's act: file it through ./scripts/ask.sh and carry on)"*"--force-with-lease"*) : ;;
+  case "$AR_OUT" in *"So: have an agent or session that made none of these commits re-walk"*"Or drop those commits instead (the operator's act: file it through ./scripts/ask.sh and carry on)"*"--force-with-lease"*) : ;;
     *) cf "(g) the Next does not keep the re-walk as the route and offer dropping the commits, a force push, as the operator's act" ;; esac
   teardown
 
@@ -367,7 +363,7 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
     || _control_did_not_run "commit QA's evidence on the branch under two overlapping calls (the branch tip is not the evidence commit)"
   [ "$AR_RC" -eq 1 ] || cf "(i) overlapped evidence commit: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5)"
   case "$AR_OUT" in *"one of the identities that claimed code commit"*) : ;; *) cf "(i) the refusal is not the several-claimants one: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$AR_OUT" in *"touches only dev/evidence/$id/"*"So: have a dispatched QA agent, or a fresh session"*"Its calls must not have run while"*"Or drop those commits instead (the operator's act"*) : ;;
+  case "$AR_OUT" in *"must have run during none of them"*"touches only dev/evidence/$id/"*"So: have an agent or session that made none of these commits re-walk"*"Or drop those commits instead (the operator's act"*) : ;;
     *) cf "(i) the several-claimants Next does not name QA's evidence on the branch, keep its re-walk and offer the drop as the operator's act" ;; esac
   teardown
 
@@ -401,7 +397,7 @@ case_finish_pr_refuses_a_verdict_by_the_code_agent() {
   _ar_landing "$id" none none
   [ "$AR_RC" -eq 1 ] || cf "(e) no records: finish-pr exited $AR_RC, want the refusal's 1: $(printf '%s' "$AR_OUT" | tail -5)"
   case "$AR_OUT" in *"AGENT_CHECK: UNRUNNABLE"*) : ;; *) cf "(e) no records, and no 'AGENT_CHECK: UNRUNNABLE' line — a check that did not run must say so" ;; esac
-  case "$AR_OUT" in *"setup.sh --kit-only"*) : ;; *) cf "(e) no records, and the refusal names no route" ;; esac
+  case "$AR_OUT" in *"Next: "*"--unchecked"*) : ;; *) cf "(e) no records, and the refusal names no route" ;; esac
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(e) the card left dev_complete/ on a refused landing"
   teardown
 
@@ -478,7 +474,7 @@ case_finish_pr_refuses_a_qa_verdict_the_seat_wrote_under_another_hat() {
   _ar_landing "$id" agent-dev-1@sess-x main@sess-x Orchestrator
   [ "$AR_RC" -eq 1 ] || cf "(a) the seat's own verdict under an Orchestrator hat: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|')"
   case "$AR_OUT" in *"own thread, this one or another"*"declared hat is 'Orchestrator'"*) : ;; *) cf "(a) the refusal does not say a session's own thread wrote the verdict under an Orchestrator hat: $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|')" ;; esac
-  case "$AR_OUT" in *"dispatch"*"declare"*|*"declare"*"dispatch"*) : ;; *) cf "(a) the refusal's Next names no dispatch route and no declare route" ;; esac
+  case "$AR_OUT" in *"declare the QA hat first"*"have an agent or session that made none of these commits re-walk"*) : ;; *) cf "(a) the refusal's Next names no re-walk route and no declare route" ;; esac
   case "$AR_OUT" in *"this one or another"*) : ;; *) cf "(a) the refusal says the verdict is this session's own thread's, which the arm cannot tell from another session's: it must say \"this one or another\"" ;; esac
   case "$AR_OUT" in *"is landed by that QA session"*) : ;; *) cf "(a) the refusal does not name the route a separate QA session's verdict takes: it is landed by the QA session that wrote it" ;; esac
   git -C "$SB_WORK" rev-parse -q --verify "refs/heads/feature/$id-agentcheck" >/dev/null 2>&1 || cf "(a) the branch is gone: the refusal ran after something moved"
@@ -1023,10 +1019,10 @@ case_kit_agent_of_reads_the_claude_record_alone_where_it_exists_and_the_git_reco
   make_sandbox
   sha="$(git -C "$SB_WORK" rev-parse HEAD 2>/dev/null)"; [ -n "$sha" ] || { echo x > "$SB_WORK/x" && git -C "$SB_WORK" add x && MSG_OK=1 git -C "$SB_WORK" commit -q -m "[Dev] x"; sha="$(git -C "$SB_WORK" rev-parse HEAD)"; }
   got="$(bash -c '. "$1"; kit_agent_claim "$2" "$3" agent-1 sess-1; kit_agent_claim "$2" "$3" git sess-g refs/kit-agent-git; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$sha" 2>/dev/null)"
-  [ "$got" = "agent=agent-1 session=sess-1" ] || cf "(a) a commit with both records read [$got], want the Claude record alone"
+  [ "$got" = "hook agent=agent-1 session=sess-1" ] || cf "(a) a commit with both records read [$got], want the Claude record alone"
   git -C "$SB_WORK" update-ref -d "refs/kit-agent/$sha"
   got="$(bash -c '. "$1"; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$sha" 2>/dev/null)"
-  [ "$got" = "agent=git session=sess-g" ] || cf "(b) a commit with only a git record read [$got], want agent=git session=sess-g"
+  [ "$got" = "kit agent=git session=sess-g" ] || cf "(b) a commit with only a git record read [$got], want kit agent=git session=sess-g"
   git -C "$SB_WORK" update-ref -d "refs/kit-agent-git/$sha"
   got="$(bash -c '. "$1"; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$sha" 2>/dev/null)"
   [ -z "$got" ] || cf "(c) a commit with no record read [$got]"
@@ -1035,31 +1031,23 @@ case_kit_agent_of_reads_the_claude_record_alone_where_it_exists_and_the_git_reco
 }
 
 # =============================================================================
-# CASE — THE LANDING REFUSES WHEN THE SAME-AGENT CHECK CANNOT RUN, THE REFUSAL SAYS WHY BY CAUSE, AND `--unchecked "<reason>"` IS THE ONE NAMED ROUTE.
+# CASE — THE LANDING REFUSES WHEN THE SAME-AGENT CHECK CANNOT RUN, AND `--unchecked "<reason>"` IS THE ONE NAMED ROUTE.
 # AGENT_CHECK: UNRUNNABLE used to print and land, so a default install (hooks off) never saw the boundary hold. It is a refusal now (agent-check-unrunnable, its id on the Error line, not only in the
-# progress record), and its Next names the cause: no settings file (wire the hooks), a wired project (the commit was made outside a recorded call), and always the override. The override is a flag, never
+# progress record), with one Next whatever the cause: a review somebody else made lands with the override, and one nobody made is owed first. The override is a flag, never
 # an environment variable; it needs a reason, writes `AGENT_CHECK: UNCHECKED — <reason>` into the squash body and the card's Activity line, and never waives a same-agent refusal.
-#   (a) no record on either side, no settings file: refused, `(agent-check-unrunnable)` on the Error line, the Next says to wire the hooks and names --unchecked; the card stays in dev_complete/;
-#   (b) the same with a settings file that wires agent-record.sh: the Next says the commit was made outside a recorded call, not to wire what is wired;
+#   (a) no record on either side: refused, `(agent-check-unrunnable)` on the Error line, the contract section that says why is named, and the Next names --unchecked and the review owed;
 #   (c) `--unchecked "legacy card"`: lands, the squash body and the card's Activity line carry the reason;
 #   (d) `--unchecked ""`: usage refusal (exit 2, unchecked-reason-missing), nothing changed;
 #   (e) `--unchecked "r"` on a verdict the same agent made: still refused qa-verdict-same-agent.
 # =============================================================================
-case_finish_pr_refuses_on_unrunnable_by_cause_and_unchecked_is_the_one_named_route() {
+case_finish_pr_refuses_on_unrunnable_and_unchecked_is_the_one_named_route() {
   cf_reset
   local id rc
   id="$SB_PREFIX-891"
   CLAUDE_CODE_SESSION_ID=ar-c1 _ar_landing "$id" none none
   [ "$AR_RC" -eq 1 ] || cf "(a) no records: finish-pr exited $AR_RC, want 1: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AR_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(a) the Error line does not print the rule id (agent-check-unrunnable): $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$AR_OUT" in *"run ./scripts/agent-setup.sh claude"*) : ;; *) cf "(a) in a Claude session with no settings file the Next does not say to wire the hooks" ;; esac
-  case "$AR_OUT" in *"--unchecked"*) : ;; *) cf "(a) the Next does not name --unchecked" ;; esac
-  teardown
-  id="$SB_PREFIX-892"
-  AR_SETTINGS=1 _ar_landing "$id" none none
-  [ "$AR_RC" -eq 1 ] || cf "(b) a wired project, no records: finish-pr exited $AR_RC, want 1"
-  case "$AR_OUT" in *"outside a recorded call"*) : ;; *) cf "(b) a wired project's Next does not say the commit was made outside a recorded call: $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$AR_OUT" in *"agent-setup.sh"*) cf "(b) a wired project is told to wire the hooks again" ;; esac
+  case "$AR_OUT" in *"process/contracts/agent-record.md § 3"*"Next: "*"--unchecked"*"have one re-walk the AC"*) : ;; *) cf "(a) the refusal does not name the contract's § 3, --unchecked and the re-walk: $(printf '%s' "$AR_OUT" | tail -6 | tr '\n' '|' | cut -c1-400)" ;; esac
   teardown
   id="$SB_PREFIX-893"
   AR_ARGS=(--unchecked "legacy card"); _ar_landing "$id" none none; AR_ARGS=()
@@ -1080,26 +1068,18 @@ case_finish_pr_refuses_on_unrunnable_by_cause_and_unchecked_is_the_one_named_rou
   [ "$AR_RC" -eq 1 ] || cf "(e) --unchecked on a same-agent verdict: finish-pr exited $AR_RC, want 1"
   case "$AR_OUT" in *"same agent, in the same session"*|*"qa-verdict-same-agent"*) : ;; *) cf "(e) --unchecked changed a same-agent refusal into something else: $(printf '%s' "$AR_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
-  finish "finish-pr.sh refuses a landing whose same-agent check could not run (agent-check-unrunnable, id on the Error line, a Next by cause), lands with --unchecked '<reason>' writing the reason into the squash body and the card's Activity, refuses an empty reason (exit 2), and never lets --unchecked waive a same-agent refusal"
+  finish "finish-pr.sh refuses a landing whose same-agent check could not run (agent-check-unrunnable, id on the Error line, one Next), lands with --unchecked '<reason>' writing the reason into the squash body and the card's Activity, refuses an empty reason (exit 2), and never lets --unchecked waive a same-agent refusal"
 }
 
 # =============================================================================
-# CASE — THE LANDING COMPARES WITHIN ONE RECORD NAMESPACE, AND ITS NEXT FOR A GIT RECORD NAMES A ROUTE A GIT RECORD CAN TAKE.
+# CASE — THE LANDING COMPARES TWO NAMES OF ONE KIND, AND ITS NEXT FOR A NAME OF GIT'S NAMES A ROUTE THAT NAME CAN TAKE.
 # A commit has a Claude record (the hooks saw the call) or a git record (the post-commit hook saw the commit), and a call the hook misses (a run_in_background Bash call fires its post hook at launch) leaves a commit with
-# only the second. Comparing a Claude identity with a git identity as strings never matches, so a verdict and a code commit of ONE session passed in silence. The check compares in one namespace: the Claude records if
-# the verdict commit and EVERY code commit has one, or a match in them on any one; else the git records if all of them have one, else it is UNRUNNABLE; the namespaces are never ORed (contracts/agent-record.md § 2).
+# only the second. A Claude identity and a git identity never match as strings, so a verdict and a code commit of ONE session passed in silence. Names of two kinds are not compared (contracts/agent-record.md § 2).
 #   (a) the verdict and the code commit have a git record each and no Claude record, one session behind both: refused qa-verdict-same-agent, and the Next does not send the reviewer to a dispatched leg,
-#       which shares the session's lineage and would be refused again: it names a separate session or terminal, or wiring the hooks (KIT_SESSION_ID under another harness);
-#   (b) the verdict has only a git record and the code commit only a Claude record: UNRUNNABLE, refused agent-check-unrunnable, never a pass; (b2) where the code's git record names no session, the Next does
-#       not say it of the verdict; (b3) the other way round, with the hooks wired: the Next names setup.sh, not a verdict made outside a recorded call, and (b4) as (b) with them wired it names that call;
-#   (c) the verdict has both records, the code commit only a git record, one session behind both: never a pass, and UNRUNNABLE, not a refusal --unchecked cannot waive (the case below has the rule).
+#       which shares the session and would be refused again;
+#   (b) the verdict has only a git record and the code commit only a Claude record: refused agent-check-unrunnable, never a pass;
+#   (c) the verdict has both records, the code commit only a git record, one session behind both: the same, not a refusal --unchecked cannot waive.
 # =============================================================================
-_ag_blames() {   # <row> <the Next's words for the state> <words that would blame the wrong commit> — over AG_OUT
-  local next; next="$(printf '%s\n' "$AG_OUT" | grep '^Next')"
-  [ "$AG_RC" -eq 1 ] || cf "($1) finish-pr exited $AG_RC, want 1"
-  case "$next" in *"$2"*) : ;; *) cf "($1) the Next does not say '$2': $(printf '%s' "$next" | cut -c1-300)" ;; esac
-  case "$next" in *"$3"*) cf "($1) the Next blames the wrong record: '$3'" ;; esac
-}
 _ag_setup() {   # <id> — a sandbox in the real landing order up to the verdict: the card in dev_complete/ without its table, published; sets AG_ID, AG_CARD, AG_FULL
   AG_ID="$1"
   make_sandbox
@@ -1112,7 +1092,7 @@ _ag_setup() {   # <id> — a sandbox in the real landing order up to the verdict
 _ag_qa() { cp "$AG_FULL" "$AG_CARD" && git add "$AG_CARD" && MSG_OK=1 git commit -q -m "[QA] ${AG_ID}: QA verdict" && git push -q origin "$SB_TRUNK"; }
 _ag_with_session() { local s="$1"; shift; ( export KIT_SESSION_ID="$s" KIT_AGENT_ID=gr-leg; "$@" ); }
 _ag_land() { AG_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$AG_ID" 2>&1 )"; AG_RC=$?; }
-case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_names_a_route_it_can_take() {
+case_the_landing_compares_names_of_one_kind_and_a_git_names_next_names_a_route_it_can_take() {
   cf_reset
   local id="$SB_PREFIX-896"
   _ag_setup "$id"
@@ -1121,12 +1101,7 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(a) a verdict and a code commit of one session, git records alone: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"same agent, in the same session"*|*"qa-verdict-same-agent"*) : ;; *) cf "(a) the refusal is not qa-verdict-same-agent: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$AG_OUT" in *"dispatched QA agent"*) cf "(a) the Next sends the reviewer to a dispatched QA agent, which shares the lineage and is refused again" ;; esac
-  case "$AG_OUT" in *"a fresh session, or a terminal"*) : ;; *) cf "(a) the Next does not name a separate session or terminal for a git record: $(printf '%s' "$AG_OUT" | tail -6 | tr '\n' '|' | cut -c1-300)" ;; esac
-  case "$AG_OUT" in *"wire the Claude hooks"*) cf "(a) outside a Claude session the git record's Next says to wire the Claude hooks" ;; esac
-  case "$AG_OUT" in *KIT_SESSION_ID*) : ;; *) cf "(a) the git record's Next does not name KIT_SESSION_ID" ;; esac
-  CLAUDE_CODE_SESSION_ID=ag-c1 _ag_land
-  case "$AG_OUT" in *"wire the Claude hooks"*) : ;; *) cf "(a) in a Claude session with no settings file the git record's Next does not say to wire the Claude hooks" ;; esac
+  case "$AG_OUT" in *"Next: "*"not one dispatched from this session, nor a terminal of the same editor or server process"*) : ;; *) cf "(a) the Next does not rule out an agent of this session, which is refused again: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | cut -c1-400)" ;; esac
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(a) the card left dev_complete/ on a refused landing"
   teardown
   id="$SB_PREFIX-897"
@@ -1136,17 +1111,6 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(b) a Claude-only code commit and a git-only verdict: finish-pr exited $AG_RC, want the refusal's 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "(b) the refusal is not agent-check-unrunnable: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
-  ( cd "$SB_WORK" && . scripts/lib/agent-record.sh && kit_agent_claim . "$(git rev-parse "feature/$id-agentcheck")" git unstable refs/kit-agent-git ) || _control_did_not_run "give the code commit a git record that names no session"
-  _ag_land; _ag_blames b2 "a commit named no session" "the verdict's commit named"
-  git -C "$SB_WORK" update-ref -d "refs/kit-agent-git/$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"; _cl_wire
-  _ag_land; _ag_blames b4 "the verdict was committed outside a recorded call" "setup.sh"
-  teardown
-  id="$SB_PREFIX-899"
-  _ag_setup "$id"
-  _gr_commit sess-s seed_branch "$id" agentcheck agentcheck.txt                     # the code commit: a git record only
-  ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; _ar_call agent-qa-2@sess-x tu-q _ag_qa )   # the verdict: a Claude record only
-  _cl_wire
-  _ag_land; _ag_blames b3 "run ./setup.sh --kit-only" "outside a recorded call"
   teardown
   id="$SB_PREFIX-898"
   _ag_setup "$id"
@@ -1155,32 +1119,23 @@ case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_nam
   _ag_land
   _sm_unrunnable c
   teardown
-  finish "the landing compares in one namespace, never one record against the other: one session behind a verdict and code with git records alone is refused, with a Next that names a separate session or terminal; a mixed verdict and code of one session, and two that share no namespace, are UNRUNNABLE, never a pass"
+  finish "the landing compares names of one kind: one session behind a verdict and code that git alone recorded is refused, with a Next that rules out an agent of that session; a hook's name against git's is UNRUNNABLE, never a pass"
 }
 
 # =============================================================================
 # CASE — KIT_SESSION_ID SET PARTWAY THROUGH A CARD DOES NOT MAKE ONE SESSION TWO.
 # A commit made with KIT_SESSION_ID set is recorded by it, one made without by its process. The landing compared the two as strings, which never match, so one session that set (or dropped) the variable between
-# its code and its verdict landed its own review in silence. Beneath an identity from the variable the git record now holds the committer's process keys, its nearest as `key=`, and two identities of
-# different kinds are compared by them: one nearest process is one session; one inside the other's chain, or a commit with no key, cannot be told; two chains apart are two sessions.
-# The lineages are _ba_setup's fake ps (sessions A and B under one editor, a `make` under A).
-#   (a0) code and verdict by A's process: refused, and the Next says the variable set now does not make this session a second one; (a) A sets it, commits a changed table and lands again: refused the
-#       same way (landed before); (a3) session B commits a changed table: lands; (a2) the code with the variable, the verdict without: refused;
-#   (b) code by A's process, verdict by B with the variable set: lands, though A and B share the editor's key; (b2) the other way round;
-#   (c) code through A's `make`, verdict by A with the variable: agent-check-unrunnable, and the Next names how the code was recorded; (c2) the same with --unchecked: lands; (c3) the other way round;
-#   (d) code by A's process, verdict with the variable where ps answers nothing: agent-check-unrunnable; (d2) B follows the Next: lands; (d3), (d4) the other way round, a record like those written
-#       before the `key=` line;
-#   (g) the code through A's `make` and the verdict with the variable, each recorded by the harness for an agent of its own, and a second code commit by B with no such record: lands, since the harness has
-#       told the first two apart; (h) the same agent on both, and the second code commit through A's `make`: refused, and the Next offers no agent dispatched from this session;
-#   (i) code and verdict by A's process, and a second code commit with the variable and no key: refused, and --unchecked does not waive it: one certain match is enough;
-#   (j) two sessions one process runs (an editor, a server), the reviewer with a variable of its own: refused, since git cannot tell them apart, and the Next says so and that the variable is for the cards
-#       after this one; (j2) a session outside that process follows the Next: lands;
-#   (l) the code with the variable and the verdict without, one process: refused, and the Next asks for a session with a value of its own, not for another process; (l2) one in the same process follows it: lands;
-#   (m) the code committed where no process can be read (a session's first ten minutes), the verdict by B: agent-check-unrunnable, and the Next names the code commit, says a new verdict does not change it and
-#       gives --unchecked first; (m2) followed: lands;
-#   (k) as (a), in a clone that holds only the fetched records: refused;
-#   (e) both with the variable, two values, one process: lands (a harness that names its own sessions is believed, as before);
-#   (f) session B's call overlaps a commit A makes with the variable set: A's claim alone (both before).
+# its code and its verdict landed its own review in silence. They are names of two kinds, which are not compared. The lineages are _ba_setup's fake ps (sessions A and B under one editor).
+#   (a0) code and verdict by A's process: refused; (a) A sets the variable, commits a changed table and lands again: agent-check-unrunnable, never a pass; (a2) the code with it, the verdict without: the same;
+#   (a3) session B commits a changed table with no variable, as the code was: lands;
+#   (d) code by A's process, the verdict made where no process can be read (a session's first ten minutes): agent-check-unrunnable; (d2) with --unchecked: lands; (m) the code made there: agent-check-unrunnable;
+#   (i) code and verdict by A's process, and a second code commit with the variable: refused, and --unchecked does not waive it: git named every commit, and one match is enough;
+#   (e) both with the variable, two values, one process: lands (a harness that names its own sessions is believed);
+#   (k) as (a0), in a clone that holds only the fetched records: refused;
+#   (h) the harness recorded one agent on the code and the verdict, and git alone a second code commit: refused; (g) two agents there: agent-check-unrunnable;
+#   (n) the harness recorded the verdict and, as another agent, a code commit git has no name for; git alone recorded a second one, made through a program the reviewer's session started long before: agent-check-unrunnable,
+#       (n2) or by the reviewer's process under a second KIT_SESSION_ID: the same;
+#   (f) session B's call overlaps a commit A makes with the variable set: A's claim alone.
 # =============================================================================
 _mk_commit() {   # <pid of _ba_setup's table | nops> <KIT_SESSION_ID | -> <command…> — runs the command in $SB_WORK as that session's, with the variable set or not
   local root="$1" var="$2"; shift 2
@@ -1204,7 +1159,6 @@ _mk_land() {   # <row> <lands|same|cannot> [<finish-pr argument>…]
           case "$MK_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "($row) the refusal is not agent-check-unrunnable: $tail5" ;; esac ;;
   esac
 }
-_mk_says() { case "$MK_OUT" in *"$2"*) : ;; *) cf "($1) the refusal does not say '$2': $(printf '%s' "$MK_OUT" | grep '^Next' | cut -c1-300)" ;; esac; }   # <row> <text>
 _mk_only_fetched() {   # the git records as a second clone holds them: under the fetched refs alone
   local sha ref
   git -C "$SB_WORK" for-each-ref --format='%(objectname) %(refname)' refs/kit-agent-git/ | while read -r sha ref; do
@@ -1214,6 +1168,7 @@ _mk_only_fetched() {   # the git records as a second clone holds them: under the
 _mk_claims() {   # <agent of the card's first code commit> <agent of its verdict> — the Claude record's lines, as one session's two calls would leave them
   ( cd "$SB_WORK" && . scripts/lib/agent-record.sh && kit_agent_claim . "$(git rev-parse "feature/$AG_ID-agentcheck~1")" "$1" sess-1 && kit_agent_claim . "$(git rev-parse "$SB_TRUNK")" "$2" sess-1 ) || _control_did_not_run "plant the Claude claims of $AG_ID"
 }
+_mk_nogit() { git -C "$SB_WORK" update-ref -d "refs/kit-agent-git/$(git -C "$SB_WORK" rev-parse "feature/$AG_ID-agentcheck~1")" || _control_did_not_run "take git's record from the first code commit"; }
 _mk_card() {   # <card number> <code pid> <code var> <verdict pid> <verdict var> — the card, its code and its verdict, ready to land; the caller tears it down
   local id="$SB_PREFIX-$1"
   _ag_setup "$id"
@@ -1226,36 +1181,21 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
   local A=9900102 B=9900122 M=9900150 sha
   _ba_setup
   _mk_card 881 "$A" - "$A" -; _mk_land a0 same
-  _mk_says a0 "set now, it does not make this session a second one"
-  _mk_commit "$A" late _mk_rewalk; _mk_land a same; _mk_says a "does not make them two sessions"
+  _mk_commit "$A" late _mk_rewalk; _mk_land a cannot
   _mk_commit "$B" - _mk_rewalk; _mk_land a3 lands; teardown
-  _mk_card 882 "$A" early "$A" -; _mk_land a2 same; teardown
-  _mk_card 883 "$A" - "$B" qa-own; _mk_land b lands; teardown
-  _mk_card 884 "$A" dev-own "$B" -; _mk_land b2 lands; teardown
-  _mk_card 885 "$M" - "$A" late; _mk_land c cannot; _mk_says c "once it has run ten minutes"; _mk_says c "inside the other's process"
-  _mk_land c2 lands --unchecked "the review was a second session's"; teardown
-  _mk_card 886 "$A" early "$M" -; _mk_land c3 cannot; teardown
-  _mk_card 887 "$A" - nops qa-own; _mk_land d cannot
-  _mk_commit "$B" - _mk_rewalk; _mk_land d2 lands; teardown
-  _mk_card 889 nops dev-own "$B" -; _mk_land d3 cannot; _mk_says d3 "with a KIT_SESSION_ID of its own"
-  _mk_commit "$B" qa-own _mk_rewalk; _mk_land d4 lands; teardown
+  _mk_card 882 "$A" early "$A" -; _mk_land a2 cannot; teardown
+  _mk_card 887 "$A" - nops -; _mk_land d cannot
+  _mk_land d2 lands --unchecked "a second session reviewed it"; teardown
+  _mk_card 896 nops - "$B" -; _mk_land m cannot; teardown
   _mk_card 892 "$A" - "$A" -; _mk_commit nops dev-own _sm_second; _mk_land i same --unchecked "the second commit"; teardown
-  _mk_card 893 "$A" - "$A" qa-own; _mk_land j same; _mk_says j "not one the same editor or server process runs"; _mk_says j "for the cards after this one"
-  _mk_commit "$B" qa-own _mk_rewalk; _mk_land j2 lands; teardown
-  _mk_card 895 "$A" dev-own "$A" -; _mk_land l same; _mk_says l "with a KIT_SESSION_ID of its own"
-  case "$MK_OUT" in *"the same editor or server process"*) cf "(l) the code carries the variable, and the Next still sends the review out of the process" ;; esac
-  _mk_commit "$A" qa-own _mk_rewalk; _mk_land l2 lands; teardown
-  _mk_card 894 "$A" - "$A" late; _mk_only_fetched; _mk_land k same; teardown
-  _mk_card 896 nops - "$B" -; _mk_land m cannot
-  case "$MK_OUT" in *"Next: code commit $(git -C "$SB_WORK" rev-parse --short=9 "feature/$AG_ID-agentcheck") has no usable record"*"no new verdict changes that"*"--unchecked"*"Otherwise"*) : ;;
-    *) cf "(m) the Next does not name the unreadable code commit, say a new verdict does not change it, and give --unchecked first: $(printf '%s' "$MK_OUT" | grep '^Next' | cut -c1-400)" ;; esac
-  _mk_land m2 lands --unchecked "a second session reviewed it"; teardown
   _mk_card 888 "$A" dev-own "$A" qa-own; _mk_land e lands; teardown
-  # (g), (h): the harness's record beside git's. The code by agent dev, a second code commit it saw no agent for, the verdict.
-  _mk_card 890 "$M" - "$A" qa-own; _mk_commit "$B" - _sm_second; _mk_claims dev qa
-  _mk_land g lands; teardown
-  _mk_card 891 "$A" - "$A" qa-own; _mk_commit "$M" - _sm_second; _mk_claims dev dev
-  _mk_land h same; _mk_says h "Not an agent dispatched from this session"; teardown
+  _mk_card 894 "$A" - "$A" -; _mk_only_fetched; _mk_land k same; teardown
+  _mk_card 891 "$A" - "$A" qa-own; _mk_commit "$B" - _sm_second; _mk_claims dev dev
+  _mk_land h same; teardown
+  _mk_card 890 "$A" - "$A" qa-own; _mk_commit "$B" - _sm_second; _mk_claims dev qa
+  _mk_land g cannot; teardown
+  _mk_card 897 "$B" - "$A" -; _mk_commit "$M" - _sm_second; _mk_claims dev qa; _mk_nogit; _mk_land n cannot; teardown
+  _mk_card 898 "$B" - "$A" one; _mk_commit "$A" two _sm_second; _mk_claims dev qa; _mk_nogit; _mk_land n2 cannot; teardown
   make_sandbox; publish_sandbox
   _ba_hook pre main sess-A tu-mk-a "$A"; _ba_hook pre main sess-B tu-mk-b "$B"
   _mk_commit "$A" sess-A _ar_commit f.txt "[Dev] f"
@@ -1264,7 +1204,7 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
   case "$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$sha" 2>/dev/null)" in *"agent=main session=sess-A"*) : ;; *) _control_did_not_run "(f) record a commit by the variable" ;; esac
   [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;" ] || cf "(f) a commit A made with the variable set, overlapped by B's call, is claimed [$(_ba_claims "$sha")], want A's claim alone"
   teardown
-  finish "KIT_SESSION_ID set or dropped between a card's code and its verdict does not make one session two: one nearest process is refused qa-verdict-same-agent, two sessions under one editor land, a chain inside the other or a commit with no key is agent-check-unrunnable with a Next that says how the code was recorded, and another session's overlapping call does not claim the commit"
+  finish "KIT_SESSION_ID set or dropped between a card's code and its verdict is agent-check-unrunnable, never a pass, as is a commit no process names; one process on both is refused qa-verdict-same-agent, from the fetched records too, and whatever name another code commit carries; another session's overlapping call does not claim the commit"
 }
 
 # =============================================================================
@@ -1276,13 +1216,15 @@ case_a_session_variable_set_partway_through_a_card_does_not_make_one_session_two
 #   (c) one Antigravity session, code by its sub-agent and verdict by itself: lands; (c2) both by the sub-agent: refused;
 #   (d) Claude's and Codex's variables together (Codex started from Claude's shell): both are in the record, in the table's order; (d2) KIT_SESSION_ID is read before any of them;
 #   (e) two Claude sessions whose calls overlap, no ps: the commit is claimed by the one that made it; the ids are in the record and in the hooks' messages;
-#   (f) code by A's process and verdict by A with Claude's variable (a card in flight when the kit is upgraded): refused; (f2) code with Claude's variable, verdict by A with KIT_SESSION_ID: refused;
-#       (f3) the same verdict by B: lands; (f4) as (f2) with no ps: agent-check-unrunnable;
-#   (h) Claude in one pane and a person in another, whose nearest process is the server both run in: lands, (h2) either way round; (h3) the process BENEATH Claude's: agent-check-unrunnable;
-#   (i) one Claude, a second agent's variable set for the code alone: refused, (i2) or for the verdict alone; (i3) with no ps: agent-check-unrunnable; (i4) Codex started by that Claude, in a process of its own: lands;
-#   (k) Claude's code, and the verdict by an older tool Claude started, which has no variable of its own and so carries Claude's: agent-check-unrunnable, waivable, (k2) either way round (k3) with --unchecked it lands; (k4) one process: refused; (k5), (k6) a process recorded for one of the two alone: agent-check-unrunnable;
-#   (a-generic) a variable any program may set (AGENT_SESSION_ID) names no session;
-#   (g) no variable and no ps: the refusal does not say to wait ten minutes, nor to copy Claude's settings; (g2) ps answers and the session is young: it says ten minutes; (g3) a Claude session: it names the settings.
+#   (f) code by A's process, verdict by A with Claude's variable (a card in flight when the kit is upgraded): agent-check-unrunnable, never a pass;
+#       (f2) the other way round, and (f3) with no process recorded for the verdict, (f4) or no chain for the code's: the same;
+#   (h) Claude in one pane and a person in another, whose nearest process is the server both run in: lands, (h2) either way round; (h3) code by a program Claude started, which dropped the variable: agent-check-unrunnable;
+#       (h4) the same person's commit beside code the harness recorded, the verdict by another agent the harness recorded: lands;
+#       (h5) (h4) with that commit made by the REVIEWER's own process, its variable dropped: agent-check-unrunnable, never a pass;
+#   (i) one Claude, a second agent's variable set for the code alone, (i2) or for the verdict alone: agent-check-unrunnable; (i4) Codex started by that Claude, in a process of its own: the same;
+#   (k) Claude's code, and the verdict by an older tool Claude started, which has no variable of its own and so carries Claude's: agent-check-unrunnable, (k2) either way round, (k3) with --unchecked it lands;
+#       (k4) one process: refused; (k5) a process recorded for one of the two alone: agent-check-unrunnable;
+#   (a-generic) a variable any program may set (AGENT_SESSION_ID) names no session.
 # =============================================================================
 _tv_commit() { local vars="$1"; shift; ( [ -z "$vars" ] || export $vars; _mk_commit "$@" ); }   # <"VAR=value …"> <_mk_commit's arguments…>
 _tv_card() {   # <card number> <code's variables> <code pid> <code KIT_SESSION_ID> <verdict's variables> <verdict pid> <verdict KIT_SESSION_ID>
@@ -1297,9 +1239,9 @@ _tv_record() {   # <row> <variables> <KIT_SESSION_ID | -> <want> — one commit 
   got="$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$(git -C "$SB_WORK" rev-parse HEAD)" 2>/dev/null)"
   [ "$got" = "$4" ] || cf "($1) a commit with $2 is recorded [$got], want [$4]"
 }
-case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_ways_of_naming_a_session_are_compared() {
+case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_kinds_of_name_are_not() {
   cf_reset
-  local A=9900102 B=9900122 M=9900150 S=9900103 sha
+  local A=9900102 B=9900122 M=9900150 S=9900103 sha code
   _ba_setup
   make_sandbox; publish_sandbox
   _tv_record a-claude "CLAUDE_CODE_SESSION_ID=c1" - "agent=git session=claude:c1"
@@ -1318,31 +1260,29 @@ case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_ways_of_nam
   sha="$(git -C "$SB_WORK" rev-parse HEAD)"
   [ "$(_ba_claims "$sha")" = "agent=main session=sess-A;" ] || cf "(e) a commit of Claude session A, overlapped by B's call, is claimed [$(_ba_claims "$sha")], want A's claim alone"
   teardown
-  _tv_card 901 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land b same; _mk_says b "with KIT_SESSION_ID unset, as it was for that commit"; teardown
+  _tv_card 901 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land b same; teardown
   _tv_card 902 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c2" nops -; _mk_land b2 lands; teardown
   _tv_card 903 "ANTIGRAVITY_ROOT_CONVERSATION_ID=g1 ANTIGRAVITY_CONVERSATION_ID=g2" nops - "ANTIGRAVITY_ROOT_CONVERSATION_ID=g1 ANTIGRAVITY_CONVERSATION_ID=g1" nops -; _mk_land c lands; teardown
   _tv_card 904 "ANTIGRAVITY_ROOT_CONVERSATION_ID=g1 ANTIGRAVITY_CONVERSATION_ID=g2" nops - "ANTIGRAVITY_ROOT_CONVERSATION_ID=g1 ANTIGRAVITY_CONVERSATION_ID=g2" nops -; _mk_land c2 same; teardown
-  _tv_card 905 "" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land f same; teardown
-  _tv_card 906 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" late; _mk_land f2 same; teardown
-  _tv_card 907 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c2" "$B" qa-own; _mk_land f3 lands; teardown
-  _tv_card 908 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c1" nops late; _mk_land f4 cannot; _mk_says f4 "with KIT_SESSION_ID unset, as it was for that commit"; teardown
+  _tv_card 905 "" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land f cannot
+  code="$(git -C "$SB_WORK" rev-parse "feature/$AG_ID-agentcheck")"
+  git -C "$SB_WORK" update-ref "refs/kit-agent-git/$code" "$(git -C "$SB_WORK" cat-file blob "refs/kit-agent-git/$code" | grep -v '^lineage=' | git -C "$SB_WORK" hash-object -w --stdin)"
+  _mk_land f4 cannot; teardown
+  _tv_card 906 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "" "$A" -; _mk_land f2 cannot; teardown
+  _tv_card 907 "" "$A" - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land f3 cannot; teardown
   _tv_card 910 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "" "$S" -; _mk_land h lands; teardown
+  _tv_card 923 "CLAUDE_CODE_SESSION_ID=c2" "$B" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _tv_commit "" "$A" - _sm_second; _mk_claims dev qa; _mk_land h5 cannot; teardown
   _tv_card 911 "" "$S" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land h2 lands; teardown
   _tv_card 912 "" "$M" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land h3 cannot; teardown
-  _tv_card 913 "CLAUDE_CODE_SESSION_ID=c1 OPENCODE_SESSION_ID=o1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land i same; _mk_says i "a variable set for one of the two"; teardown
-  _tv_card 914 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1 OPENCODE_SESSION_ID=o1" "$A" -; _mk_land i2 same; teardown
-  _tv_card 915 "CLAUDE_CODE_SESSION_ID=c1 OPENCODE_SESSION_ID=o1" nops - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land i3 cannot; teardown
-  _tv_card 916 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1 CODEX_SESSION_ID=x1 CODEX_THREAD_ID=t1" "$M" -; _mk_land i4 lands; teardown
-  _tv_card 917 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$M" -; _mk_land k cannot; _mk_says k "one was made inside the other's process"; _mk_land k3 lands --unchecked "a tool with no variable reviewed it"; teardown
+  _tv_card 922 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _tv_commit "" "$S" - _sm_second; _mk_claims dev qa; _mk_land h4 lands; teardown
+  _tv_card 913 "CLAUDE_CODE_SESSION_ID=c1 OPENCODE_SESSION_ID=o1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land i cannot; teardown
+  _tv_card 914 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1 OPENCODE_SESSION_ID=o1" "$A" -; _mk_land i2 cannot; teardown
+  _tv_card 916 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1 CODEX_SESSION_ID=x1 CODEX_THREAD_ID=t1" "$M" -; _mk_land i4 cannot; teardown
+  _tv_card 917 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$M" -; _mk_land k cannot; _mk_land k3 lands --unchecked "a tool with no variable reviewed it"; teardown
   _tv_card 918 "CLAUDE_CODE_SESSION_ID=c1" "$M" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land k2 cannot; teardown
   _tv_card 919 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land k4 same; teardown
-  _tv_card 920 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land k5 cannot; _mk_says k5 "whose session id code commit"; teardown
-  _tv_card 921 "CLAUDE_CODE_SESSION_ID=c1" nops - "CLAUDE_CODE_SESSION_ID=c1" "$A" -; _mk_land k6 cannot; teardown
-  _tv_card 909 "" nops - "" nops -; _mk_land g cannot; _mk_says g "KIT_SESSION_ID"
-  case "$MK_OUT" in *"ten minutes"*|*agent-setup.sh*) cf "(g) with no ps and no Claude session the Next advises ten minutes or Claude's settings: $(printf '%s' "$MK_OUT" | grep '^Next' | cut -c1-300)" ;; esac
-  KIT_AGENT_PS="$BA_DIR/baps/ps" BA_TABLE="$BA_DIR/batable" BA_ROOT="$A" _mk_land g2 cannot; _mk_says g2 "ten minutes"
-  CLAUDE_CODE_SESSION_ID=c9 _mk_land g3 cannot; _mk_says g3 "agent-setup.sh claude"; teardown
-  finish "a commit is recorded by the agent's own session variable, with its leg where the agent names one and every agent's where several are set, KIT_SESSION_ID first; one id on code and verdict is refused and two land with no ps; an overlapping session does not claim it; a session named two ways is compared by process; and the refusal's Next offers only what can help there"
+  _tv_card 920 "CLAUDE_CODE_SESSION_ID=c1" "$A" - "CLAUDE_CODE_SESSION_ID=c1" nops -; _mk_land k5 cannot; teardown
+  finish "a commit is recorded by the agent's own session variable, with its leg where the agent names one and every agent's where several are set, KIT_SESSION_ID first; one id on code and verdict is refused and two land with no ps; an overlapping session does not claim it; and one agent's name inside another's, from two processes, or against a process of its own is agent-check-unrunnable, never a pass, while a person's commit from another pane lands"
 }
 
 # =============================================================================
@@ -1351,9 +1291,8 @@ case_a_commit_is_recorded_by_the_agents_own_session_variable_and_two_ways_of_nam
 # refused qa-verdict-same-agent, which --unchecked does not waive. The commit's author is one of its claimants, so it is compared as the set: a verdict by anyone outside it lands, one inside it is refused.
 #   (i) code claimed by dev-1 and dev-2, verdict by qa-1: lands, no same-agent refusal (refused "as git recorded it" before);
 #   (ii) the same, verdict by dev-2: refused qa-verdict-same-agent, naming the commit's claimants;
+#   (iii) a verdict commit two legs claimed, one of them the code's: UNRUNNABLE, since it has no one name;
 #   (iv) two such commits on the branch, verdict by dev-2: refused naming both, so a re-walk is not refused again on the older one;
-#   (iii) the Claude hooks wired, code and verdict with only a git record, one session behind both: the git record's refusal says the hooks are wired and names the commits with no Claude
-#         record, never "wire the Claude hooks" (case_the_landing_compares_within_one_record_namespace_and_a_git_records_next_names_a_route_it_can_take holds the unwired Next).
 # =============================================================================
 _cl_two_legs() {   # <id> — two legs' calls of sess-1 running at once around one commit on the branch: both claim it
   local hook="$SB_WORK/scripts/hooks/agent-record.sh" a
@@ -1367,10 +1306,6 @@ _cl_two_legs_again() {   # <id> — the same, around a second commit on the bran
   ( cd "$SB_WORK" && git checkout -q "feature/$1-agentcheck" && printf 'a second change\n' > agentcheck2.txt && git add agentcheck2.txt \
       && sbcommit -m "[Dev] $1: a second change" --quiet && git push -q origin "feature/$1-agentcheck" && git checkout -q "$SB_TRUNK" ) >/dev/null 2>&1
   for a in dev-1:tu-c3 dev-2:tu-c4; do printf '{"session_id":"sess-1","tool_use_id":"%s","agent_id":"%s","cwd":"%s","tool_name":"Bash"}' "${a#*:}" "${a%%:*}" "$SB_WORK" | "$hook" post; done
-}
-_cl_wire() {   # a settings file that wires the harness hook, kept out of the tree the landing judges
-  mkdir -p "$SB_WORK/.claude"; printf '%s\n' '.claude/settings.json' >> "$SB_WORK/.git/info/exclude"
-  printf '%s\n' '{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"scripts/hooks/agent-record.sh post"}]}]}}' > "$SB_WORK/.claude/settings.json"
 }
 case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
   cf_reset
@@ -1394,7 +1329,6 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
     *) cf "(ii) the refusal does not name the commit and its claimants: $(printf '%s' "$AG_OUT" | grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
   case "$AG_OUT" in *"as git recorded it"*) cf "(ii) the claimant set was read through the git record" ;; esac
   origin_has_path "progress/dev_complete/$id-agentcheck.md" || cf "(ii) the card left dev_complete/ on a refused landing"
-  case "$AG_OUT" in *"code commits on the branch in all"*) cf "(ii) one claimed commit is reported as several" ;; esac
   teardown
   id="$SB_PREFIX-1824"
   local older newer
@@ -1407,44 +1341,38 @@ case_a_code_commit_two_legs_claimed_is_read_as_its_set_of_claimants() {
   _ar_call dev-2@sess-1 tu-q _ag_qa
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(iv) two claimed commits, verdict by dev-2: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
-  case "$AG_OUT" in *"claimed code commit ${newer:0:9}"*"2 code commits on the branch in all: ${newer:0:9}, ${older:0:9}"*) : ;;
+  case "$AG_OUT" in *"claimed code commit ${newer:0:9}"*"claimed in all: ${newer:0:9}, ${older:0:9}; the agent that re-walks must have run during none of them"*) : ;;
     *) cf "(iv) the refusal does not name both claimed commits: $(printf '%s' "$AG_OUT" | grep -F -v 'NOTHING' | head -4 | tr '\n' '|' | cut -c1-400)" ;; esac
-  case "$AG_OUT" in *"Next:"*"${newer:0:9}, ${older:0:9} were made"*) : ;;
-    *) cf "(iv) the Next does not ask for an agent that ran during neither commit: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
   teardown
   id="$SB_PREFIX-1823"
   _ag_setup "$id"
-  _gr_commit sess-s seed_branch "$id" agentcheck agentcheck.txt
-  code="$(git -C "$SB_WORK" rev-parse "feature/$id-agentcheck")"
-  _gr_commit sess-s _ag_qa
-  _cl_wire
+  _ar_call dev-1@sess-1 tu-c seed_branch "$id" agentcheck agentcheck.txt
+  _ar_call dev-1@sess-1 tu-q _ag_qa
+  ( cd "$SB_WORK" && . scripts/lib/agent-record.sh && kit_agent_claim . "$(git rev-parse "$SB_TRUNK")" qa-1 sess-1 ) || _control_did_not_run "have a second leg claim the verdict commit"
   _ag_land
-  [ "$AG_RC" -eq 1 ] || cf "(iii) one session behind a code commit and a verdict with git records alone: finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
-  case "$AG_OUT" in *"Claude hooks are wired here"*"carry no Claude record: "*"${code:0:9}"*) : ;;
-    *) cf "(iii) a wired project's git-record Next does not say so and name the code commit with no Claude record: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
-  case "$AG_OUT" in *"Next:"*"a session started outside the project's folder or before the hooks were wired"*"Start the fresh session in the project's folder"*) : ;; *) cf "(iii) the Next does not name a session started in another folder, nor say where to start the fresh one" ;; esac
-  case "$AG_OUT" in *"agent-setup.sh"*) cf "(iii) a wired project is told to wire the Claude hooks" ;; esac
+  case "$AG_RC:$AG_OUT" in 1:*"(agent-check-unrunnable)"*) : ;; *) cf "(iii) a verdict two legs claimed, one of them the code's: exit $AG_RC, want agent-check-unrunnable: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)" ;; esac
   teardown
-  finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants and every commit it claimed, and a wired project's git-record refusal names the commit with no Claude record instead of telling it to wire the hooks"
+  finish "a code commit two legs of one session claimed is compared as its set of claimants: a third leg's verdict lands, a claimant's is refused naming the claimants and every commit it claimed"
 }
 
 # =============================================================================
 # CASE — THE CLAUDE RECORD DECIDES WHERE IT CAN, AND A GIT MATCH REFUSES ONLY WHERE NO LEG IS IN PLAY.
 # One code commit with no Claude record sent the whole check to the git record, and a Claude match already found on another commit went with it: a self-reviewed card landed,
 # or was UNRUNNABLE, which --unchecked waives; and two legs of one session, Dev and QA, were refused as one agent over that commit, which --unchecked does not waive.
-#   (a) code c1 and the verdict by dev-1, c2 with a git record only, three git sessions: refused qa-verdict-same-agent, naming the agent (landed before), and its Next offers an agent dispatched from the verdict's own session; (a1) its verdict lands;
-#   (a2) the same, c2 in the verdict's git session: the Next names c2 and a fresh session or a terminal only, since an agent dispatched from this session would be refused again; (a3) its verdict lands;
-#   (b) (a) with no record at all on c2, landed with --unchecked: still refused qa-verdict-same-agent (UNCHECKED before), and the Next says the re-run will need --unchecked;
-#   (c) CONTROL: (a) with the verdict by qa-1: lands through the git record, as it did;
+#   (a) code c1 and the verdict by dev-1, c2 with a git record only, three git sessions: refused qa-verdict-same-agent, naming the agent (landed before);
+#   (a1) its Next followed as a fresh session reads it, under the hat the text gives: lands;
+#   (b) (a) with no record at all on c2, landed with --unchecked: still refused qa-verdict-same-agent (UNCHECKED before);
+#   (c) (a) with the verdict by qa-1: lands, git naming c2's session and the verdict's apart; (j) the same where c1 is of the verdict's git session (two legs, and a commit from another terminal): lands;
+#   (k) (j) with the git sessions of c1 and c2 swapped: UNRUNNABLE;
+#   (l) c1 by dev-1 in a git session of its own, c2 and the verdict with a git record only, of one session: UNRUNNABLE, never a pass because c1 is told apart;
+#   (m) c1 by dev-1 with a Claude record only, c2 with a git record only from another session, the verdict by qa-1 with both: UNRUNNABLE, git having no name for c1;
+#   (m2) (m) with c2 made by the REVIEWER's own session under git's name: UNRUNNABLE, never a pass;
 #   (d) CONTROL: a verdict and c1 of one git session with no Claude record, c2 with no record: UNRUNNABLE, not a refusal --unchecked cannot waive;
-#   (e) c1 claimed by dev-1 and dev-2, c2 with no record, the verdict by dev-2: refused naming c1's claimants, the Next as in (b);
-#   (f) c1 by dev-1, c2 with a git record only, the verdict by qa-1, ONE git session behind all three: UNRUNNABLE, its Next names a separate session and --unchecked (refused as the same agent before);
-#   (g) the same landed with --unchecked: lands;
+#   (e) c1 claimed by dev-1 and dev-2, c2 with no record, the verdict by dev-2: refused naming c1's claimants;
+#   (f) c1 by dev-1, c2 with a git record only, the verdict by qa-1, ONE git session behind all three: UNRUNNABLE (refused as the same agent before); (g) landed with --unchecked: lands;
 #   (h) CONTROL: every code commit by dev-1, the verdict by qa-1, one git session: lands on the Claude record, the git record not read;
-#   (i) c1 by dev-1, the verdict with a git record only, one git session: UNRUNNABLE;
-#   (j) c1 by dev-1 and the verdict by qa-1 in one git session, c2 with a git record only from another (the owner's terminal): lands, c1 being told apart by its Claude record (UNRUNNABLE before);
-#   (k) (j) with the git sessions of c1 and c2 swapped: UNRUNNABLE, c2 being told apart by neither record.
-# A git match with no Claude record anywhere is refused: row (a) of the case above on one record namespace.
+#   (i) c1 by dev-1 and c2 with a git record only, the verdict with a git record only, of c2's session: UNRUNNABLE, since that session's agents may be two.
+# A git match with no Claude record anywhere is refused: row (a) of the case above on names of one kind.
 # =============================================================================
 _sm_second() {   # a second code commit on the card's branch, pushed, then back to the trunk
   git checkout -q "feature/$AG_ID-agentcheck" && printf 'a second change\n' > agentcheck2.txt && git add agentcheck2.txt \
@@ -1471,16 +1399,8 @@ _sm_refused() {   # <row> <text the refusal must hold>
 _sm_unrunnable() {   # <row>
   [ "$AG_RC" -eq 1 ] || cf "($1) finish-pr exited $AG_RC, want 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
   case "$AG_OUT" in *"(agent-check-unrunnable)"*) : ;; *) cf "($1) the refusal is not agent-check-unrunnable: $(printf '%s' "$AG_OUT" | grep -F 'Error:' | head -1 | cut -c1-300)" ;; esac
-  case "$AG_OUT" in *"Next:"*"a fresh session"*"--unchecked"*) : ;; *) cf "($1) the Next does not name a fresh session and --unchecked: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
+  case "$AG_OUT" in *"Next:"*"--unchecked"*) : ;; *) cf "($1) the Next does not name --unchecked: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
 }
-_sm_route() {   # <row> <the code commit with no Claude record> [unc] — the refusal's Next offers no dispatched agent, names the commit, and with `unc` says the re-run needs --unchecked
-  local next; next="$(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1)"
-  case "$next" in *"dispatched QA agent"*) cf "($1) the Next offers a dispatched QA agent, which is refused again" ;; esac
-  case "$next" in *"have a fresh session, or a terminal"*"Not an agent dispatched from this session"*"${2:0:9}"*) : ;; *) cf "($1) the Next does not name a fresh session and ${2:0:9}: $(printf '%s' "$next" | cut -c1-400)" ;; esac
-  case "${3:-}:$next" in unc:*"will then need --unchecked"*"${2:0:9}"*|:*) : ;; *) cf "($1) the Next does not say the re-run will need --unchecked: $(printf '%s' "$next" | cut -c1-500)" ;; esac
-  [ -n "${3:-}" ] || case "$next" in *"will then need"*) cf "($1) the Next says the re-run will need --unchecked, and it will not" ;; esac
-}
-_sm_tip() { git -C "$SB_WORK" rev-parse "feature/$AG_ID-agentcheck"; }
 case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lacks() {
   cf_reset
   local hat
@@ -1492,26 +1412,12 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _ar_call dev-1@sess-1 tu-q _ag_with_session git-3 _ag_qa
   _ag_land
   _sm_refused a "agent=dev-1 session=sess-1"
-  case "$AG_OUT" in *"Next:"*"a dispatched QA agent, from the session that committed this verdict,"*) : ;; *) cf "(a) the Next does not offer an agent dispatched from the verdict's session, the one whose verdict lands: $(printf '%s' "$AG_OUT" | grep -F 'Next:' | head -1 | cut -c1-300)" ;; esac
-  _ar_call qa-1@sess-1 tu-r _ag_with_session git-3 _sm_rewalk
-  _ag_land
-  [ "$AG_RC" -eq 0 ] || cf "(a1) the Next's route, an agent dispatched from the verdict's session: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | grep -F 'Error' | head -1 | cut -c1-300)"
-  teardown
-  _ag_setup "$SB_PREFIX-1839"
-  _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
-  _gr_commit git-3 _sm_second
-  _sm_recs "0/1 1/1 "
-  _ar_call dev-1@sess-1 tu-q _ag_with_session git-3 _ag_qa
-  _ag_land
-  _sm_refused a2 "agent=dev-1 session=sess-1"
-  _sm_route a2 "$(_sm_tip)"
   # Followed as a fresh session reads it: its own thread commits, and it lands under the hat the text gives, wherever the seat's stood.
   _ar_call main@sess-9 tu-r _ag_with_session git-9 _sm_rewalk
   hat="$(printf '%s' "$AG_OUT" | sed -n 's/.*hat declared ("\([^"]*\)" in \([^)]*\)).*/\1|\2/p' | head -1)"
-  [ "$hat" = "QA $AG_ID|$(_sandbox_hat_file)" ] || cf "(a3) the Next does not give the hat the fresh session lands under, and its file: [$hat]"
+  [ "$hat" = "QA $AG_ID|$(_sandbox_hat_file)" ] || cf "(a1) the Next does not give the hat the fresh session lands under, and its file: [$hat]"
   sandbox_hat_declare; printf '%s\n' "${hat%%|*}" > "$SB_WORK/$(_sandbox_hat_file)"; [ -n "$hat" ] || printf 'Orchestrator\n' > "$SB_WORK/$(_sandbox_hat_file)"
-  _ag_land
-  [ "$AG_RC" -eq 0 ] || cf "(a3) the Next's route, a re-walk from a fresh session: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | grep -F 'Error' | head -1 | cut -c1-300)"
+  _mk_land a1 lands
   teardown
   _ag_setup "$SB_PREFIX-1832"
   _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
@@ -1520,7 +1426,6 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _ar_call dev-1@sess-1 tu-q _ag_with_session git-3 _ag_qa
   AG_OUT="$( cd "$SB_WORK" && env -u FINISH_PR_ROLE KIT_AGENT_CHECK_LENIENT=0 "${FPR_STUB[@]}" ./scripts/finish-pr.sh "$AG_ID" --unchecked "a terminal commit" 2>&1 )"; AG_RC=$?
   _sm_refused b "agent=dev-1 session=sess-1"
-  _sm_route b "$(_sm_tip)" unc
   teardown
   _ag_setup "$SB_PREFIX-1833"
   _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
@@ -1528,7 +1433,47 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _sm_recs "0/1 1/1 "
   _ar_call qa-1@sess-1 tu-q _ag_with_session git-3 _ag_qa
   _ag_land
-  [ "$AG_RC" -eq 0 ] || cf "(c) a verdict by another agent, one code commit with a git record only: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
+  [ "$AG_RC" -eq 0 ] || cf "(c) a verdict by another agent, one code commit of another session with a git record only: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | grep -F 'Error' | head -1 | cut -c1-300)"
+  teardown
+  _ag_setup "$SB_PREFIX-1840"
+  _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
+  _gr_commit git-2 _sm_second
+  _sm_recs "0/1 1/1 "
+  _ar_call qa-1@sess-1 tu-q _ag_with_session git-1 _ag_qa
+  _ag_land
+  [ "$AG_RC" -eq 0 ] || cf "(j) a verdict by another agent, one code commit of another session with a git record only: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | grep -F 'Error' | head -1 | cut -c1-300)"
+  teardown
+  _ag_setup "$SB_PREFIX-1841"
+  _ar_call dev-1@sess-1 tu-c _ag_with_session git-2 seed_branch "$AG_ID" agentcheck agentcheck.txt
+  _gr_commit git-1 _sm_second
+  _sm_recs "0/1 1/1 "
+  _ar_call qa-1@sess-1 tu-q _ag_with_session git-1 _ag_qa
+  _ag_land
+  _sm_unrunnable k
+  teardown
+  _ag_setup "$SB_PREFIX-1842"
+  _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
+  _gr_commit git-2 _sm_second
+  _sm_recs "0/1 1/1 "
+  _gr_commit git-2 _ag_qa
+  _ag_land
+  _sm_unrunnable l
+  teardown
+  _ag_setup "$SB_PREFIX-1843"
+  ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; _ar_call dev-1@sess-1 tu-c seed_branch "$AG_ID" agentcheck agentcheck.txt )
+  _gr_commit git-2 _sm_second
+  _sm_recs "0/1 1/0 "
+  _ar_call qa-1@sess-9 tu-q _ag_with_session git-9 _ag_qa
+  _ag_land
+  _sm_unrunnable m
+  teardown
+  _ag_setup "$SB_PREFIX-1844"
+  ( export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; _ar_call dev-1@sess-1 tu-c seed_branch "$AG_ID" agentcheck agentcheck.txt )
+  _gr_commit git-9 _sm_second
+  _sm_recs "0/1 1/0 "
+  _ar_call qa-1@sess-9 tu-q _ag_with_session git-9 _ag_qa
+  _ag_land
+  _sm_unrunnable m2
   teardown
   _ag_setup "$SB_PREFIX-1834"
   _gr_commit git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
@@ -1544,7 +1489,6 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   _ar_call dev-2@sess-1 tu-q _ag_qa
   _ag_land
   _sm_refused e "agent=dev-1 session=sess-1;agent=dev-2 session=sess-1"
-  _sm_route e "$(_sm_tip)" unc
   teardown
   _ag_setup "$SB_PREFIX-1836"
   _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
@@ -1566,28 +1510,13 @@ case_a_same_agent_match_on_one_code_commit_is_final_whatever_another_commit_lack
   teardown
   _ag_setup "$SB_PREFIX-1838"
   _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
-  _sm_recs "1/1 "
+  _gr_commit git-1 _sm_second
+  _sm_recs "0/1 1/1 "
   _gr_commit git-1 _ag_qa
   _ag_land
   _sm_unrunnable i
   teardown
-  _ag_setup "$SB_PREFIX-1840"
-  _ar_call dev-1@sess-1 tu-c _ag_with_session git-1 seed_branch "$AG_ID" agentcheck agentcheck.txt
-  _gr_commit git-2 _sm_second
-  _sm_recs "0/1 1/1 "
-  _ar_call qa-1@sess-1 tu-q _ag_with_session git-1 _ag_qa
-  _ag_land
-  [ "$AG_RC" -eq 0 ] || cf "(j) two legs of one session and a commit from another session's terminal: finish-pr exited $AG_RC, want 0: $(printf '%s' "$AG_OUT" | grep -F 'Error' | head -1 | cut -c1-300)"
-  teardown
-  _ag_setup "$SB_PREFIX-1841"
-  _ar_call dev-1@sess-1 tu-c _ag_with_session git-2 seed_branch "$AG_ID" agentcheck agentcheck.txt
-  _gr_commit git-1 _sm_second
-  _sm_recs "0/1 1/1 "
-  _ar_call qa-1@sess-1 tu-q _ag_with_session git-1 _ag_qa
-  _ag_land
-  _sm_unrunnable k
-  teardown
-  finish "a verdict by an agent the Claude record names on one code commit is refused qa-verdict-same-agent, --unchecked included, whatever record another commit lacks; two legs of one session land where the Claude record covers every commit, and are UNRUNNABLE, never refused as one agent, where only git recorded one of them and names their session; the refusal's Next offers a dispatched agent only where its verdict would land; another session's verdict lands through the git record"
+  finish "a verdict by an agent the Claude record names on one code commit is refused qa-verdict-same-agent, --unchecked included, whatever record another commit lacks; two legs of one session land where the Claude record covers every commit, and are UNRUNNABLE, never refused as one agent, where only git recorded one of them; the refusal's Next lands, followed as it reads"
 }
 
 # =============================================================================
@@ -1709,7 +1638,7 @@ case_a_merge_commit_is_recorded_in_both_namespaces_and_compared() {
   _ar_call qa-1@sess-1 tu-q _ag_qa
   _ag_land
   [ "$AG_RC" -eq 1 ] || cf "(vi) an unrecorded merge: finish-pr exited $AG_RC, want the refusal's 1: $(printf '%s' "$AG_OUT" | tail -5 | tr '\n' '|' | cut -c1-300)"
-  case "$AG_OUT" in *"AGENT_CHECK: UNRUNNABLE"*"code commit ${m:0:9} has no record at all"*) : ;;
+  case "$AG_OUT" in *"AGENT_CHECK: UNRUNNABLE"*"code commit ${m:0:9} (recorded: nothing)"*) : ;;
     *) cf "(vi) the UNRUNNABLE reason does not name the unrecorded merge ${m:0:9}: $(printf '%s' "$AG_OUT" | grep -F 'AGENT_CHECK: UNRUNNABLE' | head -1 | cut -c1-300)" ;; esac
   teardown
   finish "a merge commit is recorded by the Claude hook (the merge only, never what a pull fetched) and by the post-merge githook (never after a fast-forward), so a merge by the code's leg lands under another leg's verdict and one by the verdict's leg is refused; a pull whose arguments hold a colon is recorded the same; post-merge never fails a merge and records nothing for a squash; and a merge no hook saw is named in the UNRUNNABLE reason"
@@ -1894,7 +1823,7 @@ case_the_harness_gives_its_sandbox_commits_no_identity_of_the_session_that_launc
 #   (a) the seam variable with MOVE_ISSUE_TEST_ALLOW_STUB alone (no stub gate command): refused agent-check-unrunnable;
 #   (b) with the stub variable and the stub gate command both: it lands and prints an UNCHECKED line naming the seam;
 #   (c) a branch equal to the trunk, asked as a landing (root progress): refused; asked as a slice (root progress/subtasks/<parent>): not applicable, exit 0;
-#   (d) a branch git cannot resolve and a card with no verdict, under set -e: refused agent-check-unrunnable, not git's silent 128; (e) with --unchecked the route no refusal prints is not computed.
+#   (d) a branch git cannot resolve and a card with no verdict, under set -e: refused agent-check-unrunnable, not git's silent 128.
 # =============================================================================
 case_the_lenient_test_seam_needs_the_stub_gate_marker_and_marks_what_it_lets_through() {
   cf_reset
@@ -1910,13 +1839,13 @@ case_the_lenient_test_seam_needs_the_stub_gate_marker_and_marks_what_it_lets_thr
   case "$out" in *"UNCHECKED"*"lenient seam"*) : ;; *) cf "(b) the seam let the landing through without an UNCHECKED line naming it: $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-240)" ;; esac
   rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=0 bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "origin/$3" progress' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(c) a landing whose branch equals the trunk read as not applicable (exit 0): $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)"
+  case "$out" in *"Next: commit and push the card's code on its branch"*) : ;; *) cf "(c) with no code on the branch the Next does not ask for the code: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-240)" ;; esac
+  case "$out" in *"Next: "*--unchecked*) cf "(c) with no code on the branch the Next offers --unchecked, which would land a card with nothing in it" ;; esac
   rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=0 bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4" "origin/$3" progress/subtasks/PARENT' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
   [ "$rc" -eq 0 ] || cf "(c) a slice whose branch equals the trunk was refused (exit $rc): $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)"
   case "$out" in *"not applicable"*) : ;; *) cf "(c) a slice with no commit of its own did not say the check is not applicable: $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)" ;; esac
   rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=0 bash -c 'set -e; . "$1/refuse.sh"; . "$1/agent-record.sh"; kit_agent_landing_check "$2" "origin/$3" "$4-none" "no-such-branch" progress' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
   case "$rc:$out" in 1:*"(agent-check-unrunnable)"*) : ;; *) cf "(d) an unresolvable branch and no verdict: exit $rc, want 1 and agent-check-unrunnable: $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)" ;; esac
-  rc=0; out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=0 bash -c '. "$1/refuse.sh"; . "$1/agent-record.sh"; _kit_agent_route() { echo ROUTE-COMPUTED; }; kit_agent_landing_check "$2" "origin/$3" "$4" "feature/$4-agentcheck" progress "" "" "a reason"' _ "$lib" "$SB_WORK" "$SB_TRUNK" "$id" 2>&1 )" || rc=$?
-  case "$rc:$out" in *ROUTE-COMPUTED*) cf "(e) a landing that prints no refusal computed the route, which reads every code commit" ;; 0:*UNCHECKED*) : ;; *) cf "(e) (control) the --unchecked landing did not go through: exit $rc: $(printf '%s' "$out" | tail -3 | tr '\n' '|' | cut -c1-240)" ;; esac
   finish "the lenient seam lets an UNRUNNABLE check land only beside the stub gate command and says UNCHECKED when it does; a branch with no commit is not applicable to a slice and stays UNRUNNABLE for a landing"
   teardown
 }
@@ -2118,7 +2047,7 @@ case_a_commit_wrapped_record_is_read_as_a_blob_record_is_in_both_namespaces_and_
   cf_reset
   local L="a record in the commit form (a parentless commit whose tree holds it as record) is read as a blob record is, by kit_agent_of, a claim, the landing's same-agent check and the Claude hook, in refs/kit-agent/, refs/kit-agent-git/ and their fetched copies; a ref at any other object is no record, and beside a readable record does not stop the landing"
   local lib="$REAL_SCRIPTS/lib/agent-record.sh" sha got t CW_KIND A=9900102 B=9900122
-  _cw_of() { bash -c '. "$1"; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$1" 2>/dev/null; }
+  _cw_of() { bash -c '. "$1"; kit_agent_of "$2" "$3"' _ "$lib" "$SB_WORK" "$1" 2>/dev/null | sed 's/^[a-z]* //'; }
   make_sandbox
   echo x > "$SB_WORK/cw.txt" && git -C "$SB_WORK" add cw.txt && MSG_OK=1 git -C "$SB_WORK" -c core.hooksPath=/dev/null commit -q -m "[Dev] cw"
   sha="$(git -C "$SB_WORK" rev-parse HEAD)"

@@ -164,7 +164,7 @@ recorded() {   # <sha> — its one identity, or why there is none, after `!`
   if claims "commit record" && ! G rev-parse -q --verify "$KIT_AGENT_NS/$1" >/dev/null; then
     echo "!the form claims the commit record, and the record hook left none for ${1:0:9}. It writes when the command that committed has ended, so one command that commits and runs this check too comes too early: run each as its own. Else the hook file does not run scripts/hooks/agent-record.sh, or its message could not be read ($(unread agent-record.sh))"; return
   fi
-  own="$(kit_agent_of "$ROOT" "$1")"
+  own="$(kit_agent_of "$ROOT" "$1" | sed 's/^[a-z]* //')"   # the name without its kind
   case "$own" in
     '') echo "!no record at all for ${1:0:9}: no hook ran after it" ;;
     *"session=unstable"*|*"session=unknown"*) echo "!the commit names no session ($own): have whoever starts the session set KIT_SESSION_ID" ;;

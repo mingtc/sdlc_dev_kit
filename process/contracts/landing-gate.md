@@ -190,7 +190,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - The identity (session, agent) recorded for the commit that wrote the item's review verdict is
   one recorded for the branch's own commits ⇒ refuse before any destructive step: the checker must
   not be the author; or that verdict commit is the session's own thread's and the session's declared hat is not the role the landing signs as (`qa-verdict-seat-hat`).
-  When either side has no record, or the records cannot tell two agents of one session apart, say the
+  When a side has no record, or the two records cannot be compared, say the
   check did not run and refuse, unless the lander names a reason to land unchecked ([`agent-record.md`](agent-record.md)).
 - The code that lands is not the code the review verdict saw ⇒ refuse (`qa-verdict-code-changed`) until the reviewing seat has read it and stated its verdict again. *Why:* a PASS is
   of the code that was read. The comparison is one, and of content: the code change the branch makes now (its diff from where it left the trunk, lines and their places) against the one it made
