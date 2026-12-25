@@ -1372,7 +1372,7 @@ while IFS="$(printf '\t')" read -r p nh oh; do
     MERGE_WHY+=("the old shipped copy cannot be rebuilt from this project's file, so the kit cannot tell this project's own edits from kit-init's stamps ($(printf '%s' "$UNS_REFUSED_N" | awk -F"$TAB" -v p="$p" '$1 == p { print $2; exit }') lines differ from the new copy), and the kit changed it too; the new copy carries no stamp to redo")
   elif [ -n "$UNS_RECEIPT_BAD" ] && [ -n "$known_old" ] && unstamp_pop "$p"; then
     MERGE_WHY+=("kit-init's stamp could not be read back from scripts/config.sh, so this file could not be shown to hold only stamps; the new copy carries no stamp to redo")
-  elif [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit (if no one here edited it, a run cut short may have left it part-written: then take the new copy as it is)")
+  elif [ -n "$SHA" ] && [ -n "$known_old" ]; then MERGE_WHY+=("this project changed it, and so did the kit")
   else MERGE_WHY+=("the kit changed it and it differs here; nothing tells whether this project changed it"); fi
   # The role doc the ladder's move did not reach (its section heading renamed, say) while it holds filled ladder rows: a row that is none
   # of the new kit's blank ones. Taking the new copy as it is would drop them, so the item says where they go first.

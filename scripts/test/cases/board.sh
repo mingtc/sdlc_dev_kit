@@ -2810,7 +2810,7 @@ case_pre_commit_refuses_a_commit_with_no_hat() {
   mv "$SB_WORK/scripts/lib/hat-file.sh" "$SB_TMP/hat-file.held"
   out="$( cd "$SB_WORK" && env -u MSG_OK -u "$env_name" git commit -q -m "[$SB_ROLE] no lib" 2>&1 )"; rc=$?
   [ "$rc" -ne 0 ] || cf "(f) with scripts/lib/hat-file.sh unreadable the commit was ACCEPTED (allow-on-doubt)"
-  case "$out" in *"git checkout -- scripts/lib/hat-file.sh"*) : ;; *) cf "(f) the lib-missing refusal names no restore: $out" ;; esac
+  case "$out" in *"git checkout "*"-- scripts/lib/hat-file.sh"*) : ;; *) cf "(f) the lib-missing refusal names no restore: $out" ;; esac
   out="$( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[$SB_ROLE] escape" 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(f) MSG_OK=1 did not bypass the guard (the documented escape): $out"
   mv "$SB_TMP/hat-file.held" "$SB_WORK/scripts/lib/hat-file.sh"

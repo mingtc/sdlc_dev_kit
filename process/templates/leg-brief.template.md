@@ -14,7 +14,7 @@ Tier: <1 | 2 | 3>
 Waits for: <none | each card it depends on>
 Binding gates: <none, the suite is the bar | the gates>
 Pinned output: <none | its paths | the rule in words>
-Landing: <land on PASS: <why> | hold: no sign-off recorded>
+Landing: <land on PASS: <why> | hold: <no sign-off recorded | the Orchestrator's look>>
 Also: <none | live-resource rules, the spellings an unattended profile allows>
 ```
 
@@ -47,7 +47,7 @@ Judge the AC and the gates by `qa.md`; fix no code. Read an image only if the ca
 1. Docs path: no branch; pull the trunk and review the commits the card cites. `./scripts/verify.sh` runs on either path.
 2. A named binding gate is run: a green suite alone is no PASS.
 3. Pinned output: `git diff <remote>/<trunk>...<branch> -- <its paths>` shows no change, or the rule in words holds on both sides of the change. Say which paths matched: a diff that matched none did NOT RUN, and reads like a clean one.
-4. PASS: with `land on PASS`, `./scripts/finish-pr.sh <PREFIX>-NNN`; it is `landed` only if the script completed. Otherwise no `finish-pr.sh` and no merge by hand: the branch stays, the card stays in `dev_complete/`, `progress.md` says "verified, not landed: sign-off not recorded", and `deferred` is a success. Docs path: `./scripts/move-issue.sh <PREFIX>-NNN qa_complete --role QA --note "<verdict>"`, `not_applicable`.
+4. PASS: with `land on PASS`, `./scripts/finish-pr.sh <PREFIX>-NNN`; it is `landed` only if the script completed. Otherwise no `finish-pr.sh` and no merge by hand: the branch stays, the card stays in `dev_complete/`, `progress.md` says "verified, not landed: <the message's reason>", and `deferred` is a success. Docs path: `./scripts/move-issue.sh <PREFIX>-NNN qa_complete --role QA --note "<verdict>"`, `not_applicable`.
 5. FAIL: the move back to `in_progress`, its note the unmet AC.
 
 Fields: `verdict`, spelled as the card's table spells it: `PASS`, `PASS_AC_CORRECTED`, `FAIL_AC`, `FAIL_REGRESSION` or `HUMAN_NEEDED`; a PASS with nothing `observed` is no verdict. `landing` (`landed`, `deferred` or `not_applicable`), `ac_walk`, `gate_evidence`, `unmet_ac`, `post_merge_gate` (the word of the landing's `POST_MERGE_GATE:` line), `premise_refuted` (what the card assumed, what was measured, where), `notes`. A gate that could not run, or that this tree does not hold: `precondition_failure` names it, there is no `verdict`, and `landing` is `not_applicable`.

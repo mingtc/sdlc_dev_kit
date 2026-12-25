@@ -294,6 +294,7 @@ case_kit_init_picks_the_agent_and_says_which_and_why() {
   [ "$_hk_rc" -eq 0 ] || cf "(a) exited $_hk_rc: $(printf '%s\n' "$_hk_out" | tail -5 | tr '\n' '|')"
   origin_has_path .agents/hooks.json && origin_has_path process/AGENT.md && [ ! -e "$SB_WORK/.claude/settings.json" ] || cf "(a) Antigravity's file and the form are not on the trunk, or Claude's was made"
   case "$_hk_out" in *"agent: antigravity (--agent)"*"write_file("*) : ;; *) cf "(a) the run does not say which agent and what is left to do" ;; esac
+  case "$_hk_out" in *"you must still do this:"*"have a session of antigravity run ./scripts/agent-check.sh"*) : ;; *) cf "(a) the closing output does not say to run the agent check, which day one waits for" ;; esac
   teardown
   _hk_sandbox; CODEX_THREAD_ID=t1 _hk_run
   [ "$_hk_rc" -eq 0 ] && origin_has_path .codex/hooks.json && origin_has_path .codex/config.toml || cf "(b) in a Codex session its files are not on the trunk (exit $_hk_rc)"

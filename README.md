@@ -62,7 +62,7 @@ In more technical terms:
 | Tools | git, and bash 3.2 or later. `unzip` (or another zip tool) for the download. A module may need more. |
 | Repository | A git remote whose main branch you may push to. An empty (bare) repository in another folder on your own disk is enough; no hosting service is needed. |
 | Agent | One that can edit files and run commands. We recommend frontier models, such as Claude, Gemini and Codex, and aim to work with any agent ([`process/MANUAL.md`](process/MANUAL.md) § What the kit needs of an agent). If yours does not read `AGENTS.md` by itself, give it one line in the file it does read: "Read `AGENTS.md` first and follow it." |
-| Claude Code | v2.1.277 or later: an older one does not read `AGENTS.md`, and does not say so. If you have a `CLAUDE.md`, it must hold the line `@AGENTS.md`. |
+| Claude Code | v2.1.277 or later: an older one does not read `AGENTS.md`, and does not say so. If you have a `CLAUDE.md` or `CLAUDE.local.md`, here or in a folder above, it must hold the line `@AGENTS.md`. |
 | Another agent | The kit writes the hooks for Antigravity or Codex, neither tested with a live session. For any other it writes a short form, `process/AGENT.md`, for your agent to fill. Have work reviewed in a separate session. Where the kit cannot tell the reviewer from the author, it refuses and says what to do next. |
 
 ## Install
