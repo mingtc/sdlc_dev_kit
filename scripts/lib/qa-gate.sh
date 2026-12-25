@@ -16,7 +16,7 @@
 #     The card's '## QA Verdict' table. <rev> is the revision being landed; <trunk-rev> defaults to it, so a caller
 #     that lands a branch passes the trunk: records, `artifact` rows, the evidence kinds and the cell checks are read
 #     there, because the branch's author controls the branch. Which of the two a pointer is read at: _qav_ptr_rev.
-#     Refuses: qa-verdict-missing, qa-verdict-heading-duplicate, qa-verdict-evidence-missing, qa-verdict-token-invalid,
+#     Refuses: qa-verdict-missing, qa-verdict-heading-duplicate, qa-verdict-heading-unread, qa-verdict-evidence-missing, qa-verdict-token-invalid,
 #     qa-verdict-fail, qa-verdict-ac-mismatch, qa-verdict-ac-duplicate, qa-verdict-shadow-missing,
 #     qa-verdict-self-pointer, qa-verdict-pointer-unresolved, qa-verdict-quote-missing,
 #     qa-verdict-quote-too-short, qa-verdict-quote-not-found, qa-verdict-no-observed, qa-verdict-human-needed,
@@ -1026,13 +1026,22 @@ _qav_read_verdict() {
   esac
 }
 
+# _qav_row_at <card-file> <first cell> — ` (line N)`, where the '## QA Verdict' rows with that first cell stand; nothing for none.
+_qav_row_at() {
+  T="$2" LC_ALL=C awk '
+    /^## / { s = /^## QA Verdict/ }
+    s && /[|]/ { b = $0; gsub(/\\[|]/, "x", b); sub(/^ *[|]?/, "", b); sub(/[|].*/, "", b); gsub(/^[ \t]+|[ \t\r]+$/, "", b)
+                 if (b == ENVIRON["T"]) l = l (l == "" ? "" : ", ") NR }
+    END { if (l != "") printf " (line %s)", l }' "$1"
+}
+
 # ── kit_qa_verdict_check <card-file> <card-id> <repo> <rev> [<trunk-rev>] ──────────────────────
 kit_qa_verdict_check() {
   local src="$1" issue_id="$2" repo="$3" rev="$4" trunk_rev="${5:-$4}"
   local _qav_artifact_bad="" _qav_artifact_malformed="" _qav_name_bad="" _qav_dir_bad="" _qav_num_bad="" _qav_word_bad="" _qav_kinds _qav_ruling_bad="" _qav_ruling_malformed="" _qav_ruling_ambig="" _qav_ruling_wrongid="" _qav_ruling_habit="" _qav_ruling_unlisted="" _qav_ruling_open="" _qav_ruling_malformed_pt=""
   local _qav_body _qav_ac_ids _qav_rows
   local _qav_self="" _qav_table_ids="" _qav_evidence_bad="" _qav_fail_rows="" _qav_human_rows="" _qav_shadow_seen="" _qav_shadow_bad=""
-  local _qav_noid=0 _qav_heads=""
+  local _qav_noid=0 _qav_heads="" _qav_head_bad=""
   local _qav_token_bad="" _qav_unresolved="" _qav_quote_missing="" _qav_quote_short="" _qav_quote_not_found="" _qav_quoted_rows=0 _qav_unread=""
   local _qrow _qid _qverdict _qkind _qptr _qptr_stripped
   local _qav_lib_mixed="" _qav_cell_dir=0 _qav_cell_bad="" _qav_cell_broken="" _qav_cell_res _qav_cell_next="" _qav_cell_bnext=""
@@ -1119,6 +1128,9 @@ kit_qa_verdict_check() {
       esac
       continue
     fi
+
+    # A verdict cell reading `verdict` is the table's heading, whatever heads its first column: refused below by its line, and no row.
+    case "$_qverdict" in [Vv][Ee][Rr][Dd][Ii][Cc][Tt]) _qav_head_bad="'${_qid}'$(_qav_row_at "$src" "$_qid")"; continue ;; esac
 
     # A data row with no AC id (empty, '-' or '—') is no row of any AC: counted for the mismatch refusal, and its verdict read,
     # so a FAIL on it is refused as one. Its evidence is not read: the row is refused whatever it carries.
@@ -1475,6 +1487,11 @@ kit_qa_verdict_check() {
       "       NOTHING WAS CHANGED."
   fi
 
+  [ -z "$_qav_head_bad" ] || kit_refuse 1 qa-verdict-heading-unread \
+    "Error: the first column of ${issue_id}'s QA Verdict table is headed ${_qav_head_bad}, not 'AC id'." \
+    "Next: write that line as '| AC id | verdict | evidence kind | evidence pointer |', commit the card to the trunk with ./scripts/register-commit.sh, then re-run the command that refused." \
+    "       NOTHING WAS CHANGED."
+
   local _qav_table_ids_sorted _qav_missing _qav_extra _qav_dups
   _qav_dups="$(printf '%s\n' "$_qav_table_ids" | grep -E '.' | sort | uniq -d | tr '\n' ' ' || true)"
   if [ -n "$_qav_dups" ]; then
@@ -1494,7 +1511,10 @@ kit_qa_verdict_check() {
       _qav_at="$(_qav_ac_bullet_linenos "$_qav_body" "$_qid")"
       _qav_missing="${_qav_missing}${_qav_missing:+, }${_qid} (line ${_qav_at%% *})"
     done <<< "$(comm -23 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted"))"
-    _qav_extra="$(comm -13 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted") | tr '\n' ' ' | sed 's/ $//')"
+    _qav_extra=""
+    while IFS= read -r _qid; do
+      [ -z "$_qid" ] || _qav_extra="${_qav_extra}${_qav_extra:+, }${_qid}$(_qav_row_at "$src" "$_qid")"
+    done <<< "$(comm -13 <(printf '%s\n' "$_qav_ac_ids") <(printf '%s\n' "$_qav_table_ids_sorted"))"
     if [ "$_qav_noid" -gt 0 ]; then
       _qav_noid_txt="; and ${_qav_noid} row(s) with no AC id (an empty, '-' or '—' id)"
       _qav_noid_next="give each row with no AC id the id it grades, or remove it; "
@@ -2116,6 +2136,16 @@ $(kit_decisions_touched_by_diff "$repo" "$old_rev" "$new_rev" "$_freg_path" "$_f
   kit_ac_drift_check "$src" "$issue_id" "$repo" "$_forks_leave_commit" "$_forks_leave_path"
 }
 
+# _abl_fault <card-file> <field> <its value> <pattern> — what is wrong with one '## Ablation' field, with the lines <pattern> finds that
+# are spelled another way; nothing for a filled one.
+_abl_fault() {
+  case "$3" in ''|'<placeholder>') ;; *) return 0 ;; esac   # return-class: predicate
+  printf " '%s' is absent, empty or a placeholder%s;" "$2" "$(P="$4" F="$2" LC_ALL=C awk '
+    /^## /{ s = /^## Ablation[ \t\r]*$/ }
+    s && index($0, ENVIRON["F"]) != 1 && tolower($0) ~ ("^[^a-z]*" ENVIRON["P"] "[^a-z]*:") { l = l (l == "" ? "" : ", ") NR }
+    END { if (l != "") printf " (line %s is not read: it must open with exactly this)", l }' "$1")"
+}
+
 # ── kit_ablation_check <card-file> <card-id> <repo> <old-rev> <new-rev> ────────────────────────
 kit_ablation_check() {
   local src="$1" issue_id="$2" repo="$3" old_rev="$4" new_rev="$5"
@@ -2173,12 +2203,11 @@ kit_ablation_check() {
       _abl_body="$(LC_ALL=C awk '/^## Ablation[[:space:]]*$/{f=1; next} f && /^## /{exit} f{print}' "$src")"
       _abl_broken="$(printf '%s\n' "$_abl_body" | sed -n 's/^Broken:[[:space:]]*//p' | head -1)"
       _abl_red="$(printf '%s\n' "$_abl_body" | sed -n 's/^Red line:[[:space:]]*//p' | head -1)"
-      case "$_abl_broken" in ''|'<placeholder>') _abl_bad=1 ;; *) _abl_bad="" ;; esac
-      case "$_abl_red" in ''|'<placeholder>') _abl_bad="${_abl_bad}1" ;; esac
+      _abl_bad="$(_abl_fault "$src" 'Broken:' "$_abl_broken" 'broken'; _abl_fault "$src" 'Red line:' "$_abl_red" 'red ?lines?')"
       if [ -n "$_abl_bad" ]; then
         kit_refuse 1 ablation-malformed \
           "Error: ${issue_id}'s '## Ablation' section is not well formed." \
-          "       It needs a non-empty 'Broken: <what>' line and a non-empty 'Red line: <the output>' line." \
+          "       It needs a non-empty 'Broken: <what>' line and a non-empty 'Red line: <the output>' line. At fault:${_abl_bad%;}." \
           "       (process/doctrine/instruments.md § A.2; .claude/roles/dev.md Definition of Done.)" \
           "Next: fill both lines from an ablation you actually ran (what you broke, the red output it produced), commit the card, then re-run the command that refused." \
           "       NOTHING WAS CHANGED."

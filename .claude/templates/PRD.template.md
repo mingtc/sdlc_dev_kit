@@ -64,12 +64,12 @@ One paragraph: what this feature does, at the level a stakeholder understands. N
 
 #### Stories
 
-Index of stories in F1.
+Index of stories in F1. What a story requires stands in its Acceptance Criteria and nowhere else.
 
-| ID | Story | Priority | AC summary |
-| --- | --- | --- | --- |
-| F1-S1 | As a <role>, I want to <action>, so that <outcome>. | P0 | <one line> |
-| F1-S2 | As a <role>, I want to … | P1 | <one line> |
+| ID | Story | Priority |
+| --- | --- | --- |
+| F1-S1 | As a <role>, I want to <action>, so that <outcome>. | P0 |
+| F1-S2 | As a <role>, I want to … | P1 |
 
 ##### F1-S1 — <story title>
 

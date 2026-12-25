@@ -239,8 +239,17 @@ case_finish_pr_ablation_malformed_section_refuses() {
   origin_has_path "tests/CHANGE663B.txt" && cf "(b) the branch was merged before the refusal"
   grep -q 'refusal=ablation-malformed' "$SB_TMP/rec-b"/*.tsv 2>/dev/null \
     || cf "(b) no progress record carries refusal=ablation-malformed: $(cat "$SB_TMP/rec-b"/*.tsv 2>/dev/null)"
+  case "$out" in *"At fault: 'Red line:' "*) : ;; *) cf "(b) the refusal does not say that 'Red line:' alone is at fault: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
 
-  finish "finish-pr.sh refuses a landing whose '## Ablation' section is present but not well formed — a placeholder or empty 'Broken:'/'Red line:' field — with a refusal=ablation-malformed record"
+  # (c) a line spelled 'Red lines:' is not read, and the refusal gives its number.
+  perl -i -pe 's/^Red line: $/Red lines: 3 failures/' "$fb"
+  local ln; ln="$(grep -n '^Red lines: ' "$fb" | cut -d: -f1)"
+  [ -n "$ln" ] || _fixture_die "case_finish_pr_ablation_malformed_section_refuses: (c) the misspelled line was not planted"
+  rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_ablation_check "$@"' _ "$fb" "$idb" "$SB_WORK" "$SB_TRUNK" "feature/${idb}-work" 2>&1 )" || rc=$?
+  [ "$rc" -ne 0 ] || cf "(c) a section with 'Red lines:' for 'Red line:' passed"
+  case "$out" in *"At fault: 'Red line:' "*"line $ln "*) : ;; *) cf "(c) the refusal does not name line $ln: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+
+  finish "finish-pr.sh refuses a landing whose '## Ablation' section is present but not well formed — a placeholder or empty 'Broken:'/'Red line:' field — with a refusal=ablation-malformed record, saying which field is at fault and the line of a misspelled one"
   teardown
 }
 
