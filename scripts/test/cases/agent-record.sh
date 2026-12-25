@@ -683,10 +683,10 @@ case_a_leg_that_writes_its_whole_stale_copy_over_the_trunks_after_the_route_is_s
   rc=0; out="$( cd "$leg" && ./scripts/register-commit.sh --role QA --message "$id: QA verdict" "$f" 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(S2b) the leg wrote its whole stale copy over the trunk's card after the route, and the landing deleted the trunk's handover line (exit 0)"
   printf '%s' "$out" | grep -F 'lacks a line the trunk gained' >/dev/null || cf "(S2b) the refusal is not the stale-checkout one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  printf '%s' "$out" | grep -F 'keep the lines you changed, not the whole file' >/dev/null || cf "(S2b) the refusal's Next does not say to keep the lines you changed, not the whole file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s' "$out" | grep -F 'keep the lines you added, not the whole file' >/dev/null || cf "(S2b) the refusal's Next does not say to keep the lines you added, not the whole file: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -F 'its HEAD lacks the path' | grep -F 'until the landing has printed that it Cleared the copy' >/dev/null || cf "(S2b) the refusal, in a checkout whose HEAD lacks the path, does not say which line ends the wait to commit code: $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-900)"
   origin_file_contains "$f" 'the handover line' || cf "(S2b) the trunk lost its handover line"
-  finish "a leg that takes the trunk's card by the printed route and then writes its whole stale copy over it is refused, and told to keep the lines it changed"
+  finish "a leg that takes the trunk's card by the printed route and then writes its whole stale copy over it is refused, and told to keep the lines it added"
   teardown
 }
 

@@ -74,8 +74,8 @@
 #     file derives from (the one this checkout last landed, the merge-base's or its HEAD copy, whichever
 #     your file differs from least; where two differ equally, only a line the last landing added may be
 #     the one missing). A template blank you filled in a card that changed column since is not such a
-#     line. Run it from a checkout at the trunk tip, or bring the trunk's copy in and
-#     re-apply your edit. It does not catch a line the trunk REMOVED that your copy keeps, or a path you
+#     line. Run it from a checkout at the trunk tip, or, if your edit only adds lines, bring the trunk's copy in and
+#     add them there. It does not catch a line the trunk REMOVED that your copy keeps, or a path you
 #     delete whole with --delete; where your checkout shares no history with the trunk and has landed
 #     nothing, it says on stderr that the guard did not run.
 #   - It will not land a second copy of a card (exit 1, refusal register-card-moved): a new
@@ -513,7 +513,7 @@ for rel in "${PATHS[@]}"; do
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: run  git fetch $KWT_REMOTE  first. If your edit only adds lines, bring the trunk's copy into your checkout with  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy and your edit with it: keep the lines you changed, not the whole file), re-apply those lines on it and run the same command again. Or, to keep your edit as it stands, add to your copy the lines it lacks of the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")) and run the same command again.$_stale_br If your edit changes or removes a line, run instead  git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH  , make this command's edits there, in the trunk's copy (never your file copied over it), and run the same command there."
+      "Next: run  git fetch $KWT_REMOTE  first. If your edit only adds lines, run  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy: keep the lines you added, not the whole file) and add them there, or add to your copy the lines it lacks of the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")); then run the same command again.$_stale_br If your edit changes or removes a line, run instead  git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH  , make this command's edits there, in the trunk's copy (never your file copied over it), and run the same command there."
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \

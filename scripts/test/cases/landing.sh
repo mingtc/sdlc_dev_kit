@@ -4134,6 +4134,20 @@ case_finish_pr_card_edited_on_the_branch_names_the_route() {
 
   local out_a="$_FCE_OUT"
 
+  # (a2) the edit itself, where it changes a line the trunk gained: made in the worktree the refusal prints, it lands (on the trunk's copy brought into the
+  # branch's checkout it would be refused register-checkout-stale).
+  local wtc wtd fa="progress/dev_complete/$ida-clash.md" out_w rc_w=0
+  wtc="$(printf '%s\n' "$out_a" | grep 'to change or remove a line' | grep -oE 'git worktree add --detach [^ ]+ [^ ,)]+' | sed 's/<[a-z]*>/fix/')"
+  wtd="$SB_WORK/$(printf '%s\n' "$wtc" | awk '{ print $5 }')"
+  if [ -z "$wtc" ] || ! ( cd "$SB_WORK" && eval "$wtc" ) >/dev/null 2>&1; then
+    cf "(a2) the refusal prints no worktree that can be made, for an edit that changes a line (${wtc:-none}): $(printf '%s' "$out_a" | grep -F 'Land the edit' | cut -c1-500)"
+  else
+    sed 's/Moved to dev_complete on the trunk/Moved, says the correction/' "$wtd/$fa" > "$SB_TMP/fa.md" && cp "$SB_TMP/fa.md" "$wtd/$fa"
+    out_w="$( cd "$wtd" && ./scripts/register-commit.sh --role Dev --message "$ida: correct the line" "$fa" 2>&1 )" || rc_w=$?
+    [ "$rc_w" -eq 0 ] && origin_file_contains "$fa" 'Moved, says the correction' || cf "(a2) the edit made there did not land (exit $rc_w): $(printf '%s' "$out_w" | tr '\n' '|' | cut -c1-400)"
+    git -C "$SB_WORK" worktree remove --force "$wtd" >/dev/null 2>&1
+  fi
+
   local idb="$SB_PREFIX-952"
   git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
   _fpr_card_edit_land "$idb" apart apart

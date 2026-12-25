@@ -1140,7 +1140,7 @@ if ! git -C "$KWT" merge --squash "$QA_READ_FULL" >/dev/null 2>&1; then
     [ -z "$_fpr_extra" ] || _fpr_card_note="$_fpr_card_note"$'\n'"       The branch also holds${_fpr_extra}, a card path the merge base lacks: taking it out of the branch (git rm --cached <path>, then a commit) is the operator's act: file it through ./scripts/ask.sh and carry on."
     _fpr_tpn="$_fpr_tp"; [ -n "$_fpr_tpn" ] || _fpr_tpn="<the card path on the trunk>"
     _fpr_card_note="$_fpr_card_note
-       Land the edit itself on the trunk: read the trunk's copy (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_fpr_tpn")), re-apply your lines to it and run ./scripts/register-commit.sh --role <role> --message \"<what changed>\" $(kwt__sq "$_fpr_tpn")."
+       Land the edit itself on the trunk: to add lines, read the trunk's copy (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$_fpr_tpn")) and add them to it; to change or remove a line, do it in the trunk's copy in a new worktree (git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH). There, run ./scripts/register-commit.sh --role <role> --message \"<what changed>\" $(kwt__sq "$_fpr_tpn")."
   fi
   git -C "$KWT" reset --hard "$KWT_REMOTE/$DEFAULT_BRANCH" --quiet 2>/dev/null || true
   kit_refuse 1 squash-conflict \

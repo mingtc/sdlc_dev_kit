@@ -3094,7 +3094,7 @@ case_register_commit_lands_from_a_linked_worktree() {
   printf '%s' "$out" | grep -F 'D-06: landed before' >/dev/null || cf "(discard a) the refusal does not name the trunk line the copy lacks: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   printf '%s' "$out" | grep -F "git checkout origin/$SB_TRUNK -- 'requirements-register.md'" >/dev/null \
     || cf "(discard a) the refusal does not print the route the unattended profile allows (git checkout <remote>/<trunk> -- <path>): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
-  printf '%s' "$out" | grep -F "to keep your edit" | grep -F "git show 'origin/$SB_TRUNK:requirements-register.md'" >/dev/null \
+  printf '%s' "$out" | grep -F "or add to your copy the lines it lacks" | grep -F "git show 'origin/$SB_TRUNK:requirements-register.md'" >/dev/null \
     || cf "(discard a) the refusal names no route that keeps the caller's edit (git show <remote>/<trunk>:<path>): $(printf '%s' "$out" | grep -F 'Next:' | cut -c1-400)"
   # off the trunk (disc-d is a branch of its own) the first route stages the trunk's copy: the Next says so and names the clear the landing's Note gives.
   printf '%s' "$out" | grep -F 'branch of its own' | grep -F "git checkout HEAD -- 'requirements-register.md'" >/dev/null \
