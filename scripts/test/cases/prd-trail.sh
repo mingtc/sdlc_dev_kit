@@ -363,7 +363,7 @@ case_the_board_warns_an_open_ticket_that_names_a_prd_on_the_trail_and_no_prd_at(
 
 case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
   cf_reset
-  local L="check-board arm [m] reports, without a warning, each landed change of a PRD that no landed ticket's prd_at: reaches, and stops once one is pinned at or after the commit that added its line, whatever the PRD's later commits change"
+  local L="check-board arm [m] reports, without a warning, each landed change of a PRD that no landed ticket's prd_at: reaches, and stops once one is pinned at or after the commit that added its line under ## Changes, whatever the PRD's later commits change"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local p="$SB_PREFIX" out m ver i
@@ -417,6 +417,49 @@ case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
   _pt_card done "$p-969" last "prd: PRD-002" "prd_at: $(git -C "$SB_WORK" log -1 --format=%h)"; _pt_publish "a landed ticket checked after every change"
   m="$(_pt_m "$(cb_run)")"
   printf '%s\n' "$m" | grep -F 'not yet built' >/dev/null && cf "(each) a change reads not yet built beside a landed ticket pinned after it: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"
+  # (elsewhere) a dated bullet of another section that named the ticket before the change landed is not the change
+  PT_BODY="## Open questions
+
+- 2026-01-02 $p-920 will settle this
+
+## Changes"
+  _pt_prd PRD-003 elsewhere; _pt_publish "a question names the ticket"
+  _pt_card done "$p-966" between "prd: PRD-003" "prd_at: $(_pt_version PRD-003-elsewhere.md)"
+  PT_BODY="$PT_BODY
+
+- 2026-01-09 $p-920 Goals: landed"
+  _pt_prd PRD-003 elsewhere; _pt_publish "the change lands"
+  m="$(_pt_m "$(cb_run)")"
+  printf '%s\n' "$m" | grep -F "PRD-003: change $p-920 landed (PRD at $(_pt_version PRD-003-elsewhere.md))" >/dev/null || cf "(elsewhere) a change is dated by another section's bullet that named its ticket: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"
+  # (section) kit_prd_commits alone: a change in the file's first commit; a heading that moves up over another dated bullet; CRLF
+  # endings with a third change; a rename. Each change keeps the commit that first held it under ## Changes.
+  _pt_first() { bash -c '. "$1/scripts/lib/refuse.sh"; . "$1/scripts/lib/card-field.sh"; kit_prd_commits "$1" HEAD "$2"' _ "$SB_WORK" "$1" | awk -v t="$2" '$1 == t { print $3 }'; }
+  local v1 v2 v3 f=requirements/PRD-004-section.md
+  PT_BODY="## Notes
+
+- 2026-01-02 $p-931 a note
+
+## Changes
+
+- 2026-01-02 $p-930 Goals: from the first commit"
+  _pt_prd PRD-004 section; _pt_publish "the first commit"; v1="$(_pt_version PRD-004-section.md)"
+  [ -z "$(_pt_first "$f" "$p-931")" ] || cf "(section) a dated bullet under ## Notes is read as a change"
+  PT_BODY="## Changes
+
+- 2026-01-02 $p-931 a note
+
+- 2026-01-02 $p-930 Goals: from the first commit"
+  _pt_prd PRD-004 section; _pt_publish "the heading moves"; v2="$(_pt_version PRD-004-section.md)"
+  PT_BODY="$PT_BODY
+- 2026-01-05 $p-932 Goals: the third"
+  _pt_prd PRD-004 section; awk '{ printf "%s\r\n", $0 }' "$SB_WORK/$f" > "$SB_TMP/crlf"; cp "$SB_TMP/crlf" "$SB_WORK/$f"
+  _pt_publish "CRLF endings and a third change"; v3="$(_pt_version PRD-004-section.md)"
+  git -C "$SB_WORK" mv "$f" requirements/PRD-004-later.md; _pt_publish "the file is renamed"
+  out="$(for i in 930 931 932; do _pt_first requirements/PRD-004-later.md "$p-$i"; done | tr '\n' ' ')"
+  [ "$out" = "$v1 $v2 $v3 " ] || cf "(section) the three changes are dated '$out', not '$v1 $v2 $v3 ' (first commit, heading moved, CRLF)"
+  out="$(for i in 930 931 932; do GIT_DIFF_OPTS=-u0 _pt_first requirements/PRD-004-later.md "$p-$i"; done | tr '\n' ' ')"
+  [ "$out" = "$v1 $v2 $v3 " ] || cf "(section) with GIT_DIFF_OPTS=-u0 exported the three changes are dated '$out', not '$v1 $v2 $v3 '"
+  unset -f _pt_first; unset PT_BODY
   finish "$L"
   teardown
 }
