@@ -7,7 +7,8 @@
 # scripts/register-commit.sh as the route, or adding it to the code commit it describes. An amend is
 # judged on HEAD's paths plus the staged ones. The one exemption: a commit whose every path is under
 # dev/evidence/<card>/ for the card the branch's own name carries (dev/evidence/README.md). Two more
-# pass: a card put back as the merge base has it, and the commit that finishes a merge of the trunk.
+# pass: a card put back as the merge base has it, and the commit that finishes a merge of the trunk and
+# adds no metadata of the branch's own.
 #
 # It also refuses ANY commit while no hat is declared (process/contracts/role-gate.md § 2), whatever
 # the paths; the HAT GATE block below says what counts as declared and what is exempt. It refuses
@@ -404,7 +405,25 @@ PC_STAGED
 _ev_ref="refs/remotes/$KWT_REMOTE/$TRUNK"
 git -C "$ROOT" rev-parse --verify -q "$_ev_ref" >/dev/null 2>&1 || _ev_ref="refs/heads/$TRUNK"   # card-read-exempt: resolves the trunk ref, not a card's branch
 _ev_differs() { git -C "$ROOT" -c core.quotePath=off diff-index --cached --name-only --no-renames "$@" -- dev/evidence 2>/dev/null || true; }
-_ev_both() { LC_ALL=C awk 'NR == FNR { a[$0] = 1; next } $0 != "" && ($0 in a)' <(printf '%s\n' "$1") <(printf '%s\n' "$2"); }
+_ev_both() { LC_ALL=C awk 'NR == FNR { a[$0] = 1; next } $0 != "" && ($0 in a) && !s[$0]++' <(printf '%s\n' "$1") <(printf '%s\n' "$2"); }
+# The heads of a merge in progress, read once: the trunk's (in the tracking ref's history, or the local trunk's) in _mg_trunk, any other in _mg_other.
+_mg_trunk=""; _mg_other=0; _mg_read=0
+_mg_heads() {
+  local f sha
+  [ "$_mg_read" -eq 0 ] || return 0
+  _mg_read=1
+  f="$(git -C "$ROOT" rev-parse --git-path MERGE_HEAD 2>/dev/null || true)"
+  case "$f" in /*) ;; *) f="$ROOT/$f" ;; esac
+  [ -s "$f" ] || return 0
+  while IFS= read -r sha; do
+    if git -C "$ROOT" merge-base --is-ancestor "$sha" "refs/remotes/$KWT_REMOTE/$TRUNK" 2>/dev/null \
+       || git -C "$ROOT" merge-base --is-ancestor "$sha" "refs/heads/$TRUNK" 2>/dev/null; then  # card-read-exempt: the trunk, not a card branch
+      _mg_trunk="$_mg_trunk $sha"
+    else
+      _mg_other=1
+    fi
+  done < "$f"
+}
 _ev_held=""; _nl=$'\n'
 _ev_moved="$(_ev_differs --diff-filter=a "$_ev_ref")"   # a: not the paths the trunk has no file at
 if [ -n "$_ev_moved" ]; then
@@ -412,12 +431,13 @@ if [ -n "$_ev_moved" ]; then
   if git -C "$ROOT" merge-base --is-ancestor "$_ev_ref" "refs/heads/$TRUNK" 2>/dev/null; then  # card-read-exempt: the trunk, not a card branch
     _ev_moved="$(_ev_both "$_ev_moved" "$(_ev_differs "refs/heads/$TRUNK")")"
   fi
-  # In a merge, a file the incoming commit brought can be dropped or put back to HEAD's bytes, and then it is not staged against HEAD at
-  # all: what differs from MERGE_HEAD is this commit's doing too.
+  # In a merge of the trunk, a file it brought can be dropped or put back to HEAD's bytes, and then it is not staged against HEAD at all:
+  # what differs from that head is this commit's doing too. Not read for any other head, whose older bytes HEAD may rightly keep.
   _ev_judged="$JUDGED"
-  if git -C "$ROOT" rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
-    _ev_judged="$(printf '%s\n%s\n' "$JUDGED" "$(_ev_differs MERGE_HEAD)")"
-  fi
+  _mg_heads
+  for _mg_sha in $_mg_trunk; do
+    _ev_judged="$(printf '%s\n%s\n' "$_ev_judged" "$(_ev_differs "$_mg_sha")")"
+  done
   while IFS= read -r _path; do
     [ -z "$_path" ] || _ev_held="${_ev_held}${_ev_held:+$_nl}    $_path"
   done < <(_ev_both "$_ev_moved" "$_ev_judged")
@@ -435,19 +455,64 @@ if [ -n "$_ev_held" ]; then
   exit 1   # exit-class: fallback
 fi
 
-# A MERGE OF THE TRUNK THAT STOPPED ON A CONFLICT IS FINISHED HERE, and is no metadata edit of this branch's: where the trunk gained
-# cards and notes only, every path it stages is metadata. Exempt when every head in MERGE_HEAD is the trunk's (the tracking ref's history,
-# or the local trunk's). A clean merge never runs this hook, so this gives the conflicted one nothing that one lacks.
+# A MERGE OF THE TRUNK THAT STOPPED ON A CONFLICT IS FINISHED HERE, and what it brought is no metadata edit of this branch's: where the trunk
+# gained cards and notes only, every path it stages is metadata. Exempt when every head in MERGE_HEAD is the trunk's, every staged path is one
+# the incoming side changed since the merge base or carries that side's own bytes, and no card it changed was dropped or kept as HEAD had it.
+# Anything else staged is the branch's own (a swept-in edit, a moved card), which the landing would carry to the trunk.
+_ev_minus() { LC_ALL=C awk 'NR == FNR { a[$0] = 1; next } $0 != "" && !($0 in a) && !s[$0]++' <(printf '%s\n' "$1") <(printf '%s\n' "$2"); }
+_mg_names() { git -C "$ROOT" -c core.quotePath=off diff-index --cached --name-only --no-renames "$@" 2>/dev/null || true; }
+# The paths of a list, as arguments a shell takes back.
+_mg_args() {
+  local p q="'" e="'\\''"
+  while IFS= read -r p; do
+    case "$p" in
+      '') ;;
+      *[!A-Za-z0-9_./-]*) printf ' %s' "$q${p//$q/$e}$q" ;;
+      *) printf ' %s' "$p" ;;
+    esac
+  done <<PC_ARGS
+$1
+PC_ARGS
+}
 if [ "$ANY_CODE" -eq 0 ]; then
-  _mg_file="$(git -C "$ROOT" rev-parse --git-path MERGE_HEAD 2>/dev/null || true)"
-  case "$_mg_file" in /*) ;; *) _mg_file="$ROOT/$_mg_file" ;; esac
-  if [ -s "$_mg_file" ]; then
-    _mg_ok=1
-    while IFS= read -r _mg_sha; do
-      git -C "$ROOT" merge-base --is-ancestor "$_mg_sha" "refs/remotes/$KWT_REMOTE/$TRUNK" 2>/dev/null \
-        || git -C "$ROOT" merge-base --is-ancestor "$_mg_sha" "refs/heads/$TRUNK" 2>/dev/null || _mg_ok=0  # card-read-exempt: the trunk, not a card branch
-    done < "$_mg_file"
-    [ "$_mg_ok" -eq 0 ] || exit 0
+  _mg_heads
+  if [ -n "$_mg_trunk" ] && [ "$_mg_other" -eq 0 ]; then
+    _mg_in=""; _mg_stray="$STAGED"; _mg_lost=""; _mg_rm=""
+    for _mg_sha in $_mg_trunk; do
+      _mg_inh="$(git -C "$ROOT" -c core.quotePath=off diff --name-only --no-renames "HEAD...$_mg_sha" 2>/dev/null || true)"
+      _mg_in="$_mg_in$_nl$_mg_inh"
+      _mg_stray="$(_ev_both "$_mg_stray" "$(_mg_names "$_mg_sha")")"
+      # A card the incoming side changed: the index lacks it though that head has it, or it differs from that head and is not staged at all.
+      _mg_cards="$(_mg_names --diff-filter=D "$_mg_sha" -- 'progress/*/*.md')$_nl$(_ev_minus "$STAGED" "$(_mg_names "$_mg_sha" -- 'progress/*/*.md')")"
+      _mg_cards="$(_ev_both "$_mg_inh" "$_mg_cards")"
+      [ -n "$_mg_cards" ] || continue
+      _mg_added="$(_mg_names --diff-filter=A "$_mg_sha" -- 'progress/*/*.md')"
+      _mg_rm="$_mg_rm$_nl$(_ev_both "$_mg_added" "$_mg_cards")"
+      _mg_lost="$_mg_lost$_nl$(_ev_minus "$_mg_added" "$_mg_cards")"
+    done
+    _mg_stray="$(_ev_minus "$_mg_in" "$_mg_stray")"
+    _mg_lost="$(_mg_args "$_mg_lost")"; _mg_rm="$(_mg_args "$_mg_rm")"
+    [ -n "$_mg_stray$_mg_lost$_mg_rm" ] || exit 0
+    ms1="✗ pre-commit guard: this commit finishes a merge of the trunk ('$TRUNK') on '$BRANCH', a branch of its own, and not all its metadata is as the merge brought it."
+    ms2="  Landing this branch would carry the difference to the trunk (process/MANUAL.md § The code-vs-metadata rule)."
+    ms3="Next: from the repository's top, run what follows; then git add, by name, each file you resolved and have not added, and commit again without -a."
+    ms4=""; ms5=""; ms6=""
+    if [ -n "$_mg_stray" ]; then
+      # kit-route: git restore --staged => the operator's act: the fix names it, and no allowed spelling unstages a file and keeps it
+      ms4="  Staged by this branch, not brought by the merge. This takes them out of the index; they stay in the working tree (unattended, it is the operator's act: file it through ./scripts/ask.sh and carry on):"$'\n'"    git restore --staged --$(_mg_args "$_mg_stray")"
+    fi
+    if [ -n "$_mg_lost" ]; then
+      ms5="  Cards the trunk changed that this commit drops, or keeps as this branch had them. Take the trunk's:"$'\n'"    git checkout MERGE_HEAD --$_mg_lost"
+    fi
+    if [ -n "$_mg_rm" ]; then
+      # kit-route: git rm -q => the operator's act: the fix names it, and no allowed spelling removes a tracked file
+      ms6="  Cards the trunk removed that this commit keeps (unattended, removing them is the operator's act: file it through ./scripts/ask.sh and carry on):"$'\n'"    git rm -q --$_mg_rm"
+    fi
+    if command -v kit_refuse >/dev/null 2>&1; then
+      kit_refuse 1 pre-commit-metadata-off-trunk "$ms1" "$ms2" "" "$ms3" ${ms4:+"$ms4"} ${ms5:+"$ms5"} ${ms6:+"$ms6"}
+    fi
+    printf '%s\n' "$ms1" "$ms2" "" "$ms3" ${ms4:+"$ms4"} ${ms5:+"$ms5"} ${ms6:+"$ms6"} >&2
+    exit 1   # exit-class: fallback
   fi
 fi
 
@@ -579,7 +644,7 @@ PC_CARDS
   # Only while a merge is being concluded: a merge commit fits none of the routes above.
   msg13=""
   if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
-    msg13="  Concluding a merge of the trunk into this branch (a merge commit that resolved conflicts)? None of the routes above fits it: abort the merge (git merge --abort) and rebase this branch onto the trunk instead (git rebase $KWT_REMOTE/$TRUNK). Aborting the merge, and pushing the rebased branch if it was pushed before (a force push, which the unattended profile denies), are the operator's act: file it through ./scripts/ask.sh and carry on."
+    msg13="  Concluding a merge (a merge commit that resolved conflicts)? If what you merge is the trunk, this clone's $KWT_REMOTE/$TRUNK does not hold it yet: run  git fetch $KWT_REMOTE  and commit again. If not, none of the routes above fits it: abort the merge (git merge --abort) and rebase this branch onto the trunk instead (git rebase $KWT_REMOTE/$TRUNK). Aborting the merge, and pushing the rebased branch if it was pushed before (a force push, which the unattended profile denies), are the operator's act: file it through ./scripts/ask.sh and carry on."
   fi
   if command -v kit_refuse >/dev/null 2>&1; then
     kit_refuse 1 pre-commit-metadata-off-trunk "$msg1" "$msg2" "$msg3" "$msg4" "$msg5" "" "$msg6" "$msg7" "" "$msg8" "$msg9" "$msg9b" "" "$msgev" "" "$msg10" "$msg11" "" "$msg12" ${msg13:+"$msg13"}
