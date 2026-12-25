@@ -40,7 +40,7 @@ Fill the two blanks and hand it over as it stands:
 > 2. the search you made, and the nearest sentence it found;
 > 3. the one sentence that would close it, and its PRD.
 >
-> Open no card, plan, question file, log or git history but that difference until both lists are fixed, even where a requirement cites one. Then add from there how each line but the FREE ones got in, and remove none.
+> Open no card, plan, unadmitted question file, log or other git history until both lists are fixed, even where a requirement cites one. Then add from cards and history how each line not FREE got in, removing none.
 >
 > Leave out a point a ruling calls free. Do not pad: "none" is a good result. Answer with the count of each class, the lines, and what of the scope you did not read.
 
