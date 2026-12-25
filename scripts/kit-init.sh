@@ -508,7 +508,15 @@ git -C "$ROOT" config user.name  >/dev/null 2>&1 || pf "git user.name is not set
 # --- the remote precondition (posture: GUIDE, never bootstrap) ---
 REMOTE_HEAD=""
 if ! git -C "$ROOT" remote get-url "$REMOTE" >/dev/null 2>&1; then
-  pft "no '$REMOTE' remote — the kanban worktree fetches, resets and pushes through it."
+  _have="$(git -C "$ROOT" remote 2>/dev/null | tr '\n' ' ' || true)"; _have="${_have% }"; _other=""
+  if [ -n "$_have" ]; then
+    _one='<name>'
+    case "$_have" in *' '*) ;; *) _one="$(kit_shq "$_have")" ;; esac
+    _other=" This repository has: ${_have}. If the project's remote is one of them, do not add another: run
+          export KWT_REMOTE=${_one}
+        and run this again. Keep it exported in every shell and session that runs a kit script, since none reads it from .env."
+  fi
+  pft "no '$REMOTE' remote — the kanban worktree fetches, resets and pushes through it.${_other}"
 else
   # A filesystem remote must be ABSOLUTE: the kanban worktree runs git from .kanban-wt/,
   # where a relative URL resolves somewhere else.
@@ -843,6 +851,20 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     done
   done
   _lv_gone="$(git -C "$ROOT" diff --cached --no-renames --name-only --diff-filter=D HEAD -- "progress/*-${SCRATCH_NUM}-${SCRATCH_SLUG}.md" 2>/dev/null || true)"
+  # A run cut off at a commit of a board move leaves it staged in .kanban-wt/, which no step below reaches, and the
+  # next run refuses over it. It is cleared only where the scratch card is all that has changed there.
+  _lv_wt=""; _lv_wtco=""; _lv_wtrm=""
+  [ ! -e "$ROOT/.kanban-wt/.git" ] || _lv_wt="$(git -C "$ROOT/.kanban-wt" -c core.quotePath=off diff --no-renames --name-only HEAD 2>/dev/null || true)"
+  while IFS= read -r _p; do
+    [ -n "$_p" ] || continue
+    case "$_p" in
+      progress/*/*-"${SCRATCH_NUM}-${SCRATCH_SLUG}".md) ;;
+      *) _lv_wtco=""; _lv_wtrm=""; break ;;
+    esac
+    if git -C "$ROOT/.kanban-wt" cat-file -e "HEAD:$_p" 2>/dev/null; then _lv_wtco="$_lv_wtco $(kit_shq "$_p")"
+    else _lv_wtrm="$_lv_wtrm $(kit_shq "$_p")"; fi
+  done <<<"$_lv_wt"
+  _lv_wtany="$_lv_wtco$_lv_wtrm"
   # The merge comes before the untrack command: git refuses it over a changed record the trunk's commits change too. After it the
   # folder is what the trunk's tip holds, so where that tip has untracked it the command has nothing to do.
   _lv_prco=""
@@ -869,6 +891,9 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_card:+"        ${_lv_top}git rm -q -f --cached --ignore-unmatch --$_lv_card && rm -f --$_lv_card"} \
       ${_lv_gone:+"  The scratch card of the self-check is removed and its removal not committed. Put it back before any other step:"} \
       ${_lv_gone:+"        ${_lv_top}git checkout HEAD -- $(kit_shq "$_lv_gone")"} \
+      ${_lv_wtany:+"  A move of the scratch card is staged in .kanban-wt/ and not committed, and the next run would refuse over it. Clear it first:"} \
+      ${_lv_wtrm:+"        ${_lv_top}git -C .kanban-wt rm -q -f --$_lv_wtrm"} \
+      ${_lv_wtco:+"        ${_lv_top}git -C .kanban-wt checkout -q HEAD --$_lv_wtco"} \
       ${_lv_ff:+${_lv_fetch:+"        ${_lv_fetchcmd}"}} \
       ${_lv_prco:+"  .progress-records/ is tracked, and a change in it can stop the merge below, so put it back as committed first. That drops the records added since, and the merge deletes the rest where the trunk has untracked the folder:"} \
       ${_lv_prco:+"        ${_lv_top}git checkout -q HEAD -- .progress-records"} \

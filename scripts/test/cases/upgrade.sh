@@ -3107,7 +3107,7 @@ case_the_undo_a_part_written_upgrade_prints_puts_the_tree_back() {
   make_sandbox
   local L="the undo command a part-written kit-upgrade.sh prints, run as printed in a folder whose name holds a space and an apostrophe, removes the files the run added, puts back the ones it replaced and keeps an uncommitted edit of the project's own"
   _ku_subject_or_fail "$L" || return
-  if [ "$(id -u)" = 0 ]; then cf "the case cannot run as root, where a read-only file is still writable"; finish "$L"; teardown; return; fi
+  if [ "$(id -u)" = 0 ]; then skp "$L" "running as root: chmod cannot make a file read-only"; teardown; return; fi
   local row cmd before
   local modrec='# a test fixture
 module aa 1.0.0

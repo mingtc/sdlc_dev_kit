@@ -59,7 +59,7 @@ ladder and tooling still expect. This contract is what "changed" must mean.
 3. Running the same set again is a no-op: nothing changes on the second call.
 4. A pin edited by hand shows as a disagreement: `check-board.sh` arm `[s]` compares each pin with its
    ladder cell, and with `set-models.sh`'s record (`.claude/model-pins.record`, written only by that script)
-   where the cell is unfilled. It reports and never refuses, and it cannot see a model set by a launch flag
+   where the cell is unfilled. A class whose row says `DECLARED NONE` is compared with neither. It reports and never refuses, and it cannot see a model set by a launch flag
    or a session toggle, nor a hand edit on a tree whose ladder is unfilled and where `set-models.sh` never ran.
    Arm `[s]` also counts, as a second reading, the ladder rows in `process/MODELS.md`
    that still read `<fill in>` (a row carrying `DECLARED NONE` anywhere in it is answered and not

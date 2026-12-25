@@ -102,6 +102,13 @@ kit_model_ladder_cell() {
     }' "$1"
 }
 
+# kit_model_row_declared_none <ladder file> <ladder label> — succeeds when the label's row says DECLARED NONE
+# anywhere in it: the project has no use for the class, whatever stands round the words.
+kit_model_row_declared_none() {
+  local n; n="$(kit_model_ladder_line "$1" "$2")"
+  LC_ALL=C awk -v n="${n:-0}" 'NR == n && /DECLARED NONE([^A-Za-z0-9_]|$)/ { f = 1 } END { exit !f }' "$1"
+}
+
 # kit_model_pin_get <pin file> <model|effort> — the frontmatter value; nothing when absent.
 kit_model_pin_get() {
   sed -n "s/^$2:[[:space:]]*//p" "$1" 2>/dev/null | head -1 | sed 's/[[:space:]]*$//'
@@ -128,7 +135,8 @@ kit_model_record_get() {
 
 # kit_model_drift <root> — print one "      – ..." line per pin field that disagrees with the
 # ladder cell or, where that cell is unfilled, with the record, and a closing line that counts
-# what was compared and what could not be. Reads <root> only; it never writes. Sets
+# what was compared and what could not be. A class whose row says DECLARED NONE is compared with nothing.
+# Reads <root> only; it never writes. Sets
 # KIT_MODEL_NHITS to the number of disagreements. Returns 1 when <root> has no harness
 # directory or no orchestrator.md to read (the rider's home). A missing process/MODELS.md leaves every cell unfilled.
 kit_model_drift() {
@@ -143,6 +151,7 @@ kit_model_drift() {
     pin="$(kit_model_class_pin "$class")"
     [ -n "$pin" ] && [ -f "$cdir/agents/$pin" ] || continue
     label="$(kit_model_class_label "$class")"
+    kit_model_row_declared_none "$lad" "$label" && continue
     for f in model effort; do
       val="$(kit_model_pin_get "$cdir/agents/$pin" "$f")"
       ladder="$(kit_model_ladder_cell "$lad" "$label" "$f")"

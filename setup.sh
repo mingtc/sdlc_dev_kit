@@ -21,6 +21,10 @@
 #
 set -euo pipefail
 
+# An exported CDPATH makes cd print the folder it lands in, so a captured path comes back twice over, and
+# takes a relative cd to a folder of that name somewhere else.
+unset CDPATH
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$ROOT"
 

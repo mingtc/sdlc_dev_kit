@@ -2659,7 +2659,7 @@ case_the_undo_of_a_failed_upgrade_keeps_a_disable_that_is_not_committed() {
   _mu_subject_ok || { finish "$L"; return; }
   local why cmd host row says ro=modules/example/qa-cell.d/50-example.sh
   why="$(_mu_example_reason)"; if [ -n "$why" ]; then skp "$L" "$why"; return; fi
-  if _pw_is_root; then cf "the case cannot run as root, where a read-only file is still writable"; finish "$L"; return; fi
+  if _pw_is_root; then skp "$L" "running as root: chmod cannot make a file read-only"; return; fi
   for row in recorded "no record"; do
     _mu_pair
     _mu_new_version
