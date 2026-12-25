@@ -48,6 +48,21 @@ _pt_publish() {
 # _pt_version <PRD file name> — the short commit that last changed the PRD file, as the mint pins it.
 _pt_version() { git -C "$SB_WORK" log -1 --format=%h -- "requirements/$1"; }
 
+# _pt_setting <setting> [off] — sets, or takes back, one way a person's git shows a diff in the sandbox: a config key set to always, or an
+# attribute that leaves `*.md` without a text diff (nodiff) or through a converter (textconv).
+_pt_setting() {
+  local at; at="$(git -C "$SB_WORK" rev-parse --git-common-dir)"; case "$at" in /*) ;; *) at="$SB_WORK/$at" ;; esac
+  mkdir -p "$at/info"; at="$at/info/attributes"
+  case "$1:${2:-on}" in
+    nodiff:on) printf '*.md -diff\n' > "$at" ;;
+    textconv:on) printf '*.md diff=ptconv\n' > "$at"; git -C "$SB_WORK" config diff.ptconv.textconv "sed 's/.*/converted/'" ;;
+    textconv:off) rm -f "$at"; git -C "$SB_WORK" config --unset diff.ptconv.textconv ;;
+    nodiff:off) rm -f "$at" ;;
+    *:on) git -C "$SB_WORK" config "$1" always ;;
+    *) git -C "$SB_WORK" config --unset "$1" ;;
+  esac
+}
+
 # _pt_m <output of cb_run> — the lines arm [m] printed under its count line, to the next blank line.
 _pt_m() { printf '%s\n' "$1" | awk '/^\[m\] /{on=1; next} on && /^$/{exit} on{print}'; }
 
@@ -69,7 +84,7 @@ case_the_creating_scripts_pin_a_ticket_to_the_prd_version() {
   local L="new-issue.sh, new-bug.sh and new-refactor.sh write prd_at: with the commit that last changed the named PRD, leave it blank on --prd n/a, and a later mint pins the PRD's newer commit"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
-  local v1 v2 c out rc p="$SB_PREFIX"
+  local v1 v2 c n out rc p="$SB_PREFIX"
   [ -x "$SB_WORK/scripts/new-bug.sh" ] && [ -x "$SB_WORK/scripts/new-refactor.sh" ] || { skp "$L" "a creating script is absent from this tree"; teardown; return; }
   _pt_templates
   _pt_prd PRD-001 probe
@@ -91,6 +106,14 @@ case_the_creating_scripts_pin_a_ticket_to_the_prd_version() {
   ( cd "$SB_WORK" && ./scripts/new-issue.sh pin-later --id "$p-935" --prd PRD-001 >/dev/null 2>&1 ) || _fixture_die "new-issue.sh could not mint $p-935"
   grep -E "^prd_at: *$v2( |\$)" "$SB_WORK/progress/todo/$p-935-pin-later.md" >/dev/null || cf "(c) the card minted after the PRD changed does not pin $v2"
   grep -E "^prd_at: *$v1( |\$)" "$SB_WORK/progress/todo/$p-931-pin-issue.md" >/dev/null || cf "(c) the card minted before keeps $v1 no longer"
+  # (d) the pin does not hang on how the person's git shows a diff
+  n=940
+  for c in color.ui color.diff nodiff textconv; do
+    n=$((n+1)); _pt_setting "$c"
+    ( cd "$SB_WORK" && ./scripts/new-issue.sh "pin-set-$n" --id "$p-$n" --prd PRD-001 >/dev/null 2>&1 ) || _fixture_die "new-issue.sh could not mint $p-$n"
+    _pt_setting "$c" off
+    grep -E "^prd_at: *$v2( |\$)" "$SB_WORK/progress/todo/$p-$n-pin-set-$n.md" >/dev/null || cf "(d) a card minted under git's $c does not pin $v2 ($(grep -E '^prd_at:' "$SB_WORK/progress/todo/$p-$n-pin-set-$n.md" | head -1 | cut -c1-40))"
+  done
   finish "$L"
   teardown
 }
@@ -381,6 +404,11 @@ case_the_board_reports_a_change_that_has_landed_and_is_not_yet_built() {
   m="$(_pt_m "$(cb_run)")"
   for i in 91 910 911; do printf '%s\n' "$m" | grep -F "PRD-002: change $p-$i landed" >/dev/null || cf "(each) $p-$i, which no landed ticket is checked against, is not named: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"; done
   printf '%s\n' "$m" | grep -F "PRD-002: change $p-91 landed (PRD at $ver)" >/dev/null || cf "(each) $p-91 is not reported at $ver, the commit that added its line: $(printf '%s' "$m" | tr '\n' '|' | cut -c1-400)"
+  # (shown) nor does the report hang on how the person's git shows a diff
+  for i in color.ui color.diff nodiff textconv; do
+    _pt_setting "$i"; out="$(_pt_m "$(cb_run)")"; _pt_setting "$i" off
+    [ "$out" = "$m" ] || cf "(shown) under git's $i the trail reads otherwise: '$(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)'"
+  done
   _pt_card done "$p-967" first "prd: PRD-002" "prd_at: $ver"; _pt_publish "a landed ticket checked against the first change"
   m="$(_pt_m "$(cb_run)")"
   printf '%s\n' "$m" | grep -F "change $p-91 landed" >/dev/null && cf "(each) $p-91 reads not yet built beside a landed ticket pinned at its commit"

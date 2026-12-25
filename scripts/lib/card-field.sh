@@ -202,8 +202,9 @@ kit_card_deps() {
 # rename changes no line, so it is not a version. A commit named in the repository's shallow file is a cut
 # in the history, not a commit that changed the file (git shows it as adding every file it holds), so it is
 # skipped and the answer is nothing rather than the cut.
+# The diff is asked for as plain text, here and in kit_prd_commits: a person's colour setting or a `*.md` attribute changes the lines read.
 kit_prd_version() {
-  git -C "$1" log --follow -p -U0 --format='KITPRDV %H %h' "${2:-HEAD}" -- "$3" 2>/dev/null \
+  git -C "$1" log --follow -p -U0 --no-color --text --no-textconv --format='KITPRDV %H %h' "${2:-HEAD}" -- "$3" 2>/dev/null \
     | LC_ALL=C awk -v sf="$(kit_shallow_file "$1")" '
         BEGIN { while ((getline l < sf) > 0) cut[l] = 1 }
         function settle() { if (id != "" && f && !done) { print id; done = 1 } }
@@ -219,7 +220,7 @@ kit_prd_version() {
 # adds, `<ticket-id> <full id> <short id>` of the commit that FIRST added it, so a line reworded or reformatted since keeps its
 # commit; `<ticket-id> - -` where that commit is a shallow clone's cut. Non-zero when the history could not be read.
 kit_prd_commits() {
-  { git -C "$1" log --follow --format='%H %h' -p -U0 "${2:-HEAD}" -- "$3" 2>/dev/null || echo unread; } \
+  { git -C "$1" log --follow --format='%H %h' -p -U0 --no-color --text --no-textconv "${2:-HEAD}" -- "$3" 2>/dev/null || echo unread; } \
     | LC_ALL=C awk -v sf="$(kit_shallow_file "$1")" '
         BEGIN { while ((getline l < sf) > 0) cut[l] = 1 }
         $0 == "unread" { bad = 1; exit }
