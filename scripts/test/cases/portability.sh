@@ -194,3 +194,148 @@ case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression() {
   rm -rf "${d:?}"
   finish "$L"
 }
+
+# =============================================================================
+# CASE — AN EXPORTED CDPATH MISLEADS NO SCRIPT AND NO HOOK OF A PROJECT. `export CDPATH=.:~` is common in dotfiles, and bash and sh then PRINT the folder a relative
+# `cd` lands in, so `$(cd "$(dirname "$0")" && pwd)` holds two lines. Every program is run by the relative path a person or git gives it (`scripts/x.sh`, never `./`).
+# Rows: (a) a hand commit through the hooks; (b) a mint; (c) a move; (d) a landing; (e) check-board.sh; (f) a cherry-pick of an untagged commit is refused;
+# (g) another agent's edit with no hat is refused and not passed over as unread; (h) the record hook leaves its snapshot in the git directory; (i) nothing under
+# the project has a name that holds a newline.
+# =============================================================================
+_pt_cdp() {   # <command…> — run in the sandbox with CDPATH exported. Sets PT_OUT, PT_RC.
+  PT_RC=0; PT_OUT="$( cd "$SB_WORK" && env CDPATH=".:$HOME" "${FPR_STUB[@]}" "$@" 2>&1 )" || PT_RC=$?
+}
+_pt_said() { printf '%s' "$PT_OUT" | tr '\n' '|' | cut -c1-300; }
+case_an_exported_cdpath_misleads_no_script_or_hook_of_a_project() {
+  cf_reset
+  local L="with CDPATH naming . exported, a hand commit, a mint, a move, a landing, check-board.sh, a refused replay, another agent's refused edit and the record hook all work, and no path holds a newline"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  kit_init_sandbox
+  sandbox_hat_declare
+  seed_issue dev_complete "$SB_PREFIX-502" landing chore "Land under CDPATH" "feature/$SB_PREFIX-502-work"
+  publish_sandbox
+  seed_branch "$SB_PREFIX-502" work CHANGE.txt
+  git -C "$SB_WORK" config core.hooksPath scripts/githooks
+
+  printf 'x\n' > "$SB_WORK/note.txt"; git -C "$SB_WORK" add note.txt
+  _pt_cdp git commit -q -m "[PM] a hand commit"
+  [ "$PT_RC" -eq 0 ] || cf "(a) a hand commit exited $PT_RC: $(_pt_said)"
+  git -C "$SB_WORK" reset -q 2>/dev/null || true
+
+  _pt_cdp scripts/new-issue.sh cdpath-card --id "$SB_PREFIX-501" --prd n/a
+  [ "$PT_RC" -eq 0 ] || cf "(b) new-issue.sh exited $PT_RC: $(_pt_said)"
+  [ -f "$SB_WORK/progress/todo/$SB_PREFIX-501-cdpath-card.md" ] || cf "(b) the minted card is not in progress/todo/"
+  ( cd "$SB_WORK" && git add progress/todo && MSG_OK=1 git commit -q -m "[PM] mint" && git push -q origin "$SB_TRUNK" ) >/dev/null 2>&1
+
+  _pt_cdp scripts/move-issue.sh "$SB_PREFIX-501" in_progress --role Dev
+  [ "$PT_RC" -eq 0 ] || cf "(c) move-issue.sh exited $PT_RC: $(_pt_said)"
+  origin_has_path "progress/in_progress/$SB_PREFIX-501-cdpath-card.md" || cf "(c) the card is not in in_progress/ on the trunk"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1 || true
+
+  _pt_cdp scripts/finish-pr.sh "$SB_PREFIX-502"
+  [ "$PT_RC" -eq 0 ] || cf "(d) finish-pr.sh exited $PT_RC: $(_pt_said)"
+  origin_has_path "CHANGE.txt" || cf "(d) the landed change is not on the trunk"
+
+  _pt_cdp scripts/check-board.sh
+  local board_rc="$PT_RC" board="$PT_OUT" plain_rc=0
+  ( cd "$SB_WORK" && scripts/check-board.sh ) >/dev/null 2>&1 || plain_rc=$?
+  [ "$board_rc" -eq "$plain_rc" ] || cf "(e) check-board.sh exited $board_rc under CDPATH and $plain_rc without it: $(printf '%s' "$board" | tr '\n' '|' | cut -c1-300)"
+  [[ "$board" != *'No such file or directory'* ]] || cf "(e) check-board.sh named a path that is not there: $(printf '%s' "$board" | grep -F 'No such file or directory' | cut -c1-200)"
+
+  local tip; git -C "$SB_WORK" checkout -q -b cdpath-side >/dev/null 2>&1
+  printf 'y\n' > "$SB_WORK/side.txt"; git -C "$SB_WORK" add side.txt
+  MSG_OK=1 git -C "$SB_WORK" commit -q -m "no role tag here" >/dev/null 2>&1
+  tip="$(git -C "$SB_WORK" rev-parse HEAD)"
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  _pt_cdp git cherry-pick "$tip"
+  [ "$PT_RC" -ne 0 ] || cf "(f) a cherry-pick of a commit with no role tag was accepted: $(_pt_said)"
+  git -C "$SB_WORK" cherry-pick --abort >/dev/null 2>&1 || true
+
+  sandbox_hat_clear
+  local msg
+  msg='{"session_id":"s1","cwd":"'"$SB_WORK"'","tool_name":"apply_patch","tool_use_id":"c1","tool_input":{"command":"*** Begin Patch\n*** Add File: one.txt\n+x\n*** End Patch"}}'
+  _pt_cdp scripts/hooks/agent-message.sh codex require-role.sh <<< "$msg"
+  [ "$PT_RC" -eq 2 ] || cf "(g) an edit with no hat through agent-message.sh exited $PT_RC, not 2: $(_pt_said)"
+  msg='{"session_id":"s1","cwd":"'"$SB_WORK"'","tool_name":"Bash","tool_use_id":"c2","tool_input":{"command":"ls"}}'
+  _pt_cdp scripts/hooks/agent-record.sh pre <<< "$msg"
+  [ -f "$SB_WORK/.git/kit-agent-pending/c2" ] || cf "(h) agent-record.sh pre left no snapshot in the git directory (rc $PT_RC): $(_pt_said)"
+
+  local odd; odd="$(cd "$SB_TMP" && find . -name "*
+*")"
+  [ -z "$odd" ] || cf "(i) a name holds a newline: $(printf '%s' "$odd" | tr '\n' '|' | cut -c1-240)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — DAY ONE RUNS UNDER AN EXPORTED CDPATH, AND SO DOES THE GATE RUNNER IT WRITES. kit-init.sh commits through the hooks it wires, and where
+# scripts/verify.sh is absent it writes one, a program of its own that captures a `cd`.
+# =============================================================================
+case_day_one_and_the_gate_runner_it_writes_run_under_an_exported_cdpath() {
+  cf_reset
+  local L="with CDPATH naming . exported, kit-init.sh finishes day one and the scripts/verify.sh it writes passes its gate"
+  if ! has_kit_init || ! has_issue_template; then skp "$L" "kit-init.sh or the issue template is absent"; return; fi
+  kit_init_sandbox
+  rm -f "$SB_WORK/scripts/verify.sh"
+  publish_sandbox
+  _pt_cdp scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --gate-command true
+  [ "$PT_RC" -eq 0 ] || cf "kit-init.sh exited $PT_RC: $(_pt_said)"
+  _pt_cdp scripts/verify.sh
+  [ "$PT_RC" -eq 0 ] || cf "the written scripts/verify.sh exited $PT_RC: $(_pt_said)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — EVERY SHIPPED SHELL PROGRAM THAT CHANGES DIRECTORY UNSETS CDPATH FIRST (scripts/lib/config-lib.sh says why). The population is every file with a sh or bash
+# shebang, as the awk case above derives it, read from the tree, so a new script is caught. Left out: the libraries (scripts/lib/), which the program that sources
+# them covers, the self-test's own files but its runner, and scripts/config.sh, the project's values, which is only ever sourced. A program changes directory
+# when a line of it holds `cd`, or names a library that does. A second shebang at column 0 is a program the file writes, held to the same rule.
+# =============================================================================
+_pt_cdpath_unset_late() {   # <libraries that cd, as a|b|c> <file>... — prints file:line: text for the first such line of each program with no `unset CDPATH` above it
+  local libs="$1" f; shift
+  for f in "$@"; do
+    awk -v libs="$libs" '
+      /^#!/ { done = 0; said = 0 }
+      /^[ \t]*#/ { next }
+      /^unset CDPATH$/ { done = 1; next }
+      !done && !said && (/(^|[^A-Za-z0-9_.\/$-])(cd|pushd)[ \t]/ || (libs != "" && $0 ~ ("lib/(" libs ")\\.sh"))) { print FILENAME ":" FNR ": " $0; said = 1 }
+    ' "$f"
+  done
+}
+case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory() {
+  cf_reset
+  local L="every shipped shell program that changes directory, or sources a library that does, unsets CDPATH before it, and the scan finds the line missing, late, and missing from a program a file writes"
+  local d f hits n=0 pop="" libs=""; d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
+  _scratch_register "$d"
+  printf '%s\n' '#!/bin/sh' 'here="$(cd "$(dirname "$0")" && pwd)"' > "$d/none.sh"
+  printf '%s\n' '#!/bin/sh' 'here="$(cd x && pwd)"' 'unset CDPATH' > "$d/late.sh"
+  printf '%s\n' '#!/bin/sh' 'unset CDPATH' 'cd x' 'cat > y <<E' '#!/bin/sh' 'r="\$(cd x && pwd)"' 'E' > "$d/written.sh"
+  printf '%s\n' '#!/bin/sh' '. "$d/lib/moves.sh"' > "$d/sourced.sh"
+  printf '%s\n' '#!/bin/sh' '# cd x' 'unset CDPATH' 'here="$(cd x && pwd)"' > "$d/clean.sh"
+  for f in none late written sourced; do
+    [ -n "$(_pt_cdpath_unset_late moves "$d/$f.sh")" ] || cf "(a) the scan passed $f.sh"
+  done
+  hits="$(_pt_cdpath_unset_late moves "$d/clean.sh")"
+  [ -z "$hits" ] || cf "(a) the scan flagged a program that unsets CDPATH first: $hits"
+  for f in "$REAL_SCRIPTS"/lib/*.sh; do
+    [ -z "$(_pt_cdpath_unset_late "" "$f")" ] || { f="${f##*/}"; libs="${libs:+$libs|}${f%.sh}"; }
+  done
+  [ -n "$libs" ] || cf "(b) no library was found to change directory: the scan's operand is gone"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue; n=$(( n + 1 )); pop="$pop$f"$'\n'
+    hits="$(_pt_cdpath_unset_late "$libs" "$f")"
+    [ -z "$hits" ] || cf "(b) ${f#"$REAL_REPO_ROOT/"} changes directory with CDPATH still set: $(printf '%s' "${hits#"$f":}" | cut -c1-120)"
+  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' -not -path '*/scripts/lib/*' 2>/dev/null
+              for f in scripts/test/run.sh setup.sh install-kit.sh; do [ ! -f "$REAL_REPO_ROOT/$f" ] || echo "$REAL_REPO_ROOT/$f"; done; } |
+    while IFS= read -r f; do
+      [ "$f" != "$REAL_REPO_ROOT/scripts/config.sh" ] || continue
+      head -n 1 "$f" 2>/dev/null | grep -aE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)' >/dev/null && printf '%s\n' "$f"
+    done | sort )
+  [ "$n" -gt 5 ] || cf "(b) the scan read only $n shell program(s): the population was not found"
+  for f in scripts/githooks/pre-commit scripts/hooks/agent-record.sh scripts/move-issue.sh scripts/test/run.sh; do
+    [[ "$pop" == *"/$f"$'\n'* ]] || cf "(c) the scan's population does not include $f"
+  done
+  rm -rf "${d:?}"
+  finish "$L"
+}
