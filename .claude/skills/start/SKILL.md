@@ -22,7 +22,7 @@ your memory of it.
   install or set: nothing else here can run without them.
 - **Claude Code v2.1.277 or later**, if that is the harness (`claude --version`): an older version does not read a lone
   `AGENTS.md`, so every session starts with no instructions and nothing says so; if older, stop and tell the human to update first.
-  A `CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it also stops it reading `AGENTS.md`: if one exists
+  A `CLAUDE.md` or `CLAUDE.local.md` here, in `.claude/` or above also stops it reading `AGENTS.md`: if one exists
   and the `CLAUDE.md` at the project root lacks the line `@AGENTS.md`, have the human add it there.
 - **The agent's hooks are wired by default** by `kit-init.sh` (`--no-hooks` leaves them off). Until its hook file (`process/AGENT.md` names it; `.claude/settings.json` for Claude Code) wires `scripts/hooks/`, the editor-tool hat gate and the
   agent's own record are off. The git commit guard still refuses a commit without a hat, but only where `core.hooksPath` is `scripts/githooks`:

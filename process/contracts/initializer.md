@@ -33,7 +33,8 @@ precondition the process depends on and then demonstrating each one working.
   there is no resume path.
   *Why:* a half-configured repository is the worst state available, and resuming into one requires
   knowing which half is real — which nothing can know.
-  The refusal prints the undo of a run cut off after its commits. A self-check item written or staged
+  The refusal prints the undo of a run cut off after its commits, or, off the trunk or over uncommitted
+  edits the undo would write, what to do first. A self-check item written or staged
   and not committed is unstaged and deleted first; one whose removal was staged and not committed is
   put back first. *Why:* the undo's commit takes what is staged, and a revert conflicts over the other.
 - **A repository that has already lived is protected by the same refusal.** Existing work items, an

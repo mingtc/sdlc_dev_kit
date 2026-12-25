@@ -520,8 +520,8 @@ precondition, whose recipes print on refusal.
 
 **Put the kit's files in place first, then run this.** `bash <scratch>/install-kit.sh <project>` copies them all; § 1's rows
 miss some, `PROJECT.md` among them. `kit-init.sh` is **configure-only** — it does not
-copy the kit (there is no `--from` mode: the copy-list is authored here, and a second executable
-copy of it would drift). Its preflight checks a **hand-listed minimum** of that copy-list — the
+copy the kit (there is no `--from` mode: `install-kit.sh` copies, and a second copier would drift
+from it). Its preflight checks a **hand-listed minimum** of the kit's files — the
 files without which nothing else can run — and refuses, naming each one that is missing. **It is
 not a check against § 1's list**: a file an adopter deletes is theirs to delete, and a manifest-wide
 presence check would refuse every legitimate deletion. A file that travels but is not in the minimum
