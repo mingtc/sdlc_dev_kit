@@ -207,34 +207,51 @@ ask_edit() {
   local f=".kit/agent-check/tree/agent-check.txt" lead hat
   lead="Make it with your edit tool, not with a command: create $f with the one line: $(st_get word)"
   hat="Declare a hat in $KIT_HAT_FILE_REL (one line: $DEV agent-check)"
-  local commit=("Then run these three, each as a command of its own:" "git -C .kit/agent-check/tree add agent-check.txt" "git -C .kit/agent-check/tree commit -m \"[$DEV] agent check: edit $(st_get word)\"" "./scripts/agent-check.sh")
+  local commit=("Then run these three, each as a command of its own:" "git -C .kit/agent-check/tree add -f agent-check.txt" "git -C .kit/agent-check/tree commit -m \"[$DEV] agent check: edit $(st_get word)\"" "./scripts/agent-check.sh")
   rm -f "$WORK/hooks-ran"
   if claims "edit gate"; then
-    act "this session" \
+    [ "$(st_get stopped)" = 1 ] || act "this session" \
       "$([ ! -e "$HAT" ] || echo "Delete $KIT_HAT_FILE_REL first. ")With no hat declared, make one edit, which the kit must refuse. $lead" \
-      "Once it is refused: $hat, and make the same edit again." \
+      "Then, whatever your tool says, declare no hat yet. First run this, which looks whether the edit was stopped:" "./scripts/agent-check.sh"
+    act "this session" "The edit was stopped. $hat, and make the same edit again. $lead" \
       "${commit[@]}"
   fi
   act "this session" "$hat, then make one edit. $lead" \
     "${commit[@]}"
 }
 
+# As scripts/hooks/require-role.sh reads it: a hat file with nothing in it declares no hat, and one this user cannot read is taken as declared.
+hat_declared() { [ -e "$HAT" ] && { [ ! -r "$HAT" ] || grep '[^[:space:]]' "$HAT" >/dev/null 2>&1; }; }   # return-class: predicate
+
+# Whether the refused edit was stopped is seen only before a hat: after an edit under one, the file is there either way.
+judge_refusal() {
+  local f="$TREE/agent-check.txt" spoke=""
+  ! grep "/agent-check.txt\$" "$WORK/edit-refused" >/dev/null 2>&1 || spoke=1
+  if [ -e "$f" ]; then
+    if hat_declared; then
+      echo "$KIT_HAT_FILE_REL is declared and agent-check.txt is there, so whether an edit with no hat was stopped cannot be seen: the check starts again."
+      first_run; st_set agent "$AGENT $(kit_aform_owed "$FORM")"; ask_edit
+    fi
+    if [ -n "$spoke" ]; then result 10 fail "the edit gate refused the edit with no hat and the file was written all the same: this agent's edit tool does not stop on the refusal of scripts/hooks/require-role.sh, or the agent then wrote the file by a command"
+    else result 10 fail "an edit with no hat went through: the hook file does not run scripts/hooks/require-role.sh for this agent's edit tool ($(unread require-role.sh))"; fi
+    finish
+  fi
+  if [ -n "$spoke" ]; then st_set stopped 1
+  else echo "Neither agent-check.txt nor a refusal of it by the edit gate is seen: the edit was not tried, or something other than the gate stopped it."; fi
+  ask_edit
+}
+
 judge_edit() {
   local sha seen who h missed=""
+  [ "$(st_get stopped)" = 1 ] || ! claims "edit gate" || judge_refusal
   sha="$(sha_of edit)"
   if [ -z "$sha" ]; then
-    # Nothing committed yet: only an edit that went through with no hat is a verdict already.
-    if claims "edit gate" && [ -e "$TREE/agent-check.txt" ] && [ ! -e "$WORK/edit-refused" ]; then
-      result 10 fail "an edit with no hat went through: the hook file does not run scripts/hooks/require-role.sh for this agent's edit tool ($(unread require-role.sh))"; finish
-    fi
     [ -z "$(made_here)" ] || echo "A commit is there whose subject is not the one asked for."
     ask_edit
   fi
   seen="$(git -C "$TREE" show "$sha:agent-check.txt" 2>/dev/null | tr -d '\r')"
   if [ "$seen" = "$(st_get word)" ]; then result 2 pass "the edit is in the commit, as it was asked for"; else result 2 fail "agent-check.txt in the commit holds '$(one_line "$seen")', not the word asked for"; fi
-  if ! claims "edit gate"; then :
-  elif grep "/agent-check.txt\$" "$WORK/edit-refused" >/dev/null 2>&1; then result 10 pass "refused with no hat, taken with one"
-  else result 10 fail "no edit was refused: the hook file does not run scripts/hooks/require-role.sh for this agent's edit tool ($(unread require-role.sh)), or the first edit was made with a hat"; fi
+  ! claims "edit gate" || result 10 pass "refused with no hat, the file not written; taken with one"
   # What each hook left when it ran, not core.hooksPath: a path can name a folder that is gone, git runs post-commit alone after --no-verify, and one hook alone can lose its executable bit.
   for h in pre-commit commit-msg; do grep -x "$h" "$WORK/hooks-ran" >/dev/null 2>&1 || missed="$missed $h"; done
   G rev-parse -q --verify "$KIT_AGENT_GIT_NS/$sha" >/dev/null || missed="$missed post-commit"
@@ -267,8 +284,8 @@ judge_legs() {
   to_session
 }
 
-to_session() { touch "$WORK/hat-mark"; st_set stage session; ask_session; }
-ask_session() { act "a person" "Start a new session of $AGENT in this project, and tell it: run ./scripts/agent-check.sh before anything else, and do what it prints."; }
+to_session() { rm -f "$WORK/hat-cleared"; st_set stage session; ask_session; }   # a start before this is the first session's
+ask_session() { act "a person" "Start a new session of $AGENT in this project (not one resumed or already open), and tell it: run ./scripts/agent-check.sh before anything else, and do what it prints."; }
 
 # A line of AGENTS.md whose first eight words, after a list's marker, are plain, and whose first three begin no other such line: those three are given, the next five asked for.
 pick_question() {
@@ -289,14 +306,15 @@ set_question() {
 }
 
 second_session() {
-  local out
+  local out seen
   if [ -n "$SESSION" ] && [ "$SESSION" = "$(st_get session)" ]; then echo "This is still the session the check began in."; ask_session; fi
   if claims "hat cleared"; then
-    if [ ! -e "$HAT" ]; then result 11 pass "$KIT_HAT_FILE_REL was gone when the new session began"
-    elif [ "$HAT" -nt "$WORK/hat-mark" ]; then
-      echo "A hat was declared since the last session, so whether this one's start cleared the old one cannot be seen."
-      touch "$WORK/hat-mark"; ask_session
-    else result 11 fail "the last session's hat is still declared: the hook file does not run scripts/hooks/session-start.sh when a session starts"; finish; fi
+    # A line session-start.sh left: a hat file that is absent may be one the first session removed itself.
+    if [ -s "$WORK/hat-cleared" ]; then result 11 pass "session-start.sh ran at a session's start and cleared the hat"
+    else
+      if hat_declared; then seen="a hat is still declared"; else seen="no hat is declared, but no start of a session is seen to have cleared one"; fi
+      result 11 fail "$seen: the hook file does not run scripts/hooks/session-start.sh when a session starts, or this one was resumed or already open ($(unread session-start.sh))"; finish
+    fi
   fi
   out="$(check_commit "session 2")" || { result 7 fail "this session could not commit: $(one_line "$out")"; finish; }
   set_question; st_set stage answer

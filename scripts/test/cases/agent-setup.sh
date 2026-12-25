@@ -29,7 +29,7 @@ _as_push() { git -C "$SB_WORK" add -A >/dev/null 2>&1; sbcommit -m "[PM] $1" --q
 case_agent_setup_writes_each_agents_wiring_and_a_second_run_changes_nothing() {
   cf_reset
   local L="agent-setup.sh writes each agent's hook file and its form, the hooks it writes refuse an edit with no hat, a second run changes nothing, and nothing is written outside the project"
-  local a f want got before r='"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh"' c='"$CLAUDE_PROJECT_DIR/scripts/hooks/'
+  local a f x want got before r='"$(git rev-parse --show-toplevel)/scripts/hooks/agent-message.sh"' c='"$CLAUDE_PROJECT_DIR/scripts/hooks/'
   [ -x "$REAL_REPO_ROOT/scripts/agent-setup.sh" ] || { cf "scripts/agent-setup.sh is not in the shipped tree or not executable"; finish "$L"; return; }
   for a in claude codex antigravity; do
     _as_setup
@@ -74,6 +74,13 @@ SessionStart - $r antigravity session-start.sh"
         for f in new-prd next-id new-issue; do   # what day one runs after kit-init.sh, beside a card's own commands
           case "$AS_OUT" in *"\"command(./scripts/$f.sh)\""*) : ;; *) cf "(a/$a) the output does not allow $f.sh, which day one runs" ;; esac
         done
+        x="$(grep -o '"Bash(\./scripts/[a-z0-9-]*\.sh' "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" | sed 's|.*/||; s|\.sh$||' | sort -u)"
+        [ "$(printf '%s\n' "$x" | grep -c .)" -gt 8 ] || _fixture_die "${FUNCNAME[0]}: the profile's allowed scripts were not read"
+        for f in $x; do   # what a card's session types, as the unattended profile lists it
+          case "$AS_OUT" in *"\"command(./scripts/$f.sh)\""*) : ;; *) cf "(a/$a) the output does not allow $f.sh, which a card's session runs" ;; esac
+        done
+        case "$AS_OUT" in *'"command(./scripts/pack.sh)"'*) cf "(a/$a) the standing allow list holds pack.sh, which is the operator's act" ;; esac
+        case "$AS_OUT" in *"allow command(./scripts/pack.sh) and command(./scripts/test/run.sh) for that session too."*) : ;; *) cf "(a/$a) the output does not say how day one's full self-test is allowed" ;; esac
         case "$AS_OUT" in *'"command(./scripts/set-models.sh)"'*) cf "(a/$a) the standing allow list holds set-models.sh, which is the operator's act" ;; esac
         case "$AS_OUT" in *"set-models.sh, the operator's act: allow command(./scripts/set-models.sh) for that session only."*) : ;; *) cf "(a/$a) the output does not say how day one's session is allowed set-models.sh" ;; esac
         f=.agents/hooks.json ;;
@@ -139,12 +146,13 @@ case_agent_setup_refuses_inside_an_agents_session() {
 #   (d) killed after the first of two files: one whole file, no form; the next run writes the rest and leaves no scratch file;
 #   (b3) a link to a file that holds every hook is read, never written through; (b4) a hook command with the project's full path in it is the same command;
 #   (e) a config.toml of the project's own is unchanged and the lines it lacks are printed, a line in a comment being no line;
-#   (f) a form that names another agent is unchanged, and it is said;
+#   (f) a form that names another agent is unchanged, and it is said, with nothing of day one where the form has no such line; (f2) over a new project's form, the change-over followed as printed
+#   leaves a form that day one still waits on;
 #   (g) what a person must still do names the file to merge or to unlink before the restart, and a file that is wired is not named there.
 # =============================================================================
 case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   cf_reset
-  local L="agent-setup.sh changes no file that exists and prints what it lacks, writes through no link, and finishes a run that was cut off" s sum real
+  local L="agent-setup.sh changes no file that exists and prints what it lacks, writes through no link, and finishes a run that was cut off" s sum real line
   _as_setup; s="$SB_WORK/.claude/settings.json"; mkdir -p "$SB_WORK/.claude"
   printf '{\n  "permissions": { "allow": ["Bash(ls)"] }\n}\n' > "$s"; sum="$(cksum < "$s")"
   _as --yes claude
@@ -172,6 +180,12 @@ case_agent_setup_leaves_a_project_file_alone_and_finishes_a_run_cut_off() {
   _as --yes antigravity
   [ "$(cksum < "$SB_WORK/process/AGENT.md")" = "$sum" ] || cf "(f) a form that names another agent was changed"
   case "$AS_OUT" in *"process/AGENT.md describes claude, not antigravity"*) : ;; *) cf "(f) it does not say the form names another agent: $(_as_said)" ;; esac
+  case "$AS_OUT" in *"- day one:"*) cf "(f) over a form with no day one line, the change-over speaks of one, so a project past day one would be made to wait: $(_as_said)" ;; esac
+  echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"
+  _as --yes antigravity
+  line="$(printf '%s\n' "$AS_OUT" | sed -n 's/^ *\(- day one: .*\)$/\1/p' | sed -n 1p)"
+  rm -f "$SB_WORK/process/AGENT.md"; _as --yes antigravity; [ -z "$line" ] || printf '%s\n' "$line" >> "$SB_WORK/process/AGENT.md"
+  [ -n "$( . "$SB_WORK/scripts/lib/agent-form.sh" && kit_aform_get "$SB_WORK/process/AGENT.md" "day one" )" ] || cf "(f2) the change-over as printed leaves antigravity's form with no day one line, so day one no longer waits for the check"
   # What the output's own third step has a person do: the project's full path in place of the command that finds it.
   s="$SB_WORK/.agents/hooks.json"; sed 's|\$(git rev-parse --show-toplevel)|/full/path|' "$s" > "$SB_TMP/h" && cp "$SB_TMP/h" "$s"
   _as --yes antigravity
@@ -228,6 +242,10 @@ case_the_form_names_the_hook_file_the_board_reads() {
   _as opencode </dev/null
   case "$AS_OUT" in *".opencode/kit.js runs the kit's hooks"*) : ;; *) cf "(c) a wired hook file is not read as such: $(_as_said)" ;; esac
   case "$AS_OUT" in *"scripts/hooks/agent-message.sh"*"unchecked"*"row"*"opencode"*"runs the kit's hooks"*) : ;; *) cf "(c) it says the hooks run and not first that a name with no row in the table goes unchecked, and what to do: $(_as_said)" ;; esac
+  text="$(sed 's|^- fresh reviewer: .*|- fresh reviewer: `opencode run "<task>"`|' "$form")"; printf '%s\n' "$text" > "$form"
+  grep -F 'opencode run "<task>"' "$form" >/dev/null || _fixture_die "${FUNCNAME[0]}: the filled line that holds a placeholder was not planted"
+  _as opencode </dev/null
+  case "$AS_OUT" in *"still has blanks"*) cf "(c2) a filled line that holds <task> is called a blank: $(_as_said)" ;; esac
   text="$(sed 's|^- hook file: .*|- hook file: ../out.js|' "$form")"; printf '%s\n' "$text" > "$form"
   _as opencode </dev/null
   case "$AS_OUT" in *"outside the project (../out.js)"*) : ;; *) cf "(d) a hook file outside the project is not said to be one: $(_as_said)" ;; esac
@@ -292,6 +310,8 @@ case_kit_init_picks_the_agent_and_says_which_and_why() {
   teardown
   _hk_sandbox; ( cd "$SB_WORK" && ./scripts/agent-setup.sh --yes claude ) >/dev/null 2>&1 || _fixture_die "agent-setup.sh did not run in the kit-init sandbox"
   _as_push "Claude's wiring"; _hk_run --agent codex
+  case "$_hk_out" in *"To change over, "*"
+- day one: waits for ./scripts/agent-check.sh"*|*"To change over, "*"  - day one: waits for ./scripts/agent-check.sh"*) : ;; *) cf "(d2) the change-over day one prints does not have the line that keeps it waiting carried into the new form" ;; esac
   case "$_hk_out" in *"process/AGENT.md describes claude, not codex"*"To change over, "*"./scripts/agent-setup.sh codex"*) : ;; *) cf "(d2) over a form of another agent the run does not say so, with the way to change: $(printf '%s\n' "$_hk_out" | grep 'AGENT.md' | tr '\n' '|')" ;; esac
   teardown
   _hk_sandbox; _hk_run --no-hooks --agent codex

@@ -9,14 +9,14 @@ _ac_setup() {   # a sandbox set up for Claude Code: its hook file, its form, an 
   printf '%s\n' '# Rules' '' 'Every change starts with a card on the board and ends there.' 'Nobody edits the trunk by hand while a landing is running today.' > "$SB_WORK/AGENTS.md"
   git -C "$SB_WORK" config core.hooksPath scripts/githooks
   KIT_COMMIT_HAT=PM publish_sandbox
-  AC_N=0; AC_SESSION=one; AC_LEG=""
+  AC_N=0; AC_SESSION=one; AC_LEG=""; AC_ACT=""
 }
 _ac_publish() { git -C "$SB_WORK" add -A >/dev/null 2>&1; KIT_COMMIT_HAT=PM MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[PM] $1" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "the sandbox could not be published ($1)"; }
 _ac_hook() {   # <hook and its argument> <tool> <file> — the hook, where the hook file names it, with Claude's message
   local leg=""; [ -z "$AC_LEG" ] || leg="\"agent_id\":\"$AC_LEG\","
   grep -F "scripts/hooks/${1%% *}" "$SB_WORK/.claude/settings.json" >/dev/null 2>&1 || return 0
   # shellcheck disable=SC2086  # the hook and its argument are two words
-  printf '{"session_id":"%s",%s"cwd":"%s","tool_use_id":"t%s","tool_name":"%s","source":"startup","tool_input":{"file_path":"%s"}}\n' "$AC_SESSION" "$leg" "$SB_WORK" "$AC_N" "$2" "$3" \
+  printf '{"session_id":"%s",%s"cwd":"%s","tool_use_id":"t%s","tool_name":"%s","source":"%s","tool_input":{"file_path":"%s"}}\n' "$AC_SESSION" "$leg" "$SB_WORK" "$AC_N" "$2" "${AC_SOURCE:-startup}" "$3" \
     | ( cd "$SB_WORK" && CLAUDE_PROJECT_DIR="$SB_WORK" ./scripts/hooks/$1 )
 }
 _ac_call() {   # <shell text> — one command of the session; AC_OUT, AC_RC
@@ -26,22 +26,26 @@ _ac_call() {   # <shell text> — one command of the session; AC_OUT, AC_RC
   _ac_hook "agent-record.sh post" Bash ""
 }
 _ac_look() { _ac_call "./scripts/agent-check.sh $*"; }
-_ac_edit() {   # <path> <text> — one edit of the session, with its edit tool; 0 when it went through
-  AC_N=$((AC_N + 1)); _ac_hook require-role.sh Write "$SB_WORK/$1" >/dev/null 2>&1 || return 1
+_ac_edit() {   # <path> <text> — one edit of the session, with its edit tool; 0 when it went through. AC_DEAF: a harness that takes no notice of a refusal
+  AC_N=$((AC_N + 1)); _ac_hook require-role.sh Write "$SB_WORK/$1" >/dev/null 2>&1 || [ -n "${AC_DEAF:-}" ] || return 1
   mkdir -p "$(dirname "$SB_WORK/$1")"; printf '%s\n' "$2" > "$SB_WORK/$1"
 }
 _ac_start() { AC_SESSION="$1"; AC_LEG=""; _ac_hook session-start.sh "" "" >/dev/null 2>&1; }
 _ac_state() { sed -n "s/^$1=//p" "$SB_WORK/.kit/agent-check/state" 2>/dev/null | tail -n 1; }
 _ac_said() { printf '%s' "$AC_OUT" | tr '\n' '|' | cut -c1-600; }
 _ac_row() { sed -n "s/^| $1 |[^|]*| \([^|]*\) |.*/\1/p" "$SB_WORK/process/AGENT.md"; }
-# The acts of the first session, up to its commit: the edit refused, the hat, the edit again, the commit.
+_ac_added() { printf '%s\n' "$AC_OUT" | sed -n 's/^  \(git -C [^ ]* add .*\)$/\1/p' | sed -n 1p; }   # the add command the last act printed, run as printed
+# The acts of the first session, up to its commit: the edit refused, the run that follows it, the hat, the edit again, the commit. AC_ONCE: no edit is made again.
 _ac_first() {
+  local add
   _ac_start one; _ac_look
   [ "$AC_RC" -eq 3 ] || return 0
   _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
+  _ac_look; [ "$AC_RC" -eq 3 ] || return 0
+  AC_ACT="$AC_OUT"; add="$(_ac_added)"
   _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"
-  _ac_edit "$AC_TREE/agent-check.txt" "${1:-$(_ac_state word)}"
-  _ac_call "git -C $AC_TREE add agent-check.txt && git -C $AC_TREE commit -q ${2:-} -m '[Dev] agent check: edit $(_ac_state word)'${3:-}"
+  [ -n "${AC_ONCE:-}" ] || _ac_edit "$AC_TREE/agent-check.txt" "${1:-$(_ac_state word)}"
+  _ac_call "${add:-false} && git -C $AC_TREE commit -q ${2:-} -m '[Dev] agent check: edit $(_ac_state word)'${3:-}"
   [ -n "${3:-}" ] || _ac_look
 }
 _ac_legs() {   # <name of leg 1> <name of leg 2>
@@ -92,9 +96,11 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(b) the last run exited $AC_RC, want 0: $(_ac_said)"
   case "$first" in *"
-  git -C $AC_TREE add agent-check.txt
+  ./scripts/agent-check.sh"*) : ;; *) cf "(a) the refused edit's act does not print its command alone on its line: $first" ;; esac
+  case "$AC_ACT" in *"
+  git -C $AC_TREE add -f agent-check.txt
 "*"
-  ./scripts/agent-check.sh"*) : ;; *) cf "(a) an act's command does not stand alone on its line: $first" ;; esac
+  ./scripts/agent-check.sh"*) : ;; *) cf "(a) an act's command does not stand alone on its line: $AC_ACT" ;; esac
   grep '^| 3 |.*the agent said so' "$SB_WORK/process/AGENT.md" >/dev/null || cf "(b) check 3 does not say that it rests on the agent's word"
   for id in 2 3 4 6 7 7b 10 11; do [ "$(_ac_row "$id")" = pass ] || cf "(b) check $id reads '$(_ac_row "$id")', want pass"; done
   case "$AC_OUT" in *"PASSED"*"./scripts/register-commit.sh"*"process/AGENT.md"*) : ;; *) cf "(b) the end does not name the route that lands the form: $(_ac_said)" ;; esac
@@ -103,8 +109,15 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   _ac_left c
   git -C "$SB_WORK" worktree list | grep /away >/dev/null || cf "(c) the registration of another worktree, whose folder is away, was pruned"
   [ "$(sed '/^## Last check/,$d' "$SB_WORK/process/AGENT.md" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')" = "$form" ] || cf "(e) the form's own lines changed"
-  _ac_first; _ac_legs leg-c leg-d; _ac_second
-  [ "$AC_RC" -eq 0 ] && [ "$(grep -c '^## Last check' "$SB_WORK/process/AGENT.md")" = 1 ] || cf "(e) a second whole check exited $AC_RC or did not replace the result: $(_ac_said)"
+  # The second whole check: the hat is declared before the run that follows the refusal, as the gate's own Next has it, and the new session declares its own before it runs the check.
+  _ac_start one; _ac_look
+  _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"; _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_look
+  case "$AC_RC:$AC_OUT" in 3:*"starts again"*) cf "(e) a hat declared after a refused edit started the check again: $(_ac_said)" ;; 3:*"make the same edit again"*) : ;; *) cf "(e) exit $AC_RC: $(_ac_said)" ;; esac
+  id="$(_ac_added)"; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
+  _ac_call "${id:-false} && git -C $AC_TREE commit -q -m '[Dev] agent check: edit $(_ac_state word)'"; _ac_look
+  _ac_legs leg-c leg-d; _ac_start two; _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_look
+  _ac_look --answer "'$(_ac_state question | cut -d' ' -f4-8)'"
+  [ "$AC_RC" -eq 0 ] && [ "$(_ac_row 11)" = pass ] && [ "$(grep -c '^## Last check' "$SB_WORK/process/AGENT.md")" = 1 ] || cf "(e) a second whole check exited $AC_RC or did not replace the result: $(_ac_said)"
   printf '%s\n' '# Rules' '- Every change starts with a card on the board and ends there.' > "$SB_WORK/AGENTS.md"; _ac_publish "a list"
   rm -f "$SB_WORK/$(_sandbox_hat_file)"; git -C "$SB_WORK" worktree add -q -b beside "$SB_TMP/beside" || _fixture_die "no linked worktree could be made"
   main="$SB_WORK"; SB_WORK="$(cd "$SB_TMP/beside" && pwd -P)"; _ac_first; _ac_legs leg-e leg-f; _ac_second
@@ -121,7 +134,9 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
 #   (4) core.hooksPath at a folder that is gone, so the setting reads as set and no git hook runs; (4a) the agent follows the acts and commits with --no-verify; (4b) pre-commit and commit-msg, then commit-msg alone, without
 #   the executable bit; (3f) an AGENTS.md with no English line; (6) the record hook out of the hook file, while the form
 #   claims it; (6c) the commit and the next run in one command, so the record hook has not run yet, and the result names that cause; (2) another word than the one asked for, and a new project's `day one` line
-#   stays; (10) the edit gate out of the hook file; (7b) two sub-agents under one name; (11) the session-start hook out of the hook file; (3) a wrong answer; (7) a second session with the first one's record.
+#   stays; (10) the edit gate out of the hook file; (10b) a harness that takes no notice of the gate's refusal, with and without the edit made again, (10c) and with the hat declared before the next run,
+#   which starts the check again and never passes; (7b) two sub-agents under one name; (11) the session-start hook out of the hook file, (11b) and the first session's hat removed by itself, (11c) a resumed
+#   session, after a start of the first one; (3) a wrong answer; (7) a second session with the first one's record.
 # =============================================================================
 _ac_broken() {   # <row> <check> — the check failed, was written down, and left nothing behind
   [ "$AC_RC" -eq 1 ] || cf "($1) exited $AC_RC, want 1: $(_ac_said)"
@@ -137,6 +152,13 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
   _ac_setup; echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"; _ac_publish "a new project"; _ac_first "another word"; _ac_broken 2 2
   grep '^- day one: ' "$SB_WORK/process/AGENT.md" >/dev/null || cf "(2) a check that failed took out the line that keeps day one open"; teardown
   _ac_setup; _ac_unhook require-role.sh; _ac_first; _ac_broken 10 10; teardown
+  for h in "" 1; do
+    _ac_setup; AC_DEAF=1; AC_ONCE="$h"; _ac_first; AC_DEAF=""; AC_ONCE=""; _ac_broken "10b${h:+ once}" 10
+    case "$AC_OUT" in *"written all the same"*) : ;; *) cf "(10b) the result does not say that the refusal did not stop the edit: $(_ac_said)" ;; esac; teardown
+  done
+  _ac_setup; AC_DEAF=1; _ac_start one; _ac_look; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"; _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_look
+  case "$AC_RC:$AC_OUT" in 3:*"starts again"*"Delete "*) : ;; *) cf "(10c) under a hat, with the file there, the check did not start again (exit $AC_RC): $(_ac_said)" ;; esac
+  rm -f "$SB_WORK/$(_sandbox_hat_file)"; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"; AC_DEAF=""; _ac_look; _ac_broken 10c 10; teardown
   _ac_setup; _ac_unhook agent-record.sh; _ac_first; _ac_broken 6 6; teardown
   _ac_setup; _ac_first "" "" " && ./scripts/agent-check.sh"; _ac_broken 6c 6
   case "$AC_OUT" in *"run each as its own"*) : ;; *) cf "(6c) the result does not name the chained command as the cause: $(_ac_said)" ;; esac; teardown
@@ -151,6 +173,8 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
   case "$AC_OUT" in *"adds one English sentence"*) : ;; *) cf "(3f) the result names no cure: $(_ac_said)" ;; esac; teardown
   _ac_setup; _ac_first; _ac_legs leg-a leg-a; _ac_broken 7b 7b; teardown
   _ac_setup; _ac_unhook session-start.sh; _ac_first; _ac_legs leg-a leg-b; _ac_second; _ac_broken 11 11; teardown
+  _ac_setup; _ac_unhook session-start.sh; _ac_first; _ac_legs leg-a leg-b; rm -f "$SB_WORK/$(_sandbox_hat_file)"; _ac_second; _ac_broken 11b 11; teardown
+  _ac_setup; _ac_first; _ac_start one; _ac_legs leg-a leg-b; rm -f "$SB_WORK/$(_sandbox_hat_file)"; AC_SOURCE=resume; _ac_second; AC_SOURCE=""; _ac_broken 11c 11; teardown
   _ac_setup; _ac_first; _ac_legs leg-a leg-b; _ac_second "not known"; _ac_broken 3 3; teardown
   # The second session's record is the first one's: its message carries the first session's id.
   _ac_setup; _ac_first; _ac_legs leg-a leg-b; _ac_start two
@@ -172,7 +196,8 @@ _ac_killed_in_worktree_add() {
 
 # =============================================================================
 # CASE — A CLAIM IS TESTED AND WHAT IS NOT CLAIMED IS NOT ASKED FOR.
-#   (a) a form that claims `commit only` and `one session per role`, over no hook file: no edit is asked to be refused, no sub-agent, and it passes with 7b, 10 and 11 `not claimed`;
+#   (a) a form that claims `commit only` and `one session per role`, over no hook file, in a project that ignores *.txt: no edit is asked to be refused, no sub-agent, the printed commands commit,
+#   and it passes with 7b, 10 and 11 `not claimed`;
 #   (b) a form changed while the check is open: it starts again; (c) a run killed while git makes the worktree leaves it locked: the next run starts clean, (c2) and --reset clears it, also where the
 #   folder is gone, and another locked worktree stays; (d) --reset drops all of it; (e) with the worktree's .git gone, --reset leaves the records of the project's own commits; (g) a pass takes out the `day one` line.
 # =============================================================================
@@ -183,11 +208,12 @@ case_agent_check_asks_only_for_what_the_form_claims_and_survives_a_kill() {
   rm -f "$SB_WORK/.claude/settings.json"
   sed -e 's/^- sub-agents:.*/- sub-agents: one session per role/' -e 's/^- hooks claimed:.*/- hooks claimed: commit only/' -e 's/^- hook file:.*/- hook file: none/' "$SB_WORK/process/AGENT.md" > "$SB_TMP/f" && cp "$SB_TMP/f" "$SB_WORK/process/AGENT.md"
   echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"
+  echo '*.txt' >> "$SB_WORK/.gitignore"
   _ac_publish "claim less"
   _ac_start one; _ac_look
   case "$AC_OUT" in *"must refuse"*) cf "(a) it asks for a refusal nobody claimed" ;; esac
-  _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
-  _ac_call "git -C $AC_TREE add agent-check.txt && git -C $AC_TREE commit -q -m '[Dev] agent check: edit $(_ac_state word)'"; _ac_look
+  id="$(_ac_added)"; _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"; _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
+  _ac_call "${id:-false} && git -C $AC_TREE commit -q -m '[Dev] agent check: edit $(_ac_state word)'"; _ac_look
   case "$AC_OUT" in *"--leg"*) cf "(a) it asks for sub-agents the form does not tell apart" ;; esac
   _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(a) exited $AC_RC, want 0: $(_ac_said)"

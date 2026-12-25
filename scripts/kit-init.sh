@@ -1400,14 +1400,14 @@ if [ "$ENABLE_HOOKS" = "true" ]; then
         else say "  $_af: could not be written"; HOOKS_LEFT="$HOOKS_LEFT $_af"; fi ;;
       same)  say "  $_af: already what the kit writes, left alone" ;;
       wired) say "  $_af: yours, and it names every hook command of the kit; left alone" ;;
-      *)     _as="$(kit_aform_other "$ROOT" "$AGENT")"
+      *)     _as="$(kit_aform_other "$ROOT" "$AGENT" waits)"
              if [ "$_af" = "$KIT_AFORM_REL" ] && [ -n "$_as" ]; then say "  $_as"
              else say "  $_af: yours or a link, and left alone"; fi
              [ "$_af" = "$KIT_AFORM_REL" ] || HOOKS_LEFT="$HOOKS_LEFT $_af" ;;
     esac
   done
   # A new project's day one waits for the check of its agent. Without this line none does.
-  [ ! -f "$ROOT/$KIT_AFORM_REL" ] || [ -L "$ROOT/$KIT_AFORM_REL" ] || grep '^- day one: ' "$ROOT/$KIT_AFORM_REL" >/dev/null || echo "- day one: waits for ./scripts/agent-check.sh" >> "$ROOT/$KIT_AFORM_REL"
+  [ ! -f "$ROOT/$KIT_AFORM_REL" ] || [ -L "$ROOT/$KIT_AFORM_REL" ] || grep '^- day one: ' "$ROOT/$KIT_AFORM_REL" >/dev/null || echo "$KIT_AFORM_DAY_ONE" >> "$ROOT/$KIT_AFORM_REL"
 fi
 
 # The modules named by --with, enabled through the one program that enables them. The seams are stamped by now,

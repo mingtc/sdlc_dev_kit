@@ -258,6 +258,7 @@ case_a_commit_under_codex_and_antigravity_is_recorded_and_a_sub_agents_start_cle
 #   (c) a denied command behind another (`&&`, `;`, a new line): refused; a denied text inside a file an edit writes: allowed; (d) without KIT_UNATTENDED=1: nothing is refused; (e) `BypassSandbox: true`: refused, and
 #   the same words inside a command's text: allowed; (c2) quotes, continued lines, here-documents, assignments, wrappers and `$( )` are read as a shell reads them;
 #   (f) the project's own copy of the profile is the one read, (f2) in any layout of the same JSON; (g) a profile with no list that can be read: every call but the refusal's own ask.sh is refused, and `--unattended` too;
+#   (g2) a broken shipped example, with no copy: its printed route is `git checkout`, which a project's own copy is never given;
 #   (h) Codex's stop on a question (typed): blocked once, in the form it reads, and only unattended; a stop on a statement: allowed; Antigravity's (recorded shape): allowed, with a line that says it holds no reply;
 #   (i) `agent-setup.sh --unattended`: the launch line of each agent, alone on its line, nothing written, and with no KIT_SESSION_ID in it, which would name an agent's sub-agents as one; Claude's passes the project's own copy of the profile where there is one.
 # =============================================================================
@@ -308,6 +309,17 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
     _ur_edit "$a" web/.env; _ur_passed "c: a root-only rule and a file of that name in a folder" "$a"; _ur_edit "$a" web/scripts/config.sh; _ur_refused "c: a rule for any folder" "$a"
     AM_ENV=""; _ur_call "$a" 'git push --force'; _ur_passed "d" "$a"; _ur_edit "$a" scripts/config.sh; _ur_passed "d: edit" "$a"; AM_ENV="KIT_UNATTENDED=1"
   done
+  # (c3) each file that wires an agent's hooks or holds what binds the run: an edit of it and a `git mv` of it. The set-up's own files are read from agent-form.sh, so a new agent's are asked for too.
+  n=0
+  for r in $( . "$REAL_REPO_ROOT/scripts/lib/agent-form.sh" && for a in $KIT_AFORM_KNOWN; do kit_aform_files "$a" | grep -vx "$KIT_AFORM_REL"; done ) .claude/settings.local.json .claude/settings.unattended.json .claude/settings.unattended.json.example; do
+    n=$((n + 1)); for a in codex antigravity; do
+      _ur_edit "$a" "$r"; _ur_refused "c3: edit $r" "$a"; _ur_call "$a" "git mv -f $r x"; _ur_refused "c3: git mv $r" "$a"; _ur_call "$a" "git mv -f x $r"; _ur_refused "c3: git mv onto $r" "$a"
+    done
+  done
+  [ "$n" -ge 7 ] || _fixture_die "only $n wiring files were asked for"
+  # A file whose folder is not there yet, in a project reached through a link.
+  [ ! -e "$SB_WORK/.codex" ] && ln -s "$SB_WORK" "$SB_TMP/link" || _fixture_die "${FUNCNAME[0]}: the folder is there, or no link could be made"
+  for a in codex antigravity; do SB_WORK="$SB_TMP/link" _ur_edit "$a" .codex/hooks.json; _ur_refused "c3: a folder not there yet, through a link" "$a"; done
   # (c2) the shell's own reading: marks inside quotes part nothing, and what stands before or around a command hides nothing
   # (the second mark of a here-document is written \074: the harness reads this file for openers, in strings too)
   n=0
@@ -353,9 +365,13 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
     printf '%s\n' "$x" > "$SB_WORK/.claude/settings.unattended.json"; _ur_call codex 'git status'; _ur_refused "g: $x" codex
     _ur_call codex './scripts/ask.sh --help'; _ur_passed "g: the command the refusal names, over $x" codex; _ur_call codex './scripts/ask.sh --help; git push --force'; _ur_refused "g: another beside it" codex
     out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended codex 2>&1 )" && cf "(g) --unattended prints a launch over a list nobody can read: $out"
-    case "$out" in *"codex exec"*) cf "(g) a refused --unattended prints the launch line" ;; *"settings.unattended.json is missing, or its deny list"*"Next: "*"git checkout"*) : ;; *) cf "(g) --unattended does not say what to do: $out" ;; esac
+    case "$out" in *"codex exec"*) cf "(g) a refused --unattended prints the launch line" ;; *"git checkout"*) cf "(g) over the project's own copy, the printed route would lose it or cannot run: $out" ;; *"settings.unattended.json is missing, or its deny list"*"Next: "*"mends"*"settings.unattended.json"*"moves it"*) : ;; *) cf "(g) --unattended does not say what to do: $out" ;; esac
   done
   rm -f "$SB_WORK/.claude/settings.unattended.json"
+  printf '{}\n' > "$SB_WORK/.claude/settings.unattended.json.example"   # (g2) no copy, and the shipped example broken
+  out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended codex 2>&1 )" && cf "(g2) --unattended prints a launch over a broken shipped example: $out"
+  case "$out" in *"git checkout "*"-- .claude/settings.unattended.json.example"*) : ;; *) cf "(g2) a broken shipped example gets no git checkout route: $out" ;; esac
+  cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/"
   # (i)
   r="$(git -C "$SB_WORK" status --porcelain)"
   for a in 'claude:claude -p' 'codex:KIT_UNATTENDED=1 codex exec' 'antigravity:KIT_UNATTENDED=1 agy -p'; do

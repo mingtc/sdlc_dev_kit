@@ -273,7 +273,7 @@ the harness measured, dispatched legs inherited both. You cannot set it from ins
 
 Before the id is written to `.claude/settings.local.json`, `git check-ignore -q .claude/settings.local.json`
 must exit 0: a project's `.gitignore` may not ignore that file, a committed id is inherited by every
-clone, and it is stale on the next run. Clear it when the run ends.
+clone, and it is stale on the next run. The operator clears it when the run ends.
 
 Then read it back. Every worktree of one repository writes its records to the main checkout's
 `.progress-records/`, so after a leg's first shipped-script command, read the tail of that checkout's

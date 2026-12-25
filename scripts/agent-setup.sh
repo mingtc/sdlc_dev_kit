@@ -14,7 +14,7 @@
 #
 #   claude        .claude/settings.json
 #   codex         .codex/hooks.json and .codex/config.toml (not tested with a live session)
-#   antigravity   .agents/hooks.json
+#   antigravity   .agents/hooks.json (not tested with a live session)
 #
 # Each also gets process/AGENT.md, the form: short facts about the agent, which check-board.sh and the landing read to find
 # the hook file. For any other name it writes the form with blanks for your agent to fill; run it again and it reads them.
@@ -64,10 +64,17 @@ fi
 
 if [ -n "$UNATTENDED" ]; then
   . "$SCRIPT_DIR/lib/hook-json.sh" 2>/dev/null
-  OUT="$(kit_aform_unattended "$ROOT" "$AGENT")" || kit_refuse 1 agent-setup-no-deny-list \
-    "Error: ${OUT:-the unattended profile} is missing, or its deny list or launch line cannot be read, so nothing would hold a run that nobody watches." \
-    "Next: a person restores it, then runs this again: git checkout \$(git log -1 --format=%h --diff-filter=AM -- ${OUT:-.claude/settings.unattended.json.example}) -- ${OUT:-.claude/settings.unattended.json.example}" \
-    "       NOTHING WAS CHANGED."
+  if ! OUT="$(kit_aform_unattended "$ROOT" "$AGENT")"; then
+    OUT="${OUT:-.claude/settings.unattended.json.example}"
+    # The project's own copy may never have been committed, and git would put back an older one over what it holds now.
+    case "$OUT" in
+      *.example) NEXT="Next: a person restores it, then runs this again: git checkout \$(git log -1 --format=%h --diff-filter=AM -- $OUT) -- $OUT" ;;
+      *) NEXT="Next: a person mends the JSON of $OUT and its deny list, or moves it out of .claude/ so that the shipped example is used, then runs this again." ;;
+    esac
+    kit_refuse 1 agent-setup-no-deny-list \
+      "Error: $OUT is missing, or its deny list or launch line cannot be read, so nothing would hold a run that nobody watches." \
+      "$NEXT" "       NOTHING WAS CHANGED."
+  fi
   printf '%s\n' "$OUT"; exit 0
 fi
 
