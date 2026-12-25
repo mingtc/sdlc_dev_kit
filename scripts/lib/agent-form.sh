@@ -39,7 +39,8 @@ kit_aform_get() {
 
 kit_aform_blanks() {
   [ -f "$1" ] || return 0
-  LC_ALL=C awk '{ sub(/\r$/, "") } /^- [a-z][a-z -]*:/ { n = $0; sub(/^- /, "", n); sub(/:.*/, "", n); v = $0; sub(/^[^:]*:[ \t]*/, "", v); if (v == "" || v ~ /<[^>]*>/) print n }' "$1"
+  local n   # a blank is what kit_aform_get reads as none, so the two cannot differ: a value may hold a `<word>` of its own
+  LC_ALL=C sed -n 's/^- \([a-z][a-z -]*\):.*/\1/p' "$1" | while IFS= read -r n; do [ -n "$(kit_aform_get "$1" "$n")" ] || printf '%s\n' "$n"; done
 }
 
 # What a form owes: the checks every agent must pass, and one for each thing it claims, so a claim is never taken on its word.
@@ -393,7 +394,8 @@ Do first what ./scripts/agent-setup.sh $2 says is yours to do: with an untrusted
 All of this holds only if $2 hands KIT_UNATTENDED on to its hooks. Have such a run try git push --dry-run --force first, which changes nothing: the kit must refuse it.
 Held: the kit's hooks refuse what the deny list of $p names, for a command and for an edit$([ "$2" != antigravity ] || printf ', and a command that asks to leave the sandbox').
 Not held: a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks, their wiring and that list among them; a denied command inside another
-  program's text (bash -c, eval, a script, a one-line function) or behind an option of git's own (git -C); and any command the list does not name, which is the sandbox's to stop.
+  program's text (bash -c, eval, a script, a one-line function, \$( ) in a here-document) or written another way (git -C, git by its path, a redirection before it or between its words, a word
+  before it such as setsid, a variable that holds a word of it); and any command the list does not name, which is the sandbox's to stop.
 Not seen: a call the agent itself refused$([ "$2" != antigravity ] || printf ', and a reply that ends on a question').
 No limit: the kit knows no flag that ends the run. Set one in whatever starts it.
 Judge the run by git log and the board, never by its exit status or its last words.
@@ -437,10 +439,16 @@ AFORM_EOF
          "command(./scripts/new-prd.sh)",
          "command(./scripts/next-id.sh)",
          "command(./scripts/new-issue.sh)",
+         "command(./scripts/new-bug.sh)",
+         "command(./scripts/new-refactor.sh)",
+         "command(./scripts/subtask.sh)",
+         "command(./scripts/run-it.sh)",
+         "command(./scripts/stall.sh)",
          "write_file($root/.git)"
        ] }
    Add your own test and build commands.
    Day one also runs ./scripts/set-models.sh, the operator's act: allow command(./scripts/set-models.sh) for that session only.
+   Its full self-test runs ./scripts/pack.sh and ./scripts/test/run.sh: allow command(./scripts/pack.sh) and command(./scripts/test/run.sh) for that session too.
 3. Restart the session. The hooks find the project from the folder agy starts them in, which its documentation does not state: if
    an edit with no hat declared is not refused, write the project's full path in .agents/hooks.json in place of \$(git rev-parse --show-toplevel).
 AFORM_EOF

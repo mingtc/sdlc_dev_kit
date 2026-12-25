@@ -34,8 +34,8 @@
 # row they would write whose Model or Effort cell holds no name in backticks (ladder-cell-bare).
 #
 # Every file it will write is checked for shape and writability before the first write, so those refusals change
-# nothing. A write that fails anyway (a full disk) refuses as pin-write-failed and names the writes already made;
-# the same command run again rewrites every file and leaves them agreeing.
+# nothing. A write that fails anyway (a full disk) refuses as pin-write-failed, naming the file that failed
+# and saying that the writes before it are done; the same command run again rewrites every file and leaves them agreeing.
 #
 # Each pin file it writes is also recorded in .claude/model-pins.record; check-board.sh [s] compares
 # the pins with the ladder, and with that record where a ladder cell is unfilled, so a pin edited

@@ -100,7 +100,7 @@ result is reported and holds nothing open. A change to another agent before the 
 | 7b | two sub-agents are two identities | two sub-agents |
 | 3, 7, 11 | a new session has `AGENTS.md`, is another identity, and its start cleared the hat | a person starts it |
 
-It exits 3 while an act is left, and prints that act. It refuses in a shell that is not a session of the form's agent.
+It exits 3 while an act is left, and prints that act. It refuses a shell that is not a session of the form's agent where that can be told: where the kit knows the agent's session variable and `KIT_SESSION_ID` is not set.
 
 ## 6. REFERENCE IMPLEMENTATION
 

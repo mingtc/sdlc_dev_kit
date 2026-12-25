@@ -6,8 +6,10 @@
 # arguments. Read rules and a tool's bare name are not judged here, nor is the allow list: what else may run is the agent's own sandbox's to say. Like the list itself this removes the usual routes and is no boundary.
 #
 # THE COMMANDS OF A CALL are cut from its text as a shell reads it: quotes and escapes are taken off, a mark inside them parts nothing, a continued line is one line, `$( )`, backticks and `( )` are commands of their own,
-# a remark and a here-document's body are none. A command that opens with an assignment, a word such as `if` or a wrapper such as `timeout` is judged as written and again without it.
-# NOT HELD: a command inside another program's text (`bash -c`, `eval`, a script, a here-document a shell reads), an option before git's subcommand (`git -C <dir> push`), a variable that holds the word, a function defined and called on one line, and a file written by a command.
+# a remark and a here-document's body are none, though a shell runs `$( )` in the body where the word that ends it is unquoted. A command that opens with an assignment, a word such as `if` or a wrapper such as `timeout` is judged as written and again without it.
+# NOT HELD: a command inside another program's text (`bash -c`, `eval`, a script, a here-document a shell reads), `$( )` in a here-document's body, an option before git's subcommand (`git -C <dir> push`), git by its
+# path (`/usr/bin/git`), a redirection before the command or between its words, a wrapper the list in the code lacks (`setsid`, `ionice`, `coproc`, `builtin`), a variable that holds the word, a function defined and
+# called on one line, and a file written by a command.
 #
 # Exit 0 allows; 2 refuses, with the reason on stderr.
 set -uo pipefail
