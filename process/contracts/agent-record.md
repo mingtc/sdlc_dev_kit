@@ -96,8 +96,8 @@ the git record (`agent=git session=<lineage key>`, or the harness's own variable
 The refusal's `Next:` line names the way out: a different agent or session re-walks the AC and
 commits a changed table on the trunk, and that session lands it under the role's hat (a dispatched agent's, or a slice's: the command is re-run).
 
-They refuse with rule id `agent-check-unrunnable` when the check cannot tell (§ 2). The way out is one: where an agent or session that wrote
-none of the code made the review, land it with `--unchecked "<reason>"`; where none did, have one make it first. For the next card, what gives every commit one kind of name:
+They refuse with rule id `agent-check-unrunnable` when the check cannot tell (§ 2). A verdict committed and landed in one command has no record yet: run
+the landing again by itself. Otherwise, where an agent or session that wrote none of the code made the review, land it with `--unchecked "<reason>"`; where none did, have one make it first. For the next card, what gives every commit one kind of name:
 
 - the hooks wired for the agent in use (`./scripts/agent-setup.sh <agent>`, run by a person) and a session started after that, in the project's folder.
   They record no commit of a session started elsewhere or before, of a terminal, of a `run_in_background` call, or of `git commit-tree`;
