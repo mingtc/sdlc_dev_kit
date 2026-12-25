@@ -851,19 +851,31 @@ if [ ${#LIVED[@]} -gt 0 ]; then
     done
   done
   _lv_gone="$(git -C "$ROOT" diff --cached --no-renames --name-only --diff-filter=D HEAD -- "progress/*-${SCRATCH_NUM}-${SCRATCH_SLUG}.md" 2>/dev/null || true)"
-  # A run cut off at a commit of a board move leaves it staged in .kanban-wt/, which no step below reaches, and the
-  # next run refuses over it. It is cleared only where the scratch card is all that has changed there.
-  _lv_wt=""; _lv_wtco=""; _lv_wtrm=""
-  [ ! -e "$ROOT/.kanban-wt/.git" ] || _lv_wt="$(git -C "$ROOT/.kanban-wt" -c core.quotePath=off diff --no-renames --name-only HEAD 2>/dev/null || true)"
-  while IFS= read -r _p; do
-    [ -n "$_p" ] || continue
-    case "$_p" in
-      progress/*/*-"${SCRATCH_NUM}-${SCRATCH_SLUG}".md) ;;
-      *) _lv_wtco=""; _lv_wtrm=""; break ;;
-    esac
-    if git -C "$ROOT/.kanban-wt" cat-file -e "HEAD:$_p" 2>/dev/null; then _lv_wtco="$_lv_wtco $(kit_shq "$_p")"
-    else _lv_wtrm="$_lv_wtrm $(kit_shq "$_p")"; fi
-  done <<<"$_lv_wt"
+  # A run cut off inside a board move of the self-check leaves it in .kanban-wt/, staged, or committed and not pushed, which
+  # no step below reaches, and a later run refuses over it. It is cleared only where the scratch card is all that stands
+  # there: every tracked change, and for a reset of the folder every commit the trunk lacks.
+  _lv_scratch_only() {   # succeeds when $1 has a line and every line is a path of the scratch card
+    local p; [ -n "$1" ] || return 1
+    while IFS= read -r p; do case "$p" in progress/*/*-"${SCRATCH_NUM}-${SCRATCH_SLUG}".md) ;; *) return 1 ;; esac; done <<<"$1"
+  }
+  _lv_wt=""; _lv_wtah=""; _lv_wtco=""; _lv_wtrm=""; _lv_wtreset=""
+  if [ -e "$ROOT/.kanban-wt/.git" ]; then
+    _lv_wt="$( { git -C "$ROOT/.kanban-wt" -c core.quotePath=off diff --no-renames --name-only HEAD
+      git -C "$ROOT/.kanban-wt" -c core.quotePath=off diff --cached --no-renames --name-only HEAD; } 2>/dev/null | sort -u || true)"
+    _lv_wtah="$(git -C "$ROOT/.kanban-wt" rev-list "$REMOTE/$TRUNK..HEAD" 2>/dev/null || true)"
+  fi
+  if [ -z "$_lv_wt" ] || _lv_scratch_only "$_lv_wt"; then
+    [ -z "$_lv_wtah" ] || _lv_wtreset="$(kit_shq "$REMOTE/$TRUNK")"
+    for _p in $_lv_wtah; do   # a merge lists no path here, so it is another commit
+      _lv_scratch_only "$(git -C "$ROOT/.kanban-wt" -c core.quotePath=off diff-tree --no-commit-id --name-only -r --no-renames "$_p" 2>/dev/null || true)" || _lv_wtreset=""
+    done
+    if [ -z "$_lv_wtah" ] && [ -n "$_lv_wt" ]; then
+      while IFS= read -r _p; do
+        if git -C "$ROOT/.kanban-wt" cat-file -e "HEAD:$_p" 2>/dev/null; then _lv_wtco="$_lv_wtco $(kit_shq "$_p")"
+        else _lv_wtrm="$_lv_wtrm $(kit_shq "$_p")"; fi
+      done <<<"$_lv_wt"
+    fi
+  fi
   _lv_wtany="$_lv_wtco$_lv_wtrm"
   # The merge comes before the untrack command: git refuses it over a changed record the trunk's commits change too. After it the
   # folder is what the trunk's tip holds, so where that tip has untracked it the command has nothing to do.
@@ -894,6 +906,8 @@ if [ ${#LIVED[@]} -gt 0 ]; then
       ${_lv_wtany:+"  A move of the scratch card is staged in .kanban-wt/ and not committed, and the next run would refuse over it. Clear it first:"} \
       ${_lv_wtrm:+"        ${_lv_top}git -C .kanban-wt rm -q -f --$_lv_wtrm"} \
       ${_lv_wtco:+"        ${_lv_top}git -C .kanban-wt checkout -q HEAD --$_lv_wtco"} \
+      ${_lv_wtreset:+"  A move of the scratch card is committed in .kanban-wt/ and not pushed, and a later run would refuse over it. Clear it first:"} \
+      ${_lv_wtreset:+"        ${_lv_top}git -C .kanban-wt reset -q --hard $_lv_wtreset"} \
       ${_lv_ff:+${_lv_fetch:+"        ${_lv_fetchcmd}"}} \
       ${_lv_prco:+"  .progress-records/ is tracked, and a change in it can stop the merge below, so put it back as committed first. That drops the records added since, and the merge deletes the rest where the trunk has untracked the folder:"} \
       ${_lv_prco:+"        ${_lv_top}git checkout -q HEAD -- .progress-records"} \

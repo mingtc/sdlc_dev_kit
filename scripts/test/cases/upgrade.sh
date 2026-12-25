@@ -2039,7 +2039,7 @@ case_the_commit_the_notes_three_way_route_prints_is_accepted_with_code_globs_dec
   if [ ! -f "$notes" ]; then skp "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; teardown; return; fi
   [ -x "$SB_WORK/scripts/githooks/pre-commit" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
   block="$(awk '/^```sh$/ { on = 1; b = ""; next } on && /^```$/ { on = 0; if (index(b, "Upgrade the kit to")) printf "%s", b; next } on { b = b $0 "\n" }' "$notes")"
-  if [ -z "$block" ]; then skp_lived "$L" "the notes print no command that commits an upgrade"; teardown; return; fi
+  if [ -z "$block" ]; then skp_lived "$L" "process/KIT-RELEASE-NOTES.md prints no command that commits an upgrade"; teardown; return; fi
   _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
   mkdir -p "$SB_WORK/dev/evidence"; printf 'as the old release shipped it\n' > "$SB_WORK/dev/evidence/README.md"
   publish_sandbox

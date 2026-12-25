@@ -610,20 +610,21 @@ KI_MOVE_EOF
 # =============================================================================
 # CASE — day one KILLED INSIDE A BOARD MOVE OF THE SELF-CHECK ENDS FINISHED. A git stand-in first on PATH ends the whole
 # process group at the move's commit, at its fetches and at its push, so what .kanban-wt holds is what a real cut leaves:
-# the move staged, or committed and not pushed. Every printed line is run and kit-init run again. (kept) is the control:
-# with a commit of another file also unpushed in that folder, no reset of it is printed.
+# the move staged, or committed and not pushed. Every printed line is run and kit-init run again. (kept) and (dirty) are
+# the controls: with a commit of another file also unpushed in that folder, or a change to one not committed, no reset of
+# it is printed.
 # =============================================================================
 case_kit_init_killed_inside_a_self_check_move_ends_finished_after_its_printed_undo() {
   cf_reset
-  local L="kit-init.sh, killed at the commit, a fetch or the push of either self-check move, completes after at most two runs of the undo it prints with no other failed run between, and prints no reset of the board worktree over another commit there"
+  local L="kit-init.sh, killed at the commit, a fetch or the push of either self-check move, completes after at most two runs of the undo it prints with no other failed run between, and prints no reset of the board worktree over another commit or another change there"
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   if ! command -v perl >/dev/null 2>&1; then skp "$L" "no perl to give the killed run a process group of its own"; return; fi
   local point verb nth out rc steps step undos r shim real
   real="$(command -v git)"
   # The Nth such call in the board worktree: 1 and 2 of commit and push are the two moves; fetch 2 and 5 follow a move's commit, 4 opens the second.
-  for point in commit:1 fetch:2 push:1 commit:2 fetch:4 fetch:5 push:2 kept; do
-    verb="${point%:*}"; nth="${point#*:}"; [ "$point" != kept ] || { verb=push; nth=2; }
+  for point in commit:1 fetch:2 push:1 commit:2 fetch:4 fetch:5 push:2 kept dirty; do
+    verb="${point%:*}"; nth="${point#*:}"; case "$point" in kept|dirty) verb=push; nth=2 ;; esac
     kit_init_sandbox
     publish_sandbox
     shim="$SB_TMP/shim"; mkdir -p "$shim"
@@ -646,12 +647,13 @@ KI_SHIM_EOF
     rc=0; ( cd "$SB_WORK" && exec env PATH="$shim:$PATH" REAL_GIT="$real" KILL_VERB="$verb" KILL_NTH="$nth" KILL_COUNT="$SB_TMP/count" \
       perl -e 'use POSIX; setsid(); exec @ARGV' ./scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" ) >"$SB_TMP/killed.out" 2>&1 || rc=$?
     [ "$rc" -eq 137 ] || { cf "($point, premise) the run was not killed (rc=$rc): $(tail -3 "$SB_TMP/killed.out" | tr '\n' '|' | cut -c1-300)"; teardown; continue; }
-    if [ "$point" = kept ]; then
+    if [ "$point" = kept ] || [ "$point" = dirty ]; then
       printf 'another session wrote this\n' >> "$SB_WORK/.kanban-wt/progress.md"
-      git -C "$SB_WORK/.kanban-wt" -c core.hooksPath=/dev/null commit -q -m "[PM] a note of another session" -- progress.md || _fixture_die "${FUNCNAME[0]}: no second commit"
+      [ "$point" = dirty ] || git -C "$SB_WORK/.kanban-wt" -c core.hooksPath=/dev/null commit -q -m "[PM] a note of another session" -- progress.md \
+        || _fixture_die "${FUNCNAME[0]}: no second commit"
       out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)"
-      printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "(kept, premise) the re-run did not refuse as lived"
-      printf '%s\n' "$out" | grep -F '.kanban-wt reset' >/dev/null && cf "(kept) a reset of the board worktree is printed over another commit there"
+      printf '%s\n' "$out" | grep 'already lived' >/dev/null || cf "($point, premise) the re-run did not refuse as lived"
+      printf '%s\n' "$out" | grep -F '.kanban-wt reset' >/dev/null && cf "($point) a reset of the board worktree is printed over another session's work there"
       teardown; continue
     fi
     undos=0

@@ -240,8 +240,9 @@ git show kit:<file> > <scratch>/base && git merge-file <file> <scratch>/base <ne
   yours); a shipped file you deleted is left as modify/delete (`git rm <file>` keeps it gone). Read
   the version entries below first — the kit's change may be one to carry across by hand.
 
-Then commit it on the trunk, with your hat declared (`.kit/session-role`, one line `<Role> <scope>`), and push
-it the way you push anything. Not on `<your-branch>`: once `CODE_GLOBS` is declared, the commit guard refuses
+Then run your project's gate (`./scripts/verify.sh`), since no landing will run it for you, commit it on the
+trunk, with your hat declared (`.kit/session-role`, one line `<Role> <scope>`), and push it the way you push
+anything. Not on `<your-branch>`: once `CODE_GLOBS` is declared, the commit guard refuses
 there a commit that holds no code, or that changes a file the trunk holds under `dev/evidence/`, and the kit's
 own files do both. A refused commit leaves you on the trunk with the upgrade staged: clear what it names and
 commit again, or `git switch <your-branch>` and BACK OUT.
@@ -249,6 +250,10 @@ commit again, or `git switch <your-branch>` and BACK OUT.
 ```sh
 git switch <trunk> && git commit -m '[<Role>] Upgrade the kit to <X.Y.Z>' && git branch -d <your-branch>
 ```
+
+If `git switch <trunk>` itself refuses, the trunk has moved on a file the upgrade changes: run
+`git stash && git switch <trunk> && git stash pop`, settle any conflict it marks, `git add -A`, run the gate
+again, then commit and delete the branch as above (after a conflict, `git stash drop` too).
 
 **And one thing it gives you that the read does not.** Once an upgrade has landed,
 `git diff --name-status kit` lists every shipped file your project has changed (`M`) or removed (`D`)
@@ -383,10 +388,10 @@ Works with other AI agents besides Claude Code, tests whether its safety checks 
 
 - **A model ladder row that says `DECLARED NONE` is compared with nothing,** in backticks or not. `check-board.sh` `[s]` reported that class's pins as disagreeing, and the `Verify:` line of the model item under Action required failed `--finish` on them with no step that helped.
 - **The three-way upgrade route commits on the trunk.** Its last command ran on your branch, where the commit guard refuses it once `CODE_GLOBS` is declared.
-- **An exported `CDPATH` no longer misleads `install-kit.sh` or `setup.sh`,** which were refused or wrote into a folder they were not given. The other scripts and the hooks still read it: do not export it where you work on the project.
-- **The undo `kit-init.sh` prints also clears a board move left staged in `.kanban-wt/`,** after which the next run got no further.
+- **An exported `CDPATH` no longer misleads `install-kit.sh` or `setup.sh`,** which were refused or wrote into a folder they were not given.
+- **The undo `kit-init.sh` prints also clears a board move left in `.kanban-wt/`, staged or committed and not pushed,** after which a later run got no further.
 - **Where your remote is not called `origin`, `kit-init.sh` names it and `KWT_REMOTE`,** and no longer only tells you to add `origin`.
-- **Run as root, two cases of the kit's self-test SKIP instead of FAIL.**
+- **Run the kit's self-test as an ordinary user.** As root, two of its cases still FAIL; two others, which FAILed there, now SKIP.
 - **The log rotation names a dated `## ` heading that holds several sessions.** `archive-progress.sh` counts such a heading and every `### YYYY-MM-DD` under it as one entry, so `--keep-last` could keep nearly the whole log without saying why. It now prints the heading's line in `progress.md`; change that `## ` to `### ` to have the sessions rotate one by one. The count and what moves are unchanged.
 - **The command a script prints to bring back a deleted kit file works once the deletion is committed too.** It read `git checkout -- <file>`, which then fails; the few messages that still print that name the release zip beside it, so take the file from there. The upgrade's checklist also prints, for each open card the new gate would refuse, what that refusal says to do next. Nothing to do.
 - **The kit's self-test takes nothing from its caller's input, and `run.sh --list` prints only case names on standard output.** One case read lines of whatever the run was started with, so a loop over a list of cases lost some without a word. What else `--list` says, the count of cases still in a pack included, is on standard error now. Nothing to do.
