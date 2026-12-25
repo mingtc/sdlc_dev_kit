@@ -1048,6 +1048,19 @@ seed_branch() {
   git -C "$SB_WORK" push -u origin "feature/${id}-${slug}" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" checkout "$SB_TRUNK" --quiet >/dev/null 2>&1
 }
+# sign_commits_in <repo> — its commits are signed from here on, with a throwaway ssh key under $SB_TMP; status 1, and no setting made,
+# where this machine cannot sign (no ssh-keygen, or a git older than ssh signing).
+sign_commits_in() {
+  local k="$SB_TMP/signing" kv g
+  mkdir -p "$k" && { [ -f "$k/key" ] || ssh-keygen -q -t ed25519 -N '' -C sandbox -f "$k/key" >/dev/null 2>&1; } || return 1
+  printf 'test@sandbox.invalid %s\n' "$(cat "$k/key.pub")" > "$k/allowed"
+  g=(-c gpg.format=ssh -c user.signingkey="$k/key.pub" -c gpg.ssh.allowedSignersFile="$k/allowed" -c user.name=t -c user.email=test@sandbox.invalid)
+  rm -rf "$k/try"; git init -q "$k/try" && git -C "$k/try" "${g[@]}" commit -q -S --allow-empty -m try >/dev/null 2>&1 \
+    && [ "$(git -C "$k/try" "${g[@]}" log -1 --format='%G?' 2>/dev/null)" = G ] || return 1
+  for kv in gpg.format=ssh user.signingkey="$k/key.pub" gpg.ssh.allowedSignersFile="$k/allowed" commit.gpgsign=true; do
+    git -C "$1" config "${kv%%=*}" "${kv#*=}"
+  done
+}
 # The stub-marker environment finish-pr.sh honours ONLY for this harness.
 FPR_STUB=(FINISH_PR_TEST_ALLOW_STUB=1 FINISH_PR_VERIFY_CMD=true FINISH_PR_PREMERGE_CMD=true)
 

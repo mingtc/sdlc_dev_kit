@@ -718,6 +718,14 @@ case_pin_drift_judges_a_state_by_its_data_state_branch_and_the_tokens_it_uses() 
   r="$(_dm_row "$_dm_out" "$SB_PREFIX-707" "design:")"
   [ "$(printf '%s' "$r" | awk '{ print $3 }')" = uncompared ] || cf "(n) a card whose design: value is TBD does not read uncompared: $r"
   _dm_has "$_dm_out" "pin-drift: " || cf "(n) no summary line"
+  # (x) a signed change, with log.showSignature on: the commits since the pin are still named by their ids. Not asked where this machine cannot sign.
+  if sign_commits_in "$SB_WORK"; then
+    printf '<!-- signed -->\n' >> "$SB_WORK/requirements/design/app/project/A.dc.html"; _dm_commit "a signed change"
+    git -C "$SB_WORK" config log.showSignature true
+    _dm_py scripts/design/pin-drift.py
+    r="$(_dm_row "$_dm_out" "$SB_PREFIX-701" "UX-001#default@$p7")"
+    _dm_has "$r" "since the pin: $(git -C "$SB_WORK" rev-parse --short "$_DM_SHA")" || cf "(x) with signatures shown, UX-001's line does not name the signed commit first: $r"
+  fi
   finish "$L"
   teardown
 }

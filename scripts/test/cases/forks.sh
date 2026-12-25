@@ -2633,7 +2633,7 @@ case_a_failed_trunk_tip_register_read_refuses_the_landing() {
   bad="$(git -C "$SB_WORK" rev-parse HEAD:requirements/DECISIONS.md)"
   [ "$bad" != "$(git -C "$SB_WORK" rev-parse HEAD~1:requirements/DECISIONS.md)" ] || cf "(prereq, tip) the trunk tip's register blob is the card's own"
   # a git that fails `show` only for the blob the trunk tip holds
-  printf '#!/bin/bash\ncase " $* " in *" show "*) for a in "$@"; do case "$a" in *:requirements/DECISIONS.md) [ "$(%s "${@:1:2}" rev-parse -q --verify "$a" 2>/dev/null)" = "%s" ] && exit 128 ;; esac; done ;; esac\nexec %s "$@"\n' "$real" "$bad" "$real" > "$fd/git"; chmod +x "$fd/git"
+  printf '#!/bin/bash\ng=("$@"); while [ "$1" = -c ]; do shift 2; done; at=("${@:1:2}"); set -- "${g[@]}"\ncase " $* " in *" show "*) for a in "$@"; do case "$a" in *:requirements/DECISIONS.md) [ "$(%s "${at[@]}" rev-parse -q --verify "$a" 2>/dev/null)" = "%s" ] && exit 128 ;; esac; done ;; esac\nexec %s "$@"\n' "$real" "$bad" "$real" > "$fd/git"; chmod +x "$fd/git"
   PATH="$fd:$oldp"
   out="$( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" "$SB_WORK/scripts/finish-pr.sh" "$id" 2>&1 )"; rc=$?
   PATH="$oldp"

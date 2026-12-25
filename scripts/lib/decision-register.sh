@@ -253,7 +253,7 @@ kit_decisions_touched_by_diff() {
   # not read as this FUNCTION failing: the `while` still ran zero times, correctly. `|| true`
   # guards the whole pipeline, including `sort -u` on empty input.
   # A diff that fails is a failed read, never "no entry changed": that reading lets an entry the branch added land.
-  diffout="$(git -C "$repo" diff --unified=0 "${old}...${new}" -- "$path" 2>/dev/null)" || { _kit_reg_note "git could not diff ${old}...${new} -- ${path}"; return 0; }
+  diffout="$(GIT_DIFF_OPTS="" git -C "$repo" diff --no-ext-diff --no-textconv --text --inter-hunk-context=0 --unified=0 "${old}...${new}" -- "$path" 2>/dev/null)" || { _kit_reg_note "git could not diff ${old}...${new} -- ${path}"; return 0; }
   { printf '%s\n' "$diffout" | grep '^@@' | while IFS= read -r hunk; do
       local cd_part c d end
       cd_part=$(printf '%s' "$hunk" | sed -E 's/^@@ -[0-9]+(,[0-9]+)? \+([0-9]+(,[0-9]+)?).*/\2/')

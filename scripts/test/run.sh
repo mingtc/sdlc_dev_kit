@@ -441,6 +441,7 @@ CASES=(
 # listed here, and a listed name this tree does not define (a removed add-on's case, or one held in a pack not unpacked) is left out of `--core`
 # and named. The self-test holds the list to the shipped tree. The full run, which only the full list's exit 0 stands for, still gates a cut.
 CORE_CASES=(
+  case_every_program_that_reads_git_loads_the_one_git_first
   case_move_issue
   case_board_property_i_reads_lists_through_the_one_reader
   case_creator_prints_a_commit_line_the_hook_accepts

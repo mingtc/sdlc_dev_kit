@@ -1,0 +1,338 @@
+# KIT-CLASS: KIT — self-test cases: a person's git settings change nothing the kit reads. See process/EXTRACTION.md.
+# Git prints what the person's settings ask for: colour codes, a signature line, another program's diff. A reader of the plain form then
+# finds nothing, or a wrong thing. The one `git` in scripts/lib/refuse.sh sets back the settings that mislead a reader.
+
+# _gs_all <repo> — every setting that misleads a reader, and some that must not, in the repository's own config. Signing is sign_commits_in's.
+_gs_all() {
+  local kv
+  for kv in color.ui=always color.diff=always color.grep=always log.showSignature=true log.showRoot=false log.follow=true \
+    status.showUntrackedFiles=no diff.interHunkContext=50 diff.noprefix=true diff.renames=copies column.ui=always \
+    status.short=true status.branch=true log.decorate=full log.date=relative grep.lineNumber=true; do
+    git -C "$1" config "${kv%%=*}" "${kv#*=}"
+  done
+  printf '#!/bin/sh\necho another program\n' > "$SB_TMP/extdiff"; chmod +x "$SB_TMP/extdiff"
+  git -C "$1" config diff.external "$SB_TMP/extdiff"
+  printf '* -diff\n' >> "$1/.git/info/attributes"
+}
+_gs_brief() { printf '%s' "$1" | grep -v '^ *$' | tail -"${2:-6}" | tr '\n' '|' | cut -c1-500; }
+
+# =============================================================================
+# CASE — EACH SETTING THE ONE git SETS BACK MISLEADS A READER WHEN IT IS LEFT OUT, AND NO OTHER IS SET BACK.
+#   For each key: (a) the reader answers under the adverse value as it does with none; (b) with that one key cut out of the function it
+#   answers something else (for log.follow, only on a git that aborts on it); (c) the function sets back exactly the keys read here;
+#   (d) what `-c` does not reach (a diff program, an attribute, a wider hunk) changes nothing the register's reader answers.
+# =============================================================================
+_gs_reader() {  # <key> — one real reader's answer
+  local reg=requirements/DECISIONS.md
+  case "$1" in
+    color.diff)         _gs_lib 'kit_decisions_touched_by_diff . HEAD~1 HEAD requirements/DECISIONS.md "### "' ;;
+    color.grep)         cb_run | sed -n '/REPLACE: still scaffolding/s/  ⚠.*//p' ;;
+    log.showSignature)  _gs_lib "kit_landed_squash . HEAD $SB_PREFIX-701 progress/todo/$SB_PREFIX-701-one.md" ;;
+    log.showRoot)       _gs_lib 'kit_drift_window . HEAD 20; echo "epoch $KIT_DW_EPOCH"' ;;
+    log.follow)         _gs_lib 'git log --no-renames --diff-filter=AD --name-status --format=%H HEAD -- ":(glob)**/todo/*.md"' ;;
+    status.showUntrackedFiles) _gs_lib 'kit_prd_pin . PRD-001' ;;
+  esac
+}
+_gs_lib() { ( cd "$SB_WORK" && bash -c '. scripts/lib/refuse.sh; for l in decision-register branch-rev drift-window card-field card-head; do . "scripts/lib/$l.sh"; done; eval "$1"' _ "$1" ) 2>&1; }
+case_each_git_setting_the_one_git_sets_back_misleads_a_reader_when_left_out() {
+  cf_reset
+  local L="each setting the kit's one git sets back leaves a real reader's answer as it is without the setting, changes that answer when it is cut out of the function, no key is set back that no reader here needs, and a diff program, an attribute or a wider hunk does not change which register entries a branch is read as editing"
+  make_sandbox
+  local lib="$SB_WORK/scripts/lib/refuse.sh" row key bad plain with cut held="$SB_TMP/refuse.held" note="" keys=""
+  _forks_seed_register "$SB_WORK/requirements/DECISIONS.md"
+  printf '\n### D-02\n\n**Ruling.** Untouched.\n\n' >> "$SB_WORK/requirements/DECISIONS.md"
+  seed_scaffolding_tree
+  printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
+  seed_issue todo "$SB_PREFIX-701" one chore "A card"
+  sign_commits_in "$SB_WORK" || note=" (log.showSignature is not read: this machine cannot sign a commit)"
+  publish_sandbox
+  sbcommit -q --allow-empty -m "[QA] $SB_PREFIX-701: one (squash-merge feature/$SB_PREFIX-701-one)" >/dev/null 2>&1
+  perl -pi -e 's/Old text/New text/' "$SB_WORK/requirements/DECISIONS.md"
+  printf '### D-03\n\n**Ruling.** Another.\n' >> "$SB_WORK/requirements/DECISIONS.md"
+  git -C "$SB_WORK" add requirements; sbcommit -q -m "[PM] D-01 and D-03" >/dev/null 2>&1
+  printf '# PRD-001\n' > "$SB_WORK/requirements/PRD-001-x.md"
+  cp "$lib" "$held"
+  for row in color.diff=always color.grep=always log.showSignature=true log.showRoot=false log.follow=true status.showUntrackedFiles=no; do
+    key="${row%%=*}"; bad="${row#*=}"; keys="$keys $key"
+    [ -z "$note" ] || [ "$key" != log.showSignature ] || continue
+    plain="$(_gs_reader "$key")"
+    case "$key:$plain" in *:|"log.showRoot:epoch ") _fixture_die "${FUNCNAME[0]}: the reader for $key answers nothing on the plain repository, so no setting could mislead it" ;; esac
+    git -C "$SB_WORK" config "$key" "$bad"
+    with="$(_gs_reader "$key")"
+    [ "$with" = "$plain" ] || cf "(a) under $row the reader answers [$(_gs_brief "$with" 3)], and without it [$(_gs_brief "$plain" 3)]"
+    if grep -F -- " $key=" "$held" >/dev/null; then
+      K="$key" perl -pi -e 's/ -c \Q$ENV{K}\E=\S+//' "$lib"
+      cmp -s "$lib" "$held" && _fixture_die "${FUNCNAME[0]}: $key was not cut out of the function"
+      cut="$(_gs_reader "$key")"
+      cp "$held" "$lib"
+      if [ "$cut" = "$plain" ]; then
+        if [ "$key" = log.follow ] && git -C "$SB_WORK" log --name-status --format=%H HEAD -- ':(glob)**/todo/*.md' >/dev/null 2>&1; then
+          note="$note (this git does not abort on log.follow, so its row has no counterpart here)"
+        else cf "(b) with $key cut out of the function the reader still answers as on the plain repository"; fi
+      fi
+    fi
+    git -C "$SB_WORK" config --unset "$key"
+  done
+  # (d) what no setting of the function reaches, the register's diff turns off in its own call
+  printf '#!/bin/sh\necho same\n' > "$SB_TMP/same"; chmod +x "$SB_TMP/same"
+  plain="$(_gs_reader color.diff)"
+  [ "$plain" = "D-01"$'\n'"D-03" ] || _fixture_die "${FUNCNAME[0]}: the register's reader names [$plain] on the plain repository"
+  for row in diff.external="$SB_TMP/same" diff.interHunkContext=50 diff.tc.textconv="$SB_TMP/same" "* -diff" GIT_DIFF_OPTS=-u20 GIT_EXTERNAL_DIFF="$SB_TMP/same"; do
+    rm -f "$SB_WORK/.git/info/attributes"
+    case "$row" in
+      GIT_*)   with="$(export "$row"; _gs_reader color.diff)" ;;
+      "* "*)   printf '%s\n' "$row" > "$SB_WORK/.git/info/attributes"; with="$(_gs_reader color.diff)" ;;
+      *)       [ "${row#diff.tc}" = "$row" ] || printf '* diff=tc\n' > "$SB_WORK/.git/info/attributes"
+               git -C "$SB_WORK" config "${row%%=*}" "${row#*=}"; with="$(_gs_reader color.diff)"; git -C "$SB_WORK" config --unset "${row%%=*}" ;;
+    esac
+    [ "$with" = "$plain" ] || cf "(d) under ${row##*/} the register's reader names [$(_gs_brief "$with" 3)], and D-01 and D-03 were edited"
+  done
+  for key in $(sed -n '/^git() {/,/^}/p' "$held" | grep -oE -- '-c [A-Za-z.]+=' | sed 's/^-c //; s/=$//'); do
+    case " $keys " in *" $key "*) : ;; *) cf "(c) the function sets back $key, and no reader here is shown to need it" ;; esac
+  done
+  finish "$L$note"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE MAIN PATH UNDER EVERY SETTING AT ONCE. One project whose person signs, has colour always on, an external diff program,
+# files marked `-diff` and untracked files hidden.
+#   (a) a card is registered and the checkout fast-forwards over it; (b) the hand-off is refused for the ruling the card does not name, and
+#   (c) taken once it names it; (d) QA's verdict is registered; (e) another card's ruling, made while this one waited, is not held against
+#   it, and the landing goes through; (f) a branch stacked on a squash-landed one is refused; (g) the report names the file still to be
+#   replaced, and no commit without a role; (h) the release dry run refuses on a stray untracked file and has no drift to refuse on.
+# =============================================================================
+_gs_reg() { ( cd "$SB_WORK" && ./scripts/register-commit.sh --role "$1" --message "$2" "$3" 2>&1 && git pull -q --ff-only 2>&1 ); }   # <role> <message> <path>
+_gs_move() { ( cd "$SB_WORK" && env -u MSG_OK ./scripts/move-issue.sh "$1" "$2" --role Dev --note "$3" 2>&1 ); }
+_gs_land() { ( cd "$SB_WORK" && env "${FPR_STUB[@]}" KIT_PROGRESS_DIR="$SB_TMP/rec" ./scripts/finish-pr.sh "$1" 2>&1 ); }
+_gs_verdict() {  # <id> <slug> — QA's own edit of the verdict, registered; a second later than the code it judges
+  sleep 1
+  perl -pi -e 's/assertions removed: none/assertions removed: none, read by QA/' "$SB_WORK/progress/dev_complete/$1-$2.md"
+  _gs_reg QA "$1: verdict" "progress/dev_complete/$1-$2.md"
+}
+case_the_main_path_reads_the_same_under_every_git_setting() {
+  cf_reset
+  local a="$SB_PREFIX-711" b="$SB_PREFIX-712" out rc signed="with signed commits" rel
+  make_sandbox
+  _forks_seed_register "$SB_WORK/requirements/DECISIONS.md"
+  seed_scaffolding_tree
+  printf '\n%s on 2026-01-01 — prefix XYZ, trunk %s.\n' "$KIT_STAMP_MARK" "$SB_TRUNK" >> "$SB_WORK/scripts/config.sh"
+  ! has_release || seed_release_files 1.1.0
+  sign_commits_in "$SB_WORK" || signed="unsigned, since this machine cannot sign a commit"
+  # the commit that brings the hook in is the repository's first, and has no role: it is before the rule, so no finding
+  git -C "$SB_WORK" add -A; sbcommit -q -m "the project, adopted" >/dev/null 2>&1
+  publish_sandbox
+  git -C "$SB_WORK" push -q -u origin "$SB_TRUNK" >/dev/null 2>&1
+  _gs_all "$SB_WORK"
+
+  seed_issue todo "$a" one chore "The main path" "feature/$a-one"
+  out="$(_gs_reg PM "$a: mint" "progress/todo/$a-one.md")"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) the card was not registered, or the checkout does not fast-forward over it: $(_gs_brief "$out")"
+  out="$(_gs_move "$a" in_progress start)"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) the card was not taken up: $(_gs_brief "$out")"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1 || cf "(a) the checkout does not fast-forward over the move"
+
+  git -C "$SB_WORK" switch -q -c "feature/$a-one"
+  echo one > "$SB_WORK/one.txt"
+  printf '\n### D-02\n\n**Ruling.** [cross-cutting] Totals are rounded down.\n\n**Why.** Cents are not shown.\n\n**Provenance.** the owner; %s\n' "$a" >> "$SB_WORK/requirements/DECISIONS.md"
+  git -C "$SB_WORK" add one.txt requirements; sbcommit -q -m "[Dev] $a: work" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q -u origin "feature/$a-one" >/dev/null 2>&1; git -C "$SB_WORK" switch -q "$SB_TRUNK"
+  out="$(_gs_move "$a" dev_complete done)"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(b) a branch that adds D-02 was handed off by a card whose forks: line does not name it"
+  case "$out" in *D-02*) : ;; *) cf "(b) the refusal does not name D-02: $(_gs_brief "$out")" ;; esac
+  rel="progress/in_progress/$a-one.md"
+  if [ "$rc" -ne 0 ]; then
+    perl -pi -e 's/^forks: none$/forks: [D-02]/' "$SB_WORK/$rel"
+    out="$(_gs_reg Dev "$a: names its ruling" "$rel")" || cf "(c) the card's forks: line was not registered: $(_gs_brief "$out")"
+    out="$(_gs_move "$a" dev_complete done)" || cf "(c) the hand-off was refused although the card names the ruling: $(_gs_brief "$out")"
+  fi
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  out="$(_gs_verdict "$a" one)" || cf "(d) QA's verdict was not registered: $(_gs_brief "$out")"
+  perl -0 -pi -e 's/(\*\*Ruling\.\*\* Old text\.\n)/$1\n### D-03\n\n**Ruling.** [cross-cutting] Another card decides this.\n\n**Why.** It does.\n\n**Provenance.** the owner; '"$b"'\n/' "$SB_WORK/requirements/DECISIONS.md"
+  out="$(_gs_reg PM "$b: a ruling of its own" requirements/DECISIONS.md)" || cf "(e) the other card's ruling was not registered: $(_gs_brief "$out")"
+  out="$(_gs_land "$a")"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(e) the landing exited $rc: $(_gs_brief "$out")"
+  origin_has_path "progress/qa_complete/$a-one.md" && origin_has_path one.txt || cf "(e) the card and its work are not on the trunk"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+
+  # (f) its base was landed as a squash, so the branch still carries the base's own commit
+  seed_issue dev_complete "$b" two chore "Stacked" "feature/$b-two"
+  out="$(_gs_reg PM "$b: mint" "progress/dev_complete/$b-two.md")" || cf "(f) the stacked card was not registered: $(_gs_brief "$out")"
+  git -C "$SB_WORK" switch -q -c feature/base; printf 'base\n' > "$SB_WORK/base.txt"; git -C "$SB_WORK" add base.txt; sbcommit -q -m "[Dev] the base" >/dev/null 2>&1
+  git -C "$SB_WORK" switch -q -c "feature/$b-two"; echo two > "$SB_WORK/two.txt"; git -C "$SB_WORK" add two.txt; sbcommit -q -m "[Dev] $b: work" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q -u origin "feature/$b-two" >/dev/null 2>&1; git -C "$SB_WORK" switch -q "$SB_TRUNK"
+  git -C "$SB_WORK" merge -q --squash feature/base >/dev/null 2>&1; sbcommit -q -m "[QA] the base, squashed" >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1; git -C "$SB_WORK" branch -qD feature/base
+  _gs_verdict "$b" two >/dev/null
+  git -C "$SB_WORK" config --unset diff.external   # finish-pr.sh's own two patch reads do not turn it off
+  out="$(_gs_land "$b")"; rc=$?
+  [ "$rc" -ne 0 ] || cf "(f) a branch that still carries a commit of its squash-landed base was landed"
+  case "$out" in *Error*) : ;; *) cf "(f) the landing ended $rc and gave no reason: $(_gs_brief "$out")" ;; esac
+
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep 'REPLACE: still scaffolding' | grep -F AGENTS.md >/dev/null || cf "(g) the report does not name AGENTS.md as still to be replaced: $(printf '%s\n' "$out" | grep -m1 REPLACE)"
+  printf '%s\n' "$out" | grep -F 'lacks a [Role] prefix' >/dev/null && cf "(g) the report calls a commit untagged: $(printf '%s\n' "$out" | grep -m1 -F 'lacks a [Role] prefix')"
+  if has_release; then
+    echo stray > "$SB_WORK/stray.txt"
+    out="$( cd "$SB_WORK" && ./scripts/release.sh 1.1.0 --dry-run 2>&1 )"
+    case "$out" in *"working tree is not clean"*) : ;; *) cf "(h) a stray untracked file did not stop the release dry run: $(_gs_brief "$out")" ;; esac
+    rm "$SB_WORK/stray.txt"
+    out="$( cd "$SB_WORK" && ./scripts/release.sh 1.1.0 --dry-run 2>&1 )"
+    case "$out" in *"board drift"*|*"working tree is not clean"*) cf "(h) the release dry run refuses over a clean tree and board: $(_gs_brief "$out")" ;; esac
+  fi
+  finish "the main path under every git setting at once ($signed): a card is registered, refused at the hand-off for a ruling it does not name, handed off, judged and landed; a stacked branch is refused; the report and the release dry run read as they do without the settings"
+  teardown
+}
+
+# =============================================================================
+# CASE — A PERSON WHO SIGNS, WITH THE SIGNATURE SHOWN IN git log. That one setting and no other: the card lands, the commits git makes for
+# the person stay signed, and a commit that cannot be signed still fails.
+# =============================================================================
+case_a_project_that_shows_signatures_lands_and_stays_signed() {
+  cf_reset
+  local id="$SB_PREFIX-721" out rc
+  local L="with signed commits and log.showSignature=true a card lands, its squash is signed, a commit made through the kit's one git is signed, and one whose key is gone fails with git's own status; stall.sh, a cherry-pick and that git's hooks read as without it"
+  make_sandbox
+  sign_commits_in "$SB_WORK" || { skp "$L" "this machine cannot sign a commit (ssh-keygen, and git 2.34 or later)"; teardown; return; }
+  seed_issue dev_complete "$id" sig chore "Signed" "feature/$id-sig"
+  publish_sandbox
+  before_the_verdict seed_branch "$id" sig SIG.txt
+  git -C "$SB_WORK" config log.showSignature true
+  out="$(_gs_land "$id")"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(a) the landing exited $rc: $(_gs_brief "$out")"
+  origin_has_path SIG.txt || cf "(a) the work is not on the trunk"
+  git -C "$SB_WORK" fetch -q origin
+  [ -z "$(git -C "$SB_WORK" -c log.showSignature=false log --format='%G? %s' "origin/$SB_TRUNK" | grep -v '^G ')" ] || cf "(b) a commit on the trunk is not signed: $(git -C "$SB_WORK" -c log.showSignature=false log --format='%G? %s' "origin/$SB_TRUNK" | grep -v '^G ' | head -2 | tr '\n' '|')"
+  ( cd "$SB_WORK" && . scripts/lib/refuse.sh && MSG_OK=1 git commit -q --allow-empty -m "[PM] through the one git" ) >/dev/null 2>&1; rc=$?
+  { [ "$rc" -eq 0 ] && [ "$(git -C "$SB_WORK" -c log.showSignature=false log -1 --format='%G? %s')" = "G [PM] through the one git" ]; } || cf "(c) a commit through the one git is not made, or not signed (rc=$rc)"
+  out="$(git -C "$SB_WORK" -c user.signingkey="$SB_TMP/no-such-key" commit -q --allow-empty -m "[PM] unsigned" 2>&1)"; rc=$?
+  ( cd "$SB_WORK" && . scripts/lib/refuse.sh && MSG_OK=1 git -c user.signingkey="$SB_TMP/no-such-key" commit -q --allow-empty -m "[PM] unsigned" ) >/dev/null 2>&1; [ "$?" = "$rc" ] && [ "$rc" -ne 0 ] || cf "(d) a commit that cannot be signed does not end as git ends it ($rc)"
+  # (e) the watchdog reads a commit's date
+  out="$( cd "$SB_WORK" && ./scripts/stall.sh --quiet-minutes 60 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(e) stall.sh exited $rc on a remote pushed to just now: $(_gs_brief "$out")"
+  # (f) prepare-commit-msg reads the replayed commit's message: an untagged one is still refused
+  git -C "$SB_WORK" switch -q -c side; echo p > "$SB_WORK/p.txt"; git -C "$SB_WORK" add p.txt; sbcommit -q -m "no role tag here" >/dev/null 2>&1
+  git -C "$SB_WORK" switch -q "$SB_TRUNK"
+  out="$( cd "$SB_WORK" && env -u MSG_OK git cherry-pick side 2>&1 )" && cf "(f) a cherry-pick of a commit with no role tag was committed"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — EVERY SHIPPED PROGRAM THAT READS WHAT git PRINTS LOADS THE ONE git FIRST, OR IS NAMED HERE WITH ITS REASON.
+#   The programs, the libraries that load it in turn, and the reads are found in the tree. A read is a git call whose output is captured or
+#   piped; for a program that never loads it, sourcing a library that reads counts too. (a) a program that reads first and is not named;
+#   (b) a named one that no longer needs its name; (c) `env git`, `xargs git`, `exec git` and `command git` go past the function: each is a
+#   commit or an ls-remote, which no setting here changes, or carries the options itself. CONTROL: a planted program that reads first is found.
+# =============================================================================
+_gs_named() {
+  cat <<'EOF'
+consumers/update_vendored.sh	another project's file, with no scripts/lib beside it; its tag list asks for no columns
+modules/design/move-check.d/50-design-pin.sh	run by its path; asks only whether a commit is there, and takes an archive's bytes
+modules/design/scripts/design/check-design-cell.py	Python
+modules/design/scripts/design/check-design-links.py	Python
+modules/design/scripts/design/pin-drift.py	Python; its one caller of git sets the setting back
+scripts/finish-pr.sh	compares its libraries with the trunk's before it runs one; ids, refs and names only
+scripts/move-issue.sh	as finish-pr.sh
+scripts/subtask.sh	as finish-pr.sh
+scripts/githooks/post-commit	a git hook; ids only
+scripts/githooks/post-merge	a git hook; ids only
+scripts/githooks/prepare-commit-msg	a git hook; its one log call sets the setting back
+scripts/hooks/agent-message.sh	an agent hook; a path only
+scripts/hooks/agent-record.sh	an agent hook; takes only lines in a form of its own
+scripts/stall.sh	loads no library that refuses; its one show call sets the setting back
+EOF
+}
+_gs_first_reads() {  # <root> <file>... — "<file><TAB><line>" for each program that reads what git prints before it loads the one git
+  local root="$1" f libs="" loads="refuse" readers="" n was; shift
+  for f in "$@"; do case "$f" in */lib/*.sh) libs="$libs $f" ;; esac; done
+  # the libraries that load it, themselves or through another; then the ones that read
+  while :; do
+    was="$loads"
+    for f in $libs; do
+      n="${f##*/}"; n="${n%.sh}"
+      case "|$loads|" in *"|$n|"*) continue ;; esac
+      grep -E "^[[:space:]]*(if .*)?(\.|source) .*/($loads)\.sh" "$root/$f" >/dev/null 2>&1 && loads="$loads|$n"
+    done
+    [ "$loads" != "$was" ] || break
+  done
+  for f in $libs; do
+    n="${f##*/}"; n="${n%.sh}"
+    case "|$loads|" in *"|$n|"*) continue ;; esac
+    [ -z "$(_gs_scan "$root/$f" "$loads" "")" ] || readers="${readers:+$readers|}$n"
+  done
+  for f in "$@"; do
+    case "$f" in */lib/*) continue ;; esac
+    n="$(_gs_scan "$root/$f" "$loads" "$readers")"
+    [ -z "$n" ] || printf '%s\t%s\n' "$f" "$n"
+  done
+}
+_gs_scan() {  # <file> <libraries that load the one git, a|b> <libraries that read, a|b> — the line of the first read not after a load
+  case "$1" in *.py) grep -nE "\[[\"']git[\"']" "$1" | head -1 | cut -d: -f1; return ;; esac
+  L="$2" R="$3" awk '
+    BEGIN { src = "(^|[ \t{(;&|])([.]|source)[ \t][^#]*/("; load = src ENVIRON["L"] ")[.]sh"; lib = src ENVIRON["R"] ")[.]sh" }
+    { s = $0; sub(/^[ \t]*#.*/, "", s) }
+    s ~ load { loaded = 1; exit }
+    ENVIRON["R"] != "" && s ~ lib && !via { via = NR }
+    s ~ /(^|[^\\])([$]\(|<\()(.*[ \t({;&|"])?git[ \t]/ || s ~ /(^|[ \t({;&|])git[ \t][^|]*[^|][|]([^|]|$)/ { print NR; read = 1; exit }
+    END { if (!loaded && !read && via) print via }' "$1"
+}
+case_every_program_that_reads_git_loads_the_one_git_first() {
+  cf_reset
+  local root="$REAL_REPO_ROOT" rel list="" found f why n=0 t
+  while IFS= read -r rel; do
+    case "$rel" in ''|*/test/*|*.md) continue ;; esac
+    [ -f "$root/$rel" ] || continue
+    case "$rel" in *.sh|*.py) : ;; *) head -1 "$root/$rel" 2>/dev/null | grep -aE '^#!.*sh' >/dev/null || continue ;; esac
+    list="$list $rel"; n=$((n + 1))
+  done <<EOF_GS
+$(_shipped_paths "$root")
+EOF_GS
+  [ "$n" -gt 0 ] || _fixture_die "${FUNCNAME[0]}: no shipped program was read"
+  t="$(_tmp_make d kit-gs)"; mkdir -p "$t/scripts/lib"
+  printf '. "$D/lib/refuse.sh"\n' > "$t/scripts/lib/again.sh"; printf 'f() { x="$(git log -1)"; }\n' > "$t/scripts/lib/reader.sh"
+  printf 'x="$(git log -1)"\n. "$D/lib/refuse.sh"\n' > "$t/scripts/first.sh"
+  printf '. "$D/lib/again.sh"\nx="$(git log -1)"\n' > "$t/scripts/after.sh"
+  printf '. "$D/lib/reader.sh"\nf\n' > "$t/scripts/through.sh"
+  found="$(_gs_first_reads "$t" scripts/lib/again.sh scripts/lib/reader.sh scripts/first.sh scripts/after.sh scripts/through.sh | cut -f1 | tr '\n' ' ')"
+  [ "$found" = "scripts/first.sh scripts/through.sh " ] || _fixture_die "${FUNCNAME[0]}: of the planted programs the scan found [$found]"
+  rm -rf "$t"
+
+  found="$(_gs_first_reads "$root" $list)"
+  while IFS=$'\t' read -r f why; do
+    [ -n "$f" ] || continue
+    _gs_named | cut -f1 | grep -xF "$f" >/dev/null || cf "(a) $f reads what git prints at line $why before it loads lib/refuse.sh, whose git sets back the settings that change it: load it first, or name the program here with the reason"
+  done <<< "$found"
+  while IFS=$'\t' read -r f why; do
+    case " $list " in *" $f "*) : ;; *) continue ;; esac   # an optional file this project removed
+    [ -n "$why" ] || cf "(b) $f is named with no reason"
+    printf '%s\n' "$found" | cut -f1 | grep -xF "$f" >/dev/null || cf "(b) $f is named here and no longer reads git before the load: take its name out"
+  done <<< "$(_gs_named)"
+  for f in $list; do
+    case "$f" in *.py|scripts/lib/refuse.sh) continue ;; esac
+    why="$(grep -nE '(^|[ (;&|])(env|xargs|exec|command)( +(-[^ ]+|[A-Z_]+=[^ ]+|"[^"]*"|[$][{][^}]*[}]))* +git ' "$root/$f" | grep -vE '^[0-9]+: *#|command -v' \
+      | grep -vE ' git (-C [^ ]+ )?(commit|ls-remote) |--no-color.*--no-ext-diff.*--no-textconv' | head -1)"
+    [ -z "$why" ] || cf "(c) $f goes past the one git and is neither a commit, an ls-remote nor a call with its own options: $(printf '%s' "$why" | cut -c1-160)"
+  done
+  finish "every shipped program that reads what git prints loads lib/refuse.sh, whose git sets back the settings that change it, before its first read, or is named with the reason it does not"
+}
+
+# =============================================================================
+# CASE — update_vendored.sh TAKES THE NEWEST TAG WHERE git PRINTS LISTS IN COLUMNS (column.ui=always).
+# =============================================================================
+case_update_vendored_takes_the_newest_tag_under_column_output() {
+  cf_reset
+  local L="update_vendored.sh builds from the newest release tag although column.ui=always puts several tags on a line" list want
+  make_sandbox
+  [ -f "$SB_WORK/consumers/update_vendored.sh" ] || { teardown; skp "$L" "consumers/ absent"; return; }
+  list="$(sed -n 's/^ *TAG=\$(\(git -C "\$CLONE" tag .*\))$/\1/p' "$SB_WORK/consumers/update_vendored.sh")"
+  [ -n "$list" ] || _fixture_die "${FUNCNAME[0]}: the line that lists the clone's tags was not found"
+  git init -q "$SB_TMP/up"
+  git -C "$SB_TMP/up" -c user.name=t -c user.email=t@sandbox.invalid commit -q --allow-empty -m a
+  for want in 1.0.0 1.1.0 1.2.0 1.10.0; do git -C "$SB_TMP/up" tag "v$want"; done
+  git -C "$SB_TMP/up" config column.ui always
+  want="$(CLONE="$SB_TMP/up" RELEASE_TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+$' COLUMNS=200 bash -c "$list")"
+  [ "$want" = v1.10.0 ] || cf "the newest of four tags was read as [$want]"
+  finish "$L"
+  teardown
+}

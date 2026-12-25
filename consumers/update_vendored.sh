@@ -669,7 +669,7 @@ git clone --quiet "$UPSTREAM_REPO_URL" "$CLONE" || die "clone failed: $UPSTREAM_
 if [ -z "$TAG" ]; then
     # `|| true` binds to the whole pipeline, so a failed `git tag` reaches the
     # `|| die` below. Same RELEASE_TAG_RE filter as remote_latest_tag().
-    TAG=$(git -C "$CLONE" tag --sort=-v:refname | grep -E "$RELEASE_TAG_RE" | head -1 || true)
+    TAG=$(git -C "$CLONE" tag --no-column --sort=-v:refname | grep -E "$RELEASE_TAG_RE" | head -1 || true)
     [ -n "$TAG" ] || die "no release tags in $UPSTREAM_REPO_URL — cannot pick a latest."
     log "Latest tag: $TAG"
 fi

@@ -1865,16 +1865,18 @@ case_release_a_signalled_cut_stops() {
     write_board_stub "$SB_TMP/board-clean.sh" clean
     write_build_stub "$SB_TMP/build-stub.sh"
     shimdir="$SB_TMP/shim"; mark="$SB_TMP/shim.mark"; mkdir -p "$shimdir"
-    tool=git; match='"$1" = commit'; after=":"; sig=TERM
+    tool=git; match='"$sub" = commit'; after=":"; sig=TERM
     case "$leg" in
       hup)     sig=HUP ;;
       restore) after="exit 1" ;;
       bump)    tool=mv; match='"${2##*/}" = VERSION' ;;
-      push)    match='"$1" = push' ;;
-      publish) match='"$3" = push' ;;   # git -C <dir> push …: the first push through `-C` is the dist one
+      push)    match='"$dir$sub" = push' ;;
+      publish) match='-n "$dir" ] && [ "$sub" = push' ;;   # git -C <dir> push …: the first push through `-C` is the dist one
     esac
     # The shim delays the FIRST matching call, then runs it (or, for `restore`, fails it).
+    # git's subcommand and its -C directory are read past the `-c <key>=<value>` pairs a script puts first.
     printf '%s\n' '#!/bin/sh' \
+      'sub=""; dir=""; k=""; for a in "$@"; do case "$k$a" in -C|-c) k="$a" ;; -C*) dir="$a"; k="" ;; -c*) k="" ;; *) sub="$a"; break ;; esac; done' \
       "if [ $match ] && [ ! -e \"$mark\" ]; then : > \"$mark\"; sleep 3; $after; fi" \
       "exec \"$([ "$tool" = git ] && echo "$real_git" || echo "$real_mv")\" \"\$@\"" > "$shimdir/$tool"
     chmod +x "$shimdir/$tool"

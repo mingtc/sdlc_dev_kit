@@ -87,6 +87,19 @@
 # signal that ends the shell inside the window leaves the file behind, in $TMPDIR, never the project.
 unset _KIT_REFUSE_COLLECT
 
+# THE ONE git. A person's settings change what git prints, and a reader of the plain form then finds nothing, or a wrong thing. Every script
+# that loads this file reads git through this function, which sets back:
+#   color.diff, color.grep       colour: codes stand before a hunk's `@@` and round a file's name
+#   log.showSignature            signature: its line stands before the commit's own
+#   log.showRoot                 root: the first commit shows no change
+#   log.follow                   follow: git before 2.42 aborts on one path pattern
+#   status.showUntrackedFiles    untracked: a new file is not listed
+# What `-c` does not reach (a diff program, an attribute, GIT_DIFF_OPTS) the call itself turns off. The hooks git starts are given these
+# settings too. Signing, exit statuses and output on a terminal are git's own.
+git() {
+  command git -c color.diff=false -c color.grep=false -c log.showSignature=false -c log.showRoot=true -c log.follow=false \
+    -c status.showUntrackedFiles=normal "$@"
+}
 
 if ! command -v kit_progress >/dev/null 2>&1; then
   if [ -r "$(dirname "${BASH_SOURCE[0]}")/progress-record.sh" ]; then

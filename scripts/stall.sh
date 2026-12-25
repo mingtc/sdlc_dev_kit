@@ -76,7 +76,7 @@ NEWEST=0; NEWEST_REF=""; UNREAD=""
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   sha="${line%%	*}"; ref="${line#*	}"
-  ts="$(git show -s --format=%ct "$sha" 2>/dev/null || true)"
+  ts="$(git -c log.showSignature=false show -s --format=%ct "$sha" 2>/dev/null || true)"
   if [ -z "$ts" ]; then UNREAD="$UNREAD ${ref#refs/heads/}"; continue; fi
   if [ "$ts" -gt "$NEWEST" ]; then NEWEST="$ts"; NEWEST_REF="${ref#refs/heads/}"; fi
 done <<EOF
