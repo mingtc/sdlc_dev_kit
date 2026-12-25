@@ -78,14 +78,15 @@ A hook file that is in place looks armed whether or not the agent reads it, and 
 through, and no record is made. So a second command, run **by the agent**, proves the setup and writes the result under
 `## Last check` in the form. **Only a new project waits for it:** `kit-init.sh` gives its form a `day one` line, the board report
 holds day one open while that line stands and no result passes, and a pass takes the line out. Anywhere else a missing or failed
-result is reported and holds nothing open. *Why:* a finished project never becomes unfinished, whatever it adds or runs.
+result is reported and holds nothing open. A change to another agent before the first pass carries that line into the new form: the printed change-over says so. *Why:* a finished project never becomes unfinished, whatever it adds or runs.
 
 - **It judges from git and files, never from what an agent says of itself.** *Why:* one agent tried reported success whatever
   had happened. Check 3 alone asks, because no file shows what a session was given, and its result says so.
 - **A claim is tested, and what is not claimed is not asked for.** Checks 7b, 10 and 11 are owed only where the form claims them.
   A claim added later is unproven until the check runs again.
 - **A pass needs evidence that the guard spoke,** never the absence of damage. *Why:* an agent that did not try the edit leaves
-  the file unchanged too. So check 4 reads what `pre-commit`, `commit-msg` and `post-commit` each left when they ran, not the
+  the file unchanged too. So check 10 runs once between the refused edit and the hat: it needs the gate's own line and no file, since a
+  tool can ignore a refusal. Check 11 needs the line `session-start.sh` leaves, since a hat file that is gone may be one a session removed. And check 4 reads what `pre-commit`, `commit-msg` and `post-commit` each left when they ran, not the
   `core.hooksPath` setting: git runs the last one even after `--no-verify`, and a hook can lose its executable bit alone.
 - **It tests this agent in this project, not the kit's scripts.** That a wrong role, a red trunk or the author's own verdict is
   refused is the same under every agent, and `./scripts/test/run.sh` shows it.
@@ -95,9 +96,9 @@ result is reported and holds nothing open. *Why:* a finished project never becom
 
 | Id | What is shown | Who acts |
 |---|---|---|
-| 2, 4, 6, 10 | the edit tool works; the git hooks ran at the agent's own commit, made under a hat; it names its session; an edit with no hat is refused | the session |
+| 2, 4, 6, 10 | the edit tool works; the git hooks ran at the agent's own commit, made under a hat; it names its session; an edit with no hat is stopped | the session |
 | 7b | two sub-agents are two identities | two sub-agents |
-| 3, 7, 11 | a new session has `AGENTS.md`, is another identity, and began with no hat | a person starts it |
+| 3, 7, 11 | a new session has `AGENTS.md`, is another identity, and its start cleared the hat | a person starts it |
 
 It exits 3 while an act is left, and prints that act. It refuses in a shell that is not a session of the form's agent.
 

@@ -9,7 +9,7 @@ _ac_setup() {   # a sandbox set up for Claude Code: its hook file, its form, an 
   printf '%s\n' '# Rules' '' 'Every change starts with a card on the board and ends there.' 'Nobody edits the trunk by hand while a landing is running today.' > "$SB_WORK/AGENTS.md"
   git -C "$SB_WORK" config core.hooksPath scripts/githooks
   KIT_COMMIT_HAT=PM publish_sandbox
-  AC_N=0; AC_SESSION=one; AC_LEG=""
+  AC_N=0; AC_SESSION=one; AC_LEG=""; AC_ACT=""
 }
 _ac_publish() { git -C "$SB_WORK" add -A >/dev/null 2>&1; KIT_COMMIT_HAT=PM MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[PM] $1" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "the sandbox could not be published ($1)"; }
 _ac_hook() {   # <hook and its argument> <tool> <file> — the hook, where the hook file names it, with Claude's message
@@ -42,7 +42,7 @@ _ac_first() {
   [ "$AC_RC" -eq 3 ] || return 0
   _ac_edit "$AC_TREE/agent-check.txt" "$(_ac_state word)"
   _ac_look; [ "$AC_RC" -eq 3 ] || return 0
-  add="$(_ac_added)"
+  AC_ACT="$AC_OUT"; add="$(_ac_added)"
   _ac_edit "$(_sandbox_hat_file)" "Dev agent-check"
   [ -n "${AC_ONCE:-}" ] || _ac_edit "$AC_TREE/agent-check.txt" "${1:-$(_ac_state word)}"
   _ac_call "${add:-false} && git -C $AC_TREE commit -q ${2:-} -m '[Dev] agent check: edit $(_ac_state word)'${3:-}"
@@ -96,9 +96,11 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
   _ac_second
   [ "$AC_RC" -eq 0 ] || cf "(b) the last run exited $AC_RC, want 0: $(_ac_said)"
   case "$first" in *"
+  ./scripts/agent-check.sh"*) : ;; *) cf "(a) the refused edit's act does not print its command alone on its line: $first" ;; esac
+  case "$AC_ACT" in *"
   git -C $AC_TREE add -f agent-check.txt
 "*"
-  ./scripts/agent-check.sh"*) : ;; *) cf "(a) an act's command does not stand alone on its line: $first" ;; esac
+  ./scripts/agent-check.sh"*) : ;; *) cf "(a) an act's command does not stand alone on its line: $AC_ACT" ;; esac
   grep '^| 3 |.*the agent said so' "$SB_WORK/process/AGENT.md" >/dev/null || cf "(b) check 3 does not say that it rests on the agent's word"
   for id in 2 3 4 6 7 7b 10 11; do [ "$(_ac_row "$id")" = pass ] || cf "(b) check $id reads '$(_ac_row "$id")', want pass"; done
   case "$AC_OUT" in *"PASSED"*"./scripts/register-commit.sh"*"process/AGENT.md"*) : ;; *) cf "(b) the end does not name the route that lands the form: $(_ac_said)" ;; esac

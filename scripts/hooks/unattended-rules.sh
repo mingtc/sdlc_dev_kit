@@ -93,7 +93,10 @@ esac
 [ -z "$(_field tool_input.bypass)" ] || _refuse "the call asks to leave the sandbox"
 if [ -n "$path" ]; then   # as the project names it; a path outside the project stays whole
   case "$path" in /*) file="$path" ;; *) cwd="$(_field cwd)"; file="${cwd:-$root}/$path" ;; esac
-  dir="$(cd "$(dirname "$file")" 2>/dev/null && pwd -P)" && file="${dir%/}/$(basename "$file")"
+  # A folder the edit would make is not there yet, so resolve from the nearest one that is: a project reached through a link is still this one.
+  up="$(dirname "$file")"; rest="$(basename "$file")"
+  while [ ! -d "$up" ] && [ "$up" != "$(dirname "$up")" ]; do rest="$(basename "$up")/$rest"; up="$(dirname "$up")"; done
+  dir="$(cd "$up" 2>/dev/null && pwd -P)" && file="${dir%/}/$rest"
   file="${file#"$root"/}"
 fi
 while IFS= read -r rule; do

@@ -220,7 +220,7 @@ round's pair, in the `rituals` pack ([`MANUAL.md` § The measurement rituals](MA
   It is the one document that can flow back to the kit, sent when this project chooses to the
   destination `PROJECT.md` § The kit, upstream names
   ([`doctrine/distribution.md`](doctrine/distribution.md) § A.8);
-- your gate runner is green and **committed**, and the full self-test has been run once and is green (`./scripts/pack.sh unpack --all`, then `./scripts/test/run.sh`: needs perl, takes hours; before committing, `./scripts/pack.sh remove <name>` for each pack you do not keep);
+- your gate runner is green and **committed**, and the full self-test has been run once and is green (`./scripts/pack.sh unpack --all`, then `./scripts/test/run.sh`: needs perl, takes hours, with nothing else writing in the folder; before committing, `./scripts/pack.sh remove <name>` for each pack you do not keep);
 - `PROJECT.md`, `AGENTS.md`, `CORPUS.md`, `DECISIONS.md`, `progress.md` all exist and are yours —
   and **`AGENTS.md` and `README.md` have been REPLACED**: neither carries the `BOOTSTRAP-SCAFFOLDING` line,
   and the README's blanks are filled ("Nothing yet" is an answer);

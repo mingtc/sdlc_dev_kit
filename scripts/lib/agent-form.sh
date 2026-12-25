@@ -22,13 +22,14 @@
 #   kit_aform_verdict <form>             `none` (no result for the agent it names), `passed`, or `failed <the ids owed that failed; where none did, those with no pass>`
 #   kit_aform_checked <form> <what>      the last result's `date`, `agent` or `version`
 #   kit_aform_version <agent>            what the installed agent says its version is; nothing where it is not known or not found
-#   kit_aform_other <root> <agent>       where the form names another agent: that, and how to change over; else nothing
+#   kit_aform_other <root> <agent> [waits]  where the form names another agent: that, and how to change over; else nothing. `waits`, or a `day one` line in the form, adds the line to carry over
 #   kit_aform_row <agent>                what becomes of the calls of an agent that scripts/hooks/agent-message.sh has no row for
 
 KIT_AFORM_REL="process/AGENT.md"
 KIT_AFORM_TEMPLATE="process/templates/AGENT.template.md"
 KIT_AFORM_KNOWN="claude codex antigravity"
 KIT_AFORM_RESULT="## Last check"
+KIT_AFORM_DAY_ONE="- day one: waits for ./scripts/agent-check.sh"   # a new project's form holds it until the check passes
 
 kit_aform_get() {
   [ -f "$1" ] || return 0
@@ -114,7 +115,12 @@ kit_aform_sessions() {
 kit_aform_other() {
   local was; [ -f "$1/$KIT_AFORM_REL" ] || return 0
   was="$(kit_aform_get "$1/$KIT_AFORM_REL" agent)"
-  [ "$was" = "$2" ] || printf '%s\n' "$KIT_AFORM_REL describes ${was:-no agent}, not $2, and was left alone, so the board still reads its hook file. To change over, delete $KIT_AFORM_REL and, in your own terminal, run ./scripts/agent-setup.sh $2."
+  [ "$was" != "$2" ] || return 0
+  printf '%s\n' "$KIT_AFORM_REL describes ${was:-no agent}, not $2, and was left alone, so the board still reads its hook file. To change over, delete $KIT_AFORM_REL and, in your own terminal, run ./scripts/agent-setup.sh $2."
+  # The new form is written without it, and without it day one would stop waiting. A project past day one holds no such line.
+  if [ -n "${3:-}" ] || [ -n "$(kit_aform_get "$1/$KIT_AFORM_REL" "day one")" ]; then
+    printf '%s\n' "Then add this line at the end of the new form, so that day one still waits for the agent check:" "  $KIT_AFORM_DAY_ONE"
+  fi
 }
 
 kit_aform_row() {
@@ -285,7 +291,8 @@ _kit_aform_value() {   # <agent> <name>
   case "$1:$2" in
     *:agent) echo "$1" ;;
     *:"session variable") [ -z "$row" ] || echo "\`${row%% *}\`" ;;
-    claude:"checked with"|antigravity:"checked with") printf '%s\n' "$row" | awk '{ print "version " $5 ", in a live session, " $4 " (by the makers of the kit, not here)" }' ;;
+    claude:"checked with") printf '%s\n' "$row" | awk '{ print "version " $5 ", in a live session, " $4 " (by the makers of the kit, not here)" }' ;;
+    antigravity:"checked with") printf '%s\n' "$row" | awk '{ print "version " $5 ", " $4 ": its messages and session variables seen in a live session (by the makers of the kit, not here); the hook file the kit writes is not tested with one" }' ;;
     codex:"checked with") echo "its documentation, 2026-12-24; not tested with a live session" ;;
     claude:"instruction file"|codex:"instruction file"|antigravity:"instruction file") echo '`AGENTS.md`' ;;
     claude:"hook file") echo '`.claude/settings.json`' ;;
@@ -385,7 +392,7 @@ Not tried in a live unattended run.
 Do first what ./scripts/agent-setup.sh $2 says is yours to do: with an untrusted hook, or a permission that is missing, the run is not held or stands still.
 All of this holds only if $2 hands KIT_UNATTENDED on to its hooks. Have such a run try git push --dry-run --force first, which changes nothing: the kit must refuse it.
 Held: the kit's hooks refuse what the deny list of $p names, for a command and for an edit$([ "$2" != antigravity ] || printf ', and a command that asks to leave the sandbox').
-Not held: a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks and that list among them; a denied command inside another
+Not held: a file the agent only reads ($(grep -c '^Read(' <<< "$deny") rules); a file a command writes, the kit's hooks, their wiring and that list among them; a denied command inside another
   program's text (bash -c, eval, a script, a one-line function) or behind an option of git's own (git -C); and any command the list does not name, which is the sandbox's to stop.
 Not seen: a call the agent itself refused$([ "$2" != antigravity ] || printf ', and a reply that ends on a question').
 No limit: the kit knows no flag that ends the run. Set one in whatever starts it.

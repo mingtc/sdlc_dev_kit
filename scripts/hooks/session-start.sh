@@ -49,6 +49,8 @@ if [ -r "$ROOT/scripts/lib/hat-file.sh" ]; then
              if [ "$_s" -lt 0 ]; then :; elif [ "$_s" -lt 120 ]; then _age=" ${_s} s ago"; elif [ "$_s" -lt 7200 ]; then _age=" $((_s / 60)) min ago"; else _age=" $((_s / 3600)) h ago"; fi ;; esac
          fi
          rm -f "$_hat" 2>/dev/null
+         # While scripts/agent-check.sh is under way (its folder is there), a start that leaves no hat leaves one line for it.
+         [ -e "$_hat" ] || [ ! -d "$ROOT/.kit/agent-check" ] || printf '%s\n' "${_source:-start}" 2>/dev/null >> "$ROOT/.kit/agent-check/hat-cleared" || :
          [ -z "$_was" ] || printf '%s\n' "Note: this session's start cleared the hat \`$_was\` declared in $KIT_HAT_FILE_REL${_age}. If the session that declared it is still live in this checkout, it has lost its hat: run concurrent sessions in a worktree each (git worktree add), whose hat file is its own (process/contracts/role-gate.md § 2)."
        fi ;;
   esac

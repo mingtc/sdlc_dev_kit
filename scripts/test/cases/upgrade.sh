@@ -2589,7 +2589,8 @@ case_the_cited_record_verify_line_reads_the_projects_own_remote() {
 case_the_unattended_profile_verify_lines_ask_for_what_their_items_ask() {
   cf_reset
   local L="the Verify: lines for a copied unattended profile fail each change their items ask for that the copy lacks, and pass a copy that made them or denies no edit of the path"
-  local ex="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" mv push head f m
+  local ex="$REAL_REPO_ROOT/.claude/settings.unattended.json.example" mv push head f m wire
+  local wire_item='- **If you keep a copy of the unattended profile, add to its `deny` list'
   [ -f "$ex" ] || { skp "$L" ".claude/settings.unattended.json.example is absent from this tree"; return; }
   [ -n "$(notes_files)" ] || { skp_lived "$L" "process/KIT-RELEASE-NOTES.md is absent from this tree"; return; }
   mv="$(notes_verify_line '- **If you keep a copy of the unattended profile, add a `git mv` deny')" || mv=""
@@ -2607,12 +2608,19 @@ case_the_unattended_profile_verify_lines_ask_for_what_their_items_ask() {
   _vl_row "$push" 1 "(h) no git mv deny of qa-gate.sh" 'Bash(git mv *scripts/lib/qa-gate.sh*)'
   grep -vF '"Bash(git mv *scripts/hooks/*)"' "$ex" > "$f"; _vl_row "$mv" 1 "(b) no git mv deny of the hooks" 'Bash(git mv *scripts/hooks/*)'
   grep -vE '"(Edit\(\./|Bash\(git mv \*)\.env' "$ex" > "$f"; _vl_row "$mv" 0 "(c) neither an Edit deny nor a git mv deny of the .env files"
-  head="$(notes_item_head '- **If you keep a copy of the unattended profile, add a `git mv` deny')"
+  head="$(notes_item_head '- **If you keep a copy of the unattended profile, add a `git mv` deny')$(notes_item_head "$wire_item")"
   while IFS= read -r m; do
     case "$head" in *"$m"*) ;; *) cf "(d) the item's text does not list $m, a rule the shipped profile holds" ;; esac
   done <<EOF
 $(grep -o '"Bash(git mv \*[^"]*)"' "$ex")
 EOF
+  wire="$(notes_verify_line "$wire_item")" || wire=""
+  if [ -n "$wire" ]; then
+    cp "$ex" "$f"; _vl_row "$wire" 0 "(m) the shipped profile"
+    grep -vF '"Edit(.agents/hooks.json)"' "$ex" > "$f"; _vl_row "$wire" 1 "(m) no Edit deny of Antigravity's hook file" 'Edit(.agents/hooks.json)'
+    grep -vF '"Bash(git mv *.codex/config.toml*)"' "$ex" > "$f"; _vl_row "$wire" 1 "(m) no git mv deny of Codex's profile" 'Bash(git mv *.codex/config.toml*)'
+  elif [ -z "$(_tree_has_lived)" ]; then cf "(m) the item of the files that wire an agent carries no Verify: line"
+  fi
   sed 's|"Bash(git push origin feature/\*)"|"Bash(git push:*)"|' "$ex" > "$f"; grep -qF '"Bash(git push:*)"' "$f" || _fixture_die "${FUNCNAME[0]}: the wide push rule was not planted"
   _vl_row "$push" 1 "(f) every push allowed" "every push"
   grep -vF '"Edit(**/scripts/' "$ex" > "$f"; _vl_row "$push" 1 "(g) no guard file denied at any depth" 'Edit(**/scripts/'
