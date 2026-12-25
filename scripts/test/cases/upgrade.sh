@@ -58,6 +58,8 @@ case_kit_upgrade_stamps_only_when_the_checklist_is_done() {
     || cf "--finish's refusal does not say an item is unmarked: $(_ku_out fin1)"
   n="$(_ku_recs "$recs" upgrade-checklist-unmarked)"
   [ "${n:-0}" -eq 1 ] || cf "$n record(s) carrying refusal=upgrade-checklist-unmarked in the target's .progress-records/, want 1: $(ls "$recs" 2>/dev/null | tr '\n' ' ')"
+  grep -F 'only a person can do' "$SB_TMP/fin1.out" | grep -F 'process/UPGRADE-SEAT.md step 3' >/dev/null \
+    || cf "the refusal names no way on for an act only a person can do: $(_ku_out fin1)"
   [ "$(cat "$KU_T/process/KIT-VERSION")" = 0.1.0 ] || cf "--finish stamped with an item unmarked: $(cat "$KU_T/process/KIT-VERSION")"
   [ -f "$KU_T/$KU_CHECKLIST_REL" ] || cf "the refused --finish removed the checklist"
 
@@ -2309,6 +2311,7 @@ case_upgrade_seat_brief_names_the_trunk_route() {
   case "$flat" in *"that card carries the closing steps"*"newer handoff"*) : ;; *) cf "the stopped section does not put the closing steps, newer handoff included, in the card it mints" ;; esac
   case "$flat" in *"longer than one tool call"*"wait for it to finish inside the same turn"*"ever end the turn on a statement"*) : ;; *) cf "step 4 does not say the self-test outlives one tool call, to wait for it inside the same turn, and not to end the turn on a statement" ;; esac
   case "$flat" in *"tally"*"handoff"*) : ;; *) cf "the brief does not put the self-test's tally in the handoff" ;; esac
+  case "$flat" in *"3. **Work the checklist"*"only a person can do"*"mark the item"*"4. **Verify"*) : ;; *) cf "step 3, which --finish's refusal names, does not say what to do with an act only a person can do" ;; esac
   case "$flat" in *"worktree or the main checkout"*) cf "the brief still offers the hat in either the worktree or the main checkout" ;; esac
   finish "$L"
 }
@@ -3220,7 +3223,8 @@ case_the_commands_an_upgrade_prints_run_in_a_folder_whose_name_holds_a_space() {
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark" >/dev/null 2>&1
   # (gone) on a copy: the checklist removed and committed, --finish prints the discard among its routes
   local keep="$KU_T"; KU_T="$SB_TMP/a second owner's one"; rm -rf "$KU_T"; cp -R "$keep" "$KU_T"
-  git -C "$KU_T" rm -q "$KU_CHECKLIST_REL" >/dev/null 2>&1; git -C "$KU_T" commit -qm "drop it" >/dev/null 2>&1
+  { git -C "$KU_T" rm -q "$KU_CHECKLIST_REL" && git -C "$KU_T" commit -qm "drop it"; } > "$SB_TMP/drop.out" 2>&1 \
+    || cf "(gone) (premise) git did not take the checklist out: $(tr '\n' '|' < "$SB_TMP/drop.out" | cut -c1-300)"
   _ku_run gone --finish --into "$KU_T"
   cmd="$(grep -F 'Discard the staged kit upgrade' "$SB_TMP/gone.out" | tail -1)"
   [ -n "$cmd" ] || cf "(gone) (premise) no discard command is printed: $(_ku_out gone)"

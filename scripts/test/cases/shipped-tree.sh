@@ -1557,6 +1557,67 @@ case_gates_command_field_is_excluded_from_the_floor() {
   teardown
 }
 
+# =============================================================================
+# CASE — A PROJECT'S HALF OF setup.sh IS NOT JUDGED; THE KIT'S HALF IS, AND SO IS THE FILL TEXT AS IT SHIPS.
+#
+# Runs the floor case and the banner case themselves, each over a small tree whose setup.sh is this tree's with another FILL span:
+#   (a)-(c) three ways to fill it in, each with an install from a lockfile the sandbox lacks: both cases pass
+#   (d) a call past the floor above the span, (e) one below it: the floor case still reports it
+#   (f) the same kind of call inside the span of a setup.sh the manifest records, so the kit's own text: both cases report it
+#   (g) a filled setup.sh without its markers: the floor case names it as not read, and the banner case is N/A
+# =============================================================================
+case_a_projects_half_of_setup_sh_is_not_judged_and_the_kits_half_is() {
+  cf_reset
+  local L="the self-test reads a project's setup.sh without the project's own half: three ways to fill it in pass the floor case and the banner case, a call past the floor in the kit's half is still reported, the FILL text is read whole where it is as shipped, and without its markers the file is named as not read"
+  local real="$REAL_REPO_ROOT/setup.sh" t s want got floor banner w="no""de"   # split: written whole it reads as this file's own call
+  if [ ! -f "$real" ] || ! _setup_kit_half "$REAL_REPO_ROOT" >/dev/null; then
+    skp_lived "$L" "setup.sh is absent or has lost its FILL markers, so there is no span to fill"; return
+  fi
+  make_sandbox; t="$SB_TMP/half"; mkdir -p "$t/process"
+  printf '#!/bin/sh\n:\n' > "$t/other.sh"
+  _sph_run() (  # <case> — run it over $t; prints its outcome counts and its output
+    REAL_REPO_ROOT="$t"; PASS=0; FAIL=0; LIVED=0
+    "$1" > "$t/out" 2>&1; printf 'pass=%s fail=%s na=%s ' "$PASS" "$FAIL" "$LIVED"; tr '\n' ' ' < "$t/out"
+  )
+  while IFS='|' read -r s want; do
+    case "$s" in
+      a) printf 'command -v %s >/dev/null 2>&1 || die "%s not found"\n' "$w" "$w" ;;
+      b) printf 'if ! command -v %s >/dev/null 2>&1 || ! %s -e 0; then die "%s not found"; fi\n' "$w" "$w" "$w" ;;
+      f) printf '%s -e planted\nexit 7\n' "$w" ;;
+      *) printf 'if command -v %s >/dev/null 2>&1; then :; fi\nif %s -e 0; then :; fi\n' "$w" "$w" ;;
+    esac > "$t/fill"
+    printf 'npm ci\nGATE="verify.sh: PASS"\n' >> "$t/fill"
+    awk -v s="$s" -v fill="$t/fill" -v call="$w -e planted" '
+      /^#.*FILL: BEGIN/ { if (s == "d") print call; if (s != "g") print; while ((getline l < fill) > 0) print l; skip = 1; next }
+      /^#.*FILL: END/   { skip = 0; if (s != "g") print; if (s == "e") print call; next }
+      !skip' "$real" > "$t/setup.sh"; chmod +x "$t/setup.sh"
+    { printf '%s  other.sh  KIT  -\n' "$(_ku_sha "$t/other.sh")"
+      if [ "$s" = f ]; then _ku_sha "$t/setup.sh"; else printf '%064d\n' 0; fi | sed 's/$/  setup.sh  MIXED  FILL/'; } > "$t/process/KIT-MANIFEST"
+    floor="$(_sph_run case_shipped_scripts_stay_on_the_floor)"
+    banner="$(_sph_run case_setup_does_not_say_complete_before_it_refuses)"
+    case "$want:$floor" in
+      pass:"pass=1 fail=0"*) ;;
+      hit:"pass=0 fail=1"*"setup.sh invokes '$w'"*) ;;
+      unread:"pass=1 fail=0"*"NOT READ: setup.sh"*) ;;
+      *) cf "($s) the floor case, want $want: $(printf '%s' "$floor" | tail -c 600)" ;;
+    esac
+    case "$s:$banner" in
+      [abc]:"pass=1 fail=0"*|f:"pass=0 fail=1"*|g:"pass=0 fail=0 na=1"*|[de]:*) ;;
+      *) cf "($s) the banner case: $(printf '%s' "$banner" | tail -c 600)" ;;
+    esac
+  done <<'SPH_EOF'
+a|pass
+b|pass
+c|pass
+d|hit
+e|hit
+f|hit
+g|unread
+SPH_EOF
+  finish "$L"
+  teardown
+}
+
 # ── THE next-action CENSUS. ─────────────────────────────────────────────────────
 # _refusal_next_census <root> <rel>… — one line per `kit_refuse` call, "<kind> <rel>:<line> <rule>":
 #   lit         the call's own statement (its line plus every line continued by a trailing `\`)

@@ -1012,7 +1012,8 @@ case_the_run_clears_every_git_variable_that_could_point_a_sandbox_at_another_rep
   n=0; for v in $names; do n=$((n+1)); done
   [ "$n" -ge 15 ] || _fixture_die "${FUNCNAME[0]}: git rev-parse --local-env-vars gave too few names ($n), so (c) would test almost nothing"
   _harness_gev_build
-  rc=0; out="$( cd "$fx" && for v in $names; do export "$v=$fx/nowhere"; done
+  # (GIT_INTERNAL_SUPER_PREFIX is left out: it is internal to git, and an older git, 2.39, answers nothing where it is set)
+  rc=0; out="$( cd "$fx" && for v in $names; do [ "$v" = GIT_INTERNAL_SUPER_PREFIX ] || export "$v=$fx/nowhere"; done
                 export GIT_DIR="$fx/outer/.git" GIT_WORK_TREE="$fx/outer" FX_NAMES="$names"; bash scripts/test/run.sh 2>&1 )" || rc=$?
   out="$(printf '%s' "$out" | sed $'s/\x1b\\[[0-9;]*m//g')"
   [[ "$out" == *"fx sandbox published"* ]] || cf "(c) the stand-in did not run with every variable set (exit $rc): $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-300)"

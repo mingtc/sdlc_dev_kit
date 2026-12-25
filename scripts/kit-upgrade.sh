@@ -860,7 +860,7 @@ if [ "$FINISH" = true ]; then
     kit_refuse 1 upgrade-checklist-unmarked \
       "Error: $open_n checklist item(s) in $UPGRADE_CHECKLIST are unmarked; process/KIT-VERSION is stamped only when none is." \
       "$(grep '^- \[ \]' "$CL" | sed 's/^/  /')" \
-      "Next: do each item above and mark it \"- [x]\" once it is done, then run --finish again."
+      "Next: do each item above and mark it \"- [x]\" once it is done, then run --finish again. An act only a person can do goes on a card first: process/UPGRADE-SEAT.md step 3."
   fi
   # The marks are the upgrade's record: removing an uncommitted checklist would leave history
   # without them.

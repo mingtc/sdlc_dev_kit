@@ -107,7 +107,7 @@ SessionStart - $r antigravity session-start.sh"
 # =============================================================================
 case_agent_setup_refuses_inside_an_agents_session() {
   cf_reset
-  local L="agent-setup.sh refuses while a session variable of any agent in the table is set, writes nothing, and names the person's terminal; --print is not refused" v vars before
+  local L="agent-setup.sh refuses while a session variable of any agent in the table is set, writes nothing, and names the person's terminal; --print is not refused" v vars before line=""
   _as_setup; before="$(_as_tree)"
   vars="$(. "$SB_WORK/scripts/lib/agent-record.sh" && kit_agent_session_vars)"
   case "$vars" in *CLAUDE_CODE_SESSION_ID*) : ;; *) _fixture_die "kit_agent_session_vars names no CLAUDE_CODE_SESSION_ID" ;; esac
@@ -117,10 +117,14 @@ case_agent_setup_refuses_inside_an_agents_session() {
     _as --yes claude
     [ "$AS_RC" -eq 1 ] && [ "$(_as_tree)" = "$before" ] || cf "($v) exited $AS_RC (want 1) or wrote a file"
     case "$AS_OUT" in *"$v is set"*"Next: "*"in their own terminal"*"./scripts/agent-setup.sh claude"*) : ;; *) cf "($v) the refusal does not name the variable and the terminal: $(_as_said)" ;; esac
+    line="$(printf '%s\n' "$AS_OUT" | sed -n 's/^Next: .*: \(cd .*\)$/\1/p')"
     _as --print claude
     [ "$AS_RC" -eq 0 ] || cf "($v) --print was refused (exit $AS_RC)"
     unset "$v"
   done
+  # The printed line, pasted in another folder and answered y, wires this project.
+  ( cd / && HOME="$AS_HOME" bash -c "${line:-false}" <<< y ) >/dev/null 2>&1 && [ -f "$SB_WORK/.claude/settings.json" ] || cf "(paste) the line the refusal prints does not wire the project from another folder: ${line:-none printed}"
+  rm -rf "$SB_WORK/.claude/settings.json" "$SB_WORK/process/AGENT.md"
   KIT_SESSION_ID=mine _as --yes claude
   [ "$AS_RC" -eq 0 ] || cf "(KIT_SESSION_ID) a person's own terminal with it set was refused (exit $AS_RC)"
   finish "$L"
