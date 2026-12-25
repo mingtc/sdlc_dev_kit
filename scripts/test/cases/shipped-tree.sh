@@ -2957,6 +2957,16 @@ KM_ROWS
   git -C "$c" update-index --no-assume-unchanged scripts/next-id.sh >/dev/null 2>&1
   git -C "$c" checkout -q -- scripts/next-id.sh >/dev/null 2>&1
 
+  # (d3) a committed .github/ is a clone's own page, not the kit's: the public mirror holds one, and install-kit.sh copies what is listed.
+  rm -f "$c/process/KIT-MANIFEST" "$c/zz-local-notes.txt"
+  mkdir -p "$c/.github/images"; printf 'front page\n' > "$c/.github/README.md"; printf '<svg/>\n' > "$c/.github/images/car.svg"
+  git -C "$c" add -f .github >/dev/null 2>&1
+  git -C "$c" -c user.email=t@sandbox.invalid -c user.name=Sandbox -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -m "a front page" >/dev/null 2>&1 \
+    || _fixture_die "the clone fixture's .github/ commit failed"
+  out="$( cd "$c" && env -u CLAUDE_PROJECT_DIR ./scripts/kit-manifest.sh 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(d3) a committed .github/ stopped the command (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  cmp -s "$c/process/KIT-MANIFEST" "$man" || cf "(d3) the manifest of a clone with a committed .github/ is not the build's: $(grep -F '  .github/' "$c/process/KIT-MANIFEST" 2>&1 | tr '\n' '|' | cut -c1-300)"
+
   # (e) outside a clone of the kit: refuses with a Next:, writes nothing.
   mkdir -p "$SB_TMP/plain/scripts/lib"
   cp "$REAL_SCRIPTS/kit-manifest.sh" "$SB_TMP/plain/scripts/"; cp "$REAL_SCRIPTS"/lib/*.sh "$SB_TMP/plain/scripts/lib/"
