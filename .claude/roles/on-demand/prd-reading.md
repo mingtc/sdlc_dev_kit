@@ -32,7 +32,7 @@ Fill the two blanks and hand it over as it stands:
 >
 > List each thing in the scope that a user or a calling program could notice, and that a rebuild from the requirements alone could do differently because none says it: an output and its exact shape where someone depends on it, a limit, a default, an order, rounding, dates, what counts as the same, what is refused and when, what empty or bad input does, data held only in the code.
 >
-> Then list each requirement or ruling, in any PRD, the scope breaks, leaves out or meets differently.
+> Then list each requirement or ruling, in any PRD, the scope breaks, leaves out or meets differently. For the PRDs you read whole, do not wait to notice one: take every acceptance criterion in turn, in the scope or not, and compare it with the product. Where it quotes words or a figure, search the product for them. An entry in `superseded_in_part`, or a later ruling, excuses only what it changed. A criterion that still states what a ruling changed, with no such entry, is listed too.
 >
 > Class each line of the first list: GAP (a rebuild could be wrong in a way someone would mind), FREE (nobody would mind) or UNSURE (say who could tell). Every line of the second is UNMET; where two requirements disagree, quote both. FREE lines take one sentence each, those of a kind together. For each other line give:
 >
@@ -42,16 +42,17 @@ Fill the two blanks and hand it over as it stands:
 >
 > Open no card, plan, unadmitted question file, log or other git history until both lists are fixed, even where a requirement cites one. Then add from cards and history how each line not FREE got in, removing none.
 >
-> Leave out a point a ruling calls free. Do not pad: "none" is a good result. Answer with the count of each class, the lines, and what of the scope you did not read.
+> Leave out a point a ruling calls free. Do not pad: "none" is a good result. Answer with the count of each class, the lines, how many criteria you compared, each one you could not (its id and why), and what of the scope you did not read. No list of those that passed.
 
 ## 2. Settle
 
-1. Open the code at each line but the FREE; strike what does not hold or is unbuilt.
+1. Open the code at each line but the FREE; strike what does not hold or is unbuilt. Count the criteria of the PRDs read whole yourself: a reader that compared fewer goes back to the rest.
 2. Land the report as `dev/<YYYY-MM-DD>-prd-reading-<slug>.md`, with its row in [`dev/README.md`](../../../dev/README.md). First line: `Read: <trunk commit>, <the whole product | since <start commit>>`. An empty result lands too: the next reading starts there.
-3. File a bug card for each UNMET line ([qa.md](../qa.md) § Bug filing format), without asking; where the requirement looks wrong, or two disagree, ask it below instead.
-4. Ask the owner one question: a line with a proposed answer for each GAP and UNSURE, and one for all the FREE. Dispatched, or with nobody watching, it is one `./scripts/ask.sh --role PM`, a `--point` per line, each with its `--default`; nothing enters the requirements before its answer. An empty result is one sentence.
+3. File a bug card for each UNMET line ([qa.md](../qa.md) § Bug filing format), without asking. Where the product follows a ruling the PRD was never stamped for, stamp the PRD instead ([pm.md](../pm.md) § Rulings). Where the requirement looks wrong, or two disagree and no ruling settles it, ask below.
+4. Ask the owner only what is theirs to decide: what a user would notice, that a sensible person could settle either way, and that they have not already ordered or ruled. Tell them the rest, a line each, as decided by default, to overturn if they wish. Where the only sensible answer is what the product does, that is no fork but a fact ([pm.md](../pm.md) § Rulings): write it into its PRD now, with no `D-NN`. Where it is that the product is wrong, file a bug card. A FREE line stays free. Mark each told line `default` in the report.
+   One message holds the questions, each with a proposed answer, and the told lines. Dispatched, or with nobody watching, it is one `./scripts/ask.sh --role PM`: a `--point` per question with its `--default`, the told lines in the question's text. With nothing to ask, file none: your report tells them. Nothing asked enters the requirements before its answer. An empty result is one sentence.
 5. Set the PRD `completed`, without waiting for the answers.
-6. Write each answer where it belongs, and its id beside its line. One given through `ask.sh` is always a `D-NN`, its Provenance citing `<path>#P<n>` too:
+6. Write each answer, an overturned default among them, where it belongs, and its id beside its line. One given through `ask.sh` is always a `D-NN`, its Provenance citing `<path>#P<n>` too:
 
 | Answer | Where |
 |---|---|
@@ -62,4 +63,4 @@ Fill the two blanks and hand it over as it stands:
 
 ## What it cannot see
 
-Another reader finds other lines: an empty list proves nothing. A requirement sharing no word with the code it rules is missed unless its PRD was read whole. What a rebuild gets wrong, only a rebuild shows (`process/doctrine/calibration.md` § A.1, `rituals` pack).
+Another reader finds other lines: an empty list proves nothing. A count says each criterion was taken, not that it was compared well. A requirement sharing no word with the code it rules is missed unless its PRD was read whole. What a rebuild gets wrong, only a rebuild shows (`process/doctrine/calibration.md` § A.1, `rituals` pack).
