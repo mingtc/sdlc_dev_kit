@@ -220,6 +220,26 @@ case_leg_report_contract_is_cited_by_every_consumer() {
   finish "the leg-report contract has one authoring site (MANUAL), which says that no script reads a report; $nd leaf-worker definitions, the leg brief, the orchestrate skill, the role doc and the doctrine cite it"
 }
 
+# =============================================================================
+# CASE — A SHIPPED STEP THAT REMOVES A WORKTREE SAYS TO LOOK FIRST. `git worktree remove` exits 0 and takes what git ignores in the folder, another
+# worktree under its .worktrees/ and that one's uncommitted work included. Read: each role doc, skill and template line that gives the command has
+# `look first` on it or above it in its section.
+# =============================================================================
+case_a_shipped_step_that_removes_a_worktree_says_to_look_first() {
+  cf_reset
+  local L="every shipped text that gives git worktree remove says to look first" r="$REAL_REPO_ROOT" f out n=0 bad=""
+  [ -f "$r/.claude/skills/finishing-a-development-branch/SKILL.md" ] || { skp "$L" "the finishing-a-development-branch skill is absent"; return; }
+  for f in "$r"/.claude/skills/*/SKILL.md "$r"/.claude/roles/*.md "$r"/.claude/roles/on-demand/*.md "$r"/process/templates/*.md; do
+    [ -f "$f" ] || continue
+    out="$(LC_ALL=C awk '/^```/ { fence = !fence } /^#/ && !fence { seen = 0 } /[Ll]ook first/ { seen = 1 } /git worktree remove/ { print (seen ? "ok " : "no ") FILENAME ":" FNR }' "$f")"
+    n=$((n + $(printf '%s\n' "$out" | grep -c . || true)))
+    bad="$bad$(printf '%s\n' "$out" | sed -n 's/^no / /p' | tr -d '\n')"
+  done
+  [ "$n" -ge 3 ] || cf "the texts hold $n such line(s), want the skill's two and the leg brief's at least"
+  [ -z "$bad" ] || cf "no look-first stands at:$bad"
+  finish "$L"
+}
+
 # _lg_named <root> — each shipped file (its manifest's rows) that names a batch runner's file or the Workflow tool, with the line.
 # Not read: the release notes and history; the stop hook, its sheet and the self-test, which read or plant the transcripts of a
 # project's own Workflow legs.
