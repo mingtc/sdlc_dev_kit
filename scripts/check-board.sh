@@ -2957,7 +2957,7 @@ T_SET
         [ -n "$t_c" ] || continue
         if git -C "$REPO_ROOT" merge-base --is-ancestor "$t_ans" "$t_c" 2>/dev/null; then return 0; fi
       done <<T_COMMITS
-$(git -C "$REPO_ROOT" log -G"$t_re" -p -U0 --no-color --format='commit %H' "$t_href" -- "$t_rpath" 2>/dev/null \
+$(git -C "$REPO_ROOT" log -G"$t_re" -p -U0 --no-color --no-textconv --text --format='commit %H' "$t_href" -- "$t_rpath" 2>/dev/null \
     | CB_RD_WHAT="the history of $t_rpath for $tok" cb_awk -v p="$tok" -v d="$d" -v hdr="+++ b/$t_rpath" "$T_HIT"' /^commit [0-9a-f]+$/ { h = $2; next } $0 == hdr { next } /^\+/ && index($0, p) && hit($0) { print h }' | sort -u)
 T_COMMITS
     done <<T_CITES
@@ -3061,7 +3061,7 @@ T_ST
         [ -n "$(git -C "$REPO_ROOT" show "$t_cm:$t_rel" 2>/dev/null | kit_answer_present)" ] || continue
         t_ans="$t_cm"; break
       done <<T_ANSC
-$(git -C "$REPO_ROOT" log --reverse -G'^\*\*Answer' --format=%H "$t_href" -- "$t_rel" 2>/dev/null)
+$(git -C "$REPO_ROOT" log --reverse -G'^\*\*Answer' --no-textconv --text --format=%H "$t_href" -- "$t_rel" 2>/dev/null)
 T_ANSC
     fi
     t_cites "$t_rel" 0 "$t_ans" && continue
