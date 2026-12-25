@@ -3367,7 +3367,7 @@ case_register_commit_leads_a_taken_id_to_a_new_one() {
 # =============================================================================
 # CASE - A NEW CARD IS NOT LANDED OVER ONE FILED UNDER THE SAME ID AND THE SAME SHORT NAME.
 # Two seats mint one id and one slug. The first files the card; the second, whose checkout was cut before, writes its own over the template blanks the
-# first left (twin: as new-issue.sh wrote it) or typed words holding an angle token into (token). A blank is excused only in a card that changed column
+# first left (twin: the card as minted, its title still blank) or typed words holding an angle token into (token). A blank is excused only in a card that changed column
 # since the cut, so this one is refused as stale, and the route printed first gives the second card a new id.
 # =============================================================================
 case_register_commit_refuses_a_new_card_over_one_filed_under_its_name() {
@@ -3376,22 +3376,20 @@ case_register_commit_refuses_a_new_card_over_one_filed_under_its_name() {
   make_sandbox
   [ -x "$SB_WORK/scripts/register-commit.sh" ] \
     || { skp "$L" "scripts/register-commit.sh is absent from this tree"; teardown; return; }
-  local row id new out rc next cmd b card
+  local row id new out rc next cmd b card title
   publish_sandbox
+  # A card as the mint leaves it, with the title given: this sandbox holds no template for new-issue.sh to copy.
+  _rcn_card() { printf -- '---\nid: %s\ntitle: "%s"\ntype: chore\nbranch: feature/%s-login\n---\n\n# %s\n\n## Notes\n\nBroken: <placeholder>\n' "$id" "$1" "$id" "$id"; }
   for row in twin token; do
     id="$SB_PREFIX-913"; [ "$row" = twin ] || id="$SB_PREFIX-915"
     card="progress/todo/$id-login.md"
     b="$SB_TMP/seat-$row"
     git -C "$SB_WORK" worktree add -q -b "seat-$row" "$b" "origin/$SB_TRUNK" >/dev/null 2>&1 \
       || { skp "$L" "git worktree add failed in this sandbox"; teardown; return; }
-    # The second seat mints while neither card is on the trunk: its new-issue.sh has nothing to refuse.
-    mkdir -p "$b/progress/todo"
-    ( cd "$b" && ./scripts/new-issue.sh login --id "$id" >/dev/null 2>&1 ) || _fixture_die "case_register_commit_refuses_a_new_card_over_one_filed_under_its_name: the second seat could not mint."
-    sed 's/^title: .*/title: "The card of the second seat"/' "$b/$card" > "$SB_TMP/second.md" && cp "$SB_TMP/second.md" "$b/$card"
-
-    out="$( cd "$SB_WORK" && ./scripts/new-issue.sh login --id "$id" 2>&1 )" && grep -q '^title: .*<' "$SB_WORK/$card" \
-      || _fixture_die "case_register_commit_refuses_a_new_card_over_one_filed_under_its_name: new-issue.sh gave no card with a blank title: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-    [ "$row" = twin ] || { sed 's/^title: .*/title: "Add a <Suspense> fallback"/' "$SB_WORK/$card" > "$SB_TMP/first.md" && cp "$SB_TMP/first.md" "$SB_WORK/$card"; }
+    title='<one-line summary>'; [ "$row" = twin ] || title='Add a <Suspense> fallback'
+    mkdir -p "$b/progress/todo" "$SB_WORK/progress/todo"
+    _rcn_card 'The card of the second seat' > "$b/$card"
+    _rcn_card "$title" > "$SB_WORK/$card"
     cp "$SB_WORK/$card" "$SB_TMP/first.md"
     ( cd "$SB_WORK" && ./scripts/register-commit.sh --role PM --message "$id: mint" "$card" >/dev/null 2>&1 ) && origin_has_path "$card" \
       || _fixture_die "case_register_commit_refuses_a_new_card_over_one_filed_under_its_name: the first card did not land."
@@ -3416,6 +3414,7 @@ case_register_commit_refuses_a_new_card_over_one_filed_under_its_name() {
       || cf "($row) the checkout still holds a change under progress/: $(git -C "$b" status --porcelain | tr '\n' '|')"
     git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
   done
+  unset -f _rcn_card
   finish "$L"
   teardown
 }
