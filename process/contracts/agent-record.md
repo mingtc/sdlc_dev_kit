@@ -144,7 +144,8 @@ The self-test's agent-record cases demonstrate each line with the payloads the h
 - **Records reach the remote on the next trunk push after the call that made them**, not at once, and
   only where the remote takes a ref at a blob: a host that accepts only commits at refs outside `refs/tags` (GitHub) refuses them,
   the push says so in a Note that leaves the leg nothing to do, and they stay local. The landing reads the local records, which the same machine always has;
-  one from another clone or CI finds none, reads UNRUNNABLE, and is landed with `--unchecked`.
+  one from another clone or CI finds none, reads UNRUNNABLE, and is landed with `--unchecked`. A record the remote has is never
+  overwritten there, so a claim added after it stays local with nothing printed, and a landing from another clone reads the first claim only.
 
 ## 5. MINIMAL INTERFACE
 
