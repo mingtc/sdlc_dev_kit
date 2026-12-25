@@ -3220,7 +3220,8 @@ case_the_commands_an_upgrade_prints_run_in_a_folder_whose_name_holds_a_space() {
   git -C "$KU_T" add -A >/dev/null 2>&1 && git -C "$KU_T" commit -qm "stage and mark" >/dev/null 2>&1
   # (gone) on a copy: the checklist removed and committed, --finish prints the discard among its routes
   local keep="$KU_T"; KU_T="$SB_TMP/a second owner's one"; rm -rf "$KU_T"; cp -R "$keep" "$KU_T"
-  git -C "$KU_T" rm -q "$KU_CHECKLIST_REL" >/dev/null 2>&1; git -C "$KU_T" commit -qm "drop it" >/dev/null 2>&1
+  { git -C "$KU_T" rm -q "$KU_CHECKLIST_REL" && git -C "$KU_T" commit -qm "drop it"; } > "$SB_TMP/drop.out" 2>&1 \
+    || cf "(gone) (premise) git did not take the checklist out: $(tr '\n' '|' < "$SB_TMP/drop.out" | cut -c1-300)"
   _ku_run gone --finish --into "$KU_T"
   cmd="$(grep -F 'Discard the staged kit upgrade' "$SB_TMP/gone.out" | tail -1)"
   [ -n "$cmd" ] || cf "(gone) (premise) no discard command is printed: $(_ku_out gone)"
