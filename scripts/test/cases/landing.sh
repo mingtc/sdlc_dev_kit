@@ -1887,7 +1887,7 @@ HOOK
 # =============================================================================
 # CASE — THE REMOTE BRANCH IS DELETED ONLY WHERE THAT LOSES NOTHING. The landing merges the local branch; a commit on the remote one that it did not merge is on no other ref once that is deleted.
 # Kept, and said: (a) another clone pushed after this one last looked; (b) this clone pushed a commit on top of the landed one; (c) this clone pushed a commit the local branch never held;
-# (f) another clone pushed between the landing's look and its delete; (g) another clone's commit this one pulled and reset off; (h) this clone pushed a commit and reset the local branch back. Deleted as before: (d) the local branch amended after its push,
+# (f) another clone pushed between the landing's look and its delete; (g) another clone's commit this one pulled, reset off and committed beside; (h) this clone pushed a commit and reset the local branch back. Deleted as before: (d) the local branch amended after its push,
 # (e) the remote behind the local one. The printed delete, run as printed, is refused once the branch has moved again, and deletes it where it has not.
 # =============================================================================
 case_finish_pr_deletes_the_remote_branch_only_where_nothing_is_lost() {
@@ -1960,7 +1960,7 @@ SHIM
   _row_kept f "$(git -C "$o" rev-parse w)"
 
   _kept_br 6 g; _other_push PULLED.txt; cmd="$(_remote_at)"
-  { git -C "$SB_WORK" checkout -q "$br" && git -C "$SB_WORK" pull -q --ff-only origin "$br" && git -C "$SB_WORK" reset -q --hard HEAD~1 && git -C "$SB_WORK" checkout -q "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (g) no pull and reset"
+  { git -C "$SB_WORK" checkout -q "$br" && git -C "$SB_WORK" pull -q --ff-only origin "$br" && git -C "$SB_WORK" reset -q --hard HEAD~1 && echo mine > "$SB_WORK/MINE.txt" && git -C "$SB_WORK" add MINE.txt && sbcommit -q -m "[Dev] $id: beside it" && git -C "$SB_WORK" checkout -q "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: (g) no pull and reset"
   _row_land g; _row_kept g "$cmd"
 
   _kept_br 7 h
