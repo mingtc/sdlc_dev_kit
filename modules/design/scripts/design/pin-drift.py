@@ -112,7 +112,7 @@ def implied_end(tag, open_tags):
 
 
 def git(*args, check=False):
-    r = subprocess.run(['git', '-C', str(ROOT), '-c', 'core.quotePath=false', *args], capture_output=True)
+    r = subprocess.run(['git', '-C', str(ROOT), '-c', 'core.quotePath=false', '-c', 'log.showSignature=false', *args], capture_output=True)
     if check and r.returncode:
         raise RuntimeError(r.stderr.decode())
     return r.returncode, r.stdout

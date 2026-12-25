@@ -312,6 +312,8 @@ cb_staged() { [ -n "$CB_STAGE_DIR" ] || return 1; case "$1" in "$CB_STAGE_DIR"/*
 CB_LOG_DATED_H2='^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
 
 CB_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)/lib"
+# shellcheck source=lib/refuse.sh
+[ ! -f "$CB_LIB_DIR/refuse.sh" ] || . "$CB_LIB_DIR/refuse.sh"
 # shellcheck source=lib/hold-output.sh
 [ ! -f "$CB_LIB_DIR/hold-output.sh" ] || { . "$CB_LIB_DIR/hold-output.sh"; kwt_hold_output; }   # a reader that stops early gets its lines and no write error
 CB_LIVED_LIB_ERR=""

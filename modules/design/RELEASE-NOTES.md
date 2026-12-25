@@ -13,6 +13,7 @@ any other heading are not read. Nothing here is read while the module is disable
 - **`slice-asset.py` no longer passes a centre it compared one way only.** A centre three pixels wide or high at a density is named as not compared there, and the run exits 3 when no density compared it. A `--raster` with every pixel transparent is refused (`BAD-RASTER`), a `--chrome` that is executable and does not start is reported as `RASTER-FAILED`, and a closed stdout no longer stops the run.
 - **A card's criteria and verdict table are read as they stand, as the landing reads them: a code block or an HTML comment hides nothing.** A card is no longer reported as `FENCE`; a PRD still is. Indent tool output that opens with `|` by four spaces, below a blank line.
 - **The catalogue and the README say that an agent draws on the canvas only in Claude Code signed in to claude.ai,** and what works with any other agent; `SETUP.md` step 5 and the `claude-code` requirement name the need too. Nothing to do.
+- **`pin-drift.py` lists only commits where you show signatures** (`log.showSignature`): the signature's own lines stood among them. Nothing to do.
 
 ## [0.9.0]
 
