@@ -96,7 +96,7 @@ unset _KIT_REFUSE_COLLECT
 #   status.showUntrackedFiles    untracked: a new file is not listed
 #   push.followTags              tags: a push takes a person's own tags along, a release's before its commit is in
 # What `-c` does not reach (a diff program, an attribute, GIT_DIFF_OPTS) the call itself turns off. The hooks git starts are given these
-# settings too. Signing, exit statuses and output on a terminal are git's own.
+# settings too. Signing, exit statuses and, but for colour, output on a terminal are git's own.
 git() {
   command git -c color.diff=false -c color.grep=false -c log.showSignature=false -c log.showRoot=true -c log.follow=false \
     -c status.showUntrackedFiles=normal -c push.followTags=false "$@"

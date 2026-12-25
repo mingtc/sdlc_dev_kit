@@ -1350,14 +1350,14 @@ kwt__sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 kwt__landed_paths() { git -C "$KWT" diff-tree --no-commit-id --name-only -r --diff-filter=AM -z "$1" 2>/dev/null; }
 
 # kwt__same_as_landed <checkout root> <landed commit> <path> — the checkout's copy is exactly what landed: its raw bytes are what checking <landed commit> out
-# writes, and its index entry is the landed blob or its HEAD's, so clearing it loses nothing and a "differs" warning would be false (it may differ from HEAD).
+# writes, and its index entry is the landed blob, its HEAD's or one the trunk held at that path, so clearing it loses nothing and a "differs" warning would be false (it may differ from HEAD).
 kwt__same_as_landed() {
   local want idx
   [ -n "$2" ] && [ -f "$1/$3" ] && [ ! -L "$1/$3" ] || return 1   # return-class: predicate
   want="$(git -C "$KWT" rev-parse --verify --quiet "$2:$3" 2>/dev/null)" || return 1   # return-class: predicate
   git -C "$KWT" cat-file --filters "$2:$3" 2>/dev/null | cmp -s - "$1/$3" || return 1   # return-class: predicate
   idx="$(GIT_LITERAL_PATHSPECS=1 git -C "$1" ls-files --stage -- "$3" 2>/dev/null | awk 'NR==1 {print $2}')"
-  [ -z "$idx" ] || [ "$idx" = "$want" ] || [ "$idx" = "$(git -C "$1" rev-parse --verify --quiet "HEAD:$3" 2>/dev/null)" ]
+  [ -z "$idx" ] || [ "$idx" = "$want" ] || [ "$idx" = "$(git -C "$1" rev-parse --verify --quiet "HEAD:$3" 2>/dev/null)" ] || kwt__path_held_blob "$2" "$3" "$idx"
 }
 
 # kwt__clear_landed_copies <commit> — in the main checkout, put back to HEAD (or remove, where HEAD lacks the path) each copy, untracked, staged or
