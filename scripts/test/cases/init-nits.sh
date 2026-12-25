@@ -582,6 +582,7 @@ case_the_first_scripts_stop_in_a_windows_shell_and_name_wsl_2() {
   cf_reset
   local L="install-kit.sh, setup.sh, kit-init.sh and kit-upgrade.sh, started in Git Bash, MSYS2 or Cygwin (uname -s, or bash's OSTYPE where uname does not answer), exit 1 before anything is written and name WSL 2 as the route; --help is answered there, and on Linux none of them says it"
   make_sandbox
+  publish_sandbox   # committed, so that (c) sees a change inside a folder
   local bin="$SB_TMP/uname-bin" new="$SB_TMP/new-project" head hp st sys ost s out rc inst=""
   mkdir -p "$bin"
   if [ -f "$REAL_REPO_ROOT/install-kit.sh" ]; then inst=install; elif ! _member_removed install-kit.sh; then cf "install-kit.sh is not at the tree's root"; fi
