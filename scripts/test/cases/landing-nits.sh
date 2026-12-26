@@ -735,7 +735,7 @@ SHIM
 # CASE — THE CODE QA'S VERDICT WAS GIVEN ON IS THE CODE THAT LANDS. finish-pr.sh read that a PASS exists, never whether the code changed after it. Every commit here carries its own
 # date, so the verdict (minute 0) is told from what came before and after it without a sleep. Rows, one card each in one sandbox:
 #   (a) a code commit after the PASS: refused, by a landing and by its plan alike, naming what the verdict was given on and the diff to read, not waived by --unchecked; (b) its printed route, followed, lands;
-#   (c) notes, evidence and card-only commits after it land; (d) a rebase over a trunk that changed a line beside the branch's, two commits made one: lands;
+#   (c) an evidence commit after it lands (a document's: the next case); (d) a rebase over a trunk that changed a line beside the branch's, two commits made one: lands;
 #   (e) a merge of the trunk that brings another card's code: passes; (e2) the same with a code line of its own in the merge: refused;
 #   (f) an amended commit, its author date kept: refused; (g) a reviewed commit taken off the branch: refused; (h) a declared test path alone, under a verdict commit replayed later: refused;
 #   (j) git's log of the branch gone, the branch rebased: git cannot tell, refused, also under a --unchecked reason the same-agent check used, unless it names this check: then it lands, the reason in the squash body and on the card; with the log gone too: (k) a merge
@@ -783,7 +783,7 @@ _vca_many() {   # prints a commit on the trunk that adds more bytes of path than
 }
 case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   cf_reset
-  local L="finish-pr.sh refuses code that changed after QA's verdict (a new commit, an amended or dropped one, a moved line, a merge with lines of its own, a slice's, all of it removed), in the plan too, prints a route that lands, lands notes, a rebase and a trunk merge with the same change, and refuses what git cannot tell unless --unchecked says why"
+  local L="finish-pr.sh refuses code that changed after QA's verdict (a new commit, an amended or dropped one, a moved line, a merge with lines of its own, a slice's, all of it removed), in the plan too, prints a route that lands, lands evidence, a rebase and a trunk merge with the same change, and refuses what git cannot tell unless --unchecked says why"
   local id br out rc _vca_t0 tip0 cmd held f
   make_sandbox
   if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
@@ -815,9 +815,9 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_land; _vca_landed b
   git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
 
-  # (c) records only
+  # (c) evidence only
   _vca_branch 802; _vca_code -10 src/c.txt reviewed; _vca_push -9; _vca_verdict
-  _vca_git 10 checkout -q "$br"; _vca_code 10 docs/n.md "a note"; _vca_code 11 "dev/evidence/$id/x.txt" proof; _vca_push 12; _vca_git 12 checkout -q "$SB_TRUNK"
+  _vca_git 10 checkout -q "$br"; _vca_code 11 "dev/evidence/$id/x.txt" proof; _vca_push 12; _vca_git 12 checkout -q "$SB_TRUNK"
   _vca_land; _vca_landed c
   git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
 
@@ -953,6 +953,86 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_git 31 checkout -q "$br"; _vca_git 31 merge -q --no-edit "$SB_TRUNK"; _vca_push 31; _vca_git 31 checkout -q "$SB_TRUNK"
   _vca_land --dry-run
   { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: did not run' >/dev/null; } || cf "(n) with CODE_GLOBS undeclared the plan does not say the check did not run (rc=$rc): $(_vca_tail)"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A DOCUMENT THE BRANCH CHANGES IS PART OF WHAT THE VERDICT SAW. The commit guard lets a document the branch already changed commit by itself, so a landing asks of it what it asks
+# of code. Same clock and helpers as the case above. Rows:
+#   (a) a README the branch changed with its code, edited after the PASS: refused, --unchecked or not, by read-verdict.sh --branch too; the printed route, followed, lands; (b) a document new since the PASS: refused;
+#   (c) QA's FAIL on the README, the fix committed on the branch through the hooks, a PASS after it: lands with no conflict, the trunk holding the fix;
+#   (d) what a card's branch legitimately gains after a PASS lands: its evidence, progress.md, a declared register's line, its card put back as the merge base had it;
+#   (e) a trunk that changed the same document elsewhere, merged in, or (f) rebased over: passes; (g) the merge's own resolution of a line both changed: refused; (h) git's logs gone and a README commit after the PASS: refused.
+# =============================================================================
+case_finish_pr_refuses_a_document_the_branch_changed_after_the_verdict() {
+  cf_reset
+  local L="finish-pr.sh refuses a document the branch changed after QA's verdict and prints a route that lands; a README fixed between a FAIL and the next PASS lands with no conflict; evidence, progress.md, a register and a card put back after the PASS, and a trunk merge or rebase that leaves the document's change alone, land without a new verdict"
+  local id br out rc _vca_t0 cmd f reg rv v
+  make_sandbox
+  if [ ! -f "$SB_WORK/scripts/finish-pr.sh" ]; then skp "$L" "finish-pr.sh absent"; teardown; return; fi
+  _vca_t0=$(( $(date +%s) - 7200 ))
+  _array_set_body "$SB_WORK/scripts/config.sh" CODE_GLOBS '  "src/*"'
+  reg="$(. "$SB_WORK/scripts/lib/decision-register.sh" && kit_registers_declared "$SB_WORK/scripts/check-board.sh" | sed -n '1s/|.*//p')"
+  mkdir -p "$SB_WORK/src"; printf '%s\n' one two three four five six seven eight > "$SB_WORK/GUIDE.md"
+  _vca_at -60 publish_sandbox
+  _vdc_guide() { perl -pi -e "$2" "$SB_WORK/GUIDE.md"; _vca_git "$1" add GUIDE.md; }   # <minute> <perl line>
+  _vdc_card() { _vca_branch "$1"; _vdc_guide -12 's/^three$/THREE/'; _vca_code -10 "src/$1.txt" reviewed; _vca_push -9; }   # <n> — code and the document in one commit
+  _vdc_pull() { _vca_git 1 fetch -q origin; _vca_git 1 reset -q --hard "origin/$SB_TRUNK"; }   # whatever the row left, so a red row does not end the case
+
+  # (a)
+  _vdc_card 841; _vca_verdict; _vca_land --dry-run; _vca_passes "a control"
+  _vca_git 10 checkout -q "$br"; _vdc_guide 10 's/^THREE$/unread/'; _vca_git 10 commit -q -m "[Dev] $id: the guide"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused a qa-verdict-code-changed
+  rv=0; v="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/vca-rv" ./scripts/read-verdict.sh --check --branch "$id" 2>&1 )" || rv=$?
+  { [ "$rv" -eq 3 ] && printf '%s\n' "$v" | grep -F 'would REFUSE this table (qa-verdict-code-changed)' >/dev/null; } || cf "(a) read-verdict.sh --branch does not answer as the landing does (rc=$rv)"
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(git diff .*\)$/\1/p')"
+  ( cd "$SB_WORK" && [ -n "$cmd" ] && eval "$cmd" ) 2>/dev/null | grep -x '+unread' >/dev/null || cf "(a) the printed diff does not show the document's line: ${cmd:-none printed}"
+  printf '\n%s: the guide read again\n' "$(printf '%s\n' "$out" | sed -n 's/^ *\(Re-read at [0-9a-f]*\): .*/\1/p')" > "$SB_TMP/vca-line"
+  f="$SB_WORK/progress/dev_complete/$id-code.md"
+  LC_ALL=C awk -v add="$SB_TMP/vca-line" '{ print } /^\| shadow-check/ { while ((getline l < add) > 0) print l }' "$f" > "$SB_TMP/vca-card" && cat "$SB_TMP/vca-card" > "$f"
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^ *\(\.\/scripts\/register-commit\.sh .*\)$/\1/p' | sed -n '1p')"
+  ( cd "$SB_WORK" && [ -n "$cmd" ] && eval "$cmd" ) >/dev/null 2>&1 || cf "(a) the printed commit of the verdict failed: ${cmd:-none printed}"
+  _vdc_pull; _vca_land; _vca_landed a; _vdc_pull
+
+  # (b)
+  _vca_branch 842; _vca_code -10 src/b.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_code 10 docs/new.md "a note"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_refused b qa-verdict-code-changed
+
+  # (c) the trunk holds the document as (a) landed it; the FAIL needs no table here, only the fix between the two reads
+  _vca_branch 843; _vdc_guide -12 's/^six$/SIXX/'; _vca_code -10 src/c.txt reviewed; _vca_push -9
+  _vdc_guide -5 's/^SIXX$/SIX/'
+  ( cd "$SB_WORK" && env -u MSG_OK GIT_COMMITTER_DATE="$((_vca_t0 - 300)) +0000" git commit -q -m "[$SB_ROLE] $id: the guide's sentence" ) > "$SB_TMP/vdc-hook" 2>&1 || { cf "(c) the hooks refused the README fix on the branch: $(tr '\n' '|' < "$SB_TMP/vdc-hook" | cut -c1-300)"; _vca_git -5 commit -q -m "[Dev] $id: past the guard"; }
+  _vca_push -4; _vca_verdict; _vca_land; _vca_landed c
+  git -C "$SB_ORIGIN" show "$SB_TRUNK:GUIDE.md" 2>/dev/null | grep -x SIX >/dev/null || cf "(c) the trunk does not hold the fix"
+  _vdc_pull
+
+  # (d)
+  _vca_branch 844; _vca_code -10 src/d.txt reviewed; _vca_push -9; _vca_verdict; f="progress/dev_complete/$id-code.md"
+  _vca_git 9 checkout -q "$br"; _vca_git 9 merge -q --no-edit "$SB_TRUNK"; _vca_code 10 "dev/evidence/$id/x.txt" proof; _vca_code 10 progress.md "a line of the log"; _vca_code 10 "$reg" "<!-- a line of the register -->"
+  _vca_code 10 "$f" "a branch-side line"; _vca_git 11 checkout -q "$SB_TRUNK" -- "$f"; _vca_git 11 commit -q -m "[Dev] $id: the card put back"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
+  _vca_land --dry-run; _vca_passes "d, the plan"; _vca_land; _vca_landed d; _vdc_pull
+
+  # (e), (f), (g)
+  for v in e:845 f:846 g:847; do
+    _vca_branch "${v#*:}"; _vdc_guide -12 's/^seven$/SEVEN'"${v#*:}"'/'; _vca_code -10 "src/${v%:*}.txt" reviewed; _vca_push -9; _vca_verdict
+    [ "${v%:*}" = g ] && cmd='s/^seven$/the trunk has it/' || cmd='s/^(one|two \d+)$/two '"${v#*:}"'\nadded/'
+    _vdc_guide 10 "$cmd"; _vca_git 10 commit -q -m "[Dev] another card: the guide"; _vca_git 10 push -q origin "$SB_TRUNK"; _vca_git 11 checkout -q "$br"
+    case "${v%:*}" in
+      e) _vca_git 11 merge -q --no-edit "$SB_TRUNK" ;;
+      f) _vca_git 11 rebase -q "$SB_TRUNK" ;;
+      g) _vca_at 11 git -C "$SB_WORK" merge -q --no-edit "$SB_TRUNK" >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: (g) the merge did not conflict"
+         perl -ni -e 'print unless /^(<<<<<<<|=======|>>>>>>>)/' "$SB_WORK/GUIDE.md"; _vca_git 11 commit -q -am "[Dev] $id: merge the trunk" ;;
+    esac
+    _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_land --dry-run
+    if [ "${v%:*}" = g ]; then _vca_refused g qa-verdict-code-changed; else _vca_passes "${v%:*}"; fi
+  done
+
+  # (h)
+  _vca_branch 848; _vca_code -10 docs/h.md first; _vca_code -10 src/h.txt reviewed; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_code 10 docs/h.md unread; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
+  _vca_land --dry-run --unchecked "a reason"; _vca_refused h qa-verdict-code-changed
   finish "$L"
   teardown
 }

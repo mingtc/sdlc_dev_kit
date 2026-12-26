@@ -30,10 +30,10 @@ kit_registers_declared() {
 # kit_declared_value <check-board.sh path> <NAME>
 #   Echoes the value of the single-quoted declaration `NAME='...'` verbatim, even where it spans
 #   several source lines; prints nothing and returns 1 if no such assignment is found. The file is
-#   read, never sourced.
+#   read, never sourced; `-` reads standard input.
 kit_declared_value() {
   local file="$1" name="$2"
-  [ -f "$file" ] || return 1   # return-class: predicate
+  [ "$file" = - ] || [ -f "$file" ] || return 1   # return-class: predicate
   LC_ALL=C awk -v n="$name" '
     BEGIN { head = "^" n "=\047" }
     $0 ~ head { f=1 }
@@ -46,6 +46,17 @@ kit_declared_value() {
     }
     END { if (!found) exit 1 }
   ' "$file" 2>/dev/null
+}
+
+# kit_record_globs <check-board.sh path, or - for standard input>
+#   Echoes, one glob a line, the board's own records: cards, progress.md, evidence and the declared registers. A work branch
+#   never commits one through the door for a document it already changed (scripts/githooks/pre-commit), and the landing never
+#   compares one with what the verdict saw (lib/qa-gate.sh kit_verdict_code_check). Returns 1, the registers left out, where none is declared.
+kit_record_globs() {
+  local regs
+  printf '%s\n' 'progress/*' progress.md 'dev/evidence/*'
+  regs="$(kit_registers_declared "$1")" || return 1   # return-class: predicate
+  printf '%s\n' "$regs" | sed -n 's/|.*//; /./p'
 }
 
 # kit_config_scalar <config.sh path> <NAME>

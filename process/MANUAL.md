@@ -357,7 +357,7 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
 
 The one hard boundary in the process. Dev hands a `dev_complete/` issue to QA; QA lands it or
 bounces it, and never rewrites a branch it reviewed: the verdict is of the code it read, and a rebase
-is the Dev's act. `finish-pr.sh` refuses code that changed after the verdict until QA has read it and says so on the card.
+is the Dev's act. `finish-pr.sh` refuses code, or a document the branch changes, that changed after the verdict until QA has read it and says so on the card.
 
 1. **Dev reaches `dev_complete`.** Work branch pushed; the project's gates green; self-review
    done (`requesting-code-review` / `verification-before-completion`). Dev moves the issue
@@ -480,7 +480,7 @@ is the Dev's act. `finish-pr.sh` refuses code that changed after the verdict unt
      broken, and the red line it produced — `.claude/roles/dev.md`, `doctrine/instruments.md` §
      A.2); fill it before this step, not after the refusal. Its other refusals (a board-property
      finding the branch introduces, a `## QA Verdict` committed by the same agent and session as the
-     code, code changed after the verdict) are listed in
+     code, code or a document changed after the verdict) are listed in
      [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3, and `.claude/roles/qa.md` § Definition of
      Pass vs Fail says what to do on each. Append to `progress.md`, under this session's heading: `YYYY-MM-DD [QA] review of <ID>: PASS — landed.`
    - **FAIL on AC** — one or more AC bullets unmet. Move the issue back to `in_progress` with a
@@ -682,7 +682,7 @@ standing kanban worktree, the same machinery `move-issue.sh` uses for a board mo
 commits in the linked checkout itself. A new file's copy there, still as it landed, it clears; for any other it prints the
 command that does: run it, or that copy rides the branch's next code commit. Once `scripts/config.sh`'s `CODE_GLOBS` is declared (empty means
 unenforced, and nothing is refused), `scripts/githooks/pre-commit` refuses a metadata-only
-commit made this way (bar the two named below) and names both routes: the trunk, or the code commit the metadata describes
+commit made this way (bar the three named below) and names both routes: the trunk, or the code commit the metadata describes
 (next paragraph). An amend is judged on the commit being made, HEAD's paths plus the staged ones, so a
 README added to a code commit by `git commit --amend` passes; a metadata-only amend of a metadata-only
 commit is refused as a fresh one is. The hook reads `--amend` only before any `-m`, `-F`, `-c` or `-C`
@@ -694,7 +694,10 @@ row, a doc correction the code change *makes true* belongs in the commit that ma
 publishes a claim about code not yet landed, and leaves the branch's reviewer a diff with its explanation missing. Written
 later, it joins that commit while it is HEAD and unpushed (`git commit --amend`); after that it rides the branch's next code
 commit or, with none coming, goes to the trunk with `register-commit.sh`, the card noting that its docs lead the code (a force
-push is the operator's act). A commit of its own on the branch is refused. The direct-to-trunk rule governs metadata changed **on its own**, never
+push is the operator's act). A commit of its own on the branch is refused, **bar a document the branch's own commits already
+changed beside code**: that one commits on the branch, with only its like, since on the trunk the same edit would conflict with
+the branch. The card, `progress.md`, a declared register and `dev/evidence/` never pass that way. After a PASS, such a commit owes QA's
+re-read as code does. The direct-to-trunk rule governs metadata changed **on its own**, never
 a code change carrying its own documentation. **The card is the trunk's: never commit it on a work branch.** Its edits go
 through `register-commit.sh` and the board movers, so the squash never meets two edits to one card; a branch that did edit it
 commits only the card put back as its merge base had it ([`contracts/kanban-worktree.md`](contracts/kanban-worktree.md)).

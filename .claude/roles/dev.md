@@ -43,7 +43,7 @@ Pure git, no forge object: Dev hands off a pushed branch (`feature|fix|refactor/
 |---|---|---|
 | Code and tests | the work branch | QA's landing (`finish-pr.sh`) |
 | Your evidence | the work branch, `dev/evidence/<PREFIX>-NNN/`, its own commit | `git commit` |
-| Docs the code makes true, written after it commits | that commit while HEAD and unpushed; else the next code commit; none coming: the trunk | `git commit --amend`; `register-commit.sh`, the card noting its docs lead the code (MANUAL § The code-vs-metadata rule) |
+| Docs the code makes true, written after it commits | that commit while HEAD and unpushed; else the next code commit, or its own if the branch already changed that file; else the trunk | `git commit --amend`; `register-commit.sh`, noted on the card (MANUAL § The code-vs-metadata rule) |
 | A file a QA `artifact` row will cite | the trunk first, one path per file | `register-commit.sh` |
 | Plan, spec, PRD, decision, `progress.md` (from a fresh copy), the card's Handoff to QA and Ablation | the trunk (what the code makes true rides its commit) | `register-commit.sh` |
 | The card's move and Activity | the trunk | `move-issue.sh` |
