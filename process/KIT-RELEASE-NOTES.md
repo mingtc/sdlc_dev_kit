@@ -336,7 +336,7 @@ columns and never the cards.*
 ### Action required
 
 - **Only if your trunk is not called `main` and you launch sessions that nobody watches: add one deny rule.** The unattended profile's deny rules name `main`, so with a trunk called, say, `master` such a session could push straight to it (`git push origin feature/x:master`). Run `./scripts/agent-setup.sh --unattended <agent>` once: where no rule names your trunk it now prints no launch line, but one command that adds the rule to your own copy, `.claude/settings.unattended.json`; run it, commit the file, and launch with the line the script then prints. A launch line you wrote down earlier may still pass the shipped example: replace it. `check-board.sh` `[w]` warns until the rule is there. With a trunk called `main` nothing changes.
-  Verify: ( [ -f .claude/settings.unattended.json ] || exit 0; . scripts/lib/agent-form.sh; t="$(kit_aform_trunk_open . .claude/settings.unattended.json)"; [ -z "$t" ] || { echo "no deny rule of .claude/settings.unattended.json names your trunk, $t: ./scripts/agent-setup.sh --unattended claude prints the command that adds one"; exit 1; } )
+  Verify: ( [ -f .claude/settings.unattended.json ] || exit 0; . scripts/lib/hook-json.sh; . scripts/lib/agent-form.sh; t="$(kit_aform_trunk_open . .claude/settings.unattended.json)"; [ -z "$t" ] || { echo "no deny rule of .claude/settings.unattended.json names your trunk, $t: ./scripts/agent-setup.sh --unattended claude prints the command that adds one"; exit 1; } )
 
 ### Changed
 

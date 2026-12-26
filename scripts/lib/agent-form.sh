@@ -18,8 +18,7 @@
 #   kit_aform_missing <root> <agent> <path>  the parts a `differs` file lacks
 #   kit_aform_put <root> <agent> <path>  writes an absent file, whole or not at all; never one that exists
 #   kit_aform_unattended <root> <agent>  the line that launches it with nobody watching, and what is then held
-#   kit_aform_trunk_open <root> <profile>  the project's trunk, where no deny rule of that file stops a push of a work branch to it; nothing where one does, for `main`, which the shipped rules name, or where it holds no list
-#   kit_aform_trunk_rule <profile> <trunk>  the command that writes the project's own copy of that file with the rule in it
+#   kit_aform_trunk_open <root> <profile>  the project's trunk, where no deny rule of that file stops a push of a work branch to it; nothing where one does, for `main`, which the shipped rules name, or where it holds no list; the caller sources hook-json.sh
 #   kit_aform_after <root> <agent>       what the person must still do
 #   kit_aform_blanks <form>              the names of the lines not filled in
 #   kit_aform_owed <form>                the checks of scripts/agent-check.sh this form must have passed, by id
@@ -393,7 +392,7 @@ kit_aform_trunk_open() {
   t="$(git -C "$1" symbolic-ref --short "refs/remotes/$r/HEAD" 2>/dev/null)" || t=""; t="${t#"$r"/}"
   [ -n "$t" ] || t="$(sed -n 's/^KWT_TRUNK_LAST_RESORT="\${KWT_TRUNK_LAST_RESORT:-\([^}]*\)}"/\1/p' "$1/scripts/lib/kanban-worktree.sh" 2>/dev/null | head -1)"
   [ "${t:-main}" != main ] || return 0
-  deny="$( { . "$1/scripts/lib/hook-json.sh" && kit_json_get 'permissions.deny.[]' < "$2"; } 2>/dev/null)" || return 0
+  deny="$( { kit_json_get 'permissions.deny.[]' < "$2"; } 2>/dev/null)" || return 0
   case "$deny" in *"Bash("*) ;; *) return 0 ;; esac
   while IFS= read -r rule; do
     case "$rule" in "Bash("*) text="${rule#Bash(}"; text="${text%)}" ;; *) continue ;; esac
@@ -401,9 +400,6 @@ kit_aform_trunk_open() {
     [[ "git push $r feature/x:$t" != $text ]] || return 0
   done <<< "$deny"
   printf '%s\n' "$t"
-}
-kit_aform_trunk_rule() {
-  printf '%s\n' "sed 's|\"deny\": \[|&\"Bash(git push *:$2*)\",|' $1 > .claude/profile.new && mv .claude/profile.new .claude/settings.unattended.json"
 }
 
 # How that agent is launched with nobody watching, and what then holds it. Nothing is written: Claude's rules are its profile, and another agent's hook file has the hooks that read the same rules.

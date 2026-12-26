@@ -36,7 +36,7 @@ your memory of it.
   and on a yes the human runs it. Record a decision to decline as a register entry. With the hooks off the commit guard
   still refuses Claude Code's co-author trailer, until the human puts the `attribution` key
   `./scripts/agent-setup.sh --print claude` shows in `.claude/settings.json` and restarts. An unattended
-  launch uses the line `./scripts/agent-setup.sh --unattended <agent>` prints (it refuses first where the deny list does not name your trunk); Claude Code's profile is `.claude/settings.unattended.json.example`.
+  launch uses the line `./scripts/agent-setup.sh --unattended <agent>` prints (refused while no deny rule names your trunk); Claude Code's profile, with its `_LAUNCH_LINE`, is `.claude/settings.unattended.json.example`.
 - **Optional, only if the project uses it:** `brainstorming`'s visual companion needs Node (`node --version`).
 - **Declare your hat before the first change or commit:** write `.kit/session-role`, one line
   `<Role> <scope>` (`process/MANUAL.md` § Session start; the rule is
