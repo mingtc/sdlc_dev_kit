@@ -278,6 +278,24 @@ zombie_stop() {
   return 0
 }
 
+# _own_scripts_read — OWN_SCRIPTS: the files under this tree's scripts/ that the kit does not ship, relative to scripts/, one per line; empty on a
+# tree not adopted. Read once per source tree, by _sandbox_scripts, in the shell the case runs in.
+_own_scripts_read() {
+  [ "${OWN_SCRIPTS_OF:-}" != "$REAL_SCRIPTS" ] || return 0
+  OWN_SCRIPTS_OF="$REAL_SCRIPTS"; OWN_SCRIPTS=""
+  [ -z "$(_tree_has_lived)" ] || OWN_SCRIPTS="$(_shipped_paths "$REAL_REPO_ROOT" | sed -n 's|^scripts/|./|p' |
+    awk 'NR == FNR { k[$0] = 1; next } !($0 in k)' - <(cd "$REAL_SCRIPTS" && find . -path ./test -prune -o -type f -print) | sed 's|^\./||')"
+}
+# _less_own_scripts — a filter for a census of the sandbox's scripts/: the lines on standard input, each a path (absolute, or from
+# scripts/) or a grep hit that opens with one, less those of the project's own scripts. A file a case planted passes.
+_less_own_scripts() {
+  if [ -z "${OWN_SCRIPTS:-}" ]; then cat; return; fi
+  OWN="$OWN_SCRIPTS" R="$SB_WORK/scripts/" awk 'BEGIN { n = split(ENVIRON["OWN"], o, "\n"); r = ENVIRON["R"] }
+    { p = $0; if (index(p, r) == 1) p = substr(p, length(r) + 1); sub(/^\.\//, "", p)
+      for (i = 1; i <= n; i++) if (p == o[i] || index(p, o[i] ":") == 1) next
+      print }'
+}
+
 # _sandbox_scripts — $SB_WORK/scripts: a copy of the scripts-under-test (never a symlink — the sandbox must own them so they resolve the sandbox as
 # their root), without the harness and the add-ons' files, every config seam reset.
 # THE TREE IS MADE ONCE PER RUN AND COPIED: the reset takes some twenty processes and gives the same tree each time, and nearly every case calls this. The copy
@@ -285,6 +303,7 @@ zombie_stop() {
 # modes and names, and the neutral values. A case that changes one of them therefore gets a tree of its own. case_the_copied_sandbox_scripts_are_the_built_ones holds it.
 _sandbox_scripts() {
   local key="" tpl="" new
+  _own_scripts_read
   if [ -n "${KIT_SANDBOX_TPL_DIR:-}" ]; then
     # nothing is kept where the fingerprint could not be read: an empty archive has a checksum too
     key="$( set -o pipefail; { printf '%s\n' "$REAL_SCRIPTS" "$KIT_NEUTRAL_PREFIX" "$KIT_NEUTRAL_PRD_PREFIX" "$KIT_NEUTRAL_PROJECT_NAME" "$KIT_NEUTRAL_ROLE_PREFIXES" "$KIT_STAMP_MARK"
@@ -303,11 +322,8 @@ _sandbox_scripts() {
   # an arm or a check plants it. Only the files go; the directory's README stays.
   rm -f "$SB_WORK"/scripts/check-board.d/[0-9][0-9]-*.sh
   rm -rf "$SB_WORK/scripts/move-check.d" "$SB_WORK/scripts/qa-cell.d"
-  # ...and so is every script the project wrote beside the kit's: a census of the sandbox's scripts/ judges the kit's programs.
-  if [ -n "$(_tree_has_lived)" ]; then
-    _shipped_paths "$REAL_REPO_ROOT" | sed -n 's|^scripts/|./|p' | awk 'NR == FNR { k[$0] = 1; next } !($0 in k)' - <(cd "$SB_WORK/scripts" && find . -type f) |
-      while IFS= read -r key; do rm -f "$SB_WORK/scripts/$key"; done
-  fi
+  # A script the project wrote beside the kit's STAYS: a case of the project's own may run it. A census of the sandbox's scripts/
+  # judges the kit's programs, so it reads its list through _less_own_scripts.
   # ...and reset every config-block seam `cp` just carried in (see _kit_neutral_config).
   # PLACEMENT IS LOAD-BEARING: it must run BEFORE _declare_sandbox_gate, which declares the
   # sandbox's gate into the emptied GATES table. case_kit_init_gate_and_remote_refusals(a)
@@ -914,7 +930,7 @@ NEU_SEAM_EOF
   local shaped
   shaped="$(
     { grep -rnoE '[A-Z][A-Za-z]+([[:space:]]*\|[[:space:]]*[A-Z][A-Za-z]+){1,}' \
-           "$SB_WORK"/scripts/*.sh "$SB_WORK"/scripts/githooks/* 2>/dev/null || true; } \
+           "$SB_WORK"/scripts/*.sh "$SB_WORK"/scripts/githooks/* 2>/dev/null || true; } | _less_own_scripts \
     | awk -v ok="$KIT_NEUTRAL_ROLE_PREFIXES" '
         BEGIN { n = split(ok, M, "|"); for (i = 1; i <= n; i++) mem[M[i]] = 1 }
         { a = $0; sub(/^[^:]*:[^:]*:/, "", a)

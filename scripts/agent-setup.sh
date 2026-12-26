@@ -74,7 +74,12 @@ if [ -n "$UNATTENDED" ]; then
       "$NEXT" "       NOTHING WAS CHANGED."
   fi
   P=.claude/settings.unattended.json; [ -f "$ROOT/$P" ] || P="$P.example"
-  T="$(kit_aform_trunk_open "$ROOT" "$ROOT/$P")"
+  T="$(kit_aform_trunk_open "$ROOT" "$ROOT/$P")"; TRC=$?
+  # kit-route: git remote set-head => the operator's act, named so in this Next:
+  [ "$TRC" -ne 3 ] || kit_refuse 1 agent-setup-trunk-unknown \
+    "Error: this project's trunk is not known: ${KWT_REMOTE:-origin}/HEAD is not set here and scripts/config.sh has no line of kit-init.sh's that names it, so nobody can tell whether a deny rule of $P stops a push to it." \
+    "Next: the operator's act: git remote set-head ${KWT_REMOTE:-origin} <your-trunk>   (git fetch ${KWT_REMOTE:-origin} first, if git calls that no valid ref), then run this again." \
+    "       NOTHING WAS CHANGED."
   # kit-route: git push *: => the operator's act, named so in this Next:
   [ -z "$T" ] || kit_refuse 1 agent-setup-trunk-not-denied \
     "Error: this project's trunk is $T, and no deny rule of $P names it, so a run that nobody watches could push straight to it (git push ${KWT_REMOTE:-origin} feature/x:$T)." \

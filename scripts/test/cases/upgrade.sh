@@ -438,7 +438,7 @@ KU_SAME_EOF
 case_member_removed_reads_the_manifest_disposition() {
   cf_reset
   make_sandbox
-  local L="_member_removed reads the manifest's disposition column: a DELETE-IF-UNUSED row whose file is gone is removed on purpose; a KEEP row, a present file, a row with no fourth column and an unlisted path are not; and an unadopted tree excuses nothing"
+  local L="_member_removed reads the manifest's disposition column: a DELETE-IF-UNUSED row whose file is gone is removed on purpose; a KEEP row, a present file, a row with no fourth column and an unlisted path are not; an unadopted tree excuses nothing; and a project that keeps modules/ and removed its optional scripts does not stop the run"
   local r="$SB_TMP/fab" h; h="$(printf '%064d' 0)"
   mkdir -p "$r/process" "$r/scripts"
   : > "$r/scripts/present-optional.sh"
@@ -476,6 +476,12 @@ case_member_removed_reads_the_manifest_disposition() {
   printf '%s\n' "$KIT_STAMP_MARK" > "$r/scripts/config.sh"
   _member_removed consumers/README.md || cf "an adopted tree (kit-init's stamp receipt present) did not excuse a removed DELETE-IF-UNUSED member"
   _member_removed process/MANUAL.md && cf "an adopted tree excused a missing KEEP file"
+  # A project that keeps modules/ and removed its optional scripts: a sandbox, which copies scripts/ alone, has nothing to discharge, and that is no
+  # broken fixture. With an optional script still in the project, finding none in the sandbox is one.
+  mkdir -p "$r/modules"; : > "$r/modules/README.md"; printf '%s  %s  KIT  DELETE-IF-UNUSED\n' "$h" modules/README.md >> "$r/process/KIT-MANIFEST"
+  rm -rf "$SB_WORK/scripts"; ( _cb_g_discharge_delete_if_unused ) >/dev/null 2>&1 && cf "a sandbox that lost an optional script the project keeps passed for one with nothing to discharge"
+  rm -f "$r/scripts/present-optional.sh"; rmdir "$r/scripts/kept-dir"
+  ( _cb_g_discharge_delete_if_unused ) >/dev/null 2>&1 || cf "a project that keeps modules/ and removed its optional scripts stops the self-test as a broken fixture"
   REAL_REPO_ROOT="$real_root"; REAL_SCRIPTS="$real_scripts"
   finish "$L"
   teardown

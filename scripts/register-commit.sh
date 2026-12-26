@@ -623,7 +623,8 @@ for rel in "${PATHS[@]}"; do
   fi
   [ -e "$src" ] || continue
   if [ -d "$src" ]; then
-    _rc_dir="$(kit_psq "$rel")"; case "$_rc_dir" in "':(literal)"*) _rc_dir="':(top,${_rc_dir#"':("}" ;; *) _rc_dir="':/${_rc_dir#"'"}" ;; esac
+    # From the root. Git reads most marks after `:/` as more of the pattern's magic, so only a plain first character takes the short form.
+    case "$rel" in [!A-Za-z0-9.]*|*[]*?[\\]*) _rc_dir="$(kit_sq ":(top,literal)$rel")" ;; *) _rc_dir="$(kit_sq ":/$rel")" ;; esac
     kit_refuse 1 register-path-is-directory \
       "Error: '$rel' is a directory — this script lands files, one path each. Nothing was changed on the trunk." \
       "Next: name the files inside it that you changed (git status --porcelain -uall -- $_rc_dir lists them, from the checkout's root), then re-run."

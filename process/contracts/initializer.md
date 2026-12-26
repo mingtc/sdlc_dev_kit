@@ -90,7 +90,9 @@ precondition the process depends on and then demonstrating each one working.
 `core.hooksPath` is **per-clone git config** — it is not committed and does not travel. So
 `kit-init.sh` wires it **once at adoption**, and because it runs before the initialization commit it
 is also the only one of the two that can commit the hooks' **executable bit** so a repaired mode
-reaches every future clone. `setup.sh` re-wires and repairs it on **every fresh clone**, which is
+reaches every future clone. It puts the bit back in the same commit on the kit's other programs (the files
+`process/KIT-MANIFEST` names that open with `#!`, outside `scripts/lib/`), because a tool that drops one bit
+drops them all; `scripts/verify.sh` is the project's, so a lost bit there is refused with the line that sets it. `setup.sh` re-wires and repairs it on **every fresh clone**, which is
 the only thing that can, because a clone starts with neither.
 
 ## 3. REFUSAL CONDITIONS
@@ -139,9 +141,9 @@ the only thing that can, because a clone starts with neither.
   auxiliary checkout runs version-control operations from a different working directory, where a
   relative path resolves to nothing — and the failure otherwise surfaces mid-proof, disguised as an
   access error (measured).
-- A gate command carries shell syntax ⇒ refuse: the runner executes the words of a command and does not
-  interpret them, so a command with `&&`, `;` or a redirection would pass while doing something else; the
-  same refusal stands in the runner, where gates are edited by hand.
+- A gate command carries shell syntax or a glob ⇒ refuse: the runner executes the words of a command and does not
+  interpret them, so a command with `&&`, `;` or a redirection would pass while doing something else, and a glob
+  could pass over tests it never ran; the same refusal stands in the runner, where gates are edited by hand.
 - A gate command is supplied but the gate definition already declares its gates, or is not the
   shipped frame ⇒ refuse; a declared gate table is never overwritten or appended to. (A supplied
   command **fills** the shipped frame's empty table, or writes a minimal runner where none exists —

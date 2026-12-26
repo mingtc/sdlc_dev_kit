@@ -1937,7 +1937,7 @@ case_log_heading_is_one_bounded_declaration() {
   # INSTRUMENT CHECK: the census pattern finds the declaration, or it is blind.
   printf '%s\n' "$decl" | grep -E "$pat" >/dev/null \
     || _fixture_die "case_log_heading_is_one_bounded_declaration: the census pattern does not match the declaration itself — it would pass over every copy."
-  rows="$( { grep -rnE "$pat" "$SB_WORK/scripts" "$SB_WORK/setup.sh" 2>/dev/null || true; } \
+  rows="$( { grep -rnE "$pat" "$SB_WORK/scripts" "$SB_WORK/setup.sh" 2>/dev/null || true; } | _less_own_scripts \
            | { grep -v '/scripts/lib/lived-probe.sh:[0-9]*:KIT_LOG_HEADING_ERE=' || true; } | sed "s|^$SB_WORK/||")"
   [ -z "$rows" ] \
     || cf "(census) a shipped script spells § Log's heading instead of reading KIT_LOG_HEADING_ERE: $(printf '%s' "$rows" | tr '\n' '|' | cut -c1-300)"
@@ -2781,7 +2781,7 @@ case_check_board_graduation() {
     || cf "(b) DELETE-IF-UNUSED was not reported unfilled over a real declaring file with no LOCAL-PROCEDURES.md record: $out"
   _decl_file="$(_cb_g_a_declaring_file)"
   if [ -z "$_decl_file" ]; then
-    _delete_if_unused_members_all_removed || _fixture_die "no file in the sandbox declares DELETE-IF-UNUSED, yet this tree still holds a member the manifest names as one"
+    _delete_if_unused_members_all_removed scripts/ || _fixture_die "no file in the sandbox declares DELETE-IF-UNUSED, yet this tree still holds a member the manifest names as one"
     teardown; skp_lived "check (g): DELETE-IF-UNUSED members are named by the finding" "$(_first_delete_if_unused_member) and every other DELETE-IF-UNUSED member was removed from this project, so there is no declaring file to name"; return
   fi
   printf '%s\n' "$out" | _cb_g_section | grep -F "$_decl_file" >/dev/null \
@@ -3130,7 +3130,7 @@ case_check_board_graduation_delete_if_unused() {
     || cf "(a) an undischarged DELETE-IF-UNUSED member was not reported: $out"
   _decl_file="$(_cb_g_a_declaring_file)"
   if [ -z "$_decl_file" ]; then
-    _delete_if_unused_members_all_removed || _fixture_die "no file in the sandbox declares DELETE-IF-UNUSED, yet this tree still holds a member the manifest names as one"
+    _delete_if_unused_members_all_removed scripts/ || _fixture_die "no file in the sandbox declares DELETE-IF-UNUSED, yet this tree still holds a member the manifest names as one"
     teardown; skp_lived "check (g): DELETE-IF-UNUSED members are named by the finding" "$(_first_delete_if_unused_member) and every other DELETE-IF-UNUSED member was removed from this project, so there is no declaring file to name"; return
   fi
   printf '%s\n' "$out" | _cb_g_section | grep -F "$_decl_file" >/dev/null \

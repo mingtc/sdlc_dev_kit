@@ -89,7 +89,7 @@ received the copy-list.
 
   SCOPE: CONFIGURE-ONLY. This script stamps, creates, wires and verifies. It
   does NOT copy the kit — there is no --from mode. Copy the kit's files in first
-  with install-kit.sh (process/SEED.md step 1); this script's preflight then checks
+  with install-kit.sh (process/EXTRACTION.md § 1.3); this script's preflight then checks
   a hand-listed minimum of them and refuses, naming what is missing. It is not
   a manifest check: a file that travels but is not in the minimum is not caught.
   It reads the shipped process/KIT-MANIFEST for two other questions: it refuses
@@ -141,8 +141,8 @@ Options:
                       runner is written around <C>. Refuses if verify.sh already
                       declares a gate, or is not the frame — that file is yours.
                       <C> is run as plain words, never interpreted by a shell:
-                      shell syntax (&& ; > < ( ) $ ` \ ' ") is refused — put it in
-                      a script and name the script.
+                      shell syntax (&& ; > < ( ) $ ` \ ' ") or a glob (* ? [) is
+                      refused — put it in a script and name the script.
                       Omit it and an existing, executable scripts/verify.sh is a
                       REQUIRED precondition instead: finish-pr.sh REFUSES to land
                       without one — and the shipped frame REFUSES TO RUN while its
@@ -475,7 +475,7 @@ fi
 # shellcheck source=lib/hat-file.sh
 if [ ! -f "$SCRIPT_DIR/lib/hat-file.sh" ] || ! . "$SCRIPT_DIR/lib/hat-file.sh" || [ -z "${KIT_HAT_FILE_REL:-}" ] || [ -z "${KIT_HAT_ENV:-}" ]; then
   pf "scripts/lib/hat-file.sh is missing or declares no KIT_HAT_FILE_REL or KIT_HAT_ENV — kit-init gitignores the hat file and declares its commits' hat from the names in that file and will not guess either. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh  (with no commit yet, take it from the archive you unpacked)"
-  KIT_HAT_ENV="${KIT_HAT_ENV:-KIT_HAT_ENV}"   # the refusals below print it, and unset it would end the run before they do; nothing is written after a pf
+  KIT_HAT_ENV="${KIT_HAT_ENV:-KIT_COMMIT_HAT}"   # the refusals below print it, and unset it would end the run before they do; nothing is written after a pf
 fi
 
 # The lifecycle: the status folders and the board's directories (the set plus history/) are
@@ -1031,8 +1031,8 @@ if [ -n "$GATE_CMD" ]; then
 else
   if [ ! -f "$VERIFY" ]; then
     pf "no scripts/verify.sh and no --gate-command — finish-pr.sh REFUSES to land without an executable, committed gate runner."
-  elif [ ! -x "$VERIFY" ]; then
-    pf "scripts/verify.sh is not executable — finish-pr.sh's preflight refuses on exactly that (chmod +x it)."
+  elif [ ! -x "$VERIFY" ] || case "$(git -C "$ROOT" ls-files -s -- scripts/verify.sh 2>/dev/null || true)" in "100644 "*) true ;; *) false ;; esac; then
+    pf "scripts/verify.sh is not executable — finish-pr.sh's preflight refuses on exactly that. Set the bit and commit it:  chmod +x scripts/verify.sh && git add --chmod=+x scripts/verify.sh && ${KIT_HAT_ENV}=${SELF_ROLE} git commit -m '[${SELF_ROLE}] make the gate runner executable'"
   fi
 fi
 
@@ -1473,6 +1473,20 @@ step "Wiring the git hooks"
 # THE MODE BIT IS REPAIRED HERE, before § 5's commit, so it reaches the trunk and every clone
 # (setup.sh repairs only its own checkout). A hand copy can drop it, and git then IGNORES a
 # non-executable hook and the commit succeeds.
+# So are the kit's other programs, before anything below runs one of them: a tool that drops one bit drops them all. Only a file the manifest
+# names, that opens with #!, outside scripts/lib/ (read, not run); a link and a file of the project's own are never touched. Where
+# core.fileMode is false git does not see the bit on the file, so it is set in the index too. scripts/verify.sh is the project's: the preflight names it.
+_xb=0
+while IFS=$'\t' read -r _xm _xp; do
+  [ -f "$ROOT/$_xp" ] && [ ! -L "$ROOT/$_xp" ] && { [ "$_xm" = 100644 ] || [ ! -x "$ROOT/$_xp" ]; } || continue
+  _xl=""; IFS= read -r _xl < "$ROOT/$_xp" || true
+  case "$_xl" in '#!'*) ;; *) continue ;; esac
+  chmod +x "$ROOT/$_xp" 2>/dev/null || true
+  git -C "$ROOT" --literal-pathspecs add --chmod=+x -- "$_xp" && [ -x "$ROOT/$_xp" ] && _xb=$((_xb + 1)) || true
+done < <(git -C "$ROOT" -c core.quotePath=off ls-files -s |
+  awk -F'\t' 'NR == FNR { if ($0 !~ /^#/ && split($0, f, "  ") >= 2 && f[2] !~ /^scripts\/(lib\/|verify\.sh$)/) k[f[2]] = 1; next } $2 in k { print substr($1, 1, 6) "\t" $2 }' \
+    <(cat "$KIT_MANIFEST_FILE" 2>/dev/null; echo '#') -)
+[ "$_xb" -eq 0 ] || say "  executable bit put back on $_xb of the kit's programs, which the copy or the unpack had dropped"
 chmod +x "$ROOT"/scripts/githooks/* 2>/dev/null || true
 _hp="$(kit_hooks_replaced "$ROOT")"
 git -C "$ROOT" config core.hooksPath scripts/githooks
@@ -1557,6 +1571,7 @@ WITH_ROWS_EOF
   done
 fi
 git -C "$ROOT" add -A -- "${ADD_PATHS[@]}"
+[ -z "$GATE_MODE" ] || git -C "$ROOT" add --chmod=+x -- scripts/verify.sh   # this run wrote it; with core.fileMode false git saw no bit
 # (The stamp always changes scripts/config.sh, so something is always staged here: a second run is refused before this point.)
 git -C "$ROOT" -c core.quotePath=off diff --cached --name-only | sed 's/^/    /'
 ki_commit -q -m "[$SELF_ROLE] kit-init: initialize the kit — prefix $PREFIX, trunk $TRUNK"
@@ -1673,7 +1688,7 @@ elif ! grep -q -- '^── board-drift: ' <<< "$BOARD_OUT"; then
   # NO VERDICT IS NO CHECK: the report did not run, or ended before its last line, and it has no finding to attribute either.
   sc_bad "check-board.sh printed no verdict (exit $BOARD_RC), so the board was NOT checked. What it printed last:"
   printf '%s\n' "${BOARD_OUT:-(nothing)}" | tail -n 5 | sed 's/^/      /' >&2
-  [ -x "$ROOT/scripts/check-board.sh" ] || echo "      scripts/check-board.sh has no executable bit: unpack the kit again with a tool that keeps it, or copy it with ./install-kit.sh." >&2
+  [ -x "$ROOT/scripts/check-board.sh" ] || echo "      scripts/check-board.sh has no executable bit, and this run could not set it: the disk keeps no modes, or there is no process/KIT-MANIFEST to name the kit's files." >&2
 else
   # The verdict is not clean. EXACTLY ONE cause is tolerable: a commit that predates this
   # run predates the attribution rule this run installs.

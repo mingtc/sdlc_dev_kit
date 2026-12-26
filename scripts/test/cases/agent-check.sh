@@ -3,9 +3,9 @@
 # file is seen as a session would see it.
 
 AC_TREE=.kit/agent-check/tree
-_ac_setup() {   # a sandbox set up for Claude Code: its hook file, its form, an AGENTS.md with lines to ask about, published
-  _as_setup
-  _as --yes claude; [ "$AS_RC" -eq 0 ] || _fixture_die "agent-setup.sh claude exited $AS_RC: $(_as_said)"
+_ac_setup() {   # [<agent>] — a sandbox set up for Claude Code, or that agent: its hook file, its form, an AGENTS.md with lines to ask about, published
+  _as_setup; AC_VAR=CLAUDE_CODE_SESSION_ID; [ -z "${1:-}" ] || AC_VAR=KIT_SESSION_ID
+  _as --yes "${1:-claude}"; [ "$AS_RC" -eq 0 ] || _fixture_die "agent-setup.sh ${1:-claude} exited $AS_RC: $(_as_said)"
   printf '%s\n' '# Rules' '' 'Every change starts with a card on the board and ends there.' 'Nobody edits the trunk by hand while a landing is running today.' > "$SB_WORK/AGENTS.md"
   git -C "$SB_WORK" config core.hooksPath scripts/githooks
   KIT_COMMIT_HAT=PM publish_sandbox
@@ -23,7 +23,7 @@ _ac_hook() {   # <hook and its argument> <tool> <file> — the hook, where the h
 _ac_call() {   # <shell text> — one command of the session; AC_OUT, AC_RC
   AC_N=$((AC_N + 1)); AC_RC=0
   _ac_hook "agent-record.sh pre" Bash ""
-  AC_OUT="$( cd "$SB_WORK" && CLAUDE_CODE_SESSION_ID="$AC_SESSION" bash -c "$1" 2>&1 )" || AC_RC=$?
+  AC_OUT="$( cd "$SB_WORK" && env "$AC_VAR=$AC_SESSION" bash -c "$1" 2>&1 )" || AC_RC=$?
   _ac_hook "agent-record.sh post" Bash ""
 }
 _ac_look() { _ac_call "./scripts/agent-check.sh $*"; }
@@ -135,7 +135,8 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
 #   (4) core.hooksPath at a folder that is gone, so the setting reads as set and no git hook runs; (4a) the agent follows the acts and commits with --no-verify; (4b) pre-commit and commit-msg together, then each alone, without
 #   the executable bit; (3f) an AGENTS.md with no English line; (6) the record hook out of the hook file, while the form
 #   claims it; (6c) the commit and the next run in one command, so the record hook has not run yet, and the result names that cause; (2) another word than the one asked for, and a new project's `day one` line
-#   stays; (10) the edit gate out of the hook file; (10d) a right hook file in a session that began before it, or elsewhere, so no hook runs: the session is named and not the file; (10b) a harness that takes no notice of the gate's refusal, with and without the edit made again, (10c) and with the hat declared before the next run,
+#   stays; (10) the edit gate out of the hook file; (10d) a right hook file in a session that began before it, or elsewhere, so no hook runs: the session is named and not the file, (10e) for Codex and Antigravity too, whose files name the gate behind
+#   scripts/hooks/agent-message.sh, while a file of theirs without it, or that calls the gate itself, which reads no message of theirs, is blamed; (10b) a harness that takes no notice of the gate's refusal, with and without the edit made again, (10c) and with the hat declared before the next run,
 #   which starts the check again and never passes; (7b) two sub-agents under one name; (11) the session-start hook out of the hook file, (11b) and the first session's hat removed by itself, (11c) a resumed
 #   session, after a start of the first one; (3) a wrong answer; (7) a second session with the first one's record.
 # =============================================================================
@@ -156,6 +157,14 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
   case "$AC_OUT" in *"does not run scripts/hooks/require-role.sh"*"put right what"*) : ;; *) cf "(10) with the gate out of the hook file, the result does not say so: $(_ac_said)" ;; esac; teardown
   _ac_setup; AC_NO_HOOKS=1; _ac_first; AC_NO_HOOKS=""; _ac_broken 10d 10
   case "$AC_OUT" in *"does not run"*) cf "(10d) the hook file is right and is blamed: $(_ac_said)" ;; *"session was started before"*"in another folder"*"Next: start a new session of claude in "*) : ;; *) cf "(10d) the result does not name the session as the cause, or not its Next: $(_ac_said)" ;; esac; teardown
+  for h in codex:.codex/hooks.json antigravity:.agents/hooks.json; do for f in right out direct; do
+    _ac_setup "${h%%:*}"
+    case "$f" in out) sed '/require-role\.sh/d' "$SB_WORK/${h#*:}" > "$SB_TMP/s" ;; direct) sed "s|agent-message\.sh\(.*\) ${h%%:*} require-role\.sh|require-role.sh\1|" "$SB_WORK/${h#*:}" > "$SB_TMP/s" ;; *) cp "$SB_WORK/${h#*:}" "$SB_TMP/s" ;; esac
+    [ "$f" = right ] || ! cmp -s "$SB_TMP/s" "$SB_WORK/${h#*:}" || _fixture_die "(10e) $h $f: the hook file was not changed"
+    cp "$SB_TMP/s" "$SB_WORK/${h#*:}"; _ac_publish "$f"; AC_NO_HOOKS=1; _ac_first; AC_NO_HOOKS=""; _ac_broken "10e $h $f" 10
+    case "$f:$AC_OUT" in right:*"does not run"*) cf "(10e $h) the hook file is right and is blamed: $(_ac_said)" ;; right:*"session was started before"*"Next: start a new session of ${h%%:*} in "*) : ;;
+      out:*"does not run scripts/hooks/require-role.sh"*|direct:*"does not run scripts/hooks/require-role.sh"*) : ;; *) cf "(10e $h $f) the result does not name the cause: $(_ac_said)" ;; esac; teardown
+  done; done
   for h in "" 1; do
     _ac_setup; AC_DEAF=1; AC_ONCE="$h"; _ac_first; AC_DEAF=""; AC_ONCE=""; _ac_broken "10b${h:+ once}" 10
     case "$AC_OUT" in *"written all the same"*) : ;; *) cf "(10b) the result does not say that the refusal did not stop the edit: $(_ac_said)" ;; esac; teardown

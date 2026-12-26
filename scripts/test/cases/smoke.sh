@@ -104,8 +104,9 @@ _cb_g_discharge_delete_if_unused() {  # [none-left-after-removing]
   # before its first publish_sandbox), when the copied members are not yet tracked —
   # a plain `git grep` sees only tracked files and would find nothing on such a tree.
   done < <(git -C "$SB_WORK" grep --untracked -lzE "$_decl" -- 2>/dev/null || true)
-  # Nothing to discharge is right only on a tree whose every DELETE-IF-UNUSED member was removed.
-  [ "$_n" -gt 0 ] || [ "${1:-}" = none-left-after-removing ] || _delete_if_unused_members_all_removed \
+  # Nothing to discharge is right only on a tree whose every DELETE-IF-UNUSED member under scripts/ was removed. make_sandbox copies
+  # scripts/ alone, so one the project keeps elsewhere (modules/, a role) is no reason to find a declaration here.
+  [ "$_n" -gt 0 ] || [ "${1:-}" = none-left-after-removing ] || _delete_if_unused_members_all_removed scripts/ \
     || _fixture_die "_cb_g_discharge_delete_if_unused: no file in the sandbox declares KIT-DISPOSITION: DELETE-IF-UNUSED — the real marker this helper relies on has moved or been removed."
 }
 
