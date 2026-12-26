@@ -967,17 +967,19 @@ case "$KIT_GATE_CLASS" in
       "       No squash commit, no push, no branch deletion, no issue advance." \
       "Next: bring the runner back, on the branch or on ${DEFAULT_BRANCH}, by the row of process/contracts/verify-gate.md § 7 that fits (it holds the commands), then re-run ./scripts/finish-pr.sh ${ISSUE_ID}." ;;
   empty-table)
+    _byhand="$(kit_gate_table_by_hand "$KWT" HEAD "$DEFAULT_BRANCH" "$ROLE" "re-run finish-pr.sh; if that then says the branch is stacked on a base that already landed (the table was its only change), follow the rebase it names.")"
+    [ -n "$_byhand" ] || _byhand="Next: land the gate table on ${DEFAULT_BRANCH} first: declare the gates in scripts/verify.sh in this checkout, run  ./scripts/register-commit.sh --role $ROLE --message \"declare the gates\" scripts/verify.sh  (it commits to ${DEFAULT_BRANCH} and leaves this branch as it is), restore this checkout's committed copy with  git checkout -- scripts/verify.sh  (the gate checkout's copy must match its HEAD, or the re-run refuses it as LOCALLY MODIFIED; ${DEFAULT_BRANCH} now holds the table), then re-run finish-pr.sh; if that then says the branch is stacked on a base that already landed (the table was its only change), follow the rebase it names."
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: the GATES table is empty) — refusing to merge '${BRANCH}'." \
       "       No squash commit, no push, no branch deletion, no issue advance." \
       "       ${DEFAULT_BRANCH}'s GATES table is empty, and a runner with no gate authorises no landing, so ${DEFAULT_BRANCH}'s runner has nothing to judge this branch by." \
-      "Next: land the gate table on ${DEFAULT_BRANCH} first: declare the gates in scripts/verify.sh in this checkout, run  ./scripts/register-commit.sh --role $ROLE --message \"declare the gates\" scripts/verify.sh  (it commits to ${DEFAULT_BRANCH} and leaves this branch as it is), restore this checkout's committed copy with  git checkout -- scripts/verify.sh  (the gate checkout's copy must match its HEAD, or the re-run refuses it as LOCALLY MODIFIED; ${DEFAULT_BRANCH} now holds the table), then re-run finish-pr.sh; if that then says the branch is stacked on a base that already landed (the table was its only change), follow the rebase it names." ;;
+      "$_byhand" ;;
   refused)
     kit_refuse 1 premerge-gate-refused-to-run \
       "Error: pre-merge gate REFUSED TO RUN (verify.sh exit 2: an empty or malformed GATES table, an unknown argument, a narrowed run's precondition, or --quick over a table whose every gate is class full) — refusing to merge '${BRANCH}'." \
       "       No squash commit, no push, no branch deletion, no issue advance." \
       "       Nothing about the branch was measured: this is the gate's own configuration, not the branch." \
-      "Next: fix scripts/verify.sh (its own refusal names what it needs), then re-run finish-pr.sh." ;;
+      "Next: fix scripts/verify.sh on ${DEFAULT_BRANCH} (its own refusal above names what it needs; ${DEFAULT_BRANCH}'s copy judges every branch, so a fix on '${BRANCH}' alone changes nothing), with any script it names, by the commands under (f) in process/contracts/verify-gate.md § 7, then re-run finish-pr.sh." ;;
   could-not-run)
     kit_refuse 1 premerge-gate-could-not-run \
       "Error: pre-merge gate COULD NOT RUN (verify.sh exit 3: a gate never executed, and none failed) — refusing to merge '${BRANCH}'." \

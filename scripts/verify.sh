@@ -98,9 +98,9 @@ cd "$REPO_ROOT"
 #                          non-zero when an item matches nothing.
 #                full    — runs ONLY on a full run. Skipped by --quick and by
 #                          --scope. This is where a slow artifact build belongs.
-#   <command…> the command, word-split on spaces exactly as the shell would.
-#              Quote nothing here; if you need shell syntax, put it in a script
-#              and name the script.
+#   <command…> the command, split on spaces and run as plain words. Quote nothing
+#              here and write no glob (* ? [); if you need shell syntax or a
+#              pattern, put the command in a script and name the script.
 #
 # THE ORDER IS FIXED AND IS THE ORDER OF THIS ARRAY: cheapest and most likely to fail first.
 #
@@ -215,7 +215,7 @@ fi
 # (2) Every record must parse, and its class must be one of the three.
 for rec in "${GATES[@]}"; do
   g_name="${rec%%|*}"; rest="${rec#*|}"; g_class="${rest%%|*}"; g_cmd="${rest#*|}"
-  if [ -z "$g_name" ] || [ -z "$g_class" ] || [ -z "${g_cmd//[[:space:]]/}" ] || [ "$rest" = "$rec" ]; then
+  if [ -z "$g_name" ] || [ -z "$g_class" ] || [ -z "${g_cmd//[[:space:]]/}" ] || [ "$rest" = "$rec" ] || [ "$g_cmd" = "$rest" ]; then
     kit_refuse 2 gate-record-malformed \
       "verify.sh: REFUSING — malformed gate record: '$rec'" \
       "Next: rewrite it in the GATES array as \"<name>|<core|select|full>|<command…>\"."
@@ -227,10 +227,15 @@ for rec in "${GATES[@]}"; do
          "Next: set the class of '$g_name' in the GATES array to core, select or full." ;;
   esac
   # The command is word-split and run, never interpreted: `cd . && false` would run `cd` with arguments, and `echo ok | false` echoes and passes.
+  # The split expands a glob, and with no globstar `**` is `*`: `node --test src/**/*.test.js` ran one file of three and passed over two that failed.
+  # Refused, not handed on as it stands: a tool or a script that skips a path it cannot find would then pass having read nothing.
   case "$g_cmd" in
     *[\&\;\<\>\(\)\$\`\\\"\'\|]*) kit_refuse 2 gate-command-shell-syntax \
          "verify.sh: REFUSING — gate '$g_name' carries shell syntax: '$g_cmd'. The command is run as plain words, not by a shell (a quote is a literal character too), so it would not do what it says." \
          "Next: put the command in a script and name the script in the GATES array: \"$g_name|$g_class|./scripts/<your-script>.sh\"." ;;
+    *[*?[]*) kit_refuse 2 gate-command-shell-syntax \
+         "verify.sh: REFUSING — gate '$g_name' holds a glob (one of * ? [): '$g_cmd'. The shell here reads ** as *, one directory level, so the gate could pass over tests it never ran." \
+         "Next: put the command in a script and name the script in the GATES array: \"$g_name|$g_class|./scripts/<your-script>.sh\". In the script, quote a pattern the tool expands itself ('src/**/*.test.js'); unquoted, ** is one level there too." ;;
   esac
 done
 
