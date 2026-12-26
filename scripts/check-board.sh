@@ -2572,7 +2572,7 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       { sub(/\r$/, "") }
       /^---[ \t]*$/ { fm++ }
       fm == 1 && /^status:/ { status = $0; sub(/^status:[ \t]*/, "", status); gsub(/["\047]/, "", status); sub(/[ \t#].*$/, "", status); status = tolower(status) }   # card-read-exempt: the status of a PRD file, not of a card
-      fm == 1 && /^[A-Za-z_]+:/ { key = 1 }
+      fm == 1 && !body && /^[A-Za-z_]+:/ { key = 1 }
       /^## / && !body { body = 1; if (fm < 2) key = 0 }
       /^###+[ \t]/ { h = $0; sub(/^#+/, "", h); story(h) }
       /^\|/ { story(substr($0, 2)) }
