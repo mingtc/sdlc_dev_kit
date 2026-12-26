@@ -148,9 +148,19 @@ git worktree add ../kit-upgrade kit &&
   test -f process/KIT-MANIFEST && grep -qx '<X.Y.Z>' process/KIT-VERSION &&
   git add -A -f && MSG_OK=1 git commit -m 'kit <X.Y.Z>, as shipped' ) &&
 git worktree remove ../kit-upgrade &&
-git switch -c <your-branch> &&
-git cherry-pick --no-commit kit
+git switch -c <your-branch> && {
+  git cherry-pick --no-commit kit
+  for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do
+    was=$(git rev-parse -q --verify "kit~1:$f") && git checkout -q kit -- "process/licences/$f" || continue
+    ours=$(git rev-parse -q --verify "HEAD:$f")
+    if [ -n "$ours" ] && [ "$ours" != "$was" ]; then git checkout -q HEAD -- "$f"
+    else git rm -q --cached --ignore-unmatch -- "$f"; fi
+  done; }
 ```
+
+The loop is for the release that moves the kit's licence files to `process/licences/`: git takes the move for a rename
+and would carry a `LICENSE` of your own there, with no conflict. It puts yours back at the root and the kit's text in
+its place; in any other release it does nothing.
 
 It prints `kit was <sha>` first: that is the release you were running, and BACK OUT reads it back
 from `$kit_before` (if you lose the shell, set `kit_before=<that sha>` before using BACK OUT).
@@ -159,8 +169,8 @@ from `$kit_before` (if you lose the shell, set `kit_before=<that sha>` before us
 taken — your trunk and your commits were never touched. Run `git worktree remove --force
 ../kit-upgrade` if that directory is still there, and BACK OUT (below), which undoes only what this
 attempt did; then fix the cause and run it again. If it stopped at *nothing to commit*, `kit`
-already carries that release from an earlier attempt: run only
-`git switch -c <your-branch> && git cherry-pick --no-commit kit`.
+already carries that release from an earlier attempt: run only the last part of the command, from
+`git switch -c <your-branch>` on.
 
 The cherry-pick applies the whole release in one go and leaves **every** conflict in place at once.
 Resolve each one, `git add` it (or `git rm` it, for a file you had deleted), and then — before
@@ -241,7 +251,8 @@ then the `git merge-file` above.
   files" says what to do next).
 - **A file you replaced or deleted conflicts whenever the kit changes it.** A `README.md` or
   `AGENTS.md` you made your own is left as a content conflict (`git checkout --ours <file>` keeps
-  yours); a shipped file you deleted is left as modify/delete (`git rm <file>` keeps it gone). Read
+  yours); a shipped file you deleted is left as modify/delete (`git rm <file>` keeps it gone). One the
+  kit moved may not conflict: git carries your change to the new place. Read
   the version entries below first — the kit's change may be one to carry across by hand.
 
 Then run your project's gate (`./scripts/verify.sh`), since no landing will run it for you, commit it on the
@@ -364,7 +375,7 @@ Can be set up for other AI agents besides Claude Code, tests whether its safety 
 
 ### Changed
 
-- **The kit's licence files are in `process/licences/`, no longer at your project's root.** npm packs a root `LICENSE` whatever `package.json` lists, so a library went out under the kit's name, and a forge showed the project as licensed so. The upgrade moves `LICENSE`, `LICENSE-CONTENT` and `LICENSE-THIRD-PARTY` where you never changed them and says so; one you wrote or edited stays and is listed as yours. Your project's root then has no `LICENSE` until you write one. If your project has no `process/KIT-MANIFEST`, nothing at the root is touched: delete by hand any that still names the kit's maintainer. Otherwise nothing to do.
+- **The kit's licence files are in `process/licences/`, no longer at your project's root.** npm packs a root `LICENSE` whatever `package.json` lists, so a library went out under the kit's name, and a forge showed the project as licensed so. The upgrade moves `LICENSE`, `LICENSE-CONTENT` and `LICENSE-THIRD-PARTY` where you never changed them and says so; one you wrote or edited, or that git does not track, stays and is listed. If you upgrade with git instead, use the command in this file (§ Or let git do step 3): the older one carried your own `LICENSE` away without a conflict. Your project's root then has no `LICENSE` until you write one. If your project has no `process/KIT-MANIFEST`, nothing at the root is touched: delete by hand any that still names the kit's maintainer. Otherwise nothing to do.
 - **`check-board.sh` loses five checks no project is known to have needed.** Gone: the blanks `AGENTS.md` still holds from its template (`[g]`'s ADAPTER BLANKS line), a card title that is not valid YAML (`[u]`), a script missing from `scripts/` or not in the manifest (`[v]`), a commit that edited `progress/drift-acknowledged.tsv` by hand (`[e2]`), and `[e]`'s look at the diff of a commit titled `Revert "…"` or `fixup! …`, whose subject is now believed, as the commit hook believes it. Only the last two counted as drift. The other checks keep their letters. `drift-ack.sh` and its record work as before. Nothing to do.
 - **The same-agent check compares one name against one name, and says "cannot tell" more often.** A commit's name is the agent hooks' record where it has one, else git's (`KIT_SESSION_ID`, the agent's own variable, or the process), and only names of one kind are compared. An agent that approves its own code is refused `qa-verdict-same-agent` as before wherever its two commits carry one kind of name, and a commit from your own terminal on an agent's branch still lands. Three kinds of landing that were judged are now refused `agent-check-unrunnable`: one session named two ways, as when `KIT_SESSION_ID` is set partway through a card; `KIT_SESSION_ID` on one side only; one agent started from the other. That refusal has one Next now, save for a verdict landed in the command that committed it (below): land a review somebody else made with `--unchecked "<reason>"`, or have one made. `process/contracts/agent-record.md` § 3 lists what gives every commit one kind of name. Nothing to do; a script that reads the refusal's old wording by cause needs its new one.
 - **Three texts name the way out they left out; no script accepts or refuses anything new.** With the agent hooks on, a verdict committed and landed in one command is refused `agent-check-unrunnable`, since its record is written when the command ends: the `Next:` now opens with running the landing again by itself. `forks-ac-ungraded` says that an id on two lines is counted anywhere above `## QA Verdict`, and `dev.md` puts the hand-off note below that heading. `qa.md` says to put a comma or a word between a pointer's quote and a quoted note. Nothing to do.

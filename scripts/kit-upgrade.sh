@@ -1387,12 +1387,13 @@ while IFS="$(printf '\t')" read -r p nh oh; do
 done <<JOINED_EOF
 $JOINED
 JOINED_EOF
-# Of the files no longer shipped, the untouched ones that moved: a regular file as the old kit shipped it, whose new copy stands or
-# is written by this run. Any other stays on the list.
+# Of the files no longer shipped, the untouched ones that moved: a regular file as the old kit shipped it, that git tracks (the undo
+# has it from there), whose new copy stands or is written by this run. Any other stays on the list.
 stay=()
 for p in ${REMOVED[@]+"${REMOVED[@]}"}; do
   h="$(moved_home "$p")"
   if [ -n "$h" ] && [ -n "$SHA" ] && [ -f "$TGT/$p" ] && [ ! -L "$TGT/$p" ] && [ -z "$(link_on_path "$h")" ] \
+     && git -C "$TGT" ls-files --error-unmatch -- "$p" >/dev/null 2>&1 \
      && [ "$(sha_of "$TGT/$p")" = "$(printf '%s\n' "$JOINED" | awk -F'\t' -v p="$p" '$1 == p { h = $3 } END { print h }')" ] \
      && { cmp -s "$SRC/$h" "$TGT/$h" || case "$NL$(printf '%s\n' ${WRITE[@]+"${WRITE[@]}"})$NL" in *"$NL$h$NL"*) ;; *) false ;; esac; }; then
     MOVED+=("$p")
@@ -1774,8 +1775,8 @@ undo_mod_wrote() {
     done < <(kit_mod_pending_rows "$mn")
   done < <(printf '%s' "$MOD_LIVE")
 }
-# undo_moved — each licence file this run or an earlier one took off the root: gone here, and in the index as the old kit shipped it.
-undo_moved() {
+# moved_off — each licence file this run or an earlier one took off the root: gone here, and in the index as the old kit shipped it.
+moved_off() {
   local p nh oh
   while IFS="$TAB" read -r p nh oh; do
     [ "$nh" = - ] && [ -n "$oh" ] && [ -n "$(moved_home "$p")" ] && [ ! -e "$TGT/$p" ] || continue
@@ -1786,7 +1787,7 @@ undo_cmd() {
   local p ours="" added="" left="" tracked wrote news had modw kits
   tracked="$NL$(git -C "$TGT" -c core.quotePath=false ls-files)$NL"
   modw="$NL$(undo_mod_wrote)$NL"
-  wrote="$modw$(undo_moved; undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
+  wrote="$modw$(moved_off; undo_record_ours && echo process/MODULES; printf '%s\n' ${WRITE[@]+"${WRITE[@]}"} ${MOD_WRITE_PATHS[@]+"${MOD_WRITE_PATHS[@]}"})$NL"
   news="$NL$(printf '%s\n' ${ADDED[@]+"${ADDED[@]}"} ${MOD_NEW[@]+"${MOD_NEW[@]}"})$NL"
   # what the project had before: the files the old kit shipped that this upgrade changes, those this run replaces, and the enabled modules'
   had="$NL$( { printf '%s\n' ${WRITE[@]+"${WRITE[@]}"}
@@ -1962,6 +1963,11 @@ MODNAMES_EOF
   if [ -n "$DEGRADED" ]; then
     echo
     echo "Every file the kit changed that differs here is a merge item, because $DEGRADED."
+  fi
+  off="$(moved_off | tr '\n' ' ')"   # an earlier, killed run's included, so a rerun writes the same line
+  if [ -n "$off" ]; then
+    echo
+    echo "Moved off the project's root to process/licences/, as shipped and untouched: $off— they cover the kit's files. To have one back at the root: \`cp process/licences/<name> .\`"
   fi
   if [ "$(( ${#ACTION[@]} + ${#MOD_ACTION[@]} ))" -gt 0 ]; then
     echo; echo "## Action required"; echo

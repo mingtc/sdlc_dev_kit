@@ -79,8 +79,9 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   *Why:* the project may depend on it, and a deletion is the one change a reader of the diff can miss.
 - **The kit's licence files are the one exception: they move.** `LICENSE`, `LICENSE-CONTENT` and `LICENSE-THIRD-PARTY`, which the
   kit used to put at the project's root, are in `process/licences/`. The run takes each off the root where it is as the old kit
-  shipped it, no link, and its new copy stands or is written by this run, and says so; it writes every new copy first, so a run
+  shipped it, tracked by git, no link, and its new copy stands or is written by this run, and says so, in the checklist too; it writes every new copy first, so a run
   killed between leaves both, and the undo a failed run prints brings them back. One the project wrote or edited is listed as its own.
+  The git route's command (`KIT-RELEASE-NOTES.md`) does the same.
   *Why:* npm packs a root `LICENSE` whatever `package.json` lists, and a forge shows it as the project's licence, so leaving the
   move to a checklist item would leave projects published under the kit's name.
 - **A new kit file carrying the scaffolding sentinel is never written over a project's own copy of

@@ -3163,8 +3163,8 @@ file 0000000000000000000000000000000000000000000000000000000000000000 dev/aa.md'
 # CASE — THE KIT'S LICENCE FILES LEAVE THE PROJECT'S ROOT; THE PROJECT'S OWN STAY.
 # An untouched one goes once its new copy stands in process/licences/. One the project wrote or edited, one behind a link, one whose
 # new copy is not written, and one no manifest speaks for stay. Rows: (moved) one untouched, one edited, one a link;
-# (own) all three the project's; (linked) process/licences is a link to the root, so the root's file is the only copy; (taken) other files stand there; (no manifest); (no hash) its row holds none;
-# (killed) stopped with one gone and one not, run again; (undo) (undo twice) the undo printed after one failed run and after two.
+# (own) all three the project's; (linked) process/licences is a link to the root, so the root's file is the only copy; (taken) other files stand there; (untracked) git holds none of them, so nothing could bring one back; (no manifest); (no hash) its row holds none;
+# (uncommitted) an edit no commit has; (killed first) stopped at the first removal; (killed) stopped with one gone and one not, run again; (undo) (undo twice) the undo printed after one failed run and after two.
 # =============================================================================
 _ku_licence_pair() {   # <row> — the pair, its three licence files at the old kit's root and in the new kit's process/licences/
   local f
@@ -3181,9 +3181,54 @@ _ku_licence_pair() {   # <row> — the pair, its three licence files at the old 
     linked) ln -s .. "$KU_T/process/licences" ;;
     taken) mkdir -p "$KU_T/process/licences"; for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do printf 'ours\n' > "$KU_T/process/licences/$f"; done ;;
     "no manifest") rm "$KU_T/process/KIT-MANIFEST" ;;
+    untracked) for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do git -C "$KU_T" rm -q --cached "$f"; printf '%s\n' "$f" >> "$KU_T/.gitignore"; done ;;
     "no hash") awk '$2 ~ /^LICENSE/ { sub(/^[0-9a-f]+/, "?") } { print }' "$KU_OLD/process/KIT-MANIFEST" > "$KU_T/process/KIT-MANIFEST" ;;
   esac
   git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "the row's own state" >/dev/null 2>&1
+}
+# _ku_git_route <project> — the last part of the notes' EVERY UPGRADE command, from `git switch` on, run as printed; its output in $SB_TMP/route.out
+_ku_git_route() {
+  local cmd
+  cmd="$(awk '/^\*\*EVERY UPGRADE\*\*/ { s = 1 } s && /^```/ { if (p) exit; s = 2; next } s == 2 && /^git switch -c / { p = 1 } p' "$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" | sed 's/<your-branch>/upgrade/')"
+  case "$cmd" in *"git cherry-pick --no-commit kit"*) ;; *) return 1 ;; esac
+  ( cd "$1" && bash -c "$cmd" ) > "$SB_TMP/route.out" 2>&1 || true
+}
+# CASE — THE NOTES' GIT ROUTE KEEPS THE PROJECT'S OWN LICENSE. git reads the kit's move as a rename and would carry the project's text away.
+case_the_notes_git_route_keeps_the_projects_own_licence_and_moves_the_kits() {
+  cf_reset
+  make_sandbox
+  local L="the git route in the release notes, run as printed, leaves a LICENSE the project wrote, edited or deleted as it was, takes an untouched one off the root, puts the kit's own text in process/licences/, and does nothing to either at the next upgrade"
+  [ -f "$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" ] || _fixture_die "no process/KIT-RELEASE-NOTES.md in this tree"
+  local row t f before
+  _ku_text() { seq 1 40 | sed "s/^/$1 line /"; }
+  for row in untouched own edited deleted conflict; do
+    t="$SB_TMP/route-$(printf '%s' "$row")"; mkdir "$t"; git init -q "$t"
+    git -C "$t" config user.email t@sandbox.invalid; git -C "$t" config user.name Sandbox; git -C "$t" config commit.gpgsign false; git -C "$t" config core.hooksPath /dev/null
+    for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do _ku_text "$f" > "$t/$f"; done; echo a1 > "$t/a.txt"
+    git -C "$t" add -A; git -C "$t" commit -qm one; git -C "$t" branch -M trunk
+    git -C "$t" checkout -q -b kit; mkdir -p "$t/process/licences"; git -C "$t" mv LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY process/licences/
+    echo a2 > "$t/a.txt"; git -C "$t" commit -qam two; git -C "$t" checkout -q trunk
+    case "$row" in
+      own) printf 'Copyright the project\n' > "$t/LICENSE" ;;
+      edited|conflict) sed '3s/.*/Copyright the project/' "$t/LICENSE" > "$t/x" && mv "$t/x" "$t/LICENSE"; [ "$row" = edited ] || echo ours > "$t/a.txt" ;;
+      deleted) rm "$t/LICENSE" ;;
+    esac
+    echo ours > "$t/ours.txt"; git -C "$t" add -A; git -C "$t" commit -qm ours
+    before="$(cat "$t/LICENSE" 2>/dev/null)"; [ "$row" != untouched ] || before=""
+    _ku_git_route "$t" || { cf "the notes hold no EVERY UPGRADE command with a cherry-pick in it"; break; }
+    [ "$(cat "$t/LICENSE" 2>/dev/null)" = "$before" ] || cf "($row) the root's LICENSE is not as it should be: $(tr '\n' '|' < "$SB_TMP/route.out" | cut -c1-200)"
+    [ ! -e "$t/LICENSE-CONTENT" ] || cf "($row) the untouched LICENSE-CONTENT is still at the root"
+    for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do [ "$(cat "$t/process/licences/$f" 2>/dev/null)" = "$(_ku_text "$f")" ] || cf "($row) process/licences/$f does not hold the kit's text"; done
+    [ "$(git -C "$t" diff --name-only --diff-filter=U)" = "$([ "$row" != conflict ] || echo a.txt)" ] || cf "($row) unmerged after the route: $(git -C "$t" status --porcelain | tr '\n' '|' | cut -c1-200)"
+    # the next upgrade, whose releases both keep the licences in process/licences/
+    git -C "$t" add -A; git -C "$t" commit -qm upgraded; git -C "$t" checkout -q -B trunk; git -C "$t" branch -D upgrade >/dev/null 2>&1
+    git -C "$t" checkout -q kit; echo b > "$t/b.txt"; git -C "$t" add -A; git -C "$t" commit -qm three; git -C "$t" checkout -q trunk
+    _ku_git_route "$t"
+    [ "$(git -C "$t" status --porcelain)" = 'A  b.txt' ] || cf "($row) the next upgrade changed more than the kit did: $(git -C "$t" status --porcelain | tr '\n' '|' | cut -c1-200)"
+  done
+  unset -f _ku_text
+  finish "$L"
+  teardown
 }
 case_the_upgrade_moves_untouched_licence_files_off_the_root_and_never_the_projects_own() {
   cf_reset
@@ -3201,15 +3246,30 @@ case_the_upgrade_moves_untouched_licence_files_off_the_root_and_never_the_projec
   [ ! -e "$KU_T/LICENSE" ] || cf "(moved) the untouched LICENSE is still at the root"
   cmp -s "$KU_NEW/process/licences/LICENSE" "$KU_T/process/licences/LICENSE" || cf "(moved) the kit's licence is not in process/licences/"
   grep -F 'moved' "$SB_TMP/up.out" | grep -F ' LICENSE ' >/dev/null || cf "(moved) the run does not say that it moved LICENSE: $(_ku_out up)"
+  grep -F 'process/licences/' "$KU_T/$cl" | grep -F ' LICENSE ' | grep -F 'cp process/licences/' >/dev/null || cf "(moved) the checklist does not say that LICENSE moved and how to have it back"
   ! grep -F 'removed upstream: LICENSE —' "$KU_T/$cl" >/dev/null || cf "(moved) the checklist asks for a file the run moved"
   [ "$(tail -n 1 "$KU_T/LICENSE-CONTENT" 2>/dev/null)" = ours ] || cf "(moved) the edited LICENSE-CONTENT was not kept"
   grep -F 'removed upstream: LICENSE-CONTENT —' "$KU_T/$cl" | grep -F "this project's own now" >/dev/null || cf "(moved) no item says that the edited LICENSE-CONTENT is the project's own"
   [ -L "$KU_T/LICENSE-THIRD-PARTY" ] && [ -f "$KU_T/third.txt" ] || cf "(moved) a link at the root was taken away"
-  for row in own linked taken "no manifest" "no hash"; do
+  for row in own linked taken untracked "no manifest" "no hash"; do
     _ku_licence_pair "$row"
     _ku_run up --into "$KU_T"
     [ "$(_ku_rc up)" = 0 ] || cf "($row) the upgrade exited $(_ku_rc up): $(_ku_out up)"
     [ -z "$(git -C "$KU_T" status --porcelain -- LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY)" ] || cf "($row) the upgrade touched a licence file at the root: $(git -C "$KU_T" status --porcelain | tr '\n' '|' | cut -c1-200)"
+    for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do [ -f "$KU_T/$f" ] || cf "($row) the upgrade took $f off the root"; done
+  done
+  # an edit nobody has committed, back to the kit's own bytes: refused as any other path the run writes
+  _ku_licence_pair own; cp "$KU_OLD/LICENSE" "$KU_T/LICENSE"
+  _ku_run up --into "$KU_T"
+  [ "$(_ku_rc up)" = 1 ] && [ "$(_ku_recs "$KU_T/.progress-records" upgrade-target-dirty)" -eq 1 ] && [ -f "$KU_T/LICENSE" ] || cf "(uncommitted) an uncommitted LICENSE was not refused upgrade-target-dirty and left: $(_ku_rc up) $(_ku_out up)"
+  # a kill at the first removal: every new copy is written by then, and no file is gone
+  _ku_licence_pair "killed first"
+  mkdir -p "$SB_TMP/rmshim"
+  printf '#!/bin/sh\nfor a in "$@"; do last="$a"; done\ncase "$last" in */project/LICENSE*) kill -9 "$PPID"; exit 1 ;; esac\nexec /bin/rm "$@"\n' > "$SB_TMP/rmshim/rm"; chmod +x "$SB_TMP/rmshim/rm"
+  ( PATH="$SB_TMP/rmshim:$PATH"; _ku_run up --into "$KU_T" ) >/dev/null 2>&1
+  [ "$(_ku_rc up)" = 137 ] || cf "(killed first) (premise) the run was not killed at a removal: $(_ku_rc up)"
+  for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do
+    [ -f "$KU_T/$f" ] && cmp -s "$KU_NEW/process/licences/$f" "$KU_T/process/licences/$f" || cf "(killed first) at the first removal $f does not stand in both places"
   done
   # what a kill between two removals leaves: every file written, one licence file gone, no checklist
   _ku_licence_pair killed
