@@ -1967,7 +1967,7 @@ MODNAMES_EOF
   off="$(moved_off | tr '\n' ' ')"   # an earlier, killed run's included, so a rerun writes the same line
   if [ -n "$off" ]; then
     echo
-    echo "Moved off the project's root to process/licences/, as shipped and untouched: $off— they cover the kit's files. To have one back at the root: \`cp process/licences/<name> .\`"
+    echo "Moved off the project's root to process/licences/, as shipped and untouched: ${off}— they cover the kit's files. To have one back at the root: \`cp process/licences/<name> .\`"
   fi
   if [ "$(( ${#ACTION[@]} + ${#MOD_ACTION[@]} ))" -gt 0 ]; then
     echo; echo "## Action required"; echo
