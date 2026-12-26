@@ -644,7 +644,7 @@ case_a_board_op_frees_the_branch_of_a_worktree_deleted_by_hand() {
   out="$(git -C "$ren" branch -D linked 2>&1)" || cf "(d) a deleted worktree listed under a link at the project's old path still holds its branch: $out"
   rm -f "$SB_WORK"; mv "$ren" "$SB_WORK" || _fixture_die "${FUNCNAME[0]}: (d) could not rename the project folder back"
   # (e) by the function, in a repository of its own
-  { mkdir "$f" && git init -q "$f/p" && MSG_OK=1 git -C "$f/p" commit -q --no-verify --allow-empty -m x && git -C "$f/p" worktree add -q -b moved "$f/p/.worktrees/moved" \
+  { mkdir "$f" && git init -q "$f/p" && MSG_OK=1 git -C "$f/p" -c user.name=t -c user.email=test@sandbox.invalid commit -q --no-verify --allow-empty -m x && git -C "$f/p" worktree add -q -b moved "$f/p/.worktrees/moved" \
     && git -C "$f/p" worktree add -q -b gone "$f/p/.worktrees/gone" && rm -rf "$f/p/.worktrees/gone" && mv "$f/p" "$f.up" && rmdir "$f" && mv "$f.up" "$f" \
     && git -C "$f" worktree add -q --detach "$f/.kanban-wt"; } >"$SB_TMP/moved.out" 2>&1 || _fixture_die "${FUNCNAME[0]}: (e) no moved repository: $(tr '\n' '|' < "$SB_TMP/moved.out" | cut -c1-300)"
   ( . "$SB_WORK/scripts/lib/kanban-worktree.sh" && cd "$f" && MAIN_ROOT="$(pwd -P)" && KWT="$MAIN_ROOT/.kanban-wt" && kwt__drop_deleted ) >/dev/null 2>&1 || cf "(e) kwt__drop_deleted failed or is not there"
