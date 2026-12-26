@@ -80,7 +80,7 @@ SessionStart - $r antigravity session-start.sh"
           case "$AS_OUT" in *"\"command(./scripts/$f.sh)\""*) : ;; *) cf "(a/$a) the output does not allow $f.sh, which a card's session runs" ;; esac
         done
         case "$AS_OUT" in *'"command(./scripts/pack.sh)"'*) cf "(a/$a) the standing allow list holds pack.sh, which is the operator's act" ;; esac
-        case "$AS_OUT" in *"allow command(./scripts/pack.sh) and command(./scripts/test/run.sh) for that session too."*) : ;; *) cf "(a/$a) the output does not say how day one's full self-test is allowed" ;; esac
+        case "$AS_OUT" in *"allow command(./scripts/pack.sh) and command(./scripts/test/run.sh) for that session too."*) : ;; *) cf "(a/$a) the output does not say how day one's self-test is allowed" ;; esac
         case "$AS_OUT" in *'"command(./scripts/set-models.sh)"'*) cf "(a/$a) the standing allow list holds set-models.sh, which is the operator's act" ;; esac
         case "$AS_OUT" in *"set-models.sh, the operator's act: allow command(./scripts/set-models.sh) for that session only."*) : ;; *) cf "(a/$a) the output does not say how day one's session is allowed set-models.sh" ;; esac
         f=.agents/hooks.json ;;

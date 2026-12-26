@@ -1341,6 +1341,14 @@ case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_ex
   { [ "$rc" -eq 3 ] && [ "$(_fx_table)" = "$ca " ]; } || cf "(l) --core with one undefined name in the list did not run the defined one and exit 3 (exit $rc, table: $(_fx_table))"
   [[ "$out" == *"core: left out 1 listed case(s)"*"${P}fx_sel_nonesuch"* ]] || cf "(l) no core: line naming the one case left out: $(printf '%s' "$out" | grep -E '^core:|REFUSING' | head -2 | tr '\n' '|')"
   [[ "$out" != *"REFUSING"* ]] || cf "(l) --core refused over a name this tree does not define"
+  # (l1) THE LAST LINE of a --core run with no failure says GREEN and explains status 3; a failure, and a --cases run, do not say it.
+  _fx_last() { printf '%s\n' "$out" | tail -1; }
+  _fx_run "" --core
+  { [ "$rc" -eq 3 ] && [[ "$(_fx_last)" == "run.sh: GREEN "*"exit status is 3, not 0"* ]]; } || cf "(l1) a passing --core run does not end by saying GREEN and why its status is 3 (exit $rc, last line: $(_fx_last))"
+  _fx_run "FX_BAD=1" --core
+  { [ "$rc" -eq 1 ] && [[ "$out" != *GREEN* ]]; } || cf "(l1) a failing --core run says GREEN, or did not exit 1 (exit $rc)"
+  _fx_run "" --cases "$ca"
+  { [ "$rc" -eq 3 ] && [[ "$out" != *GREEN* ]]; } || cf "(l1) a --cases run says GREEN, or did not exit 3 (exit $rc)"
   # (l2) --cases keeps refusing a name nobody defined: a person typed it.
   rc=0; out="$( cd "$fx" && bash scripts/test/run.sh --cases "$ca,${P}fx_sel_nonesuch" 2>&1 )" || rc=$?
   [ "$rc" -eq 2 ] || cf "(l2) --cases with an undefined name did not refuse with status 2 (exit $rc)"

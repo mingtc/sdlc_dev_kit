@@ -59,7 +59,7 @@ In more technical terms:
 | | |
 |---|---|
 | System | macOS, Linux, or Windows through WSL 2, with the project in WSL's own filesystem (`~/…`), not under `/mnt/c`, where file permissions are lost and `A.md` and `a.md` are one file. Native Windows (Git Bash, PowerShell) is not supported. |
-| Tools | git, and bash 3.2 or later. `unzip` (or another zip tool) for the download. A module may need more. |
+| Tools | git, and bash 3.2 or later. `unzip` (or another zip tool) for the download, and `perl` for the kit's self-test, which day one runs. A module may need more. |
 | Repository | A git remote whose main branch you may push to. An empty (bare) repository in another folder on your own disk is enough; no hosting service is needed. |
 | Agent | One that can edit files and run commands. We recommend frontier models, such as Claude, Gemini and Codex, and aim to work with any agent ([`process/MANUAL.md`](process/MANUAL.md) § What the kit needs of an agent). If yours does not read `AGENTS.md` by itself, give it one line in the file it does read: "Read `AGENTS.md` first and follow it." |
 | Claude Code | v2.1.277 or later: an older one does not read `AGENTS.md`, and does not say so. If you have a `CLAUDE.md` or `CLAUDE.local.md`, here, in `.claude/` or in a folder above, the `CLAUDE.md` here must hold the line `@AGENTS.md`: make one if there is none. |
@@ -160,7 +160,7 @@ are the kit's.
 
 To test the kit on your machine, run `./scripts/test/run.sh` in a project made from the zip: a short smoke test,
 which needs perl. After `./scripts/pack.sh unpack --all` the same command runs every test, which takes hours, and
-`--core` runs a part of them in minutes. Run it as an ordinary user, not root; in a container, start with an init
+`--core` runs a part of them in minutes (about seven on a fast Mac, December 2026). Run it as an ordinary user, not root; in a container, start with an init
 (`docker run --init`).
 
 ## Release history
