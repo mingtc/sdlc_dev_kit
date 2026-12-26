@@ -1129,7 +1129,7 @@ if [ -n "${KWT_LANDED_SHA:-}" ] && ! _local_moved \
    && git -C "$GATE_WORKTREE" diff --quiet 2>/dev/null && git -C "$GATE_WORKTREE" diff --cached --quiet 2>/dev/null \
    && git -C "$GATE_WORKTREE" checkout --detach --quiet "$KWT_LANDED_SHA" 2>/dev/null; then
   echo "Detached the gate checkout '${GATE_WORKTREE}' at the landed commit ${KWT_LANDED_SHA} (it was on '${BRANCH}'),"
-  echo "  so the branch can be deleted. It is left there: the post-merge check reads it."
+  echo "  so the branch can be deleted. It is left there."
 fi
 
 # ── THE DELETE ARMS REPORT WHAT THEY DID. git's stderr is shown; the remote delete is CONFIRMED

@@ -643,7 +643,7 @@ _kit_mod_trim() { sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
 #   requires-agent: <id> | <the call> | <what a pass looks like> | <how to get it>
 # The fields are split at ` | ` and read from both ends, so a shell check may itself contain a pipe. THE HOW AND THE
 # `optional:` TEXT MAY NOT CONTAIN ` | `: a how that does is read as more check, and runs. Nothing can tell the two
-# apart, so it is documented, not refused.
+# apart, so it is documented, not refused. A text that does is refused, or misread where its last piece reads as a last field.
 _kit_mod_req_parse() {
   local key="$1" val="$2" tab n=0 f id last how check pass i
   local -a F

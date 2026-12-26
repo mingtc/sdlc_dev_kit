@@ -202,7 +202,7 @@ which of them carry one rather than trusting this paragraph: `grep -rl 'KIT-CLAS
 | `writing-plans` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — saves plans under this kit's id-keyed name, and states that its code blocks are neutral pseudocode to be written in the project's language; a blind re-copy erases both |
 | `systematic-debugging` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — its `find-polluter.sh` takes its runner from `TEST_CMD`, refuses a clean result over zero matched files, a pre-existing path or a `TEST_CMD` that is not a runnable command, and runs each matched path whole; its body carries a paragraph making an environment-behaviour finding a hypothesis until an off-environment control has run; a blind re-copy erases it |
 | `test-driven-development` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — carries a language-agnostic note over its Good/Bad snippets, names the project's single-file test command in place of one runner's, and names the Dev role doc as the home of this kit's TDD exception rule, in place of the upstream's list and its "Refactoring" line; a blind re-copy erases them |
-| `receiving-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — the review-thread reply command is demoted to a named example; a blind re-copy erases it |
+| `receiving-code-review` | Dev set, upstream | MIT (as the Dev set) | `MIXED` — the review-thread reply command is demoted to a named example, and discomfort at pushing back is said in plain words, not by a film quote; a blind re-copy erases both |
 | `<a skill that departs from its set>` | `<fill in>` | `<fill in>` | `<MIXED\|PROJECT, and why>` |
 
 **THE ORIGIN COLUMN IS THE KIT'S OWN RECORD, NOT A BLANK FOR YOU. The only row here you fill is the

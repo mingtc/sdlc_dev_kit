@@ -458,6 +458,17 @@ case_member_removed_reads_the_manifest_disposition() {
   mkdir -p "$r/scripts/kept-dir"
   printf '%s  %s  KIT  DELETE-IF-UNUSED\n' "$h" scripts/kept-dir/README.md >> "$r/process/KIT-MANIFEST"
   _member_removed_in "$r" scripts/kept-dir/sibling.sh && cf "a file missing from a directory that is still PRESENT was excused though its README.md is optional"
+  # The two options no row marks: a module's pack, by the catalogue, and what serves the Refactorer, by the role's own row.
+  local s=.claude/skills/refactor-audit/SKILL.md
+  printf '%s  %s  KIT  -\n' "$h" packs/amod.kitpack "$h" packs/selftest.kitpack "$h" "$s" "$h" .claude/skills/start/SKILL.md >> "$r/process/KIT-MANIFEST"
+  printf '| `amod` | A module. | git |\n' > "$r/process/MODULES.md"
+  _member_removed_in "$r" packs/amod.kitpack || cf "the deleted pack of a module the catalogue lists was not read as removed"
+  _member_removed_in "$r" packs/selftest.kitpack && cf "a deleted pack that holds no module was excused"
+  printf '%s  %s  KIT  DELETE-IF-UNUSED\n' "$h" .claude/roles/refactorer.md >> "$r/process/KIT-MANIFEST"
+  _member_removed_in "$r" "$s" || cf "a skill that serves the Refactorer alone was not read as removed with the role"
+  _member_removed_in "$r" .claude/skills/start/SKILL.md && cf "a missing skill that does not serve the Refactorer was excused"
+  mkdir -p "$r/.claude/roles"; : > "$r/.claude/roles/refactorer.md"
+  _member_removed_in "$r" "$s" && cf "a missing skill of the Refactorer was excused in a tree that keeps the role"
   # Whole-function control: the lived gate. The same rows, once with kit-init's stamp receipt and once without.
   local real_root="$REAL_REPO_ROOT" real_scripts="$REAL_SCRIPTS"
   REAL_REPO_ROOT="$r"; REAL_SCRIPTS="$r/scripts"

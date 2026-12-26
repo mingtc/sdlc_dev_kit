@@ -1584,9 +1584,9 @@ case_a_deleted_board_worktree_is_recreated_and_the_diverged_warning_names_the_me
     || cf "(b) the refusal does not say the directory is not a registered worktree: $(printf '%s' "$out" | tail -5 | tr '\n' '|')"
   printf '%s\n' "$out" | grep '^Next: ' >/dev/null || cf "(b) the refusal names no next step"
 
-  local pr_all pr_bad pr_sk="$REAL_REPO_ROOT/.claude/skills/finishing-a-development-branch/SKILL.md"
+  local pr_all pr_bad pr_f pr_sk="$REAL_REPO_ROOT/.claude/skills/finishing-a-development-branch/SKILL.md"
   [ -f "$pr_sk" ] || pr_sk=""
-  pr_all="$(find "$REAL_SCRIPTS" -path "$REAL_SCRIPTS/test" -prune -o -type f -name '*.sh' -exec grep -HF 'git worktree prune' {} + | grep -vE '^[^:]*:[[:space:]]*#')"
+  pr_all="$(find "$REAL_SCRIPTS" -path "$REAL_SCRIPTS/test" -prune -o -type f -name '*.sh' -print | _only_kit_text | while IFS= read -r pr_f; do grep -HF 'git worktree prune' "$pr_f"; done | grep -vE '^[^:]*:[[:space:]]*#')"
   pr_bad="$(printf '%s\n' "$pr_all" | grep -vE 'run no git worktree prune|To drop the commit instead of keeping it' | grep . || true)"
   [ -z "$pr_sk" ] || pr_bad="$pr_bad$(grep -F 'git worktree prune' "$pr_sk" || true)"
   [ "$(printf '%s\n' "$pr_all" | grep -cE 'run no git worktree prune|To drop the commit instead of keeping it')" -eq 2 ] \
