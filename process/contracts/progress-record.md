@@ -157,7 +157,7 @@ Shipped scripts that **announce a phase at run time** — an `echo`/`printf` who
 with the phase marker, as distinct from a comment separator that merely contains it:
 
 ```sh
-grep -rlE '^[[:space:]]*(echo|printf)([[:space:]]+-[A-Za-z]+)*[[:space:]]+"──' scripts consumers setup.sh
+grep -rlE '^[[:space:]]*(echo|printf)([[:space:]]+-[A-Za-z]+)*[[:space:]]+"──' scripts setup.sh
 ```
 
 *Control the pattern before trusting its answer.* A looser match on the marker character alone

@@ -2519,7 +2519,7 @@ _KIT_NORM_AWK='function norm(s) { gsub(/\r/, "", s); gsub(/[ \t]+/, " ", s); sub
 # carries it word for word was written. The awk runs under LC_ALL=C, so a character outside ASCII is its bytes, none of them excluded. What the token still misreads is
 # stated once, in process/contracts/landing-gate.md § 3. The release notes' Verify line for this check selects the same lines with the same token, byte for byte.
 # KIT_TEMPLATE_TOKEN is that token, its one definition. The readers that do not source this library carry it byte for byte, and the self-test holds them identical:
-# kit-init.sh's self-check, which writes its scratch card over the same lines, consumers/update_vendored.sh's UNFILLED_RE, which reads a seam's blank, and
+# kit-init.sh's self-check, which writes its scratch card over the same lines, and
 # register-commit.sh's stale-copy guard, which reads a card's blank the caller filled.
 KIT_TEMPLATE_TOKEN='<[^<>[:space:][:digit:]=!-][^<>]*>'
 _kit_template_literals() {

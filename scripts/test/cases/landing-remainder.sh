@@ -1690,8 +1690,7 @@ EOF
 #   (a) with a stand-in mktemp first on PATH that always fails (a control row proves it fails), a card carrying the template's own title is refused
 #       card-template-placeholder, naming the line;
 #   (b) the AC texts of a SUBTASK template list its criterion without the `AC<n> — ` lead, as a card's numbered `AC1 — ` reads;
-#   (c) kit-init.sh's self-check carries lib/qa-gate.sh's KIT_TEMPLATE_TOKEN byte for byte (consumers/update_vendored.sh's copy is held in
-#       case_setup_consumer_prints_no_unfilled_blank, where the updater is).
+#   (c) kit-init.sh's self-check carries lib/qa-gate.sh's KIT_TEMPLATE_TOKEN byte for byte.
 # =============================================================================
 case_template_blank_readers_share_one_token_and_the_placeholder_check_needs_no_file() {
   cf_reset

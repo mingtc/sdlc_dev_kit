@@ -66,14 +66,10 @@
 #   gets a green harness. A harness that asserts one project's literals is a harness that
 #   reddens on adoption and teaches the adopter to ignore it.
 #
-# PROJECT-SPECIFIC FAMILIES ARE PROBED, NEVER ASSUMED
-#   Two families exist only if this project has the surface they test:
-#     • the CONSUMER-UPDATER family runs only when CONSUMER_SCRIPT
-#       (scripts/test/lib/fixtures.sh) names an executable — a vendoring/updater script
-#       is a DISTRIBUTION MODEL, not a kit feature (see process/doctrine/distribution.md);
-#     • the RELEASE family runs against release.sh's declared SEAMS
-#       (VERSION_FILES / RELEASE_DOCS / the publish config), which the harness
-#       fills in inside the sandbox. It never asserts one project's version files.
+# A PROJECT-SPECIFIC FAMILY IS PROBED, NEVER ASSUMED
+#   The RELEASE family runs against release.sh's declared SEAMS
+#   (VERSION_FILES / RELEASE_DOCS / the publish config), which the harness
+#   fills in inside the sandbox. It never asserts one project's version files.
 #   Anything absent SKIPs loudly. A SKIP is a statement about the environment; it
 #   is never used to hide a missing behaviour (after `./scripts/pack.sh unpack selftest`,
 #   `grep -rni 'no capability probe' scripts/test/cases` finds the cases that deliberately have none).
@@ -353,7 +349,6 @@ unset _hs _harness_loaded
 echo "kit self-test harness — sandboxed board-script cases"
 echo "real repo: $REAL_REPO_ROOT"
 echo "sandbox seams: prefix=$SB_PREFIX (kit neutral)  trunk=$SB_TRUNK (derived)  first role=$SB_ROLE (kit neutral)"
-echo "consumer seam: ${CONSUMER_SCRIPT:-(unset — that family will SKIP)}"
 echo
 # The EXIT trap is set before the first of the run's scratch directories is made, so a refusal between two creations leaves none.
 RUN_GIT_HOME="" RUN_PROGRESS_SCRATCH="" RUN_AGENT_PS_DIR=""
@@ -667,9 +662,6 @@ CORE_CASES=(
   case_set_models_list_changes_nothing
   case_doctrine_states_no_rule_count
   case_release_bash_n
-  case_consumer_updater
-  case_install_skills_writes_nothing_without_a_pack
-  case_updater_help_states_the_check_cost_and_points_to_the_hook_page
   case_find_polluter_runs_each_path_whole
   case_find_polluter_refuses_an_unrunnable_test_command
   case_brainstorm_stop_server_leaves_no_server_info
@@ -715,7 +707,6 @@ CORE_CASES=(
   case_kit_feedback_shape_has_the_printed_event_moment_effect_and_root_causes
   case_the_harness_runs_an_add_ons_cases_and_refuses_one_that_is_not_listed
   case_the_selector_runs_named_cases_marks_the_run_partial_and_gives_it_its_own_exit_status
-  case_update_vendored_does_not_print_a_pin_for_an_artifact_it_could_not_write
   case_archive_progress_finds_a_cut_off_rotation_and_prints_the_row_a_rotation_writes
   case_register_commit_judges_a_trunk_that_tracks_two_spellings_by_the_exact_one
   case_ship_state

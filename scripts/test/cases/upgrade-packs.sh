@@ -52,7 +52,7 @@ _upk_members() {
   if [ "$st" = old ]; then _upk_member "$d" old gone.txt; else _upk_member "$d" new fresh.txt; fi
 }
 
-# _upk_kit <dir> <version> <loose|packed> <old|new> — one fabricated kit. The new one carries the script under test and the
+# _upk_kit <dir> <version> <loose|packed|without> <old|new> — one fabricated kit (without: it ships neither the members nor the pack). The new one carries the script under test and the
 # libraries it sources, and the pack reader. A packed kit holds the members only inside packs/pk.kitpack.
 _upk_kit() {
   local d="$1" v="$2" form="$3" st="$4" l src
@@ -62,7 +62,7 @@ _upk_kit() {
   printf 'top1\n' > "$d/top.txt"
   if [ "$form" = loose ]; then
     _upk_members "$d" "$st"
-  else
+  elif [ "$form" = packed ]; then
     src="$(mktemp -d "${TMPDIR:-/tmp}/upk-src.XXXXXX")" || return 1
     _upk_members "$src" "$st"
     mkdir -p "$d/packs"
@@ -81,21 +81,22 @@ _upk_kit() {
   _ku_manifest "$d"
 }
 
-# _upk_world <crossing|steady|steady-whole|edited> — sets KU_OLD, KU_NEW, KU_T (the project) and KU_ELSE, as _ku_pair does.
+# _upk_world <crossing|steady|steady-whole|edited> [without] — sets KU_OLD, KU_NEW, KU_T (the project) and KU_ELSE, as _ku_pair does.
 #   crossing  the old kit ships the members loose; the project holds them as the kit shipped them
 #   steady    the old kit already ships the pack; the project holds the pack and has unpacked it (the members, no manifest rows)
 #   edited    steady, and the project's own copy of the old pack was edited and committed, so the old side of its members cannot be told
+#   without   the new kit no longer ships the pack at all
 # The project then does what the table of _upk_member says: edits keepedit.txt and merge.txt, holds same.txt as the new kit has it,
 # deletes absent.txt, so in the steady world the pack is PARTLY unpacked; steady-whole is that world with absent.txt kept.
 # The project's own commit comes last, so the tree is clean when the world returns.
 _upk_world() {
-  local mode="$1" t
+  local mode="$1" newform="${2:-packed}" t
   KU_OLD="$SB_TMP/kit-old"; KU_NEW="$SB_TMP/kit-new"; KU_T="$SB_TMP/project"; KU_ELSE="$SB_TMP/elsewhere"
   rm -rf "$KU_OLD" "$KU_NEW" "$KU_T" "$KU_ELSE"
   mkdir -p "$KU_ELSE"
   if [ "$mode" = crossing ]; then _upk_kit "$KU_OLD" 0.1.0 loose old || return 1
   else _upk_kit "$KU_OLD" 0.1.0 packed old || return 1; fi
-  _upk_kit "$KU_NEW" 0.2.0 packed new || return 1
+  _upk_kit "$KU_NEW" 0.2.0 "$newform" new || return 1
   t="$KU_T"
   mkdir -p "$t"; cp -R "$KU_OLD/." "$t/"
   if [ "$mode" = steady ] || [ "$mode" = steady-whole ] || [ "$mode" = edited ]; then
@@ -260,6 +261,66 @@ case_kit_upgrade_replaces_a_pack_like_any_shipped_file() {
   cmp -s "$KU_NEW/packs/$_UPK_NAME.kitpack" "$KU_T/packs/$_UPK_NAME.kitpack" && cf "(b) an edited pack was overwritten"
   _upk_items | grep -F "merge packs/$_UPK_NAME.kitpack" | grep -Fi 'never edit a pack' >/dev/null \
     || cf "(b) the edited pack has no merge item that says a pack is never edited: $(_upk_items | grep -F 'kitpack' | cut -c1-200 | head -2 | tr '\n' '|')"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — A PACK THE NEW KIT NO LONGER SHIPS IS ONE ITEM THAT SAYS WHAT IT LEFT, AND NOTHING OF IT IS DELETED
+# =============================================================================
+# The members have no manifest rows, so without this item nothing tells the project that its unpacked files are its own now. Rows:
+#   (a) unpacked and committed, two edited, one deleted: the item counts the members on disk, and pack and members are byte for byte as they were
+#   (b) unpacked by pack.sh and not committed: the commands the item prints, run in its order, take the unused files and the pack out
+#   (c) never unpacked: the item says no file of it is here
+#   (d) the project's own copy cannot be read: the plain line for a file the project changed, and nothing deleted
+#   (e) a module's pack, read where it lies: the plain line, never "nothing uses it"
+case_kit_upgrade_says_what_a_pack_it_no_longer_ships_leaves() {
+  cf_reset
+  make_sandbox
+  local L="kit-upgrade.sh gives one item for a pack the new kit no longer ships, says how many of its files are on disk and that they are the project's own, deletes neither, and the commands it prints take an unused one out"
+  _ku_subject_or_fail "$L" || return
+  _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
+  local die="${FUNCNAME[0]}: the fixture world was not built" pk="packs/$_UPK_NAME.kitpack" items before all n l
+
+  _upk_world steady without || { _fixture_die "$die (a)"; return; }
+  before="$(cd "$KU_T" && find "$_UPK_DIR" packs -type f | LC_ALL=C sort | while IFS= read -r l; do _ku_sha "$l"; done)"
+  n="$(find "$KU_T/$_UPK_DIR" -type f | wc -l | tr -d ' ')"; all=$((n + 1))   # absent.txt is the one deleted
+  _ku_run a --into "$KU_T"
+  [ "$(_ku_rc a)" = 0 ] || cf "(a) exited $(_ku_rc a): $(_ku_out a)"
+  items="$(_upk_items | grep -F -e "$pk" -e "$_UPK_DIR/")"
+  [ "$(printf '%s\n' "$items" | grep -c .)" = 1 ] || cf "(a) the pack and its members have $(printf '%s\n' "$items" | grep -c .) items, want one: $(printf '%s' "$items" | cut -c1-200 | tr '\n' '|')"
+  case "$items" in *"$pk"*"$n of its $all files"*"this project's own"*) ;; *) cf "(a) the item does not say that $n of its $all files are here and are this project's own: $items" ;; esac
+  [ "$(cd "$KU_T" && find "$_UPK_DIR" packs -type f | LC_ALL=C sort | while IFS= read -r l; do _ku_sha "$l"; done)" = "$before" ] || cf "(a) the pack or a member of it was changed or deleted"
+
+  _upk_world steady-whole without || { _fixture_die "$die (b)"; return; }
+  ( cd "$KU_T" && git rm -rqf "$_UPK_DIR" && mkdir -p scripts && cp -R "$REAL_SCRIPTS/lib" "$REAL_SCRIPTS/pack.sh" scripts/ \
+    && git add -A && git commit -qm "not unpacked" && ./scripts/pack.sh unpack "$_UPK_NAME" ) >/dev/null 2>&1 || { _fixture_die "$die (b, unpack)"; return; }
+  _ku_run b --into "$KU_T"
+  items="$(_upk_items | grep -F "$pk")"
+  for l in "./scripts/pack.sh remove $_UPK_NAME" "rm -f $pk packs/$_UPK_NAME.wrote"; do
+    case "$items" in *"\`$l\`"*) ( cd "$KU_T" && bash -c "$l" ) >/dev/null 2>&1 || cf "(b) the printed command failed: $l" ;; *) cf "(b) the item does not print: $l: $items" ;; esac
+  done
+  [ ! -e "$KU_T/$_UPK_DIR" ] && [ ! -e "$KU_T/$pk" ] || cf "(b) after the printed commands the unused files or the pack are still there"
+
+  _upk_world steady-whole without || { _fixture_die "$die (c)"; return; }
+  git -C "$KU_T" rm -rqf "$_UPK_DIR" && git -C "$KU_T" commit -qm "none unpacked" || { _fixture_die "$die (c, removal)"; return; }
+  _ku_run c --into "$KU_T"
+  case "$(_upk_items | grep -F "$pk")" in *"none of its files is in this project"*) ;; *) cf "(c) the item does not say that no file of the pack is here: $(_upk_items | grep -F "$pk")" ;; esac
+
+  _upk_world edited without || { _fixture_die "$die (d)"; return; }
+  _ku_run d --into "$KU_T"
+  [ "$(_ku_rc d)" = 0 ] || cf "(d) exited $(_ku_rc d): $(_ku_out d)"
+  case "$(_upk_items | grep -F "$pk")" in *"this project changed it"*) ;; *) cf "(d) a pack that cannot be read has no plain line: $(_upk_items | grep -F "$pk")" ;; esac
+  [ -f "$KU_T/$pk" ] && [ -f "$KU_T/$_UPK_DIR/merge.txt" ] || cf "(d) the pack or a member was deleted"
+
+  _upk_world steady-whole without || { _fixture_die "$die (e)"; return; }
+  mkdir -p "$SB_TMP/mpk/modules/m" && printf 'x\n' > "$SB_TMP/mpk/modules/m/module.manifest" \
+    && sh "$REAL_SCRIPTS/lib/kitpack.sh" build "$SB_TMP/mpk" "$KU_T/packs/m.kitpack" m 1700000000 >/dev/null 2>&1 || { _fixture_die "$die (e, the module's pack)"; return; }
+  printf '%s  packs/m.kitpack  KIT  -\n' "$(_ku_sha "$KU_T/packs/m.kitpack")" >> "$KU_T/process/KIT-MANIFEST"
+  git -C "$KU_T" add -A && git -C "$KU_T" commit -qm "a module's pack" || { _fixture_die "$die (e, commit)"; return; }
+  _ku_run e --into "$KU_T"
+  items="$(_upk_items | grep -F "packs/m.kitpack")"
+  case "$items" in *"nothing uses it"*|"") cf "(e) a module's pack, which module.sh reads where it lies, is called unused or has no item: $items" ;; esac
   finish "$L"
   teardown
 }
