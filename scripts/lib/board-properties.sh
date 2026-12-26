@@ -573,6 +573,27 @@ $(kit_decision_register_retired "$lreg_file" "$lreg_shape" | { _kit_reg_run grep
   return 0
 }
 
+# _bp_corpus_marks [<file>] — the Status cell of each row of a CORPUS manifest (a file, or standard input) that is a forward-reference
+# marker, one a line, without backticks. A landing asks the trunk's manifest with it whether a row waits for the card it lands.
+# A LEADING `|` makes the first field empty, so Status (the table's 3rd column) is f[4].
+# A table row only — the header, its `|---|` separator and the angle-bracket SHAPE row (its path cell a `<…>` blank) are not data.
+_bp_corpus_marks() {
+  _bp_awk "$BP_AWK_CELLS"'
+    /^\|/ {
+      if ($0 ~ /^\|[[:space:]]*-+/) next
+      nf = bp_cells($0, f)
+      if (nf < 5) next
+      path = f[2]
+      gsub(/^[[:space:]]+|`/, "", path)
+      if (path ~ /^</) next
+      status = f[4]
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", status)
+      gsub(/`/, "", status)
+      if (status ~ /^forward-referenced \(/) print status
+    }
+' "${1:--}"
+}
+
 # ── [p] CORPUS forward-reference integrity ───────────────────────────────────
 # requirements/CORPUS.md's manifest `Status` column. Each finding is single-ended (the marker or
 # the row is wrong, no second party). Three findings, printed separately:
@@ -620,23 +641,7 @@ ${BASH_REMATCH[1]}"
     done
   done
 
-  # Every manifest row's Status cell. A LEADING `|` makes the first field empty, so Status
-  # (the table's 3rd column) is f[4]. A table row only — the header, its `|---|` separator and the
-  # angle-bracket SHAPE row (its path cell a `<…>` blank) are not data.
-  p_rows="$(_bp_awk "$BP_AWK_CELLS"'
-    /^\|/ {
-      if ($0 ~ /^\|[[:space:]]*-+/) next
-      nf = bp_cells($0, f)
-      if (nf < 5) next
-      path = f[2]
-      gsub(/^[[:space:]]+|`/, "", path)
-      if (path ~ /^</) next
-      status = f[4]
-      gsub(/^[[:space:]]+|[[:space:]]+$/, "", status)
-      gsub(/`/, "", status)
-      if (status ~ /^forward-referenced \(/) print status
-    }
-  ' "$tree/$CORPUS_FILE" 2>/dev/null)"
+  p_rows="$(_bp_corpus_marks "$tree/$CORPUS_FILE" 2>/dev/null)"
 
   while IFS= read -r prow; do
     [ -n "$prow" ] || continue
@@ -647,7 +652,7 @@ ${BASH_REMATCH[1]}"
       fi
       continue
     fi
-    if [[ "$prow" =~ ^forward-referenced\ \(([A-Za-z]+-[0-9]+)\)$ ]]; then
+    if [[ "$prow" =~ ^forward-referenced\ \(($ISSUE_ID_PATTERN)\)$ ]]; then
       pid="${BASH_REMATCH[1]}"
       if ! grep -qx -- "$pid" <<< "$p_known"; then
         _bp_hit "      ⚠ $prow — $pid is not the frontmatter id: of any card in this source (every STATUS_FOLDERS column read) — a dangling forward reference; fix the id, or mint the work item it names" "p:dangling:$prow"
@@ -1073,7 +1078,7 @@ kit_bp_ready() {
   local f
   KIT_BP_NOT_READY=""
   for f in kit_bp_ids kit_bp_blocks kit_bp_citations kit_bp_corpus kit_bp_register_shape kit_bp_reverse_coverage \
-           kit_bp_registers_present kit_bp_card_files kit_bp_slice_files _bp_id_pass kit_bp_load_declarations kit_bp_tree_files _bp_grep_files \
+           kit_bp_registers_present kit_bp_card_files kit_bp_slice_files _bp_id_pass kit_bp_load_declarations kit_bp_tree_files _bp_grep_files _bp_corpus_marks \
            kit_card_field kit_card_list kit_card_rows kit_card_deps kit_decision_register_live kit_decision_register_retired \
            kit_decisions_cited kit_decisions_cited_many _bp_has _bp_cited _kit_reg_run kit_declared_value kit_prd_surface kit_ruling_state; do
     command -v "$f" >/dev/null 2>&1 || KIT_BP_NOT_READY="${KIT_BP_NOT_READY}${KIT_BP_NOT_READY:+ }$f"

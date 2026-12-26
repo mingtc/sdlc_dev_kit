@@ -116,7 +116,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - The branch **introduces** a finding in a board property it touches — a card id, a dependency
   declaration, a register citation, a corpus or register change (`check-board.sh`'s arms `[d]` `[i]`
   `[l]` `[p]` `[r]` `[q]`) ⇒ refuse before any destructive step, naming the finding. The tree read is
-  the one the landing would produce, by the same code the board report runs, with the report's
+  the one the landing would produce, by the same code the board report runs (`[p]` also when the trunk's
+  corpus marks a row as forward-referenced to the landing item, touched or not), with the report's
   operands read from the trunk. A finding the trunk already carries is the report's, not the
   branch's: refusing it would hold every landing shut on a defect nobody in the branch made.
 - The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the
@@ -193,14 +194,15 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   not be the author; or that verdict commit is the session's own thread's and the session's declared hat is not the role the landing signs as (`qa-verdict-seat-hat`).
   When a side has no record, or the two records cannot be compared, say the
   check did not run and refuse, unless the lander names a reason to land unchecked ([`agent-record.md`](agent-record.md)).
-- The code that lands is not the code the review verdict saw ⇒ refuse (`qa-verdict-code-changed`) until the reviewing seat has read it and stated its verdict again. *Why:* a PASS is
-  of the code that was read. The comparison is one, and of content: the code change the branch makes now (its diff from where it left the trunk, lines and their places) against the one it made
+- The code, or a document the branch changes, is not what the review verdict saw ⇒ refuse (`qa-verdict-code-changed`) until the reviewing seat has read it and stated its verdict again. *Why:* a PASS is
+  of what was read. The comparison is one, and of content: the change the branch makes now (its diff from where it left the trunk, lines and their places) against the one it made
   when the item's verdict section last changed what it states: a row that only points elsewhere now (its path, line, quotation or blob) is no new verdict, since the code that moved it may be code nobody read. So a rebase, a squash or a merge of the trunk that leaves that change equal keeps the verdict, and a decomposed item's own verdict
-  answers for every slice on its branch. Code is a path `CODE_GLOBS` or `TEST_GLOBS` names; with no `CODE_GLOBS` declared the landing says the check did not run. What the branch held then
+  answers for every slice on its branch. Compared is every path the branch changes, bar the board's records unless `CODE_GLOBS` or `TEST_GLOBS` names them: `progress/`, `progress.md`,
+  `dev/evidence/` and the declared registers, which rightly move after a verdict. With no `CODE_GLOBS` declared the landing says the check did not run. What the branch held then
   is the newest entry in the landing clone's logs of it, local and last fetched, else its newest commit no younger than the verdict; where neither answers, or those logs end before other commits dated before the verdict (a clone that fetched
   late), the check is UNRUNNABLE and refuses unless the lander names a reason to land unchecked, which names this check where the same reason passes the one above. A local branch older than the one last fetched is brought to it
   before anything is read again, and no commit is lost. *What it does not see:* a line moved within a file that the trunk changed too, once the branch has taken
-  that trunk, because the places shift by themselves; code committed before the verdict, or before any later word added to its section, which counts as read, whether it was or not; and it trusts the committers' clocks.
+  that trunk, because the places shift by themselves; a record the branch changed; a change committed before the verdict, or before any later word added to its section, which counts as read, whether it was or not; and it trusts the committers' clocks.
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive
   step, naming each such child: the advance after the landing would refuse and leave it landed.
 - The publication of the landed commit fails ⇒ report that the merge exists locally and did not
