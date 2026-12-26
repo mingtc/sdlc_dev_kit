@@ -13,7 +13,7 @@
 # A row naming process/templates/AGENTS-adapter.template.md stands for the project's own AGENTS.md, which a leg opens once day one has built it from the template; the sum counts the template's bytes.
 
 # scripts/test/cases/reading.sh (in the selftest pack) derives the set from the text, checks the rows against it and sums each leg.
-dev-dispatched	Dev	.claude/agents/dev-worker.md		read			42960	46135	
+dev-dispatched	Dev	.claude/agents/dev-worker.md		read			42960	42960	
 dev-dispatched	Dev	process/templates/leg-brief.template.md	## The message	read					
 dev-dispatched	Dev	process/templates/leg-brief.template.md	## Every leg	read					
 dev-dispatched	Dev	process/templates/leg-brief.template.md	## Dev leg	read					
@@ -39,7 +39,7 @@ dev-dispatched	Dev	.claude/skills/verification-before-completion/SKILL.md		on-de
 dev-dispatched	Dev	.claude/skills/finishing-a-development-branch/SKILL.md		on-demand	workflow step 12, after the first edit				
 dev-dispatched	Dev	.claude/skills/requesting-code-review/SKILL.md		on-demand	a subagent loop, or a review before the handoff				
 dev-dispatched	Dev	.claude/skills/receiving-code-review/SKILL.md		on-demand	QA or a reviewer responds				
-qa-dispatched	QA	.claude/agents/qa-worker.md		read			48980	54540	
+qa-dispatched	QA	.claude/agents/qa-worker.md		read			48980	48980	
 qa-dispatched	QA	process/templates/leg-brief.template.md	## The message	read					
 qa-dispatched	QA	process/templates/leg-brief.template.md	## Every leg	read					
 qa-dispatched	QA	process/templates/leg-brief.template.md	## QA leg	read					
@@ -58,7 +58,7 @@ qa-dispatched	QA	process/MODULES.md		on-demand	the person asks for something a d
 qa-dispatched	QA	process/contracts/role-gate.md		on-demand	a commit is refused for the missing hat, or the form of `.kit/session-role` is in doubt	Rule: [`process/contracts/role-gate.md`]			
 qa-dispatched	QA	progress.md		on-demand	the leg writes its entry; it does not read the log	a dispatched leg puts a `kit-finding:` line in its `progress.md` entry instead			
 qa-dispatched	QA	.claude/skills/test-driven-development/SKILL.md		on-demand	the review judges a test the diff added				
-orchestrator	Orchestrator	.claude/skills/orchestrate/SKILL.md		read			65950	67789	
+orchestrator	Orchestrator	.claude/skills/orchestrate/SKILL.md		read			65950	65950	
 orchestrator	Orchestrator	process/templates/leg-brief.template.md	## The message	read					
 orchestrator	Orchestrator	.claude/roles/orchestrator.md		read		Read only what isn't loaded yet:			
 orchestrator	Orchestrator	PROJECT.md		on-demand	a step cites a section of it	read the section a step cites, never the whole file			
