@@ -339,6 +339,14 @@ pf() { PF+=("$1"); }
 PF_TOPOLOGY=0
 pft() { PF+=("$1"); PF_TOPOLOGY=1; }
 
+# A reader that stops early (`| head -20`) must not stop day one between its writes, its commits and its pushes: called before the first line of output.
+# shellcheck source=lib/hold-output.sh
+if [ ! -f "$SCRIPT_DIR/lib/hold-output.sh" ] || ! . "$SCRIPT_DIR/lib/hold-output.sh" || ! command -v kwt_hold_output >/dev/null 2>&1; then
+  pf "scripts/lib/hold-output.sh is missing or defines no kwt_hold_output — without it a reader that stops early (\`| head -20\`) would stop kit-init half way. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/hold-output.sh) -- scripts/lib/hold-output.sh"
+else
+  kwt_hold_output
+fi
+
 # =============================================================================
 # 1. PREFLIGHT — refuse before writing anything.
 # =============================================================================

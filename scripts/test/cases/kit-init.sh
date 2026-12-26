@@ -4079,3 +4079,57 @@ RK_BEHIND_EOF
   unset -f _rk_run
   finish "$T"
 }
+
+# =============================================================================
+# CASE — A READER THAT STOPS EARLY DOES NOT STOP DAY ONE HALF WAY.
+# `kit-init.sh … | head -20` ended the run at its next line of output: files stamped and nothing committed, or the scratch card left on the board, and the
+# caller read a ✓ line and `head`'s own status 0. Judged by what is on disk and on the remote, because what the reader never read is not shown.
+#   (one)     stdout and stderr are one pipe, the reader takes one line;
+#   (out)     stdout alone is the pipe, stderr a file: also no write error there;
+#   (ignored) one pipe, SIGPIPE ignored, as an agent's shell may have it: each write then fails and `set -e` ended the run;
+#   (refused) CONTROL: a refusal through a pipe that is read to its end is, word for word and by its status, the refusal written to a file;
+#   (gone)    a tree without scripts/lib/hold-output.sh is refused in the preflight, by name, with nothing written.
+# =============================================================================
+case_kit_init_finishes_when_its_reader_stops_early() {
+  cf_reset
+  local L="kit-init.sh piped into a reader that takes one line and leaves still commits, pushes and proves day one, with stdout and stderr as one pipe or stdout alone, SIGPIPE ignored or not"
+  local row rc rf ef n a b
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  for row in one out ignored; do
+    kit_init_sandbox; publish_sandbox
+    rf="$SB_TMP/ki-rc"; ef="$SB_TMP/ki-err"; : > "$ef"
+    (
+      [ "$row" != ignored ] || trap '' PIPE
+      if [ "$row" = out ]; then
+        { "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>"$ef"; echo $? > "$rf"; } | sed 1q >/dev/null
+      else
+        { "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1; echo $? > "$rf"; } | sed 1q >/dev/null
+      fi
+    )
+    rc="$(cat "$rf" 2>/dev/null)"
+    [ "$rc" = 0 ] || cf "($row) kit-init ended with status ${rc:-none} once its reader had gone"
+    [ -z "$(git -C "$SB_WORK" status --porcelain)" ] || cf "($row) the tree is not clean: $(git -C "$SB_WORK" status --porcelain | tr '\n' '|' | cut -c1-200)"
+    git -C "$SB_ORIGIN" log --format=%s "$SB_TRUNK" 2>/dev/null | grep -F 'kit-init: initialize the kit' >/dev/null || cf "($row) the initialization is not on the remote's trunk"
+    git -C "$SB_ORIGIN" log --format=%s -1 "$SB_TRUNK" 2>/dev/null | grep -F 'remove the scratch card' >/dev/null || cf "($row) the last commit on the remote's trunk is not the scratch card's removal: $(git -C "$SB_ORIGIN" log --format=%s -1 "$SB_TRUNK" 2>/dev/null)"
+    n="$(find "$SB_WORK/progress" -name 'SBX-000*' | grep -c .)"
+    [ "$n" -eq 0 ] || cf "($row) the scratch card is still in a column of the board"
+    git -C "$SB_ORIGIN" ls-tree -r --name-only "$SB_TRUNK" -- progress 2>/dev/null | grep -F 'SBX-000' >/dev/null && cf "($row) the scratch card is still on the remote's trunk"
+    grep -i 'broken pipe\|write error' "$ef" >/dev/null && cf "($row) stderr holds a write error: $(head -c 200 "$ef")"
+    teardown
+  done
+  kit_init_sandbox; publish_sandbox
+  a=0; "$SB_WORK/scripts/kit-init.sh" --trunk "$SB_TRUNK" > "$SB_TMP/ki-file" 2>&1 || a=$?
+  { b=0; "$SB_WORK/scripts/kit-init.sh" --trunk "$SB_TRUNK" 2>&1 || b=$?; echo "$b" > "$SB_TMP/ki-rc"; } | cat > "$SB_TMP/ki-pipe"
+  b="$(cat "$SB_TMP/ki-rc")"
+  { [ "$a" -eq 2 ] && [ "$b" = "$a" ]; } || cf "(refused) a missing --prefix exits $a into a file and $b into a pipe, want 2 for both"
+  cmp -s "$SB_TMP/ki-file" "$SB_TMP/ki-pipe" || cf "(refused) the refusal through a pipe is not the refusal written to a file"
+  grep -F -- '--prefix is required' "$SB_TMP/ki-pipe" >/dev/null || cf "(refused) the refusal through a pipe lost its words"
+  rm -f "$SB_WORK/scripts/lib/hold-output.sh"
+  a=0; "$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" > "$SB_TMP/ki-file" 2>&1 || a=$?
+  [ "$a" -eq 1 ] || cf "(gone) a tree without scripts/lib/hold-output.sh exits $a, want 1"
+  grep -F 'scripts/lib/hold-output.sh is missing' "$SB_TMP/ki-file" >/dev/null || cf "(gone) the missing library is not named"
+  grep -F 'NOTHING WAS WRITTEN' "$SB_TMP/ki-file" >/dev/null || cf "(gone) the refusal does not say that nothing was written"
+  finish "$L"
+  teardown
+}
