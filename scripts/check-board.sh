@@ -579,6 +579,11 @@ cbb_card() {
 }
 if [ "$CB_BRANCH" -eq 1 ]; then
   trap 'rm -f "${CB_BP_FAIL:-}" "${CB_RD_FAIL:-}" 2>/dev/null' EXIT   # made above, before cb_cleanup's trap is set
+  # The signals end this read as they end the full one (below). Untrapped, an INT is lost where the step bash waits for handles it and ends by
+  # itself: the read ran on and exited 0.
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
   cbb_name="${CB_BRANCH_REF:-$(git -C "$REPO_ROOT" symbolic-ref -q --short HEAD 2>/dev/null || true)}"
   cbb_sha=""; cbb_off=""
   if ! command -v kit_card_branch_rev >/dev/null 2>&1; then
@@ -617,24 +622,28 @@ if [ "$CB_BRANCH" -eq 1 ]; then
     cbb_rc=0
     # NO TRACE: the function's scratch goes under a directory of this run's own (TMPDIR; made from a template,
     # since macOS mktemp -d without one ignores TMPDIR), which the EXIT trap reaps however the run ends: every
-    # worktree registered under it is removed, then the directory. Bash runs that trap when TERM or HUP ends the
-    # subshell too; an INT (Ctrl-C) may end only the step it lands in (bash 3.2 does), and the function runs on to its
-    # own cleanup.
+    # worktree registered under it is removed, then the directory. The signals are trapped in the subshell too, which
+    # inherits no trap, and all of it is set before the directory is made: a signal then waits for mktemp's answer.
     # This reap removes its own registration by the path git lists, folder or none. The body is a function, called
     # inside the command substitution (the subshell its trap and exits belong to): bash 3.2 cannot parse a `case`
     # written inside $( ).
     cbb_compare() {
-      cbb_tmp="$(mktemp -d "${TMPDIR:-/tmp}/check-board-branch.XXXXXX" 2>/dev/null)" || { echo "no scratch directory could be made"; exit 70; }   # exit-class: internal
-      cbb_tmp="$(cd "$cbb_tmp" && pwd -P)"
-      export TMPDIR="$cbb_tmp"   # before the trap: the reap takes only what is under this run's own directory
+      cbb_dir=""; cbb_tmp=""   # as made, and its real path, which git lists
       cbb_reap() {
         local w
-        rm -rf "$cbb_tmp" 2>/dev/null
+        [ -z "$cbb_dir" ] || rm -rf "$cbb_dir" 2>/dev/null
+        [ -n "$cbb_tmp" ] || return 0   # no path yet, so no worktree of this run's; an empty one would match every worktree
         while IFS= read -r w; do
           case "$w" in "worktree $cbb_tmp"/*) git -C "$REPO_ROOT" worktree remove --force "${w#worktree }" >/dev/null 2>&1 || true ;; esac
         done < <(git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null)
       }
       trap cbb_reap EXIT
+      trap 'exit 143' TERM
+      trap 'exit 129' HUP
+      trap 'exit 130' INT
+      cbb_dir="$(mktemp -d "${TMPDIR:-/tmp}/check-board-branch.XXXXXX" 2>/dev/null)" || { echo "no scratch directory could be made"; exit 70; }   # exit-class: internal
+      cbb_tmp="$(cd "$cbb_dir" && pwd -P)" || exit 70   # exit-class: internal
+      export TMPDIR="$cbb_tmp"
       { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
       unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha" "$CBB_SRC" "$CBB_DEST"
     }
