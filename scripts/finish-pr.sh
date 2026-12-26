@@ -740,7 +740,7 @@ if [ "${KIT_AGENT_CHECK_UNCHECKED_USED:-}" = 1 ]; then
   case "$UNCHECKED_REASON" in *VERDICT_CODE_CHECK*) ;; *) _vcc_unchecked="" ;; esac
 fi
 
-#    The code that lands is the code the verdict saw (contracts/landing-gate.md § 3). After the same-agent check, whose refusal asks for a new verdict too: one re-read answers both.
+#    The code and documents that land are the ones the verdict saw (contracts/landing-gate.md § 3). After the same-agent check, whose refusal asks for a new verdict too: one re-read answers both.
 kit_verdict_code_check "$MAIN_ROOT" "${KWT_REMOTE}/${DEFAULT_BRANCH}" "$ISSUE_ID" "${SRC#"$KWT"/}" "$BRANCH" "$QA_READ_FULL" "$KWT_REMOTE" "$ROLE" "$_vcc_unchecked"
 if [ "${KIT_VERDICT_CODE_UNCHECKED_USED:-}" = 1 ]; then
   _unchecked_subject="${_unchecked_subject:-$'\n'}"$'\n'"VERDICT_CODE_CHECK: UNCHECKED — ${UNCHECKED_REASON}"
@@ -895,7 +895,7 @@ if ! git -C "$KWT" merge --squash --ff --no-verify-signatures "$QA_READ_FULL" >/
     "         ${ROLE}:  ./scripts/move-issue.sh ${ISSUE_ID} in_progress --role ${ROLE} --note \"squash conflict: rebase '${BRANCH}' on ${DEFAULT_BRANCH}\"" \
     "         Dev:  rebase it with the line below and resolve; pushing '${BRANCH}' with --force-with-lease is the operator's act: file it through ./scripts/ask.sh --card ${ISSUE_ID}, park ${ISSUE_ID} (./scripts/move-issue.sh ${ISSUE_ID} blocked --role Dev --note \"Blocked: <the question's path>\") and carry on with other work; once the push has landed, move ${ISSUE_ID} to dev_complete:" \
     "               git fetch ${KWT_REMOTE} && git rebase ${KWT_REMOTE}/${DEFAULT_BRANCH} '${BRANCH}'" \
-    "         ${ROLE}, which reads the new tip and, where the code changed, commits its verdict again:  ./scripts/finish-pr.sh ${ISSUE_ID}"
+    "         ${ROLE}, which reads the new tip and, where the code or a document changed, commits its verdict again:  ./scripts/finish-pr.sh ${ISSUE_ID}"
 fi
 
 # ── Empty merge: the branch has no net change vs the trunk. Abort non-zero WITHOUT deleting the

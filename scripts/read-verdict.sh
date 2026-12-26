@@ -31,7 +31,7 @@
 # an ACCEPT still exits 0, and every other status above is unchanged. A deferred landing's expected REFUSE exits 3 too.
 #
 # --branch [<ref>] reads the table as the landing will: code at the branch tip, records at the trunk tip (or the branch's own change)
-# (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev), and refuses code that changed after the verdict (kit_verdict_code_check). With no <ref> it is the card's `branch:` as a LOCAL
+# (finish-pr.sh's read, lib/qa-gate.sh _qav_ptr_rev), and refuses code or a document that changed after the verdict (kit_verdict_code_check). With no <ref> it is the card's `branch:` as a LOCAL
 # branch only, exactly as finish-pr.sh resolves it (lib/branch-rev.sh, kit_card_branch_rev with `-`): a branch
 # only the remote has refuses (exit 1, `read-verdict-branch-unresolved`), as the landing would, and its Next names
 # both routes: create the local branch from the remote, or read the pushed tip explicitly with `--branch <remote>/<b>`.
@@ -188,7 +188,7 @@ while IFS= read -r row; do
   printf '  %-14s %s\n' "$(kit_md_row_cell "$row" 1)" "${v:-(blank)}"
 done <<< "$ROWS"
 
-# _rv_landing <rev> — the landing's own read of this table with the branch at <rev>: the table, then whether the branch's code is the code the verdict saw. A slice has no landing of its own.
+# _rv_landing <rev> — the landing's own read of this table with the branch at <rev>: the table, then whether the branch's code and documents are the ones the verdict saw. A slice has no landing of its own.
 _rv_landing() {
   kit_qa_verdict_check "$CARD" "$ID" "$ROOT" "$1" "$TIP" || return   # return-class: relay
   case "$CARD_PATH" in progress/subtasks/*) return 0 ;; esac

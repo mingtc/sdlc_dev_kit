@@ -2201,16 +2201,102 @@ case_pre_commit_judges_an_amend_on_the_commit_being_made() {
 }
 
 # =============================================================================
+# CASE — a document the branch's own commits already changed, beside code, commits on the branch by itself: QA fails one
+# sentence of it, and on the trunk the same edit would conflict with the branch. Rows:
+#   (a) a README the branch changed with its code: passes, again after that commit, and by an amend of it;
+#   (b) a document the branch never touched, alone or beside the README: refused, the refusal naming what passes;
+#   (c) the README of a branch that changed no code: refused;
+#   (d) the board's records the code commit carried (a card, also under a name git quotes, progress.md, a declared register, evidence), alone or beside the README: refused;
+#   (e) a document only the trunk changed, merged into the branch: refused;
+#   (f) an amend of a commit that alone brought another document: refused;
+#   (g) a merge of the trunk being concluded with the README alone staged, the trunk's card move dropped: refused;
+#   (h) the library that names the records gone: refused.
+# =============================================================================
+case_pre_commit_passes_a_document_the_branch_already_changed_beside_code() {
+  cf_reset
+  local L="pre-commit passes a commit off the trunk whose every path is a document the branch's own commits already changed beside code (a), and refuses a document it never touched (b), a branch with no code (c), the board's records (d), a document only the trunk changed (e), an amend of the commit that alone brought it (f), a merge being concluded (g) and an unreadable library (h)"
+  make_sandbox
+  local hook="$SB_WORK/scripts/githooks/pre-commit" cfg="$SB_WORK/scripts/config.sh" out rc p reg evid card quoted
+  [ -x "$hook" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
+  _array_set_body "$cfg" CODE_GLOBS '  "src/*"'
+  reg="$(. "$SB_WORK/scripts/lib/decision-register.sh" && kit_registers_declared "$SB_WORK/scripts/check-board.sh" | sed -n '1s/|.*//p')"
+  [ -n "$reg" ] || _fixture_die "${FUNCNAME[0]}: no declared register to stage"
+  card="progress/in_progress/$SB_PREFIX-863-doc.md"; quoted="progress/in_progress/$SB_PREFIX-864-a\"b.md"; evid="dev/evidence/$SB_PREFIX-865/probe.txt"
+  mkdir -p "$SB_WORK/progress/in_progress"
+  printf -- '---\nid: %s-863\n---\n\n# the card\n' "$SB_PREFIX" > "$SB_WORK/$card"
+  printf 'one\ntwo\nthree\n' > "$SB_WORK/GUIDE.md"; printf 'one\n' > "$SB_WORK/OTHER.md"
+  publish_sandbox
+  _pcd_g() { MSG_OK=1 git -C "$SB_WORK" "$@" >/dev/null 2>&1 || _fixture_die "case_pre_commit_passes_a_document_the_branch_already_changed_beside_code: git $* failed"; }
+  _pcd_put() { mkdir -p "$SB_WORK/$(dirname "$1")"; printf '%s\n' "${2:-a line}" >> "$SB_WORK/$1"; git -C "$SB_WORK" add "$1"; }
+  _pcd_try() { local p; for p in "$@"; do _pcd_put "$p" "tried"; done; rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] a try" 2>&1 )" || rc=$?; }
+  _pcd_clean() { git -C "$SB_WORK" reset -q --hard HEAD; git -C "$SB_WORK" clean -qfd progress dev; }
+  _pcd_refused() {   # <row> <paths…> — staged alone in one commit: refused as metadata; one accepted is taken back, so the rows after it stand
+    local row="$1" was; shift; was="$(git -C "$SB_WORK" rev-parse HEAD)"; _pcd_try "$@"
+    [ "$rc" -ne 0 ] || cf "($row) a commit of $* was ACCEPTED"
+    case "$out" in *'only metadata paths'*) : ;; *) cf "($row) the refusal of $* is not the metadata one: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    git -C "$SB_WORK" reset -q --soft "$was"; _pcd_clean
+  }
+
+  _pcd_g checkout -q -b "feature/$SB_PREFIX-863-doc"
+  for p in src/a.js GUIDE.md "$card" "$quoted" progress.md "$reg" "$evid"; do _pcd_put "$p"; done
+  out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] code and what rides it" 2>&1 )" || _fixture_die "${FUNCNAME[0]}: the code commit was refused: $out"
+  _pcd_g push -q -u origin "feature/$SB_PREFIX-863-doc"
+
+  # (a)
+  _pcd_try GUIDE.md; [ "$rc" -eq 0 ] || cf "(a) a document the branch already changed was refused: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  _pcd_try GUIDE.md; [ "$rc" -eq 0 ] || cf "(a) the same document a second time was refused"
+  _pcd_put GUIDE.md amended; ( cd "$SB_WORK" && env -u MSG_OK git commit -q --amend --no-edit ) >/dev/null 2>&1 || cf "(a) an amend of the document's own commit was refused"
+  _pcd_clean
+  # (b)
+  _pcd_refused b OTHER.md
+  printf '%s' "$out" | grep -F "one this branch's own commits already changed beside code commits here" >/dev/null || cf "(b) the refusal does not name the commit that passes"
+  _pcd_refused b GUIDE.md OTHER.md
+  # (d)
+  for p in "$card" "$quoted" progress.md "$reg" "$evid"; do _pcd_refused d "$p"; _pcd_refused d GUIDE.md "$p"; done
+  # (f)
+  _pcd_put OTHER.md; _pcd_g commit -q -m "[$SB_ROLE] another document, past the guard"
+  _pcd_put OTHER.md again; rc=0; ( cd "$SB_WORK" && env -u MSG_OK git commit -q --amend --no-edit ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || cf "(f) an amend of the commit that alone brought OTHER.md was ACCEPTED"
+  _pcd_g reset -q --hard HEAD~1
+  # (h)
+  mv "$SB_WORK/scripts/lib/decision-register.sh" "$SB_TMP/dr.sh"
+  _pcd_put GUIDE.md; rc=0; out="$( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] no library" 2>&1 )" || rc=$?
+  mv "$SB_TMP/dr.sh" "$SB_WORK/scripts/lib/decision-register.sh"
+  { [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -F 'only metadata paths' >/dev/null; } || cf "(h) with the library that names the records gone the commit was not refused as metadata (rc=$rc)"
+  _pcd_clean
+  # (c)
+  _pcd_g checkout -q -b "feature/$SB_PREFIX-866-nocode" "$SB_TRUNK"; _pcd_put GUIDE.md; _pcd_g commit -q -m "[$SB_ROLE] a document alone, past the guard"
+  _pcd_refused c GUIDE.md
+  # (e) and (g): the trunk changes OTHER.md; then GUIDE.md where the branch did, and moves the card
+  _pcd_g checkout -q "$SB_TRUNK"; _pcd_put OTHER.md "the trunk's"; _pcd_g commit -q -m "[$SB_ROLE] the trunk's document"; _pcd_g push -q origin "$SB_TRUNK"
+  _pcd_g checkout -q "feature/$SB_PREFIX-863-doc"; _pcd_g merge -q --no-edit "$SB_TRUNK"
+  _pcd_refused e OTHER.md
+  _pcd_try GUIDE.md; [ "$rc" -eq 0 ] || cf "(e) the branch's own document was refused after a merge of the trunk"
+  _pcd_clean
+  _pcd_g checkout -q "$SB_TRUNK"; _pcd_put GUIDE.md "the trunk's"; mkdir -p "$SB_WORK/progress/dev_complete"; _pcd_g mv "$card" "progress/dev_complete/${card##*/}"
+  _pcd_g commit -q -m "[$SB_ROLE] the trunk moves the card"; _pcd_g push -q origin "$SB_TRUNK"
+  _pcd_g checkout -q "feature/$SB_PREFIX-863-doc"
+  MSG_OK=1 git -C "$SB_WORK" merge -q --no-edit "$SB_TRUNK" >/dev/null 2>&1 && _fixture_die "${FUNCNAME[0]}: (g) the merge did not conflict"
+  git -C "$SB_WORK" rm -q --cached --ignore-unmatch "progress/dev_complete/${card##*/}" >/dev/null 2>&1; git -C "$SB_WORK" checkout -q HEAD -- "$card"
+  printf 'one\ntwo\nthree\nboth\n' > "$SB_WORK/GUIDE.md"; git -C "$SB_WORK" add GUIDE.md
+  [ "$(git -C "$SB_WORK" diff --cached --name-only HEAD)" = GUIDE.md ] || _fixture_die "${FUNCNAME[0]}: (g) the merge stages more than GUIDE.md"
+  rc=0; ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[$SB_ROLE] merge the trunk" ) >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || cf "(g) a merge of the trunk that drops the trunk's card move behind a document was ACCEPTED"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — a work branch takes its own card edit back out in a commit of its own. The landing's squash-conflict refusal prints
 # this route when the branch changed the card: the card put back as the merge base of HEAD and the trunk had it, committed
 # alone. The guard passes that commit and nothing beside it: every judged path a card file under progress/ whose staged
 # blob is the merge base's blob at that path. Rows: (r) the card put back to the base, alone: passes; (x) the card staged
-# with other content: refused; (y) a metadata path that is not a card, put back to the base: refused; (w) a card path the
+# with other content: refused; (w) a card path the
 # merge base lacks: refused; (m) the card put back beside a non-card path put back: refused.
 # =============================================================================
 case_pre_commit_passes_a_commit_that_only_puts_a_card_back_as_the_merge_base_had_it() {
   cf_reset
-  local L="pre-commit passes a commit off the trunk whose every path is a card put back to the merge base's blob and mode (r), and refuses a card with other content (x), a non-card path put back (y), a card path the base lacks (w), a mix (m), the card's blob with another mode (z), a deletion (d), a branch with no merge base (o), and a put-back to a stale remote ref's base that reverts a card edit merged from the local trunk (n), while a local trunk left behind the remote does not refuse a put-back to the remote's base (s)"
+  local L="pre-commit passes a commit off the trunk whose every path is a card put back to the merge base's blob and mode (r), and refuses a card with other content (x), a card path the base lacks (w), a mix (m), the card's blob with another mode (z), a deletion (d), a branch with no merge base (o), and a put-back to a stale remote ref's base that reverts a card edit merged from the local trunk (n), while a local trunk left behind the remote does not refuse a put-back to the remote's base (s)"
   make_sandbox
   local hook="$SB_WORK/scripts/githooks/pre-commit" cfg="$SB_WORK/scripts/config.sh"
   [ -x "$hook" ] || { skp "$L" "scripts/githooks/pre-commit is absent from this tree"; teardown; return; }
@@ -2235,12 +2321,6 @@ case_pre_commit_passes_a_commit_that_only_puts_a_card_back_as_the_merge_base_had
   _pcb_commit "the card with other content"
   [ "$rc" -ne 0 ] || cf "(x) a commit of the card with other content than the merge base's was ACCEPTED"
   printf '%s' "$out" | grep -F 'merge base' >/dev/null || cf "(x) the refusal does not name the commit of a card put back as the merge base had it, the one that passes: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
-  _pcb_unstage
-
-  # (y) a metadata path that is not a card, put back to the base: refused.
-  git -C "$SB_WORK" checkout -q "$mb" -- "$other"
-  _pcb_commit "the note put back"
-  [ "$rc" -ne 0 ] || cf "(y) a commit of a non-card metadata path put back to the merge base was ACCEPTED"
   _pcb_unstage
 
   # (w) a card path the merge base lacks (a second copy, as the old route made): refused.
