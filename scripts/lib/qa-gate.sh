@@ -2307,7 +2307,7 @@ kit_board_property_check() {
     elif [ "$side" = base ]; then
       nxt="Next: a reader failed on the TRUNK's own tree (${old_rev}), so nothing about the branch was judged: run ./scripts/check-board.sh, repair the file it (or the line above) names on the trunk, land that on the trunk, then re-run the command that refused. If it names nothing, stop and hand off."
     else
-      nxt="Next: a reader failed on the tree this landing produces, so a file the BRANCH adds or changes is the likely cause and the line above names it: correct it in the branch's change, commit and push, then re-run the command that refused. If it names nothing, stop and hand off."
+      nxt="Next: a reader failed on the tree this landing produces, so a file the BRANCH adds or changes is the likely cause and the line above names it: correct it in the branch's change, commit and push, have the reviewing seat read the new tip and commit its verdict again, then re-run the command that refused. If it names nothing, stop and hand off."
     fi
     kit_refuse 1 board-property-unreadable \
       "Error: the board-property check could not read the board for: ${dead} — it will not report PASS, or a finding, for an arm that did not answer." \
@@ -2488,7 +2488,7 @@ kit_board_property_check() {
       "${msg[@]}" \
       "Next: on ${old_rev#*/}, freshly pulled, change \`${fwd}\` to \`present\` in the Status cell of each ${CORPUS_FILE} row that carries it, land that edit, then re-run the command that refused:" \
       "         ./scripts/register-commit.sh --role <role> --message \"${fwd_id}: its CORPUS row is present\" ${CORPUS_FILE}" \
-      "       (or the Dev makes the same edit on the branch). If ${fwd_id} does not land what the row names, re-point the row at the item that will." \
+      "       (or the Dev makes the same edit on the branch, and the reviewing seat reads it and commits its verdict again). If ${fwd_id} does not land what the row names, re-point the row at the item that will." \
       "       If ${fwd_id} is handed back after that edit and does not land, put the marker back the same way: no report names a \`present\` row whose card never landed." \
       "       NOTHING WAS CHANGED."
   fi
@@ -2498,7 +2498,7 @@ kit_board_property_check() {
       "${msg[@]}" \
       "       check-board.sh reports the same property; only a finding this landing introduces is refused," \
       "       and one already on ${old_rev} is not." \
-      "Next: correct each finding above (the card, register or PRD it names): the Dev amends the branch's change, and QA hands the branch back rather than rewriting it; a register or PRD fix may instead land on the trunk with ./scripts/register-commit.sh --role <role> --message \"<message>\" <path>. Then re-run the command that refused. A finding that is a ruling nobody has made is not yours to invent: ask for it (./scripts/ask.sh --role <role> \"<question>\" --default \"<working default>\") and land under the recorded default." \
+      "Next: correct each finding above (the card, register or PRD it names): the Dev amends the branch's change, and QA hands the branch back rather than rewriting it, then reads the new tip and commits its verdict again; a register or PRD fix may instead land on the trunk with ./scripts/register-commit.sh --role <role> --message \"<message>\" <path>. Then re-run the command that refused. A finding that is a ruling nobody has made is not yours to invent: ask for it (./scripts/ask.sh --role <role> \"<question>\" --default \"<working default>\") and land under the recorded default." \
       "       NOTHING WAS CHANGED."
   fi
   if [ -n "$_BPC_DEAD" ]; then _bpc_refuse_dead new; fi
