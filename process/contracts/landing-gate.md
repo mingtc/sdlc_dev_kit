@@ -116,7 +116,8 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 - The branch **introduces** a finding in a board property it touches — a card id, a dependency
   declaration, a register citation, a corpus or register change (`check-board.sh`'s arms `[d]` `[i]`
   `[l]` `[p]` `[r]` `[q]`) ⇒ refuse before any destructive step, naming the finding. The tree read is
-  the one the landing would produce, by the same code the board report runs, with the report's
+  the one the landing would produce, by the same code the board report runs (`[p]` also when the trunk's
+  corpus marks a row as forward-referenced to the landing item, touched or not), with the report's
   operands read from the trunk. A finding the trunk already carries is the report's, not the
   branch's: refusing it would hold every landing shut on a defect nobody in the branch made.
 - The item's `## QA Verdict` table is missing, has a row whose verdict is not one of the

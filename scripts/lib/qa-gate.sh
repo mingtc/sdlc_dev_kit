@@ -2255,7 +2255,7 @@ _bpc_new_findings() {
 kit_board_property_check() {
   local repo="$1" old_rev="$2" new_rev="$3" card_rel="${4:-}" card_dest="${5:-}"
   local scratch tree decl cfgdecl sfdecl missing touched p col rest ex rpath rmark rshape reg_hit ex_hit
-  local g_d=0 g_l=0 g_p=0 g_q=0 only="" reg_touched=0 cite_touched=0
+  local g_d=0 g_l=0 g_p=0 g_r=0 g_q=0 fwd="" fwd_id="" fwd_row fwd_hits=0 hits=0 only="" reg_touched=0 cite_touched=0
   local old_sha new_sha arm base new first_rule="" msg=() ran="" skipped="" kept=0 n
   local -a cols
 
@@ -2368,6 +2368,15 @@ kit_board_property_check() {
   done <<< "$touched"
   [ "$cite_touched" -eq 0 ] || g_l=1
   [ "$reg_touched" -eq 0 ] || { g_l=1; only=""; }
+  g_r="$g_p"   # a branch that touches requirements/ or a register runs [p] and [r]
+  # THE LANDING ITSELF MAKES A CORPUS ROW STALE when the trunk's manifest marks one `forward-referenced (<this card>)`: the
+  # branch need not touch requirements/ for it, so [p] runs then too. The baseline still keeps every older finding out.
+  case "$card_dest" in progress/qa_complete/*) fwd_id="$(kit_card_id_of_path "$card_dest")" ;; esac
+  if [ -n "$fwd_id" ]; then
+    fwd="forward-referenced ($fwd_id)"
+    fwd_row="$(git -C "$repo" show "${old_rev}:${CORPUS_FILE}" 2>/dev/null | tr -d '`' || true)"
+    case "$fwd_row" in *"$fwd"*) g_p=1 ;; *) fwd="" ;; esac
+  fi
 
   # THE TREE THE LANDING PRODUCES, and the trunk's own tree beside it as the baseline.
   if ! git -C "$repo" -c core.hooksPath=/dev/null worktree add --detach --quiet "$tree" "$old_sha" >/dev/null 2>&1; then
@@ -2379,7 +2388,8 @@ kit_board_property_check() {
     case "$arm" in
       d|i) [ "$g_d" -eq 1 ] || continue ;;
       l)   [ "$g_l" -eq 1 ] || continue ;;
-      p|r) [ "$g_p" -eq 1 ] || continue ;;
+      p)   [ "$g_p" -eq 1 ] || continue ;;
+      r)   [ "$g_r" -eq 1 ] || continue ;;
       q)   [ "$g_q" -eq 1 ] || continue ;;
     esac
     case "$arm" in
@@ -2405,7 +2415,8 @@ kit_board_property_check() {
     case "$arm" in
       d|i) [ "$g_d" -eq 1 ] || { skipped="${skipped}${skipped:+ }$arm"; continue; } ;;
       l)   [ "$g_l" -eq 1 ] || { skipped="${skipped}${skipped:+ }$arm"; continue; } ;;
-      p|r) [ "$g_p" -eq 1 ] || { skipped="${skipped}${skipped:+ }$arm"; continue; } ;;
+      p)   [ "$g_p" -eq 1 ] || { skipped="${skipped}${skipped:+ }$arm"; continue; } ;;
+      r)   [ "$g_r" -eq 1 ] || { skipped="${skipped}${skipped:+ }$arm"; continue; } ;;
       q)   [ "$g_q" -eq 1 ] || { skipped="${skipped}${skipped:+ }$arm"; continue; } ;;
     esac
     ran="${ran}${ran:+ }$arm"
@@ -2432,13 +2443,25 @@ kit_board_property_check() {
       [ -n "$first_rule" ] || first_rule="$rule"
       msg+=("       ${label}:")
       while IFS= read -r p; do
-        if [ -n "$p" ]; then msg+=("  $p"); fi
+        [ -n "$p" ] || continue
+        msg+=("  $p"); hits=$((hits + 1))
+        case "$arm|$p" in "p|"*"$fwd — $fwd_id has LANDED"*) [ -z "$fwd" ] || fwd_hits=$((fwd_hits + 1)) ;; esac
       done <<< "$n"
     fi
     kept=$((kept + $(wc -l < "$base" | tr -d ' ')))
   done
   _bpc_cleanup
 
+  # The one finding is this card's own CORPUS row, on the trunk already: one cell to edit, and no code, so the route is that edit and not a hand-back.
+  if [ "$hits" -gt 0 ] && [ "$hits" -eq "$fwd_hits" ]; then
+    kit_refuse 1 board-corpus-coverage \
+      "Error: landing '${new_rev}' onto ${old_rev} lands ${fwd_id}, and ${CORPUS_FILE} still marks what it lands as \`${fwd}\`." \
+      "${msg[@]}" \
+      "Next: on ${old_rev#*/}, freshly pulled, change \`${fwd}\` to \`present\` in the Status cell of each ${CORPUS_FILE} row that carries it, land that edit, then re-run the command that refused:" \
+      "         ./scripts/register-commit.sh --role <role> --message \"${fwd_id}: its CORPUS row is present\" ${CORPUS_FILE}" \
+      "       (or the Dev makes the same edit on the branch). If ${fwd_id} does not land what the row names, re-point the row at the item that will." \
+      "       NOTHING WAS CHANGED."
+  fi
   if [ -n "$first_rule" ]; then
     kit_refuse 1 "$first_rule" \
       "Error: landing '${new_rev}' onto ${old_rev} introduces a board-property finding that ${old_rev} does not have." \

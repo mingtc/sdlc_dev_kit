@@ -647,7 +647,7 @@ ${BASH_REMATCH[1]}"
       fi
       continue
     fi
-    if [[ "$prow" =~ ^forward-referenced\ \(([A-Za-z]+-[0-9]+)\)$ ]]; then
+    if [[ "$prow" =~ ^forward-referenced\ \(($ISSUE_ID_PATTERN)\)$ ]]; then
       pid="${BASH_REMATCH[1]}"
       if ! grep -qx -- "$pid" <<< "$p_known"; then
         _bp_hit "      ⚠ $prow — $pid is not the frontmatter id: of any card in this source (every STATUS_FOLDERS column read) — a dangling forward reference; fix the id, or mint the work item it names" "p:dangling:$prow"

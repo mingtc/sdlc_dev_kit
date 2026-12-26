@@ -75,7 +75,8 @@ for _a in "$@"; do
       echo ""
       echo "--branch [<ref>] prints, in place of the report, what a landing of <ref> would refuse: the board"
       echo "properties [d] [i] [l] [p] [q] [r] the trunk tip as last fetched lacks and the trunk with <ref> squash-merged"
-      echo "into it has, by the landing's own comparison (lib/qa-gate.sh kit_board_property_check), at <ref>@<sha>."
+      echo "into it has, by the landing's own comparison (lib/qa-gate.sh kit_board_property_check), at <ref>@<sha>,"
+      echo "with the move to qa_complete/ of the open card whose branch: names <ref>."
       echo "<ref> defaults to the checkout's branch; a branch name is the LOCAL branch, as the landing reads it. It"
       echo "runs only from a copy of scripts/ that is the trunk's, as the landing does. Nothing is fetched. It exits 0."
       echo ""
@@ -234,9 +235,11 @@ REPORT_BUDGET_FILES=2000
 REPORT_BUDGET_SECONDS=20
 ROLE_SCAN_N=20        # how many recent trunk commits the HISTORY ARMS scan when the rule's epoch cannot be derived — (e) and (h) share it: one idea, one number
 # Check (d): the frontmatter key holding an issue's id, and the id SHAPE (a pattern, not the
-# configured prefix, so a board mid-rename still parses).
+# configured prefix, so a board mid-rename still parses). This is the one home of the shape: its prefix is
+# the one kit-init.sh accepts (a letter, then letters and digits), and arms (f) and (p) read it from here. A script
+# that cannot read it spells it out, and the self-test holds each such copy to this line.
 ISSUE_ID_KEY='id'
-ISSUE_ID_PATTERN='[A-Za-z]+-[0-9]+'
+ISSUE_ID_PATTERN='[A-Za-z][A-Za-z0-9]*-[0-9]+'
 # Check (d)'s second identifier space, the registers (contracts/drift-report.md invariant 4).
 # One record per register:  <path>|<heading mark>|<id shape>   (path repo-relative; an absent
 # register SKIPS with its reason). Add a record per register you keep. Arm (l) resolves a citation
@@ -523,7 +526,8 @@ fi
 #    is squash-merged into it in a scratch worktree, and only a finding it adds is refused. Its answer is printed as
 #    it came; a refusal is printed, not made (exit 0, and no refusal record: kit_progress is unset in the subshell).
 #    A branch name is the LOCAL branch (lib/branch-rev.sh, `-`), as the landing reads it; any other revision is read
-#    as git names it. No card is named, so the landing's own move of the card is not applied. It runs only from a copy
+#    as git names it. The card is the open one whose `branch:` names <ref> on the trunk, and its move to qa_complete/ is
+#    applied as the landing applies it; where there is none, or more than one, the report says so. It runs only from a copy
 #    of scripts/ the landing would run from: every file the landing holds (finish-pr.sh's _held_files, read from the
 #    trunk's copy, never restated here) must hold the bytes of the trunk ref's, as the landing's lander-not-trunk-copy
 #    test asks. That test compares git's ids by one listing and this one the bytes file by file, so the two part only where
@@ -543,6 +547,35 @@ cbb_held_off() {
       printf ' scripts/%s' "$f"
     fi
   done
+}
+# cbb_card <branch> — sets CBB_SRC and CBB_DEST to the card a landing of <branch> moves, as paths in $CB_REF's tree, and
+# CBB_CARD to the line that says which. A parent and its slices may share one branch: the parent is the card then.
+CBB_SRC=""; CBB_DEST=""; CBB_CARD=""
+cbb_card() {
+  local p col tops=() slices=()
+  while IFS= read -r p; do
+    p="${p#"$CB_REF:"}"
+    col="${p%/*}"; col="${col##*/}"
+    case "$col" in qa_complete|done|declined) continue ;; esac
+    case "|$STATUS_FOLDERS|" in *"|$col|"*) : ;; *) continue ;; esac
+    [ "$(git -C "$REPO_ROOT" show "$CB_REF:$p" 2>/dev/null | kit_card_field /dev/stdin branch 2>/dev/null)" = "$1" ] || continue
+    case "$p" in
+      "progress/$col/"*) tops+=("$p") ;;
+      progress/subtasks/*/"$col"/*) slices+=("$p") ;;
+    esac
+  done < <(git -C "$REPO_ROOT" -c core.quotePath=off grep --no-color --full-name -lF -e "$1" "$CB_REF" -- ':(top,glob)progress/**/*.md' 2>/dev/null)
+  if [ "${#tops[@]}" -eq 1 ]; then CBB_SRC="${tops[0]}"
+  elif [ "${#tops[@]}" -eq 0 ] && [ "${#slices[@]}" -eq 1 ]; then CBB_SRC="${slices[0]}"
+  elif [ $((${#tops[@]} + ${#slices[@]})) -eq 0 ]; then
+    CBB_CARD="card: no open card on $CB_REF names '$1' in its branch: line, so no card's move is read here; a landing reads its card's"
+    return 0
+  else
+    CBB_CARD="card: more than one open card on $CB_REF names '$1' in its branch: line, so no card's move is read here; a landing reads its card's"
+    return 0
+  fi
+  col="${CBB_SRC%/*}"
+  CBB_DEST="${col%/*}/qa_complete/${CBB_SRC##*/}"
+  CBB_CARD="card: $CBB_SRC, read as moved to qa_complete/, as the landing moves it"
 }
 if [ "$CB_BRANCH" -eq 1 ]; then
   trap 'rm -f "${CB_BP_FAIL:-}" "${CB_RD_FAIL:-}" 2>/dev/null' EXIT   # made above, before cb_cleanup's trap is set
@@ -579,6 +612,8 @@ if [ "$CB_BRANCH" -eq 1 ]; then
   else
     echo "      ${cbb_name}@$(git -C "$REPO_ROOT" rev-parse --short "$cbb_sha") onto $CB_SRC_LABEL (as last fetched)"
     case "$CB_TRUNK_SRC" in GUESSED*) echo "      trunk: $CB_TRUNK_SRC" ;; esac
+    cbb_card "${cbb_name#"$CB_REMOTE"/}"
+    echo "      $CBB_CARD"
     cbb_rc=0
     # NO TRACE: the function's scratch goes under a directory of this run's own (TMPDIR; made from a template,
     # since macOS mktemp -d without one ignores TMPDIR), which the EXIT trap reaps however the run ends: every
@@ -601,7 +636,7 @@ if [ "$CB_BRANCH" -eq 1 ]; then
       }
       trap cbb_reap EXIT
       { . "$CB_LIB_DIR/refuse.sh" && . "$CB_LIB_DIR/qa-gate.sh"; } || { echo "scripts/lib/refuse.sh or qa-gate.sh did not load"; exit 70; }   # exit-class: internal
-      unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha"
+      unset -f kit_progress; kit_board_property_check "$REPO_ROOT" "$CB_REF" "$cbb_sha" "$CBB_SRC" "$CBB_DEST"
     }
     cbb_out="$(cbb_compare 2>&1)" || cbb_rc=$?
     printf '%s\n' "$cbb_out" | sed 's/^/      /'
@@ -1306,7 +1341,7 @@ else
     [ "$f3_b" = "HEAD" ] || [ "$f3_b" = "$remote" ] && continue
     f3_n=$((f3_n+1))
     f3_seg="${f3_b##*/}"
-    f3_id="$(printf '%s\n' "$f3_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
+    f3_id="$(printf '%s\n' "$f3_seg" | sed -nE "s/^(${ISSUE_ID_PATTERN})(-.*)?\$/\1/p")"
     [ -n "$f3_id" ] || continue
     f3_card=$((f3_card+1))
     case "$f3_spikes" in *" $f3_id "*) f3_kept="$f3_kept $f3_b"; continue ;; esac
@@ -1355,7 +1390,7 @@ else
       case "$f4_path" in */.kanban-wt) f4_path=""; continue ;; esac
       f4_n=$((f4_n+1))
       f4_seg="${f4_br:+${f4_br##*/}}"; [ -n "$f4_seg" ] || f4_seg="${f4_path##*/}"
-      f4_id="$(printf '%s\n' "$f4_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
+      f4_id="$(printf '%s\n' "$f4_seg" | sed -nE "s/^(${ISSUE_ID_PATTERN})(-.*)?\$/\1/p")"
       if [ -n "$f4_id" ]; then
         f4_card=$((f4_card+1))
         case "$f3_ids" in
@@ -1457,7 +1492,7 @@ else
     case "$f6_path" in */.kanban-wt) f6_path=""; continue ;; esac
     f6_n=$((f6_n+1))
     f6_seg="${f6_br:+${f6_br##*/}}"; [ -n "$f6_seg" ] || f6_seg="${f6_path##*/}"
-    f6_id="$(printf '%s\n' "$f6_seg" | sed -nE 's/^([A-Za-z][A-Za-z0-9]*-[0-9]+)(-.*)?$/\1/p')"
+    f6_id="$(printf '%s\n' "$f6_seg" | sed -nE "s/^(${ISSUE_ID_PATTERN})(-.*)?\$/\1/p")"
     if [ -n "$f6_id" ]; then case "${f3_ids:-}" in *" $f6_id "*) f6_path=""; continue ;; esac; fi   # a landed card's worktree: [f4]
     if [ ! -d "$f6_path" ]; then f6_n=$((f6_n-1)); f6_gone="${f6_gone}${f6_gone:+, }$f6_path"
     else

@@ -508,6 +508,163 @@ EOF
   teardown
 }
 
+# _bpf_flip <id> — in the checkout's CORPUS.md, the row marked for <id> reads `present`.
+_bpf_flip() {
+  BPF_FLIP="forward-referenced ($1)" perl -pi -e 's/\Q$ENV{BPF_FLIP}\E/present/' "$SB_WORK/requirements/CORPUS.md"
+  if grep -F "forward-referenced ($1)" "$SB_WORK/requirements/CORPUS.md" >/dev/null; then _fixture_die "_bpf_flip: the row of $1 did not flip"; fi
+}
+
+# =============================================================================
+# CASE — [p] A LANDING THAT MAKES ITS OWN CORPUS ROW STALE IS REFUSED, AND --branch SAYS SO FIRST.
+# The trunk's manifest marks a row `forward-referenced (<card>)`; landing that card without flipping the row leaves a finding
+# the landing itself made, whether or not the branch touches requirements/. An older stale row, and one naming another card, are
+# the trunk's and stop nothing.
+#   (a) the card's row unflipped, requirements/ untouched: --branch names it, the landing refuses, and the printed route, run
+#       as printed, lets the same branch land
+#   (b) the row flipped on the branch: --branch and the landing both pass
+#   (c) an unrelated card, over a row stale since an earlier landing and the still-marked rows of others: lands, [p] not run
+#   (d) a card whose row was stale BEFORE this landing (an earlier card of its id is in done/): passes, the finding the trunk's
+#       own; read through --branch, since the mover stops at two cards of one id
+#   (e) the row is the branch's own, not the trunk's: refused, by the general route (a trunk edit could not mend it)
+#   (f) --branch for a branch no open card names: said, and no ⚠
+# =============================================================================
+case_a_landing_that_makes_its_own_corpus_row_stale_is_refused_and_the_preview_says_so() {
+  cf_reset
+  make_sandbox
+  _bpf_seed_requirements
+  local ida="$SB_PREFIX-771" idb="$SB_PREFIX-772" idc="$SB_PREFIX-773" idd="$SB_PREFIX-774" ide="$SB_PREFIX-775" old="$SB_PREFIX-779" out cmd row
+  seed_issue done "$old" landed chore "Landed long ago" >/dev/null
+  seed_issue done "$idd" twin chore "An earlier card of the id" >/dev/null
+  for row in "$ida" "$idb" "$idd" "$old"; do
+    printf '| `%s.md` | `file` | `forward-referenced (%s)` | its card lands it |\n' "$row" "$row" >> "$SB_WORK/requirements/CORPUS.md"
+  done
+  publish_sandbox
+  _bpf_control "$old has LANDED" "a row left marked by an earlier landing"
+  _bpv() { ( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR KIT_PROGRESS_DIR="$SB_TMP/rec-bpv" ./scripts/check-board.sh --branch "$1" 2>&1 ); }
+
+  # (a)
+  _bpf_begin "$ida" stale
+  _bpf_end "$ida" stale
+  out="$(_bpv "feature/$ida-stale")"
+  printf '%s\n' "$out" | grep -F "$ida has LANDED" >/dev/null && printf '%s\n' "$out" | grep -F 'would be REFUSED' >/dev/null \
+    || cf "(a) --branch does not say what the landing will: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
+  printf '%s\n' "$out" | grep -F "card: progress/dev_complete/$ida-stale.md" >/dev/null || cf "(a) --branch does not name the card whose move it reads: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  _bpf_expect_refused "(a) a landing that leaves its own corpus row marked" "$ida" stale board-corpus-coverage "$ida has LANDED"
+  case "$_BPF_OUT" in *"$old has LANDED"*) cf "(a) the refusal names a row an earlier landing left: $(printf '%s' "$_BPF_OUT" | grep LANDED | tr '\n' '|' | cut -c1-300)" ;; esac
+  # the route as printed: the one cell, then the printed command with its <role> filled in
+  cmd="$(printf '%s\n' "$_BPF_OUT" | sed -n 's/^ *\(\.\/scripts\/register-commit\.sh .*\)$/\1/p' | head -1 | sed 's/<role>/QA/')"
+  if [ -z "$cmd" ]; then
+    cf "(a) the refusal prints no register-commit.sh line: $(printf '%s' "$_BPF_OUT" | tail -8 | tr '\n' '|' | cut -c1-500)"
+  else
+    _bpf_flip "$ida"
+    out="$( cd "$SB_WORK" && bash -c "$cmd" 2>&1 )" || cf "(a) the printed command failed: $cmd / $(printf '%s' "$out" | tail -4 | tr '\n' '|' | cut -c1-400)"
+    git -C "$SB_WORK" fetch -q origin >/dev/null 2>&1
+    _bpf_expect_landed "(a) the same branch after the printed route" "$ida" stale "d i l" "p r q"
+  fi
+
+  # (b)
+  _bpf_begin "$idb" flips
+  _bpf_flip "$idb"
+  _bpf_end "$idb" flips
+  out="$(_bpv "feature/$idb-flips")"
+  printf '%s\n' "$out" | grep -F 'no board finding this branch adds' >/dev/null || cf "(b) --branch does not pass a branch that flips its row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  _bpf_expect_landed "(b) a branch that flips its own row" "$idb" flips "d i l p r" "q"
+
+  # (c)
+  _bpf_begin "$idc" elsewhere
+  _bpf_end "$idc" elsewhere
+  _bpf_expect_landed "(c) a card no row names, over a row stale already" "$idc" elsewhere "d i l" "p r q"
+
+  # (d)
+  _bpf_begin "$idd" again
+  _bpf_end "$idd" again
+  out="$(_bpv "feature/$idd-again")"
+  printf '%s\n' "$out" | grep -F 'PASS — ran: d i l p; property untouched, not run: r q;' >/dev/null || cf "(d) a card whose row was stale already is not passed with [p] run: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-500)"
+
+  # (e)
+  _bpf_begin "$ide" ownrow
+  printf '| `e.md` | `file` | `forward-referenced (%s)` | (e) |\n' "$ide" >> "$SB_WORK/requirements/CORPUS.md"
+  _bpf_end "$ide" ownrow
+  _bpf_expect_refused "(e) a branch that adds a row marked for its own card" "$ide" ownrow board-corpus-coverage "$ide has LANDED"
+  case "$_BPF_OUT" in *"the Dev amends the branch's change"*) : ;; *) cf "(e) a row only the branch holds is sent to the trunk: $(printf '%s' "$_BPF_OUT" | grep '^Next' | cut -c1-300)" ;; esac
+
+  # (f)
+  git -C "$SB_WORK" branch -q nobodys "$SB_TRUNK" >/dev/null 2>&1
+  out="$(_bpv nobodys)"
+  printf '%s\n' "$out" | grep -F "no open card on origin/$SB_TRUNK names 'nobodys'" >/dev/null || cf "(f) --branch does not say that no card was read: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+  printf '%s\n' "$out" | grep '⚠' >/dev/null && cf "(f) a branch with no card printed a ⚠: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+
+  finish "a landing whose card a CORPUS row on the trunk still marks as forward-referenced is refused though its branch touches no requirement (refusal=board-corpus-coverage), check-board.sh --branch says it first, and the printed route lets the same branch land; a branch that flips the row lands, and so does a card no row names; a row stale before the landing is the trunk's; a row only the branch holds goes back to the branch"
+  teardown
+}
+
+# =============================================================================
+# CASE — EVERY PREFIX kit-init.sh ACCEPTS IS AN ID TO EVERY READER.
+#   (a) each spelling of the id shape in the shipped scripts is check-board.sh's ISSUE_ID_PATTERN, and its prefix is the rule
+#       kit-init.sh checks --prefix by; a planted letters-only copy is found
+#   (b) a project under `V2`, from kit-init.sh through its self-check to a landed card, with no V2 id misread by the board
+#   (c) under `V2`, `k8s` and `ABC`: two cards of one id are a DUPLICATE, no card is malformed, and a CORPUS row naming one resolves
+#   (d) CONTROL: `2V-801` is no id
+# =============================================================================
+# _bpf_id_copies <dir> — each spelling of <letters>-[0-9] under it with its count, the self-test's own files apart
+_bpf_id_copies() {
+  find "$1" -type f ! -path '*/scripts/test/*' -exec grep -hoE '\[A-Za-z(0-9)?\](\[A-Za-z0-9\]|[+*])*-\[0-9\]' {} + 2>/dev/null | sort | uniq -c
+}
+case_an_issue_prefix_with_a_digit_is_an_id_to_every_reader() {
+  local L="an issue prefix with a digit is an id to every reader"
+  cf_reset
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local pat out rc p pre rest n
+  # (a)
+  kit_init_sandbox
+  pat="$(cb_default ISSUE_ID_PATTERN)"
+  pre="${pat%-\[0-9\]+}"
+  [ "$pre" != "$pat" ] && [ -n "$pre" ] || cf "(a) no prefix could be read out of ISSUE_ID_PATTERN ('$pat')"
+  out="$(_bpf_id_copies "$REAL_SCRIPTS")"
+  n="$(printf '%s\n' "$out" | awk '{ s += $1 } END { print s + 0 }')"
+  [ "$n" -gt 5 ] || cf "(a) only $n spelling(s) of the id shape were found, so the search reads nothing"
+  rest="$(printf '%s\n' "$out" | sed 's/^ *[0-9]* //' | grep -vxF -- "$pre-[0-9]" || true)"
+  [ -z "$rest" ] || cf "(a) a script spells the id shape otherwise than ISSUE_ID_PATTERN ($pat): $(printf '%s' "$rest" | tr '\n' ' ')"
+  grep -F -- "_kit_whole \"\$PREFIX\" '^$pre\$'" "$REAL_SCRIPTS/kit-init.sh" >/dev/null || cf "(a) kit-init.sh does not check --prefix by '$pre', the prefix of ISSUE_ID_PATTERN"
+  mkdir -p "$SB_TMP/idc"; printf 'x=[A-Za-z]+-[0-9]+\n' > "$SB_TMP/idc/planted.sh"
+  _bpf_id_copies "$SB_TMP/idc" | grep -F '[A-Za-z]+-[0-9]' >/dev/null || cf "(a, control) a planted letters-only copy is not found"
+
+  # (b)
+  publish_sandbox
+  out="$("$SB_WORK/scripts/kit-init.sh" --prefix V2 --trunk "$SB_TRUNK" 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] || cf "(b) kit-init.sh --prefix V2 exited $rc: $(printf '%s' "$out" | grep -E '✗|⚠' | head -4 | tr '\n' '|' | cut -c1-500)"
+  _bpf_seed_requirements
+  printf '| `one.md` | `file` | `forward-referenced (V2-701)` | the first card lands it |\n' >> "$SB_WORK/requirements/CORPUS.md"
+  _bpf_begin V2-701 first
+  _bpf_flip V2-701
+  _bpf_end V2-701 first
+  _bpf_expect_landed "(b) the first card of a project under V2" V2-701 first "d i l p r" "q"
+  out="$(cb_run)"
+  printf '%s\n' "$out" | grep -F 'V2-' | grep -E 'malformed|neither the' >/dev/null && cf "(b) the board does not read a V2 id: $(printf '%s\n' "$out" | grep -E 'malformed|neither the' | head -3 | tr '\n' '|' | cut -c1-400)"
+  teardown
+
+  # (c) (d)
+  make_sandbox
+  _bpf_seed_requirements
+  for p in V2 k8s ABC; do
+    _bpf_card_file "$SB_WORK/progress/todo/$p-801-a.md" "$p-801"
+    _bpf_card_file "$SB_WORK/progress/blocked/$p-801-b.md" "$p-801"
+    printf '| `%s.md` | `file` | `forward-referenced (%s-801)` | open |\n' "$p" "$p" >> "$SB_WORK/requirements/CORPUS.md"
+  done
+  _bpf_card_file "$SB_WORK/progress/todo/2V-801-a.md" "2V-801"
+  publish_sandbox
+  out="$(cb_run)"
+  for p in V2 k8s ABC; do
+    printf '%s\n' "$out" | grep -F "DUPLICATE id: $p-801" >/dev/null || cf "(c) two cards of $p-801 are not a DUPLICATE: $(printf '%s\n' "$out" | grep -F "$p-801" | head -3 | tr '\n' '|' | cut -c1-400)"
+    printf '%s\n' "$out" | grep -F "malformed id: $p-801" >/dev/null && cf "(c) $p-801 is reported as malformed"
+    printf '%s\n' "$out" | grep -F "forward-referenced ($p-801)" >/dev/null && cf "(c) a row naming the open $p-801 is reported: $(printf '%s\n' "$out" | grep -F "forward-referenced ($p-801)" | head -1 | cut -c1-300)"
+  done
+  printf '%s\n' "$out" | grep -F 'malformed id: 2V-801' >/dev/null || cf "(d) an id opening with a digit is not reported as malformed"
+  finish "$L: every script spells the shape as ISSUE_ID_PATTERN does and kit-init.sh checks --prefix by its prefix; a project under V2 goes from kit-init.sh to a landed card; V2, k8s and ABC have their duplicates found and their CORPUS rows resolved, and 2V is no id"
+  teardown
+}
+
 # =============================================================================
 # CASE — [q] REGISTER ENTRY SHAPE, when the branch changes the declared register.
 # =============================================================================

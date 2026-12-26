@@ -62,7 +62,7 @@ for _a in "$@"; do
 done
 # --check and --branch are taken out of the arguments wherever they stand; the id and the unknown-option test below read the rest.
 # --branch takes the next word as its <ref> unless that word starts with '-' or is shaped like an issue id (then it is the id).
-RV_ID_RE='^[A-Za-z0-9]+-[0-9]+(-s[0-9]+)?$'
+RV_ID_RE='^[A-Za-z][A-Za-z0-9]*-[0-9]+(-s[0-9]+)?$'
 CHECK=0; BRANCH_MODE=0; BRANCH_REF=""; BRANCH_GIVEN=0; _n=$#
 while [ "$_n" -gt 0 ]; do
   _a="$1"; shift; _n=$((_n - 1))
