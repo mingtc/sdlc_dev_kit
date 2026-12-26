@@ -245,7 +245,7 @@ case_finish_pr_sends_a_refused_table_to_the_trunk() {
 
 # =============================================================================
 # CASE — kit-init's SELF-CHECK FAILS WHERE check-board.sh NEVER RAN, AND A MISSING hat-file.sh DOES NOT HIDE ITS REFUSALS.
-#   (a) check-board.sh committed without its executable bit: exit nonzero, ✗ that says no verdict was printed, no "COMPLETE and PROVEN";
+#   (a) check-board.sh committed without its executable bit, in a tree with no manifest, so the run cannot put it back: exit nonzero, ✗ that says no verdict was printed, no "COMPLETE and PROVEN";
 #   (b) a check-board.sh that dies before its verdict, with nothing printed or after its header: the same, and what it printed is shown;
 #   (c) CONTROL: the untouched tree is proven;
 #   (d) a fresh tree with no commits, no remote and no lib/hat-file.sh: the refusals print, the missing file among them, with no unbound variable.
@@ -273,6 +273,7 @@ case_kit_init_fails_a_board_check_that_never_ran() {
       printf '%s\n' "$out" | grep '✗ check-board.sh printed no verdict' >/dev/null || cf "($row) no ✗ line says that check-board.sh printed no verdict"
       [ "$row" != dead ] || _has_text "$out" "board reader broke here" || cf "(dead) what check-board.sh printed is not shown"
       [ "$row" != bit ] || _has_text "$out" "executable bit" || cf "(bit) the missing executable bit is not named"
+      [ "$row" = bit ] && printf '%s\n' "$out" | grep -E 'install-kit\.sh|unpack the kit again' >/dev/null && cf "(bit) it names a way out that a stamped tree refuses or that undoes the stamp"
     fi
     teardown
   done
@@ -284,8 +285,69 @@ case_kit_init_fails_a_board_check_that_never_ran() {
   _has_text "$out" "unbound variable" && cf "(d) kit-init died on an unbound variable: $(printf '%s' "$out" | grep 'unbound' | cut -c1-200)"
   _has_text "$out" "scripts/lib/hat-file.sh is missing" || cf "(d) the missing library is not named"
   _has_text "$out" "remote add" || cf "(d) the remote recipe is not printed with it"
+  { _has_text "$out" "KIT_COMMIT_HAT=" && ! _has_text "$out" "KIT_HAT_ENV="; } || cf "(d) a printed commit sets another variable than the one the hooks read: $(printf '%s\n' "$out" | grep -o '[A-Z_]*=[A-Za-z]* git commit' | sort -u | tr '\n' '|')"
   finish "$L"
   teardown
+}
+
+# =============================================================================
+# CASE — DAY ONE PUTS BACK THE EXECUTABLE BITS A COPY OR AN UNPACK DROPPED, ON THE KIT'S PROGRAMS ALONE.
+# Each row commits the lost bits, runs kit-init.sh through bash, types the line a refusal prints as it stands, and runs it again. It ends COMPLETE and
+# PROVEN, check-board.sh says clean, and the trunk's commit holds the bits, read in a fresh clone.
+#   (all) every bit lost: the one refusal is over scripts/verify.sh, which is named and not repaired; (nomode) the same where core.fileMode is false, so git
+#   sees no bit on a file, with two programs that have theirs on the disk and not in git; (gate) that state again, scripts/verify.sh with the bit on the
+#   disk alone, and --gate-command, so the run writes the runner itself and refuses nothing; (one) check-board.sh's alone; (none) CONTROL: nothing lost, and no line about it.
+# In each, a script the project wrote without the bit, one it wrote with it, and a kit path that is a link keep what they had.
+# =============================================================================
+case_day_one_puts_back_the_executable_bits_a_copy_dropped() {
+  cf_reset
+  local L="kit-init.sh puts the executable bit back on the kit's own programs before its commit, so day one ends proven and a fresh clone holds the bits; it names scripts/verify.sh with a line that works as typed, touches no script of the project's, and says nothing when no bit was lost"
+  local out rc row line before f n
+  if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  _bits() { git -C "$1" ls-tree -r HEAD -- scripts | awk '$1 == 100755 { print $4 }' | grep -vE '^scripts/(lib/|own-)' | sort; }
+  for row in all nomode gate one none; do
+    kit_init_sandbox
+    printf 'echo ours\n' > "$SB_WORK/scripts/own-plain.sh"; { echo '#!/bin/sh'; echo 'echo ours'; } | tee "$SB_WORK/scripts/own-shebang.sh" > "$SB_WORK/scripts/own-run.sh"
+    chmod +x "$SB_WORK/scripts/own-run.sh"; ln -s own-shebang.sh "$SB_WORK/scripts/own-link.sh"
+    ( cd "$SB_WORK" && find scripts -type f ! -name 'own-*' | sort | while IFS= read -r f; do printf '%s  %s  KIT  -\n' "$(_old_sha "$f")" "$f"; done; echo '0  scripts/own-link.sh  KIT  -' ) > "$SB_TMP/man"
+    mv "$SB_TMP/man" "$SB_WORK/process/KIT-MANIFEST"
+    git -C "$SB_WORK" add -A; before="$(git -C "$SB_WORK" ls-files -s scripts | awk '$1 == 100755 { print $4 }' | grep -vE '^scripts/(lib/|own-)' | sort)"
+    [ "$(grep -c . <<< "$before")" -ge 20 ] || _fixture_die "${FUNCNAME[0]}: the sandbox holds almost no executable program, so there is no bit to lose"
+    [ "$row" != gate ] || _neu_array "$SB_WORK/scripts/verify.sh" GATES
+    case "$row" in
+      all|nomode|gate) find "$SB_WORK/scripts" -type f ! -name 'own-*' -exec chmod a-x {} + ;;
+      one) chmod a-x "$SB_WORK/scripts/check-board.sh" ;;
+    esac
+    publish_sandbox
+    case "$row" in nomode|gate) git -C "$SB_WORK" config core.fileMode false; chmod +x "$SB_WORK/scripts/next-id.sh" "$SB_WORK/scripts/verify.sh" ;; esac
+    _di_run() { rc=0; out="$( cd "$SB_WORK" && if [ "$row" = gate ]; then set -- --gate-command ./scripts/own-run.sh; fi; bash scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" "$@" 2>&1 )" || rc=$?; }
+    _di_run
+    case "$row" in all|nomode)
+      line="$(printf '%s\n' "$out" | sed -n 's/^.*scripts\/verify\.sh is not executable.*commit it:  //p')"
+      [ "$rc" -ne 0 ] && [ -n "$line" ] || cf "($row) the runner without its bit is not refused with a line to type (exit $rc)"
+      [ -z "$(git -C "$SB_WORK" status --porcelain)" ] && [ ! -x "$SB_WORK/scripts/check-board.sh" ] || cf "($row) the refused run changed the tree or a mode"
+      ( cd "$SB_WORK" && env -u MSG_OK bash -c "$line" ) > "$SB_TMP/typed" 2>&1 || cf "($row) the printed line failed: $line -> $(tr '\n' '|' < "$SB_TMP/typed" | cut -c1-300)"
+      _di_run ;;
+    esac
+    { [ "$rc" -eq 0 ] && _has_text "$out" "COMPLETE and PROVEN"; } || cf "($row) day one is not proven (exit $rc): $(printf '%s\n' "$out" | grep -E '✗|•|Error' | head -4 | tr '\n' '|' | cut -c1-400)"
+    n="$(printf '%s\n' "$out" | sed -n 's/^ *executable bit put back on \([0-9]*\) .*/\1/p')"
+    case "$row" in
+      none) [ -z "$n" ] || cf "(none) a line about bits is printed though none was lost" ;;
+      one)  [ "$n" = 1 ] || cf "(one) the run says '$n' programs got their bit back, want 1" ;;
+      *)    [ "${n:-0}" -ge 20 ] || cf "($row) the run says '$n' programs got their bit back" ;;
+    esac
+    out="$( cd "$SB_WORK" && ./scripts/check-board.sh 2>&1 )"; _has_text "$out" "board-drift: clean" || cf "($row) check-board.sh does not end clean: $(printf '%s' "$out" | tail -2 | tr '\n' '|' | cut -c1-300)"
+    git clone -q --no-local "$SB_ORIGIN" "$SB_TMP/fresh" >/dev/null 2>&1
+    [ "$(_bits "$SB_TMP/fresh")" = "$before" ] || cf "($row) a fresh clone holds other bits than the kit ships: $(diff <(printf '%s\n' "$before") <(_bits "$SB_TMP/fresh") | grep '^[<>]' | head -4 | tr '\n' '|')"
+    [ -x "$SB_TMP/fresh/scripts/check-board.sh" ] && [ -x "$SB_TMP/fresh/scripts/githooks/commit-msg" ] || cf "($row) the board report or a git hook is not executable in a fresh clone"
+    for f in "$SB_WORK" "$SB_TMP/fresh"; do
+      { [ ! -x "$f/scripts/own-plain.sh" ] && [ ! -x "$f/scripts/own-shebang.sh" ] && [ -x "$f/scripts/own-run.sh" ]; } || cf "($row) the mode of a script the project wrote was changed in ${f##*/}"
+    done
+    teardown
+  done
+  unset -f _bits _di_run
+  finish "$L"
 }
 
 # =============================================================================
