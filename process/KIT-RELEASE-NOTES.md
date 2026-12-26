@@ -338,7 +338,7 @@ columns and never the cards.*
 
 Shortens the self-test of a new project from hours to minutes, and mends faults that a first-time user and an outside review found in 0.17.0.
 
-- Setting up a new project now asks for a short self-test, about seven minutes on a fast Mac. It also passes after you remove the optional parts that setup offers to remove; before, it failed.
+- Setting up a new project now asks for a short self-test, about seven minutes on a fast Mac. It also passes after you remove the optional parts that setup offers to remove, and in a folder whose name holds a space; before, it failed in both.
 - A check command that holds a wildcard such as `*` is refused, with the reason. It could skip some of your tests and still pass.
 - When the kit saves or deletes a file whose name holds a character such as `[`, it touches that file and no other.
 - An agent that works with nobody watching is held back from your main branch whatever that branch is called, not only when it is `main`.
