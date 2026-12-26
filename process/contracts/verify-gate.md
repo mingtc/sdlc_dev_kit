@@ -164,7 +164,7 @@ there is one runner, one order and one summary* is the contract.
   *Why:* an item is whatever the runner takes — a path, a node id, a name filter — and only it can read one.
 - **Its exit status:** `0` green; `1` at least one check failed (whatever else happened); `2` the
   runner refused to run (its table is empty or malformed, an argument is unknown, a narrowed run's
-  own preconditions failed, or `--quick` over a table whose every gate is class `full`); `3` nothing failed
+  own preconditions failed, a command holds shell syntax or a glob, or `--quick` over a table whose every gate is class `full`); `3` nothing failed
   and at least one check could not run. Anything non-zero is red, so a caller asking only "zero or
   not" is unaffected.
 - The kit's copy keeps the two halves apart: the gate set is a **declared table** near the top of
@@ -237,7 +237,7 @@ git checkout HEAD -- scripts/verify.sh
 - **The commit.** Where `CODE_GLOBS` is declared and does not name `scripts/verify.sh`, the pre-commit hook refuses the runner committed
   alone on a branch: stage it by name with the branch's next code change. With no code left to change, committing it alone under
   `MSG_OK=1` is the operator's act (file it through `./scripts/ask.sh` and carry on). Where it does name the file, `register-commit.sh`
-  refuses (f), and a commit made on `<trunk>` and pushed is the operator's act too.
+  refuses (f), and a commit made on `<trunk>` and pushed is the operator's act too. A script a gate row newly names lands in the same call or commit.
 - **`core.fileMode=false`.** Git does not see the bit on the file, so (a) may leave it off: `chmod +x scripts/verify.sh`, the operator's act.
 - **A runner that moves** leaves an executable `scripts/verify.sh` that runs the new one, because the landing, the mover and
   `release.sh` run that path: `exec "$(dirname "$0")/../<path of the new runner>" "$@"`.

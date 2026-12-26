@@ -1253,6 +1253,21 @@ if [ -f "$TGT/$LM_ORCH" ] && [ ! -L "$TGT/$LM_ORCH" ] && [ -z "$(link_on_path "$
   fi
 fi
 
+# dropped_pack <pack> — what a pack the new kit no longer ships leaves here, for its checklist item: its members have no manifest row, so
+# nothing else says that the unpacked ones are the project's from now on. Nothing for a module's pack (the module has an item of its own) or
+# one that cannot be read.
+dropped_pack() {
+  local ls n here=0 all=0 _ m
+  n="${1#"$PK_DIR"/}"; n="${n%."$PK_EXT"}"
+  ls="$(KITPACK_EXPECT_NAME="$n" sh "$SCRIPT_DIR/lib/kitpack.sh" ls "$TGT/$1" 2>/dev/null </dev/null)" || return 0
+  case "$ls" in *" modules/$n/module.manifest"*) return 0 ;; esac
+  while read -r _ m; do
+    all=$((all + 1)); [ ! -e "$TGT/$m" ] && [ ! -L "$TGT/$m" ] || here=$((here + 1))
+  done <<< "$ls"
+  if [ "$here" -eq 0 ]; then printf '%s' "none of its files is in this project, so nothing uses it: \`rm -f $1\`"; return 0; fi
+  printf '%s' "nothing of it was deleted: $here of its $all files are here and are this project's own from now on. Keep what you use. For what you do not: \`./scripts/pack.sh remove $n\` takes out the files it unpacked and nobody committed or edited, and \`git rm\` a committed one. Then \`rm -f $1 $PK_DIR/$n.wrote\`, which nothing reads any more"
+}
+
 # moved_home <path> — where the kit now keeps a licence file it used to put at the project's root, or nothing. There, npm packs
 # LICENSE into the project's own package and a forge shows it as the project's licence (process/contracts/kit-upgrade.md § 2).
 moved_home() { case "$1" in LICENSE|LICENSE-CONTENT|LICENSE-THIRD-PARTY) printf '%s' "process/licences/$1" ;; esac; }
@@ -2074,9 +2089,12 @@ MODNAMES_EOF
       changed=""
       for q in ${REMOVED_CHANGED[@]+"${REMOVED_CHANGED[@]}"}; do [ "$q" = "$p" ] && changed=1; done
       must="$(must_delete_for "$p")"
+      gone_pack=""; case "$p" in "$PK_DIR"/*."$PK_EXT") gone_pack="$(dropped_pack "$p")" ;; esac
       if [ -n "$must" ]; then
         vsay=""; [ "${must##*|}" != 1 ] || vsay="; its Verify: line fails while it stays"
         echo "- [ ] removed upstream: $p — the new kit no longer ships it, and its release notes require it deleted (Action required ${must%|*}): delete it${changed:+ (this project changed it; the entry says it goes anyway)}$vsay"
+      elif [ -n "$gone_pack" ]; then
+        echo "- [ ] removed upstream: $p — the new kit no longer ships this pack; $gone_pack"
       elif [ -n "$changed" ]; then
         echo "- [ ] removed upstream: $p — the new kit no longer ships it, and this project changed it, so it is this project's own now: keep it, or delete it if nothing uses it"
       else

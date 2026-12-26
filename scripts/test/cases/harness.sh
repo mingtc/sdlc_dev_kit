@@ -219,7 +219,7 @@ case_probe_victim_selection_survives_pipefail() {
   #    reads the repository, the board or the network is not. The harness files are excluded
   #    as a population, so each file is judged by exactly one of the two rules.
   local shipped_rows shipped_files
-  shipped_files="$(find "$REAL_SCRIPTS" "$REAL_REPO_ROOT/consumers" -type f \
+  shipped_files="$(find "$REAL_SCRIPTS" -type f \
                      \( -name '*.sh' -o -name 'commit-msg' \) 2>/dev/null | _only_kit_text \
                    | grep -vxF -f <(_harness_sources) || true)"
   [ -n "$shipped_files" ] \
@@ -329,7 +329,7 @@ case_shipped_membership_tests_do_not_pipe_a_list() {
     || _fixture_die "case_shipped_membership_tests_do_not_pipe_a_list: the census flagged $(printf '%s\n' "$rows" | grep -c .) of the 3 hazardous spellings (printf with a newline, echo, a braced name) and none of the 4 lines it must pass — it would be green over the hazard or red over the cure. Rows: $rows"
   rm -f "$sample"
 
-  files="$(find "$REAL_SCRIPTS" "$REAL_REPO_ROOT/consumers" -type f 2>/dev/null | _only_kit_text \
+  files="$(find "$REAL_SCRIPTS" -type f 2>/dev/null | _only_kit_text \
              | grep -vxF -f <(_harness_sources) || true)"
   [ -n "$files" ] \
     || _fixture_die "case_shipped_membership_tests_do_not_pipe_a_list: found no shipped scripts to census — a guard over an empty population passes forever."

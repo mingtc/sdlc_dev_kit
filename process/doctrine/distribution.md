@@ -6,11 +6,12 @@ something else vendors it. § A is the transferable pattern. § B is what the pr
 fills in.
 
 **Scope.** This sheet governs **outbound distribution** — an artifact you build, a consumer that
-pins it, and the thin machinery in `consumers/` (the `consumers` pack: `./scripts/pack.sh unpack consumers`) that keeps
-the two in step. If your project ships to nobody, none of it binds you **except § A.8**, which is about sending
-feedback to this kit rather than shipping to consumers of your own: leave the `consumers` pack packed and skip to
-§ A.8. **Nothing in this kit requires a forge**: every rule below works with a local bare repository
-as the remote (see [`GIT-HOSTING.md`](../GIT-HOSTING.md)).
+pins it, and whatever keeps the two in step. For the publishing side the kit ships `scripts/release.sh` (the
+`release` pack); for the consumer's it ships nothing. A page that says how to pin the artifact, take a newer one
+and read what changed is enough for most; § A.3 says what an updater script owes, if you write one. If your
+project ships to nobody, none of it binds you **except § A.8**, which is about sending feedback to this kit
+rather than shipping to consumers of your own: skip to § A.8. **Nothing in this kit requires a forge**: every
+rule below works with a local bare repository as the remote (see [`GIT-HOSTING.md`](../GIT-HOSTING.md)).
 
 **Why it is written down at all.** Distribution failures are **slow** failures. A consumer
 holds a *copy* — of your artifact, of your updater script, of your documents — and a copy that
@@ -237,13 +238,12 @@ is being worked on gets fixed; the same finding arriving after a cut waits for t
 ## B. Project duties — filled by the adapter
 
 The rules above are the pattern. **These are the values and duties one project supplies**; fill
-them in the adapter (`AGENTS.md` / `PROJECT.md`) and in the seam block at the top of
-`consumers/update_vendored.sh` (in the `consumers` pack). Delete this section
+them in the adapter (`AGENTS.md` / `PROJECT.md`). Delete this section
 wholesale if the project ships to nobody.
 
 | Duty | Fill in |
 |---|---|
-| **Do we distribute at all?** | `<yes / no>`. If no: leave the `consumers` pack packed and delete this section; keep § A.8, which binds every adopter. |
+| **Do we distribute at all?** | `<yes / no>`. If no: delete this section; keep § A.8, which binds every adopter. |
 | **What is the artifact?** | `<one built file per release, of kind …>` — and the glob that matches it and nothing else. |
 | **The upstream remote** | `<url or local bare repo path>` — recorded on **one line**, in one file (A.1): one line makes a forge migration a one-line edit plus a re-vendor. |
 | **Release tag convention** | `<pattern>`, and which tags are explicitly **not** releases. |

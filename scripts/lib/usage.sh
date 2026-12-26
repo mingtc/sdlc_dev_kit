@@ -14,12 +14,10 @@
 # Not every shipped renderer uses this. Derive the set (-F and this quoting keep \{0,1\} literal;
 # as a plain pattern it silently matches nothing):
 #
-#     grep -rlF 'sed '"'"'s|^# \{0,1\}||'"'"'' scripts consumers setup.sh
+#     grep -rlF 'sed '"'"'s|^# \{0,1\}||'"'"'' scripts setup.sh
 #
 #   * scripts/release.sh renders its SYNOPSIS only (operator notes follow its usage examples)
 #     and sources only the few libraries its top names, by design. Do not sweep it in.
-#   * consumers/ holds TEMPLATES that leave for a consumer repository, where scripts/lib/ does
-#     not exist; each keeps its own copy.
 
 # kit_usage <path to the CALLER's own file>
 kit_usage() {

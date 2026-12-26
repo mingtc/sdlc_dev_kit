@@ -788,7 +788,7 @@ case_cli_shape_across_the_shipped_set() {
   publish_sandbox
 
   # ── THE POPULATION IS THE MANIFEST, AND THE EXEMPTIONS ARE THE CONTRACT'S OWN. A glob over
-  #    scripts/*.sh would judge an adopter's own files and miss hooks/, consumers/ and
+  #    scripts/*.sh would judge an adopter's own files and miss hooks/ and
   #    setup.sh; a name list here would spell "not covered" and "not applicable" alike.
   local man="$REAL_REPO_ROOT/process/KIT-MANIFEST"
   local sheet="$REAL_REPO_ROOT/process/contracts/issue-creation.md"
@@ -955,7 +955,7 @@ case_usage_request_is_answered_before_any_argument() {
     [ -n "$interp" ] || continue
     skip=0; for e in $exempt; do case "$rel" in "$e"*) skip=1 ;; esac; done
     [ "$skip" -eq 0 ] || continue
-    case "$rel" in scripts/test/*) continue ;; scripts/*|setup.sh|install-kit.sh|consumers/*) : ;; *) elsewhere="$elsewhere $rel"; continue ;; esac
+    case "$rel" in scripts/test/*) continue ;; scripts/*|setup.sh|install-kit.sh) : ;; *) elsewhere="$elsewhere $rel"; continue ;; esac
     # install-kit.sh is not copied into the sandbox: it reads nothing before a usage request, so its own copy is driven.
     f="$SB_WORK/$rel"; [ "$rel" != install-kit.sh ] || f="$REAL_REPO_ROOT/$rel"
     [ -f "$f" ] || { cf "$rel is bound and shipped but the sandbox does not carry it"; continue; }
@@ -973,7 +973,7 @@ case_usage_request_is_answered_before_any_argument() {
   done <<MANIFEST_EOF
 $(grep -v '^#' "$man" | awk '{print $2}')
 MANIFEST_EOF
-  [ "$n" -gt 0 ] || _fixture_die "case_usage_request_is_answered_before_any_argument: no bound program under scripts/, setup.sh, install-kit.sh or consumers/ — the case would pass over nothing."
+  [ "$n" -gt 0 ] || _fixture_die "case_usage_request_is_answered_before_any_argument: no bound program under scripts/, setup.sh or install-kit.sh — the case would pass over nothing."
   local made
   made="$(find "$SB_WORK/progress" -type f -name '*.md' 2>/dev/null | wc -l | tr -d ' ')"
   [ "$made" = "0" ] || cf "$made card(s) were created by usage requests"
@@ -983,7 +983,7 @@ MANIFEST_EOF
     [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -F 'run.sh' >/dev/null \
       || cf "scripts/test/run.sh $lead --help exited $rc or printed no usage: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-140)"
   done
-  finish "a usage request after an unknown option or a surplus positional exits 0 naming the tool, over $n bound program(s) under scripts/, setup.sh, install-kit.sh and consumers/ derived from process/KIT-MANIFEST, plus scripts/test/run.sh driven in place. Bound programs elsewhere, not judged here:${elsewhere:- (none)}"
+  finish "a usage request after an unknown option or a surplus positional exits 0 naming the tool, over $n bound program(s) under scripts/, setup.sh and install-kit.sh derived from process/KIT-MANIFEST, plus scripts/test/run.sh driven in place. Bound programs elsewhere, not judged here:${elsewhere:- (none)}"
   teardown
 }
 
@@ -1339,7 +1339,7 @@ case_travelling_scripts_have_a_sheet() {
   [ -f "$readme" ] && [ -d "$cdir" ] \
     || { skp "every travelling script has a sheet or a named exemption" "process/contracts/ is absent — this project does not carry the contract set"; teardown; return; }
 
-  # THE OPERAND IS EVERY TRAVELLING SCRIPT (scripts/, consumers/, setup.sh, install-kit.sh) IN BOTH COMMENT
+  # THE OPERAND IS EVERY TRAVELLING SCRIPT (scripts/, setup.sh, install-kit.sh) IN BOTH COMMENT
   # SYNTAXES, as contracts/README.md's recipe says.
   local exempt n=0 judged=0 skipped=0 miss="" f rel items=0 placed=""
   [ ! -f "$REAL_REPO_ROOT/process/MODULES" ] || placed="$(awk '$1 == "file" { print $3 }' "$REAL_REPO_ROOT/process/MODULES")"
@@ -1351,7 +1351,7 @@ case_travelling_scripts_have_a_sheet() {
             | grep -oE '`[a-z][a-z-]*/([a-z-]+/)?`' | tr -d '`' | sort -u)"
   items="$(awk '/EXEMPT-CLASSES:BEGIN/,/EXEMPT-CLASSES:END/' "$readme" \
             | grep -cE '^[[:space:]]+[0-9]+\.[[:space:]]' || true)"
-  # ANY top-level prefix, not `scripts/…` alone: consumers/ is a class too.
+  # ANY top-level prefix, not `scripts/…` alone.
   [ -n "$exempt" ] \
     || _fixture_die "case_travelling_scripts_have_a_sheet: could not derive the exempt classes out of contracts/README.md — with none derived every travelling script would look owed, and with the derivation reading the wrong block every one would look exempt."
 
@@ -1393,7 +1393,7 @@ $rel
     grep -rqE "$(printf '%s' "${rel%/*}" | sed 's/[.[\*^$]/\\&/g')/<[a-z-]+>\.(sh|py|message)" "$cdir" 2>/dev/null && continue
     miss="$miss $rel"
   done <<EOF
-$(grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/setup.sh" "$REAL_REPO_ROOT/install-kit.sh" 2>/dev/null | _only_kit_text | sort)
+$(grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/setup.sh" "$REAL_REPO_ROOT/install-kit.sh" 2>/dev/null | _only_kit_text | sort)
 EOF
 
   [ -z "$miss" ] \
@@ -1855,8 +1855,7 @@ _exit_census() {
 # A refusal that bypasses kit_refuse names no way out and leaves no record, and the next-action
 # census above cannot see it. THE POPULATION is every command-position `exit` with a nonzero
 # status in the shipped shell programs (the manifest's), less: the harness, lib/refuse.sh (the
-# helper's own exit), the vendored skills' scripts (upstream's, re-copied whole) and consumers/
-# (templates that leave for a repository with no scripts/lib/). Each must be classified by the
+# helper's own exit) and the vendored skills' scripts (upstream's, re-copied whole). Each must be classified by the
 # rule in lib/refuse.sh; the case fails on any it cannot. PASS/FAIL: the operand is fixed, a
 # planted control has a known answer for every row, and an ablation of one real site of each
 # classification mechanism must turn it red. It checks that a classification is DECLARED, not
@@ -1932,7 +1931,7 @@ PLANT
   local rel pop=()
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
-    case "$rel" in scripts/test/*|scripts/lib/refuse.sh|.claude/skills/*|consumers/*) continue ;; esac
+    case "$rel" in scripts/test/*|scripts/lib/refuse.sh|.claude/skills/*) continue ;; esac
     case "$(head -1 "$REAL_REPO_ROOT/$rel" 2>/dev/null)" in '#!'*sh) pop+=("$rel") ;; esac
   done <<EOF3
 $(grep -v '^#' "$man" | awk '{print $2}')
@@ -1991,7 +1990,7 @@ EOF3
   local nu ni nf np
   nu="$(printf '%s\n' "$sites" | grep -c '^usage-' || true)"; ni="$(printf '%s\n' "$sites" | grep -c '^internal ' || true)"
   nf="$(printf '%s\n' "$sites" | grep -c '^fallback ' || true)"; np="$(printf '%s\n' "$sites" | grep -c '^predicate ' || true)"
-  finish "all $nsites nonzero exit(s) read across ${#pop[@]} shipped shell program(s) (the manifest's, less the harness, lib/refuse.sh, the vendored skills and consumers/) are classified: $nu usage, $ni declared internal, $np predicate, $nf kept as a hook's fallback beside a kit_refuse call, the rest of each program's refusals going through kit_refuse; the census read its planted control exactly, and breaking each classification mechanism in one real site turned it red"
+  finish "all $nsites nonzero exit(s) read across ${#pop[@]} shipped shell program(s) (the manifest's, less the harness, lib/refuse.sh and the vendored skills) are classified: $nu usage, $ni declared internal, $np predicate, $nf kept as a hook's fallback beside a kit_refuse call, the rest of each program's refusals going through kit_refuse; the census read its planted control exactly, and breaking each classification mechanism in one real site turned it red"
 }
 
 # ── THE nonzero-RETURN CENSUS. ──────────────────────────────────────────────────
@@ -3472,7 +3471,7 @@ _card_read_census() {
 # lib/card-field.sh and lib/branch-rev.sh are the one reader of a card's key and the one
 # resolution of a card's branch; a script that reads a key or resolves a branch itself is a second
 # reader that agrees until a card shapes a value differently. THE POPULATION is every line, in the
-# manifest's shell programs less the harness, the two libraries, the vendored skills and consumers/,
+# manifest's shell programs less the harness, the two libraries and the vendored skills,
 # that `_card_read_census` reads as a card's key or branch; THE KEYS are those of the shipped card
 # templates, derived here, never typed. Each must carry `# card-read-exempt: <reason>` (a read that
 # is not a card's, or a card read that is genuinely another shape). PASS/FAIL: the operand is
@@ -3537,7 +3536,7 @@ PLANT
   local rel pop=()
   while IFS= read -r rel; do
     [ -n "$rel" ] || continue
-    case "$rel" in scripts/test/*|scripts/lib/card-field.sh|scripts/lib/branch-rev.sh|.claude/skills/*|consumers/*) continue ;; esac
+    case "$rel" in scripts/test/*|scripts/lib/card-field.sh|scripts/lib/branch-rev.sh|.claude/skills/*) continue ;; esac
     case "$(head -1 "$REAL_REPO_ROOT/$rel" 2>/dev/null)" in '#!'*sh) pop+=("$rel") ;; esac
   done <<EOF5
 $(grep -v '^#' "$man" | awk '{print $2}')
@@ -3884,7 +3883,7 @@ case_status_folder_set_is_declared_in_one_shipped_script() {
     [ -n "$rel" ] || continue
     case "$rel" in
       scripts/test/*) continue ;;
-      *.sh|scripts/githooks/*|consumers/hooks/*) ;;
+      *.sh|scripts/githooks/*) ;;
       *) continue ;;
     esac
     f="$REAL_REPO_ROOT/$rel"

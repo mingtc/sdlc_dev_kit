@@ -466,7 +466,8 @@ fi
 
 # shellcheck source=lib/hat-file.sh
 if [ ! -f "$SCRIPT_DIR/lib/hat-file.sh" ] || ! . "$SCRIPT_DIR/lib/hat-file.sh" || [ -z "${KIT_HAT_FILE_REL:-}" ] || [ -z "${KIT_HAT_ENV:-}" ]; then
-  pf "scripts/lib/hat-file.sh is missing or declares no KIT_HAT_FILE_REL or KIT_HAT_ENV — kit-init gitignores the hat file and declares its commits' hat from the names in that file and will not guess either. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh"
+  pf "scripts/lib/hat-file.sh is missing or declares no KIT_HAT_FILE_REL or KIT_HAT_ENV — kit-init gitignores the hat file and declares its commits' hat from the names in that file and will not guess either. Restore it:  git checkout \$(git log -1 --format=%h --diff-filter=AM -- scripts/lib/hat-file.sh) -- scripts/lib/hat-file.sh  (with no commit yet, take it from the archive you unpacked)"
+  KIT_HAT_ENV="${KIT_HAT_ENV:-KIT_HAT_ENV}"   # the refusals below print it, and unset it would end the run before they do; nothing is written after a pf
 fi
 
 # The lifecycle: the status folders and the board's directories (the set plus history/) are
@@ -1003,6 +1004,7 @@ if [ -n "$GATE_CMD" ]; then
   # runs `cd` with arguments, and the gate can pass while the command fails.
   case "$GATE_CMD" in
     *[\&\;\<\>\(\)\$\`\\\']*|*$'\n'*) pf "--gate-command $(printf '%q' "$GATE_CMD") contains shell syntax (one of & ; < > ( ) \$ \` \\ ' or a newline) — verify.sh runs the words of the command, it does not interpret them; put the command in a script and name the script." ;;
+    *[*?[]*) pf "--gate-command $(printf '%q' "$GATE_CMD") holds a glob (one of * ? [) — verify.sh refuses one: its shell reads ** as *, one directory level, so the gate could pass over tests it never ran; put the command in a script, the pattern quoted if the tool expands it itself, and name the script." ;;
   esac
   # Nor is an assignment: verify.sh runs the first word as the command, so `FOO=1 true` never runs `true`.
   _gate_w1="$(printf '%s\n' "$GATE_CMD" | awk '{ print $1; exit }')"
@@ -1652,12 +1654,18 @@ fi
 # CLAUDE_PROJECT_DIR is set to this root so that no inherited value from another repo's session
 # can name another board: check-board.sh follows it only where its own directory is in no
 # repository.
-BOARD_OUT="$(CLAUDE_PROJECT_DIR="$ROOT" "$ROOT/scripts/check-board.sh" 2>&1 || true)"
+BOARD_RC=0
+BOARD_OUT="$(CLAUDE_PROJECT_DIR="$ROOT" "$ROOT/scripts/check-board.sh" 2>&1)" || BOARD_RC=$?
 # THE VERDICT LINE DECIDES. Nothing else does: re-scanning the rendered ⚠ lines would make this
 # a second parser of a human-readable format, and advisory lines would fail installs.
 # (scripts/release.sh gate (d) keys on the verdict line the same way.)
 if grep -q -- 'board-drift: clean' <<< "$BOARD_OUT"; then
   sc_ok "check-board.sh: clean"
+elif ! grep -q -- '^── board-drift: ' <<< "$BOARD_OUT"; then
+  # NO VERDICT IS NO CHECK: the report did not run, or ended before its last line, and it has no finding to attribute either.
+  sc_bad "check-board.sh printed no verdict (exit $BOARD_RC), so the board was NOT checked. What it printed last:"
+  printf '%s\n' "${BOARD_OUT:-(nothing)}" | tail -n 5 | sed 's/^/      /' >&2
+  [ -x "$ROOT/scripts/check-board.sh" ] || echo "      scripts/check-board.sh has no executable bit: unpack the kit again with a tool that keeps it, or copy it with ./install-kit.sh." >&2
 else
   # The verdict is not clean. EXACTLY ONE cause is tolerable: a commit that predates this
   # run predates the attribution rule this run installs.

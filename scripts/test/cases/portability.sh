@@ -103,7 +103,7 @@ case_a_checkout_through_autocrlf_runs_every_shipped_shell_program() {
   local with="$d/with" without="$d/without" f n
   _pt_make() {  # <dir> <1 to include .gitattributes>
     mkdir -p "$1"
-    ( cd "$REAL_REPO_ROOT" && tar cf - --exclude=scripts/test setup.sh scripts consumers/hooks ) | ( cd "$1" && tar xf - )
+    ( cd "$REAL_REPO_ROOT" && tar cf - --exclude=scripts/test setup.sh scripts ) | ( cd "$1" && tar xf - )
     [ "$2" = 1 ] && cp "$attr" "$1/.gitattributes"
     # No automatic maintenance on this commit: on a git that runs it (2.54.0 measured), the commit detaches a `repack -d` that
     # packs and deletes the loose objects while the local clone below copies them, and the clone fails ("unable to read tree")
@@ -142,7 +142,7 @@ case_a_checkout_through_autocrlf_runs_every_shipped_shell_program() {
 # bash `=~` and python read intervals everywhere, so only a program given to `awk` is read: its single-
 # quoted text, from the line that names `awk` (or the line it continues) to the closing quote.
 # Rows: no shipped shell program carries one (the population is every file with a sh or bash shebang under
-# scripts/, consumers/, modules/ and .claude/skills/); and the scan itself finds `{4}` in a one-line and a multi-line program, and
+# scripts/, modules/ and .claude/skills/); and the scan itself finds `{4}` in a one-line and a multi-line program, and
 # passes a `grep -E` interval, a `${1}` expansion and a comment line, so a scan that finds nothing fails.
 # =============================================================================
 _pt_awk_intervals() {  # <file>... — prints file:line: text for each awk-program line holding an interval
@@ -180,15 +180,15 @@ case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression() {
     [ -n "$f" ] || continue; n=$(( n + 1 )); pop="$pop$f"$'\n'
     hits="$(_pt_awk_intervals "$f")"
     [ -z "$hits" ] || cf "(b) an awk program holds an interval expression, which mawk reads as text: $(printf '%s' "$hits" | head -2 | cut -c1-200 | tr '\n' '|')"
-  # THE POPULATION IS THE FILES WITH A SHELL SHEBANG, not the files named `*.sh`: the hooks (`githooks/*`, `consumers/hooks/*`) and the
+  # THE POPULATION IS THE FILES WITH A SHELL SHEBANG, not the files named `*.sh`: the hooks (`githooks/*`) and the
   # skills' scripts have no extension. A file counts when its first line is `#!` naming sh or bash.
-  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' 2>/dev/null; [ -f "$REAL_REPO_ROOT/setup.sh" ] && echo "$REAL_REPO_ROOT/setup.sh"; [ -f "$REAL_REPO_ROOT/install-kit.sh" ] && echo "$REAL_REPO_ROOT/install-kit.sh"; } |
+  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' 2>/dev/null; [ -f "$REAL_REPO_ROOT/setup.sh" ] && echo "$REAL_REPO_ROOT/setup.sh"; [ -f "$REAL_REPO_ROOT/install-kit.sh" ] && echo "$REAL_REPO_ROOT/install-kit.sh"; } |
     while IFS= read -r f; do
       head -n 1 "$f" 2>/dev/null | grep -aE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)' >/dev/null && printf '%s\n' "$f"
     done | _only_kit_text | sort )
   [ "$n" -gt 5 ] || cf "(b) the scan read only $n shell program(s): the population was not found"
   # (c) the population is every file with a shell shebang, not the files named *.sh: the hooks and the skills' scripts too.
-  for f in githooks/prepare-commit-msg githooks/commit-msg githooks/post-commit githooks/post-merge consumers/hooks/post-merge; do
+  for f in githooks/prepare-commit-msg githooks/commit-msg githooks/post-commit githooks/post-merge; do
     printf '%s\n' "$pop" | grep -F "/$f" >/dev/null || [ ! -f "$REAL_REPO_ROOT/scripts/$f" -a ! -f "$REAL_REPO_ROOT/$f" ] || cf "(c) the scan's population does not include $f"
   done
   rm -rf "${d:?}"
@@ -349,7 +349,7 @@ case_every_shipped_shell_program_unsets_cdpath_before_it_changes_directory() {
     n=$(( n + 1 ))
     hits="$(_pt_cdpath_unset_late "$libs" "$f")"
     [ -z "$hits" ] || cf "(b) ${f#"$REAL_REPO_ROOT/"} changes directory with CDPATH still set: $(printf '%s' "${hits#"$f":}" | cut -c1-120)"
-  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' -not -path '*/scripts/lib/*' 2>/dev/null
+  done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' -not -path '*/scripts/lib/*' 2>/dev/null
               for f in "$REAL_SCRIPTS"/lib/*.sh; do ! grep -F "sh scripts/lib/${f##*/} " "$f" >/dev/null || echo "$REAL_REPO_ROOT/scripts/lib/${f##*/}"; done
               for f in scripts/test/run.sh setup.sh install-kit.sh; do [ ! -f "$REAL_REPO_ROOT/$f" ] || echo "$REAL_REPO_ROOT/$f"; done; } |
     while IFS= read -r f; do

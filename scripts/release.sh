@@ -191,7 +191,9 @@ RELEASE_DOCS=(
 RELEASE_PUBLISH=false
 # The build command. It is handed an OUTPUT DIRECTORY as its LAST argument and is
 # run with the TAG's tree as its working directory — never the working copy, so
-# the distributed artifact is the one the tag reproduces.
+# the distributed artifact is the one the tag reproduces. It is split on spaces and
+# run, not read by a shell: a quote is a literal character, and ** in a glob is one
+# directory level. Put anything but plain words in a script and name the script.
 BUILD_COMMAND="${RELEASE_BUILD_CMD:-}"
 # A glob, relative to the output directory, selecting the artifact to publish.
 DIST_ARTIFACT_GLOB=""
@@ -201,9 +203,7 @@ DIST_ARTIFACT_GLOB=""
 DIST_DOCS=(
 )
 # With no BUILD_COMMAND the manifest is the build, and its tarball is <stem>-vX.Y.Z.tar.gz (the tag): set the
-# stem to the VENDORED_NAME the consumer updater (consumers/update_vendored.sh) is configured with;
-# empty, it is this checkout's directory name. A document's name on the branch is that updater's
-# `<VENDORED_NAME>-<LABEL>.md`.
+# stem; empty, it is this checkout's directory name.
 DIST_ARTIFACT_NAME=""
 DIST_BRANCH="${RELEASE_DIST_BRANCH:-dist}"
 

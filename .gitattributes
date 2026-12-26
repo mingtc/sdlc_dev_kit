@@ -9,4 +9,3 @@
 *.cjs text eol=lf
 setup.sh text eol=lf
 scripts/githooks/* text eol=lf
-consumers/hooks/* text eol=lf
