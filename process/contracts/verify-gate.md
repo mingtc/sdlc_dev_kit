@@ -209,8 +209,9 @@ git ls-tree -l HEAD -- scripts/verify.sh
 | nothing, and `<trunk>` holds none | **(g)**, then **(f)**, if `git log -1 origin/<trunk> -- scripts/verify.sh` prints a commit: it held one; otherwise **(e)** |
 
 A change of the branch is its Dev's: QA hands the card back first
-(`./scripts/move-issue.sh <id> in_progress --role QA --note "<what the runner lacks>"`). Dev commits, pushes and hands off, QA reads the new
-tip, and the landing is re-run, with **(d)** where the main checkout is not on that branch.
+(`./scripts/move-issue.sh <id> in_progress --role QA --note "<what the runner lacks>"`). Dev commits, pushes and hands off. The runner
+judges the branch, so after a PASS its change owes a re-read: QA reads the new tip and states the verdict again, as the landing's
+`qa-verdict-code-changed` refusal prints it. Then the landing is re-run, with **(d)** where the main checkout is not on that branch.
 
 ```sh
 # (a) the committed copy, its bit included
