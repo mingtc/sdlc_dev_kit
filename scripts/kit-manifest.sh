@@ -8,7 +8,8 @@
 # It reads the COMMITTED tree (HEAD), never the working tree, and refuses while a tracked file differs
 # from that commit: a manifest written over a local edit would record the edit as shipped, and a later
 # upgrade would take the file for the kit's own and overwrite it. A root .github/ and the root licence files are
-# left out: they are the clone's own page, not files of the kit, whose licences are in process/licences/.
+# left out: they are the clone's own page, not files of the kit, whose licences are in process/licences/;
+# the command it prints for a clone adopted in place takes those licence files off the root.
 #
 # Usage: ./scripts/kit-manifest.sh
 #
@@ -96,11 +97,16 @@ tmp="$(mktemp -d 2>/dev/null)" || tmp=""
 trap 'rm -rf "$tmp"' EXIT
 
 # THE COMMITTED TREE, BLOB BY BLOB: git's raw bytes, with none of a checkout's line-ending conversion.
-nfiles=0
+nfiles=0; at_root=""
 while IFS= read -r -d '' ent; do
   meta="${ent%%$'\t'*}"; path="${ent#*$'\t'}"
   case "${meta%% *}" in 100644|100755) ;; *) continue ;; esac
-  case "$path" in .github/*|LICENSE|LICENSE-CONTENT|LICENSE-THIRD-PARTY) continue ;; esac   # the kit ships none of these; the public mirror has them for its forge
+  case "$path" in   # the kit ships none of these; the public mirror has them for its forge
+    .github/*) continue ;;
+    LICENSE|LICENSE-CONTENT|LICENSE-THIRD-PARTY)   # the kit's own only where it is the copy in process/licences/
+      [ "${meta##* }" != "$(git -C "$ROOT" rev-parse -q --verify "HEAD:process/licences/$path" 2>/dev/null)" ] || at_root="$at_root $path"
+      continue ;;
+  esac
   mkdir -p "$tmp/$(dirname "$path")" && git -C "$ROOT" cat-file blob "${meta##* }" > "$tmp/$path" \
     || kit_refuse 1 read-commit-failed \
          "Error: could not read $path from the commit." \
@@ -120,4 +126,5 @@ cp "$tmp/$KIT_MANIFEST_REL" "$OUT" || kit_refuse 1 manifest-copy-failed \
   "Next: check that process/ is writable in the clone, then run ./scripts/kit-manifest.sh again."
 
 echo "kit-manifest: wrote $KIT_MANIFEST_REL — $(grep -vc '^#' "$OUT" | tr -d ' ') file(s), read from commit $(git -C "$ROOT" rev-parse --short HEAD)."
-echo "Next: it goes with the files you copy from this clone; to adopt this clone in place, commit it first (kit-init.sh needs every kit file committed; the hat this one commit declares: process/MANUAL.md, § Role-attribution commit prefixes): git add -f $KIT_MANIFEST_REL && $KIT_HAT_ENV=PM git commit -m '[PM] Add the kit manifest'"
+[ -z "$at_root" ] || at_root="git rm -q$at_root && "
+echo "Next: it goes with the files you copy from this clone; to adopt this clone in place, commit it first (kit-init.sh needs every kit file committed; the hat this one commit declares: process/MANUAL.md, § Role-attribution commit prefixes${at_root:+; the root licence files are the kit's, not your project's, and stay in process/licences/}): ${at_root}git add -f $KIT_MANIFEST_REL && $KIT_HAT_ENV=PM git commit -m '[PM] Add the kit manifest'"

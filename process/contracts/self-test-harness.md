@@ -110,17 +110,19 @@ a disposable repository, so that the tools that guard the project are themselves
 ## 4. WHAT GREEN MEANS
 
 1. The run prints **passed / failed / skipped / N/A-on-lived-tree as four numbers**, and failed is zero.
-2. The number of cases that ran equals the number the tree declares — an independent count of the
-   defined cases matches the reported one. A case held in a pack that is not unpacked is neither: the run
-   counts it from the pack and says so on the line after its case list and the line after its summary,
-   and green for such a project is a run after `./scripts/pack.sh unpack --all`.
+2. The number of cases that ran equals the number the tree declares, by an independent count. A case still
+   in a pack is neither: the run says so, and green needs `./scripts/pack.sh unpack --all` first.
 3. The sandbox is **gone** afterwards, and the real repository is byte-identical to before.
+
+**Day one owes `--core` only** ([`SEED.md`](../SEED.md)): (2) then counts the core's cases.
+A change to a script the harness covers owes the full list.
 
 ## 5. MINIMAL INTERFACE
 
 **In:** the process machinery under test; a disposable working area.
-**Out:** one line per case, then the four counts, then a non-zero exit if any case failed. `run.sh --list` prints the
-cases a run would run, alone on standard output, and the count of any held in a pack on standard error, and runs none.
+**Out:** one line per case, then the four counts. Exit 0: the full list, no failure; 3: a part of it
+(`--core`), no failure; 1: a case failed. `run.sh --list` runs none and prints the cases a run would run; the count of any
+held in a pack goes to standard error.
 **Not in:** the project's own product tests. Different subject, different runner.
 
 ## 6. REFERENCE IMPLEMENTATION

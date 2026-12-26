@@ -98,22 +98,29 @@ case_verify_refuses_a_glob_in_a_gate_command() {
 # =============================================================================
 # CASE — THE ACTION-REQUIRED ITEM FOR THE GLOB REFUSAL HAS A Verify: LINE THAT READS THE COMMANDS, NOT THE NAMES OR COMMENTS.
 #   exit 0 on the day-one table, on a plain gate, on a gate whose NAME holds `?`, and on a comment holding `*`; nonzero on a command with `*`, `?` or `[`.
+#   A row led by a declaring word (`declare -a`, `readonly -a`) has the table opened with it, as bash and so verify.sh read it.
 # =============================================================================
 case_the_glob_refusal_verify_line_reads_the_gate_commands() {
   cf_reset
   local L="the Action required item for the glob refusal has a Verify: line that exits nonzero on a gate command holding * ? or [, and 0 on a day-one table, a plain gate, a gate's name and a comment"
-  local line row rc
+  local line row rc word
   if [ ! -f "$REAL_REPO_ROOT/process/KIT-RELEASE-NOTES.md" ]; then skp "$L" "process/KIT-RELEASE-NOTES.md absent"; return; fi
   line="$(notes_verify_line '- **Move a gate command that holds a glob')" || line=""
   if [ -z "$line" ]; then cf "no Verify: line under the Action required item on a glob in a gate command"; finish "$L"; return; fi
-  for row in '0:' '0:unit|core|/bin/echo plain' '0:unit?|core|/bin/echo plain' '0:comment' '1:u|core|node --test src/**/*.js' '1:u|core|t a?.js' '1:u|core|t a[1].js'; do
+  for row in '0:' '0:unit|core|/bin/echo plain' '0:unit?|core|/bin/echo plain' '0:comment' '1:u|core|node --test src/**/*.js' '1:u|core|t a?.js' '1:u|core|t a[1].js' \
+             '0:declare -a:unit?|core|/bin/echo plain' '1:declare -a:u|core|node --test src/**/*.js' '1:readonly -a:u|core|t a?.js'; do
     make_sandbox
     [ -f "$SB_WORK/scripts/verify.sh" ] || { skp "$L" "scripts/verify.sh absent"; teardown; return; }
+    word=""; case "$row" in *:*:*) word="${row#*:}"; word="${word%%:*}" ;; esac
     case "${row#*:}" in
       '') _neu_array "$SB_WORK/scripts/verify.sh" GATES ;;
       comment) awk '{ print } /^GATES=\($/ { print "  # not src/*.js here" }' "$SB_WORK/scripts/verify.sh" > "$SB_TMP/v" && cat "$SB_TMP/v" > "$SB_WORK/scripts/verify.sh" ;;
-      *) _declare_gate "${row#*:}" ;;
+      *) _declare_gate "${row##*:}" ;;
     esac
+    if [ -n "$word" ]; then
+      sed "s/^GATES=(/$word GATES=(/" "$SB_WORK/scripts/verify.sh" > "$SB_TMP/v" && cat "$SB_TMP/v" > "$SB_WORK/scripts/verify.sh"
+      grep "^$word GATES=(" "$SB_WORK/scripts/verify.sh" >/dev/null || _fixture_die "${FUNCNAME[0]}: the table was not respelled with $word"
+    fi
     rc=0; ( cd "$SB_WORK" && bash -c "$line" ) >/dev/null 2>&1 || rc=$?
     if [ "${row%%:*}" = 0 ]; then [ "$rc" -eq 0 ] || cf "'${row#*:}': the Verify: line exited $rc, not 0"
     else [ "$rc" -ne 0 ] || cf "'${row#*:}': the Verify: line exited 0 on a gate command that holds a glob"; fi

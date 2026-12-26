@@ -2861,7 +2861,8 @@ EOF
 # this tree's own manifest, which the build wrote. Rows: (a) a clean clone writes a manifest byte-identical
 # to the build's; (b) a second run refuses and names a way out; (c) a modified tracked file, staged or not,
 # refuses naming the path, and nothing is written; (d) an untracked file changes nothing, because the
-# working tree is not what is read, nor is an edit git does not see ((d2)); (e) outside a clone it refuses with a Next.
+# working tree is not what is read, nor is an edit git does not see ((d2)); (d4) where the clone's root holds the kit's
+# licence files, the printed command takes exactly those off the root, and works; (e) outside a clone it refuses with a Next.
 # =============================================================================
 case_kit_manifest_script_writes_a_clones_manifest() {
   cf_reset
@@ -2909,17 +2910,18 @@ KM_ROWS
 
   # (a2) the commit command it prints declares a hat, carries no escape, cites the manual, and runs as printed in a clone
   # whose hooks are wired and that holds no hat file.
-  local c2="$SB_TMP/clone-recipe" recipe
+  local c2="$SB_TMP/clone-recipe" recipe ro rrc f
   rm -rf "$c2"; cp -R "$c" "$c2" || _fixture_die "could not copy the clone fixture"
   git -C "$c2" config core.hooksPath scripts/githooks; git -C "$c2" config user.email t@sandbox.invalid
   git -C "$c2" config user.name Sandbox; git -C "$c2" config commit.gpgsign false
-  recipe="$(printf '%s\n' "$out" | sed -n 's/^Next: .*: \(git add -f .*\)$/\1/p')"
+  recipe="$(printf '%s\n' "$out" | sed -n 's/^Next: .*: \(git [ar][dm].*\)$/\1/p')"
   [ -n "$recipe" ] || cf "(a2) no commit command could be read from the Next line: $out"
+  case "$recipe" in *'git rm'*) cf "(a2) no licence file is at the root, and the printed command removes something: $recipe" ;; esac
   case "$recipe" in *MSG_OK*) cf "(a2) the printed command uses MSG_OK: $recipe" ;; esac
   case "$recipe" in *"KIT_COMMIT_HAT=PM git commit -m '[PM] "*) : ;; *) cf "(a2) the printed command does not declare a hat and wear its tag: $recipe" ;; esac
   printf '%s\n' "$out" | grep '^Next: ' | grep -F 'process/MANUAL.md' >/dev/null || cf "(a2) the Next that prints the command does not cite the manual: $out"
   if [ -n "$recipe" ]; then
-    local ro rrc; ro="$( cd "$c2" && env -u CLAUDE_PROJECT_DIR -u MSG_OK -u KIT_COMMIT_HAT bash -c "$recipe" 2>&1 )"; rrc=$?
+    ro="$( cd "$c2" && env -u CLAUDE_PROJECT_DIR -u MSG_OK -u KIT_COMMIT_HAT bash -c "$recipe" 2>&1 )"; rrc=$?
     [ "$rrc" -eq 0 ] || cf "(a2) the printed command failed under the commit hooks (exit $rrc): $(printf '%s' "$ro" | tr '\n' '|' | cut -c1-300)"
     git -C "$c2" cat-file -e HEAD:process/KIT-MANIFEST 2>/dev/null || cf "(a2) after the printed command the manifest is not committed"
   fi
@@ -2970,6 +2972,26 @@ KM_ROWS
   out="$( cd "$c" && env -u CLAUDE_PROJECT_DIR ./scripts/kit-manifest.sh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || cf "(d3) a committed .github/ stopped the command (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   cmp -s "$c/process/KIT-MANIFEST" "$man" || cf "(d3) the manifest of a clone with a committed .github/ is not the build's: $(grep -E '  (\.github/|LICENSE)' "$c/process/KIT-MANIFEST" 2>&1 | tr '\n' '|' | cut -c1-300)"
+
+  # (d4) the printed command, run as it stands under the commit hooks, takes the kit's three licence files off the root and keeps process/licences/; a
+  # root LICENSE that is not the kit's is neither named nor touched.
+  c2="$SB_TMP/clone-licences"; rm -rf "$c2"; cp -R "$c" "$c2" || _fixture_die "could not copy the clone fixture"
+  git -C "$c2" config core.hooksPath scripts/githooks; git -C "$c2" config user.email t@sandbox.invalid
+  git -C "$c2" config user.name Sandbox; git -C "$c2" config commit.gpgsign false
+  recipe="$(printf '%s\n' "$out" | sed -n 's/^Next: .*: \(git [ar][dm].*\)$/\1/p')"
+  rrc=0; ro="$( cd "$c2" && env -u CLAUDE_PROJECT_DIR -u MSG_OK -u KIT_COMMIT_HAT bash -c "$recipe" 2>&1 )" || rrc=$?
+  { [ -n "$recipe" ] && [ "$rrc" -eq 0 ]; } || cf "(d4) the printed command failed (exit $rrc): $recipe: $(printf '%s' "$ro" | tr '\n' '|' | cut -c1-300)"
+  for f in LICENSE LICENSE-CONTENT LICENSE-THIRD-PARTY; do
+    ! git -C "$c2" cat-file -e "HEAD:$f" 2>/dev/null || cf "(d4) after the printed command the kit's $f is still at the root: $recipe"
+    git -C "$c2" cat-file -e "HEAD:process/licences/$f" 2>/dev/null || cf "(d4) the printed command lost process/licences/$f"
+  done
+  git -C "$c2" cat-file -e HEAD:process/KIT-MANIFEST 2>/dev/null || cf "(d4) after the printed command the manifest is not committed"
+  [ -z "$(git -C "$c2" status --porcelain)" ] || cf "(d4) the printed command left the clone unclean: $(git -C "$c2" status --porcelain | tr '\n' '|' | cut -c1-200)"
+  rm -f "$c/process/KIT-MANIFEST"; printf 'my own licence\n' > "$c/LICENSE"
+  git -C "$c" -c user.email=t@sandbox.invalid -c user.name=Sandbox -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q -a -m "my licence" >/dev/null 2>&1 \
+    || _fixture_die "the clone fixture's own-licence commit failed"
+  out="$( cd "$c" && env -u CLAUDE_PROJECT_DIR ./scripts/kit-manifest.sh 2>&1 )"
+  printf '%s\n' "$out" | grep -F 'git rm -q LICENSE-CONTENT LICENSE-THIRD-PARTY && ' >/dev/null || cf "(d4) with a root LICENSE that is not the kit's, the printed command does not remove exactly the other two: $out"
 
   # (e) outside a clone of the kit: refuses with a Next:, writes nothing.
   mkdir -p "$SB_TMP/plain/scripts/lib"

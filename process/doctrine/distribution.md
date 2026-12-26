@@ -87,7 +87,7 @@ What keeps that from becoming a trap:
 > not ask for.**
 
 - **Exactly one verdict line on stdout, and it is a grep target.** A check prints one of a
-  small closed set of verdicts (this kit's set: `UP TO DATE` / `UPDATE AVAILABLE` / `AHEAD`).
+  small closed set of verdicts (for example `UP TO DATE` / `UPDATE AVAILABLE` / `AHEAD`).
   **All narration goes to stderr** — every log line, every warning, the whole what-changed
   report. This one property is what lets a git hook and a CI job consume the script with
   `head -1` and a `case`, instead of a parser that breaks the next time you add a log line.
@@ -170,8 +170,8 @@ Two escalations of the same rule:
 
 - **A change to the verdict strings or the stdout contract (A.3) is a BREAKING change** for
   every hook and CI job that greps them. Announce it as one.
-- **A change to the skill pack** means "re-run the installer", which onboarding already says —
-  say it again in the notes, because nobody re-reads onboarding.
+- **A change to a skill pack you ship** means "re-run the installer": say it in the notes even
+  if your onboarding does, because nobody re-reads onboarding.
 
 ### A.7 — **The updater reads the REPO, not the artifact**
 
