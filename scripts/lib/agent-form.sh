@@ -9,7 +9,7 @@
 #   kit_aform_odd <root>                 the form's hook-file line where it is neither one path nor `none`; nothing where it can be read
 #   kit_aform_claimed <form> <claim>     0 where the form's `hooks claimed` line holds that claim
 #   kit_aform_claims_odd <form>          the parts of that line that are none of KIT_AFORM_CLAIMS, quoted; nothing where all are known
-#   kit_aform_wired <root> [<hook>]      0 where that file runs a hook of scripts/hooks/ (or the one named)
+#   kit_aform_wired <root> [<hook>]      0 where that file runs a hook of scripts/hooks/ (or the one named, with its arguments; quotes are not compared)
 #   kit_aform_sessions                   the agents whose session this is: `<agent> <variable>` per line
 #   kit_aform_known <agent>              0 for an agent the kit holds the files and the form of
 #   kit_aform_files <agent>              the project paths it needs, one per line, the form last
@@ -18,7 +18,7 @@
 #   kit_aform_missing <root> <agent> <path>  the parts a `differs` file lacks
 #   kit_aform_put <root> <agent> <path>  writes an absent file, whole or not at all; never one that exists
 #   kit_aform_unattended <root> <agent>  the line that launches it with nobody watching, and what is then held
-#   kit_aform_trunk_open <root> <profile>  the project's trunk, where no deny rule of that file stops a push of a work branch to it; nothing where one does, for `main`, which the shipped rules name, or where it holds no list; the caller sources hook-json.sh
+#   kit_aform_trunk_open <root> <profile>  the project's trunk, where no deny rule of that file stops a push of a work branch to it; nothing where one does, for `main`, which the shipped rules name, or where it holds no list; 3 where nothing names the trunk; the caller sources hook-json.sh
 #   kit_aform_after <root> <agent>       what the person must still do
 #   kit_aform_blanks <form>              the names of the lines not filled in
 #   kit_aform_owed <form>                the checks of scripts/agent-check.sh this form must have passed, by id
@@ -114,7 +114,7 @@ kit_aform_wired() {
   case "$f" in
     *.json) grep '"command"' "$1/$f" 2>/dev/null | grep -F "scripts/hooks/" ;;
     *) grep -F "scripts/hooks/" "$1/$f" 2>/dev/null ;;
-  esac | grep -F -- "${2:-scripts/hooks/}" >/dev/null
+  esac | sed -e 's/\\"//g' -e 's/"//g' | grep -F -- "${2:-scripts/hooks/}" >/dev/null
 }
 
 # The agents whose session this process is in, by the variables KIT_AGENT_TABLE names: `<agent> <variable>`, one per line.
@@ -385,13 +385,15 @@ kit_aform_put() {
   return 1   # return-class: internal
 }
 
-# The trunk is <remote>/HEAD's, else the name kit-init wrote into the library; a machine's init.defaultBranch says nothing of this project.
+# The trunk is <remote>/HEAD's, which a clone sets and `git remote add` with a fetch does not, else the one kit-init.sh stamped in scripts/config.sh. Any other
+# source, a machine's init.defaultBranch or the library's last resort, is a guess, and a guess of `main` would read as a pass: status 3 instead.
 # Claude Code and scripts/hooks/unattended-rules.sh match a rule against the text of a call, so the question is put as a call.
 kit_aform_trunk_open() {
   local r="${KWT_REMOTE:-origin}" t deny rule text
   t="$(git -C "$1" symbolic-ref --short "refs/remotes/$r/HEAD" 2>/dev/null)" || t=""; t="${t#"$r"/}"
-  [ -n "$t" ] || t="$(sed -n 's/^KWT_TRUNK_LAST_RESORT="\${KWT_TRUNK_LAST_RESORT:-\([^}]*\)}"/\1/p' "$1/scripts/lib/kanban-worktree.sh" 2>/dev/null | head -1)"
-  [ "${t:-main}" != main ] || return 0
+  [ -n "$t" ] || t="$(sed -n 's/^# Stamped by scripts\/kit-init\.sh.*, trunk \([^ ]*\) (kit-init.*/\1/p' "$1/scripts/config.sh" 2>/dev/null | sed -n 1p)"
+  [ -n "$t" ] || return 3   # return-class: predicate
+  [ "$t" != main ] || return 0
   deny="$( { kit_json_get 'permissions.deny.[]' < "$2"; } 2>/dev/null)" || return 0
   case "$deny" in *"Bash("*) ;; *) return 0 ;; esac
   while IFS= read -r rule; do

@@ -448,7 +448,8 @@ case_register_commit_carries_an_executable_bit_the_caller_changed() {
 #   (a) a directory holding an unchanged file, an edited one and a new one: refused register-path-is-directory, exit 1, nothing
 #       landed, and the Next names `git status --porcelain -uall -- ':/<dir>'`;
 #   (b) that command, run as printed, lists the edited and the new file and not the unchanged one;
-#   (c) the same command run from a subdirectory lists the same paths, from the checkout's root, as register-commit.sh takes them.
+#   (c) the same command run from a subdirectory lists the same paths, from the checkout's root, as register-commit.sh takes them;
+#   (d) a directory whose name opens with a character git reads after `:/` as more of the pattern (`_top`, `~top`, `@top`): the printed command runs and lists the file.
 # =============================================================================
 case_register_commit_directory_refusal_names_a_listing_route() {
   cf_reset
@@ -477,6 +478,13 @@ case_register_commit_directory_refusal_names_a_listing_route() {
   case "$out" in *"../"*) cf "(c) from a subdirectory the printed route lists paths relative to it: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   case "$out" in *" $d/edited.txt"*) : ;; *) cf "(c) from a subdirectory the printed route does not list the edited file from the root: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
   case "$out" in *"?? $d/new.txt"*) : ;; *) cf "(c) from a subdirectory the printed route does not list the new file from the root: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  for d in _top '~top' @top; do
+    mkdir -p "$SB_WORK/$d"; printf 'new\n' > "$SB_WORK/$d/one.txt"
+    out="$( cd "$SB_WORK" && env -u MSG_OK KIT_PROGRESS_DIR="$rec" ./scripts/register-commit.sh --role QA --message "land it" "$d" 2>&1 )" && cf "(d) $d: a directory landed"
+    route="$(printf '%s\n' "$out" | sed -n 's/^Next: .*(\(git status .*\) lists them.*/\1/p')"; [ -n "$route" ] || cf "(d) $d: no listing route is printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    rc=0; out="$( cd "$SB_WORK/dev" && eval "${route:-false}" 2>&1 )" || rc=$?
+    case "$rc:$out" in "0:?? $d/one.txt") : ;; *) cf "(d) $d: the printed route, $route, exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)" ;; esac
+  done
   finish "$L"
   teardown
 }
