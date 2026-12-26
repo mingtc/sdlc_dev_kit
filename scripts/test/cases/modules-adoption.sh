@@ -2658,7 +2658,7 @@ case_the_undo_of_a_failed_upgrade_keeps_a_disable_that_is_not_committed() {
   local L="the undo a failed kit-upgrade.sh prints leaves an uncommitted module.sh disable whole: the host file it took a block out of stays without it, and the module enables again"
   _mu_subject_ok || { finish "$L"; return; }
   local why cmd host row says ro=modules/example/qa-cell.d/50-example.sh
-  why="$(_mu_example_reason)"; if [ -n "$why" ]; then skp "$L" "$why"; return; fi
+  why="$(_mu_example_reason)"; if [ -n "$why" ]; then skp_lived "$L" "$why"; return; fi
   if _pw_is_root; then skp "$L" "running as root: chmod cannot make a file read-only"; return; fi
   for row in recorded "no record"; do
     _mu_pair
@@ -2710,7 +2710,7 @@ case_the_undo_after_two_failed_upgrades_puts_an_enabled_modules_files_back() {
   local L="the undo a kit-upgrade.sh prints after a second failed run puts back an enabled module's files and block and removes the file the first run added, so the module disables whole; a module file git holds no copy of, and an owner's edit since to a module file or to its block, is kept and named"
   _mu_subject_ok || { finish "$L"; return; }
   local why cmd row n before says sk=.claude/skills/example-skill
-  why="$(_mu_example_reason)"; if [ -n "$why" ]; then skp "$L" "$why"; return; fi
+  why="$(_mu_example_reason)"; if [ -n "$why" ]; then skp_lived "$L" "$why"; return; fi
   for row in committed ignored edited; do
     _mu_pair
     _mu_new_version

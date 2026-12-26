@@ -212,7 +212,7 @@ case_install_kit_copies_every_dotfile_never_overwrites_and_checks_the_copy() {
   local L="install-kit.sh copies every manifest row (dotfiles included, modes kept) into an absent folder and checks it, refuses with both routes a folder holding a row's path, refuses a lossy source naming unzip, checks presence only without a sha256 tool, refuses a source that differs from its row, installs beside identical rows and refuses a differing one, refuses a sha256 tool that hashes nothing, and the bootstrap AGENTS.md names the check"
   local inst="$REAL_REPO_ROOT/install-kit.sh" d src out rc p sha="" t
   if [ ! -f "$inst" ]; then
-    if _member_removed install-kit.sh; then skp "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
+    if _member_removed install-kit.sh; then skp_lived "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
     cf "install-kit.sh is not at the tree's root"; finish "$L"; return
   fi
   d="$(_tmp_make d kit-install-kit)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
@@ -335,7 +335,7 @@ case_an_exported_cdpath_misleads_neither_install_kit_nor_setup() {
   cf_reset
   local L="install-kit.sh installs into the named relative folder and nowhere else, and setup.sh runs from a relative path, with CDPATH exported"
   local d src out rc p sha="" t row target cdp
-  if [ ! -f "$REAL_REPO_ROOT/install-kit.sh" ] && _member_removed install-kit.sh; then skp "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
+  if [ ! -f "$REAL_REPO_ROOT/install-kit.sh" ] && _member_removed install-kit.sh; then skp_lived "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
   d="$(_tmp_make d kit-cdpath)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
   _scratch_register "$d"
   d="$(cd "$d" && pwd -P)"
@@ -525,7 +525,7 @@ case_install_kit_requires_the_scripts_executable_and_a_cut_short_copy_leaves_no_
   local L="install-kit.sh refuses a source whose scripts lost their executable bit, naming it, and a copy cut short leaves no partial file, so a run again completes it"
   local inst="$REAL_REPO_ROOT/install-kit.sh" d src out rc p sha="" t realcp
   if [ ! -f "$inst" ]; then
-    if _member_removed install-kit.sh; then skp "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
+    if _member_removed install-kit.sh; then skp_lived "$L" "install-kit.sh was deleted by this project (DELETE-IF-UNUSED)"; return; fi
     cf "install-kit.sh is not at the tree's root"; finish "$L"; return
   fi
   d="$(_tmp_make d kit-install-bits)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"

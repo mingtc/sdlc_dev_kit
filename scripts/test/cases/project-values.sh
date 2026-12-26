@@ -394,7 +394,7 @@ case_a_config_that_does_not_load_is_not_called_missing() {
   out="$(cd "$REAL_SCRIPTS" && grep -rnE 'missing|unreadable|estore (it|them|the kit)' . --include='*.sh' --include=pre-commit --exclude-dir=test | grep -F 'git checkout -- scripts/' | grep -vE 'the kit.s copy|does not name')"
   [ -z "$out" ] || cf "a restore printed for a missing file fails once its deletion is committed: $(printf '%s' "$out" | cut -c1-200 | tr '\n' '|')"
   # some git versions print no commit for a lower-case filter where no diff is asked for, so that command becomes the plain checkout again
-  out="$(cd "$REAL_REPO_ROOT" && grep -rnE 'log -1 [^)]*--diff-filter=[a-z]' scripts setup.sh .claude process --exclude-dir=test 2>/dev/null)"
+  out="$(cd "$REAL_REPO_ROOT" && grep -rnE 'log -1 [^)]*--diff-filter=[a-z]' $(find scripts setup.sh .claude process -type f -not -path '*/test/*' | _only_kit_text) 2>/dev/null)"
   [ -z "$out" ] || cf "a printed restore names its commit with a lower-case --diff-filter, which some git versions answer with nothing: $(printf '%s\n' "$out" | cut -c1-120 | head -3 | tr '\n' '|')"
   unset -f _cl_run _cl_judge
   finish "$L ($n script(s))"

@@ -1178,7 +1178,7 @@ case_shipped_scripts_stay_on_the_floor() {
   local i1='perl' i2='python' i3='python3' i4='node' i5='ruby'
 
   local rel f sb n=0 walked=0 outspan="" absent=""
-  local undeclared="" stale="" unread=""
+  local undeclared="" stale="" unread="" ours; ours="$(_kit_text_paths)"
 
   # A scratch root for the GATES-blanked copies this case scans instead of the real files
   # (the real tree is still what MEMBERSHIP and the shebang are read from, above and below).
@@ -1189,6 +1189,7 @@ case_shipped_scripts_stay_on_the_floor() {
     n=$(( n + 1 ))
     f="$REAL_REPO_ROOT/$rel"
     [ -f "$f" ] || { _member_removed "$rel" || absent="$absent $rel"; continue; }
+    [ "$rel" = setup.sh ] || [ "$rel" = scripts/verify.sh ] || grep -Fx -- "$rel" <<< "$ours" >/dev/null || continue   # the project's text (setup.sh and verify.sh are read less the project's half, below)
     sb="$(head -1 "$f" 2>/dev/null)"
     case "$sb" in
       '#!'*sh) ;;                        # a POSIX-shell program — inside this check's span
