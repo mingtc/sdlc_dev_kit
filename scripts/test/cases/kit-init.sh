@@ -2240,9 +2240,14 @@ case_kit_init_prep_command_declares_post_merge_prep() {
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local out rc before p='npm ci && make deps | tee deps.log; echo a\b & echo "&" $HOME'
+  # The shipped empty line in place of a command this project may have declared: the flag fills an empty one, and (b) must be refused for its value.
+  _kpc_no_prep() {
+    { grep -v '^POST_MERGE_PREP=' "$SB_WORK/scripts/config.sh"; printf '%s\n' "POST_MERGE_PREP=''"; } > "$SB_TMP/config.sh" && cat "$SB_TMP/config.sh" > "$SB_WORK/scripts/config.sh"
+  }
   # (a) the declaration
   kit_init_sandbox
   _neu_array "$SB_WORK/scripts/verify.sh" GATES   # ship-state: the frame's empty table, which --gate-command fills
+  _kpc_no_prep
   publish_sandbox
   out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command /bin/echo --prep-command "$p" 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || cf "(a) kit-init exited $rc with --prep-command: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
@@ -2257,6 +2262,7 @@ case_kit_init_prep_command_declares_post_merge_prep() {
   # (b) refusals write nothing
   kit_init_sandbox
   _neu_array "$SB_WORK/scripts/verify.sh" GATES   # ship-state: the frame's empty table, which --gate-command fills
+  _kpc_no_prep
   publish_sandbox
   before="$(git -C "$SB_WORK" rev-parse HEAD)"
   local bad
@@ -2283,6 +2289,7 @@ case_kit_init_prep_command_declares_post_merge_prep() {
   # (c) control: no flag, the shipped empty declaration stays
   kit_init_sandbox
   _neu_array "$SB_WORK/scripts/verify.sh" GATES   # ship-state: the frame's empty table, which --gate-command fills
+  _kpc_no_prep
   publish_sandbox
   out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command /bin/echo 2>&1)"; rc=$?
   [ "$rc" -eq 0 ] || _control_did_not_run "(c) kit-init without --prep-command exited $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"

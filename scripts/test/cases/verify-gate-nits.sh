@@ -157,7 +157,7 @@ _vgr_world() {   # <CODE_GLOBS entry> — an empty table on the trunk, a landing
   seed_issue dev_complete "$SB_PREFIX-881" loop chore "The gate table is code" "feature/$SB_PREFIX-881-loop"
   seed_issue dev_complete "$SB_PREFIX-882" direct chore "Closed with no branch"
   publish_sandbox
-  seed_branch "$SB_PREFIX-881" loop CHANGE881.txt
+  before_the_verdict seed_branch "$SB_PREFIX-881" loop CHANGE881.txt   # the card is seeded with its PASS: a commit a second later would be work QA never read
 }
 _vgr_cmd() { printf '%s\n' "$1" | sed -n 's/^ *\(git .*git push .*\)$/\1/p'; }
 _vgr_follow() {   # <label> <refusal text> — declare a gate in a trunk checkout and run the printed command as it stands, hooks live, a hat declared
