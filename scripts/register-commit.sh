@@ -839,12 +839,13 @@ else
   # kit-route: git rm --cached => the operator's act, named so in this Note:
   [ "$_n_abs" -eq 0 ] || echo "Note: each of your checkout's $_n_abs cop(ies) of$_l_abs $_absw; removing an untracked one, or unstaging a staged one (git rm --cached <path>), is the operator's act: file it through ./scripts/ask.sh and carry on."
 fi
-# Remember what this checkout landed, per path: the base of its next stale check. Read from the kanban worktree's landed copy, which exists for every
-# landed path whether or not this checkout's own copy was cleared above (a --delete path has none, and is skipped as before).
+# Remember what this checkout landed, per path: the base of its next stale check. Read from this call's own commit, never from the file the trunk now
+# holds: a push that lost a race was rebased, and that file then has the other session's lines, which this checkout never held. Recorded, they would read
+# as lines removed here on purpose, and the next landing of this copy would delete them. (A --delete path has no file, and is skipped as before.)
 if [ -n "$LANDED_LOG" ]; then
   for rel in "${CHANGED[@]}"; do
     if [ -f "$KWT/$rel" ]; then
-      _b="$(git -C "$KWT" hash-object -- "$rel" 2>/dev/null || true)"
+      _b="$(git -C "$KWT" rev-parse --verify --quiet "$SHA:$rel" 2>/dev/null || true)"
       # Beside the landed blob, the trunk's copy before this landing (an empty blob where it had none): what this landing added is the difference.
       _pre=""; [ -z "$TIP" ] || _pre="$(git -C "$KWT" rev-parse --verify --quiet "$TIP:$rel" 2>/dev/null || true)"
       [ -n "$_pre" ] || _pre="$(git -C "$KWT" hash-object -w --stdin </dev/null 2>/dev/null || true)"
