@@ -638,6 +638,8 @@ case_role_reset_takes_a_narrowed_set() {
   cf_reset
   make_sandbox
   local cm="$SB_WORK/scripts/githooks/commit-msg" set seams f out rc d
+  # The kit's scripts alone: a quoted 'Dev' in a script of the project's would be rewritten with the set.
+  while IFS= read -r f; do [ -z "$f" ] || rm -f "$SB_WORK/scripts/$f"; done <<< "$OWN_SCRIPTS"
   cp -R "$SB_WORK/scripts" "$SB_TMP/scripts.shipped"
   for set in 'PM|Dev|QA' 'Dev' 'QA|Dev|PM'; do
     rm -rf "$SB_WORK/scripts"; cp -R "$SB_TMP/scripts.shipped" "$SB_WORK/scripts"
@@ -667,7 +669,8 @@ case_role_reset_takes_a_narrowed_set() {
 #   (a) built with nothing kept, built and kept, and copied from what was kept: the same tree;
 #   (b) one byte of the source changed, its executable bit alone changed, and a neutral value changed: each gives the tree a build from the start gives, not the kept one;
 #   (c) the kept tree is really what is copied (altered by hand, the next sandbox shows it), so (a) compared a copy and not a second build;
-#   (d) what a case does to its sandbox does not reach the kept tree.
+#   (d) what a case does to its sandbox does not reach the kept tree;
+#   (e) in a project past day one its own script is in the sandbox and runs, and the filter every census of the kit's programs uses drops it alone.
 # =============================================================================
 _sst_read() { ( cd "$1" && { find . -exec ls -ld {} + | awk '{ $2 = $3 = $4 = $5 = $6 = $7 = $8 = ""; $1 = substr($1, 1, 10); print }'; find . -type f -exec cksum {} +; } | LC_ALL=C sort ); }
 _sst_make() { SB_WORK="$t/$1"; mkdir "$SB_WORK" && _sandbox_scripts && _sst_read "$SB_WORK/scripts" > "$t/$1.txt"; }
@@ -697,8 +700,19 @@ case_the_copied_sandbox_scripts_are_the_built_ones() {
     cmp -s "$t/built0.txt" "$t/want-$f.txt" && _fixture_die "${FUNCNAME[0]}: the $f change does not show in a built tree"
     _sst_same "b, $f" "want-$f" "got-$f"
   done
+  # (e) a project past day one, with a script of its own beside the kit's
+  mkdir -p "$t/p/process"; cp -R "$t/src" "$t/p/scripts"; cp "$REAL_REPO_ROOT/process/KIT-MANIFEST" "$t/p/process/"
+  local REAL_REPO_ROOT="$t/p"; REAL_SCRIPTS="$t/p/scripts"; KIT_SANDBOX_TPL_DIR=""
+  printf '%s\n' "$KIT_STAMP_MARK" >> "$t/p/scripts/config.sh"
+  printf '#!/bin/sh\n# menu.sh: soup | fish, for PM | Dev\n[ "$1" != -h ] || kit_usage "$0"\necho soup\n' > "$t/p/scripts/menu.sh"; chmod +x "$t/p/scripts/menu.sh"
+  _sst_make own
+  [ "$("$SB_WORK/scripts/menu.sh" 2>/dev/null)" = soup ] || cf "(e) a script the project wrote in scripts/ does not run in the sandbox, so a case of the project's own that calls it fails"
+  : > "$SB_WORK/scripts/planted.sh"
+  k="$(printf '%s\n' "$SB_WORK/scripts/menu.sh" ./menu.sh "$SB_WORK/scripts/menu.sh:3:x" "$SB_WORK/scripts/next-id.sh" ./planted.sh | _less_own_scripts | sed 's|.*/||' | tr '\n' ' ')"
+  [ "$k" = "next-id.sh planted.sh " ] || cf "(e) a census reads [$k] of the project's script, a kit script and a planted one, want the last two"
+  _usage_consumers | grep -F /menu.sh >/dev/null && cf "(e) the project's script is judged as one of the kit's help writers"
   SB_WORK="$keep"; rm -rf "$t"
-  finish "the scripts a sandbox copies from the run's kept tree are the ones a build from the start gives, and a changed source byte, mode or neutral value gets a tree of its own"
+  finish "the scripts a sandbox copies from the run's kept tree are the ones a build from the start gives, a changed source byte, mode or neutral value gets a tree of its own, and a script of the project's own is there to run and in no census of the kit's"
 }
 
 # =============================================================================

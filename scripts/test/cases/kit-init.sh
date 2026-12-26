@@ -1362,7 +1362,7 @@ case_help_advertises_exactly_what_the_role_arm_accepts() {
   # ── POPULATION 1: every shipped tool carrying the @ROLE_SET@ token, which is its promise to
   #    render the set from the seam. A tool joins by adopting the token.
   local tools
-  tools="$(cd "$SB_WORK/scripts" && grep -lF '@ROLE_SET@' ./*.sh 2>/dev/null | sed 's@^\./@@' | sort)"
+  tools="$(cd "$SB_WORK/scripts" && grep -lF '@ROLE_SET@' ./*.sh 2>/dev/null | _less_own_scripts | sed 's@^\./@@' | sort)"
   [ -n "$tools" ] \
     || _fixture_die "case_help_advertises_exactly_what_the_role_arm_accepts: no shipped tool carries the @ROLE_SET@ token, so every arm below would pass over an empty population."
 
@@ -1391,7 +1391,7 @@ case_help_advertises_exactly_what_the_role_arm_accepts() {
   local f start hit literal_carriers=''
   # The harness is read from the real tree: make_sandbox removes scripts/test/, and only run.sh renders --help.
   for f in "$SB_WORK"/scripts/*.sh "$REAL_SCRIPTS"/test/run.sh "$SB_WORK"/scripts/lib/*.sh "$SB_WORK"/scripts/githooks/*; do
-    [ -f "$f" ] || continue
+    [ -f "$f" ] && [ -n "$(_less_own_scripts <<< "$f")" ] || continue
     start="$(awk 'NR<=12 && /EXTRACTION\.md/{print NR+1; exit}' "$f")"
     [ -n "${start:-}" ] || continue
     hit="$(awk -v s="$start" 'NR>=s { if ($0 ~ /^#/) print; else exit }' "$f" \
@@ -1556,7 +1556,7 @@ case_role_enforcement_derives_and_names_its_fallback() {
   #    of its own, and scripts/lib/role-set.sh is where two of these tools get the wording from.
   local ann='THE KIT'"'"'S FALLBACK SET'
   local tools
-  tools="$(cd "$SB_WORK/scripts" && grep -lF -- "$ann" ./*.sh 2>/dev/null | sed 's@^\./@@' | sort)"
+  tools="$(cd "$SB_WORK/scripts" && grep -lF -- "$ann" ./*.sh 2>/dev/null | _less_own_scripts | sed 's@^\./@@' | sort)"
   [ -n "$tools" ] \
     || _fixture_die "case_role_enforcement_derives_and_names_its_fallback: no shipped tool declares a named fallback for the role set, so every arm below would pass over an empty population."
 
@@ -3315,7 +3315,7 @@ case_minted_card_is_drift_clean() {
 
   local creator base card n=0 i=800 victim=""
   for creator in "$SB_WORK"/scripts/new-*.sh; do
-    [ -e "$creator" ] || continue
+    [ -e "$creator" ] && [ -n "$(_less_own_scripts <<< "$creator")" ] || continue
     base="$(basename "$creator")"; i=$((i+1))
     ( cd "$SB_WORK" && "./scripts/$base" "clean$i" --id "$SB_PREFIX-$i" >/dev/null 2>&1 ) || true
     card="$SB_WORK/progress/todo/$SB_PREFIX-$i-clean$i.md"
@@ -3372,7 +3372,7 @@ case_minted_card_prompts_for_notes() {
 
   local creator base out card n=0 i=700
   for creator in "$SB_WORK"/scripts/new-*.sh; do
-    [ -e "$creator" ] || continue
+    [ -e "$creator" ] && [ -n "$(_less_own_scripts <<< "$creator")" ] || continue
     base="$(basename "$creator")"
     i=$((i+1))
     # SLUG AND --id ONLY: an unknown flag exits 2 (the CLI shape contract), and the loop would

@@ -269,7 +269,7 @@ case_a_config_that_does_not_load_is_not_called_missing() {
   local L="a scripts/config.sh with a syntax error, or whose library is gone, is refused by every script that sources it as a file that does not load, with the shell's own words and no command that discards the edit, while an absent one is still called missing; --help answers over such a file with the usage alone"
   make_sandbox
   local cfg="$SB_WORK/scripts/config.sh" lib="$SB_WORK/scripts/lib/config-lib.sh" s out rc sum consumers n=0 args good bad
-  consumers="$(cd "$SB_WORK/scripts" && grep -lF 'if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then' ./*.sh 2>/dev/null | sed 's@^\./@@' | sort)"
+  consumers="$(cd "$SB_WORK/scripts" && grep -lF 'if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then' ./*.sh 2>/dev/null | _less_own_scripts | sed 's@^\./@@' | sort)"
   [ -n "$consumers" ] || _fixture_die "${FUNCNAME[0]}: no script carries the guarded source, so this case would assert nothing"
   cp "$cfg" "$SB_TMP/config.good"; cp "$lib" "$SB_TMP/config-lib.good"
   for s in $consumers; do

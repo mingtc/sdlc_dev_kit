@@ -287,7 +287,7 @@ $(printf '%s' "$missing" | sed 's|^|      dev/|;s|$|/|')"
 # another way would otherwise fall outside every case below.
 _usage_consumers() {
   { grep -lE '(^|[^_[:alnum:]])kit_usage "' \
-      "$SB_WORK"/scripts/*.sh 2>/dev/null || true; }
+      "$SB_WORK"/scripts/*.sh 2>/dev/null || true; } | _less_own_scripts
 }
 
 # =============================================================================
@@ -361,7 +361,7 @@ POST_EOF
     || _fixture_die "case_usage_renderer_has_one_authoring_site: could not derive the renderer's line-finding expression out of scripts/lib/usage.sh, which authors it. A census with nothing to search for returns empty and reports ONE authoring site forever."
   # INSTRUMENT: the derived expression must find the library itself, or the search is blind.
   # (make_sandbox removes scripts/test/, so the harness's own copy cannot satisfy it.)
-  ren_all="$( { grep -rlF -- "$ren_expr" "$SB_WORK/scripts" 2>/dev/null || true; } )"
+  ren_all="$( { grep -rlF -- "$ren_expr" "$SB_WORK/scripts" 2>/dev/null || true; } | _less_own_scripts )"
   printf '%s\n' "$ren_all" | grep '/lib/usage\.sh' >/dev/null \
     || _fixture_die "case_usage_renderer_has_one_authoring_site: the derived renderer expression was not found even in scripts/lib/usage.sh, which authors it — so this census matches nothing and would report ONE authoring site whatever the tree contains."
   second="$(printf '%s\n' "$ren_all" | grep -v '/lib/usage\.sh' | grep -v '^$' || true)"
@@ -654,7 +654,7 @@ case_help_window_ends_where_its_rule_says() {
   # ── derive the corpus by BEHAVIOUR.
   local f base first_out out corpus="" n=0
   for f in "$SB_WORK"/scripts/*.sh; do
-    [ -e "$f" ] || continue
+    [ -e "$f" ] && [ -n "$(_less_own_scripts <<< "$f")" ] || continue
     out="$( cd "$SB_WORK" && "$f" --help </dev/null 2>&1 )" || continue
     first_out="$(printf '%s\n' "$out" | sed -n '1p')"
     [ -n "$first_out" ] || continue

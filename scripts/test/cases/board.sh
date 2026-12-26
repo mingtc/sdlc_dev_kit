@@ -1631,7 +1631,7 @@ case_config_seam_refusal() {
   # `grep -lF`, and the -F is load-bearing: as a regex, `$` mid-pattern is an end-of-line
   # anchor, so `"$CONFIG"` never matches and the census empties. `lib/usage.sh`'s header
   # records the same trap.
-  local consumers; consumers="$(cd "$SB_WORK/scripts" && grep -lF 'if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then' ./*.sh 2>/dev/null | sed 's@^\./@@' | sort)"
+  local consumers; consumers="$(cd "$SB_WORK/scripts" && grep -lF 'if [ ! -f "$CONFIG" ] || ! . "$CONFIG"; then' ./*.sh 2>/dev/null | _less_own_scripts | sed 's@^\./@@' | sort)"
   # THE SEAM'S OWN VALUE, for the no-guessing arm, obtained as a consumer would: source the
   # DISABLED seam in a subshell with the env override unset (`env -u`, so the harness's own
   # environment cannot supply it). A pattern read of `ISSUE_PREFIX="${ISSUE_PREFIX:-KIT}"`
