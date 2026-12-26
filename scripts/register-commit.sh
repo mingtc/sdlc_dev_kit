@@ -301,11 +301,12 @@ for rel in "${PATHS[@]}"; do
   done
 done
 if [ ${#_ab_paths[@]} -gt 0 ] && [ -z "$DELETE" ]; then
+  _ab_arg='<path>'; [ ${#_ab_paths[@]} -gt 1 ] || _ab_arg="$(kit_psq "${_ab_paths[0]}")"
   kit_refuse 1 register-path-absent \
     "Error: ${#_ab_paths[@]} path(s) of this call are absent from your checkout and present on the trunk, which would delete them there:" \
     "${_ab_lines[@]}" \
     "       Nothing was changed on the trunk." \
-    "Next: if you meant to edit it, bring the trunk's copy into your checkout (git pull --ff-only on a checkout at the trunk tip, or  git fetch $KWT_REMOTE  and then  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- <path>  , which on a branch of its own stages the copy: commit no code until the landing has printed that it Cleared it, or a Note naming what is left), re-apply your edit and re-run; if you meant to delete it, add --delete to this call and re-run."
+    "Next: if you meant to edit it, bring the trunk's copy into your checkout (git pull --ff-only on a checkout at the trunk tip, or  git fetch $KWT_REMOTE  and then  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $_ab_arg  , which on a branch of its own stages the copy: commit no code until the landing has printed that it Cleared it, or a Note naming what is left), re-apply your edit and re-run; if you meant to delete it, add --delete to this call and re-run."
 fi
 
 # STALE-CHECKOUT GUARD: the overlay below lands your WHOLE file, so a checkout cut before the trunk
@@ -448,7 +449,7 @@ _new_id_route() {   # $1 = rel, a card file; prints how it takes a free id with 
   local id name take="run  git fetch $KWT_REMOTE  and  ./scripts/next-id.sh"
   id="$(kit_card_id_of_path "$1")"; name="${1##*/}"
   case "$id" in *-s[0-9]*) take="pick a suffix no other slice of its parent holds" ;; esac
-  printf '%s' "$take, change $id to that id inside your file (id:, the heading, branch:) and wherever else you wrote it for this card (a PRD's pending_changes:, a branch name), THEN rename the file (  git add $(kwt__sq "$1") && git mv $(kwt__sq "$1") $(kwt__sq "${1%/*}/<new-id>${name#"$id"}")  ), and run this command again with the new path, and the new id in --message"
+  printf '%s' "$take, change $id to that id inside your file (id:, the heading, branch:) and wherever else you wrote it for this card (a PRD's pending_changes:, a branch name), THEN rename the file (  git add $(kit_psq "$1") && git mv $(kwt__sq "$1") $(kwt__sq "${1%/*}/<new-id>${name#"$id"}")  ), and run this command again with the new path, and the new id in --message"
 }
 for rel in "${PATHS[@]}"; do
   if _trunk_path="$(_card_elsewhere "$rel")"; then
@@ -468,7 +469,7 @@ for rel in "${PATHS[@]}"; do
     _stale_on="on a branch of its own"; [ -n "$_stale_cur" ] || _stale_on="at a detached HEAD"
     if [ "$_stale_cur" != "$DEFAULT_BRANCH" ]; then
       if git -C "$CALLER_ROOT" rev-parse --verify -q "HEAD:$rel" >/dev/null 2>&1; then
-        _stale_br=" This checkout is $_stale_on, where that  git checkout  STAGES the trunk's copy: commit no code until the landing's Note has cleared it with  git checkout HEAD -- $(kwt__sq "$rel")  ."
+        _stale_br=" This checkout is $_stale_on, where that  git checkout  STAGES the trunk's copy: commit no code until the landing's Note has cleared it with  git checkout HEAD -- $(kit_psq "$rel")  ."
       else
         _stale_br=" This checkout is $_stale_on, and its HEAD lacks the path, where that  git checkout  stages the trunk's copy as an add: commit no code until the landing has printed that it Cleared the copy, or a Note naming what is left."
       fi
@@ -483,7 +484,7 @@ for rel in "${PATHS[@]}"; do
       "Error: your copy of '$rel' lacks a line the trunk gained since your checkout was cut — landing it would delete that work." \
       "       The first such line: ${STALE_LINE:0:160}" \
       "       Nothing was changed on the trunk." \
-      "Next: ${_stale_taken}run  git fetch $KWT_REMOTE  first. If your edit only adds lines, run  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kwt__sq "$rel")  (it replaces your copy: keep the lines you added, not the whole file) and add them there, or edit your copy until it is the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")) plus the lines you added; then run the same command again.$_stale_br If your edit changes or removes a line, run instead  git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH  , make this command's edits there, in the trunk's copy (never your file copied over it), and run the same command there."
+      "Next: ${_stale_taken}run  git fetch $KWT_REMOTE  first. If your edit only adds lines, run  git checkout $KWT_REMOTE/$DEFAULT_BRANCH -- $(kit_psq "$rel")  (it replaces your copy: keep the lines you added, not the whole file) and add them there, or edit your copy until it is the trunk's (git show $(kwt__sq "$KWT_REMOTE/$DEFAULT_BRANCH:$rel")) plus the lines you added; then run the same command again.$_stale_br If your edit changes or removes a line, run instead  git worktree add --detach .worktrees/<name> $KWT_REMOTE/$DEFAULT_BRANCH  , make this command's edits there, in the trunk's copy (never your file copied over it), and run the same command there."
   fi
 done
 [ -z "$GUARD_SKIPPED" ] \
@@ -622,16 +623,17 @@ for rel in "${PATHS[@]}"; do
   fi
   [ -e "$src" ] || continue
   if [ -d "$src" ]; then
+    _rc_dir="$(kit_psq "$rel")"; case "$_rc_dir" in "':(literal)"*) _rc_dir="':(top,${_rc_dir#"':("}" ;; *) _rc_dir="':/${_rc_dir#"'"}" ;; esac
     kit_refuse 1 register-path-is-directory \
       "Error: '$rel' is a directory — this script lands files, one path each. Nothing was changed on the trunk." \
-      "Next: name the files inside it that you changed (git status --porcelain -uall -- ':/$rel' lists them, from the checkout's root), then re-run."
+      "Next: name the files inside it that you changed (git status --porcelain -uall -- $_rc_dir lists them, from the checkout's root), then re-run."
   fi
   if [ ! -r "$src" ]; then
     kit_refuse 1 register-path-unreadable \
       "Error: '$rel' cannot be read by this user, so it cannot be copied. Nothing was changed on the trunk." \
       "Next: its mode is the operator's act to change: file it through ./scripts/ask.sh and carry on, or drop '$rel' from this call, then re-run."
   fi
-  if git -C "$KWT" check-ignore -q --no-index -- "$rel" 2>/dev/null && ! git -C "$KWT" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+  if git -C "$KWT" check-ignore -q --no-index -- "$rel" 2>/dev/null && ! GIT_LITERAL_PATHSPECS=1 git -C "$KWT" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
     kit_refuse 1 register-path-ignored \
       "Error: '$rel' is covered by a .gitignore rule on the trunk, so git will not stage it. Nothing was changed on the trunk." \
       "Next: drop '$rel' from this call, or un-ignore it on the trunk first (git check-ignore -v '$rel' names the rule), then re-run."
@@ -640,11 +642,12 @@ done
 
 # A REFUSAL AFTER THE FIRST PATH IS STAGED PUTS THE WORKTREE BACK AS THE SYNC LEFT IT, the way the role check
 # below does: every other board op refuses a worktree that holds staged changes.
+# LITERAL pathspecs, at every git call here that takes a named path: docs/[a].md is a glob to git, and would match docs/a.md too.
+# Set call by call: exported, it makes `git check-ignore` die (which reads its path literally anyway) and reaches the project's own hooks.
 CHANGED=(); CREATED=(); DELETED=()   # CREATED: the paths this run made, the only ones a rollback may delete
 _rc_rollback() {
   local r c
   for r in ${CHANGED[@]+"${CHANGED[@]}"}; do
-    # LITERAL pathspecs: a name like docs/[a].md is a glob to git, and would match a tracked sibling.
     GIT_LITERAL_PATHSPECS=1 git -C "$KWT" reset -q -- "$r" >/dev/null 2>&1 || true
     if ! GIT_LITERAL_PATHSPECS=1 git -C "$KWT" checkout -q -- "$r" >/dev/null 2>&1; then
       for c in ${CREATED[@]+"${CREATED[@]}"}; do
@@ -694,7 +697,7 @@ for rel in "${PATHS[@]}"; do
     _rc_x=""; case "$want" in 100755) _rc_x=+x ;; 100644) _rc_x=-x ;; esac
     [ "$_rc_x" != -x ] || [ "$(_rc_mode_of "$KWT" HEAD "$rel")" != 100755 ] || UNBIT+=("$rel")
     if ! { mkdir -p "$(dirname "$dst")" && cp "$src" "$dst" && { [ -z "$_rc_x" ] || chmod "$_rc_x" "$dst"; } \
-           && git -C "$KWT" add -- "$rel" \
+           && GIT_LITERAL_PATHSPECS=1 git -C "$KWT" add -- "$rel" \
            && { [ -z "$_rc_x" ] || GIT_LITERAL_PATHSPECS=1 git -C "$KWT" update-index --chmod="$_rc_x" -- "$rel"; }; }; then
       _rc_rollback
       kit_refuse 1 register-stage-failed \
@@ -705,7 +708,7 @@ for rel in "${PATHS[@]}"; do
   else
     # Absent from the caller, present on the trunk: a deletion, which the guard above let through only under --delete.
     CHANGED+=("$rel"); DELETED+=("$rel")
-    if ! git -C "$KWT" rm -q -- "$rel"; then
+    if ! GIT_LITERAL_PATHSPECS=1 git -C "$KWT" rm -q -- "$rel"; then
       _rc_rollback
       kit_refuse 1 register-stage-failed \
         "Error: could not stage the deletion of '$rel' in the kanban worktree (the reason is printed above)." \
@@ -741,7 +744,7 @@ echo "Commit: ${SHA} — made locally in the kanban worktree; publishing to the 
 echo "Paths:  ${CHANGED[*]}"
 [ ${#DELETED[@]} -eq 0 ] || echo "Deleted: ${DELETED[*]}"
 for rel in ${UNBIT[@]+"${UNBIT[@]}"}; do
-  echo "Note: $rel LOSES ITS EXECUTABLE BIT on ${DEFAULT_BRANCH} (100755 there, 100644 in this checkout). If you did not mean that, put it back from a checkout at ${DEFAULT_BRANCH}'s new tip:  git add --chmod=+x $(kwt__sq "$rel")  then this script again with the same path."
+  echo "Note: $rel LOSES ITS EXECUTABLE BIT on ${DEFAULT_BRANCH} (100755 there, 100644 in this checkout). If you did not mean that, put it back from a checkout at ${DEFAULT_BRANCH}'s new tip:  git add --chmod=+x $(kit_psq "$rel")  then this script again with the same path."
 done
 
 # A push failure AFTER the local commit is FATAL, same as move-issue.sh: propagate it rather
@@ -768,21 +771,21 @@ fi
 # differed, or one in a checkout that was not cleared: name the ones git sees as modified or untracked, because a later pull is refused for them until the copy is cleared.
 # Up to three paths get a line each; more than three get one line per kind of copy (a count, then every path quoted), so a landing of forty-five
 # paths prints four lines at most, not forty-five.
-_n_untr=0; _n_stag=0; _n_edit=0; _n_abs=0; _n_same=0; _l_untr=""; _l_stag=""; _l_edit=""; _l_abs=""; _l_same=""
+_n_untr=0; _n_stag=0; _n_edit=0; _n_abs=0; _n_same=0; _l_untr=""; _l_stag=""; _l_edit=""; _l_abs=""; _l_same=""; _c_same=""
 _head_has() { git -C "$CALLER_ROOT" rev-parse --verify --quiet "HEAD:$1" >/dev/null 2>&1; }
 # A copy that differs only from this checkout's HEAD (a branch worktree whose HEAD predates the landing) is exactly what landed: lib/kanban-worktree.sh's
 # kwt__same_as_landed, which the main checkout's local-changes Note reads too.
 _same_as_landed() { kwt__same_as_landed "$CALLER_ROOT" "$_landed_full" "$1"; }
 for rel in "${CHANGED[@]}"; do
   [ -e "$CALLER_ROOT/$rel" ] || continue
-  _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
+  _st="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
   [ -z "$_st" ] || _head_has "$rel" || { _n_abs=$((_n_abs + 1)); _l_abs="$_l_abs $(kwt__sq "$rel")"; continue; }
-  [ -z "$_st" ] || ! _same_as_landed "$rel" || { _n_same=$((_n_same + 1)); _l_same="$_l_same $(kwt__sq "$rel")"; continue; }
+  [ -z "$_st" ] || ! _same_as_landed "$rel" || { _n_same=$((_n_same + 1)); _l_same="$_l_same $(kwt__sq "$rel")"; _c_same="$_c_same $(kit_psq "$rel")"; continue; }
   case "$_st" in
     "") ;;
-    "??") _n_untr=$((_n_untr + 1)); _l_untr="$_l_untr $(kwt__sq "$rel")" ;;
-    [!\ ]*) _n_stag=$((_n_stag + 1)); _l_stag="$_l_stag $(kwt__sq "$rel")" ;;
-    *) _n_edit=$((_n_edit + 1)); _l_edit="$_l_edit $(kwt__sq "$rel")" ;;
+    "??") _n_untr=$((_n_untr + 1)); _l_untr="$_l_untr $(kit_psq "$rel")" ;;
+    [!\ ]*) _n_stag=$((_n_stag + 1)); _l_stag="$_l_stag $(kit_psq "$rel")" ;;
+    *) _n_edit=$((_n_edit + 1)); _l_edit="$_l_edit $(kit_psq "$rel")" ;;
   esac
 done
 # Where the checkout's HEAD HAS the path, one route clears an edited, staged or untracked copy and is a rule the unattended profile allows:
@@ -806,33 +809,33 @@ _absw="is a path this checkout's HEAD lacks and is not exactly what landed (its 
 if [ $((_n_untr + _n_stag + _n_edit + _n_abs + _n_same)) -le 3 ]; then
   for rel in "${CHANGED[@]}"; do
     [ -e "$CALLER_ROOT/$rel" ] || continue
-    _st="$(git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
-    _q="$(kwt__sq "$rel")"
+    _st="$(GIT_LITERAL_PATHSPECS=1 git -C "$CALLER_ROOT" status --porcelain -- "$rel" 2>/dev/null | head -1 | cut -c1-2 || true)"
+    _q="$(kwt__sq "$rel")"; _p="$(kit_psq "$rel")"
     if [ -n "$_st" ] && ! _head_has "$rel"; then
       if [ "$_st" = "??" ]; then
         echo "Note: your checkout's untracked copy of $_q $_absw; removing it is the operator's act: file it through ./scripts/ask.sh and carry on."
       else
         # kit-route: git rm --cached => the operator's act, named so in this Note:
-        echo "Note: your checkout's staged copy of $_q $_absw; unstaging it is the operator's act (git rm --cached $_q): file it through ./scripts/ask.sh and carry on."
+        echo "Note: your checkout's staged copy of $_q $_absw; unstaging it is the operator's act (git rm --cached $_p): file it through ./scripts/ask.sh and carry on."
       fi
       continue
     fi
     if [ -n "$_st" ] && _same_as_landed "$rel"; then
-      echo "Note: your checkout's copy of $_q $_samew: clear it ($_clear $_q)$_why"
+      echo "Note: your checkout's copy of $_q $_samew: clear it ($_clear $_p)$_why"
       continue
     fi
     case "$_st" in
       "") ;;
-      "??") echo "Note: your checkout still holds an untracked $_q that the trunk now tracks. $_warn Then clear it ($_clear $_q)$_why" ;;
-      [!\ ]*) echo "Note: your checkout still holds a staged copy of $_q. $_warn Then clear it ($_clear $_q)$_why" ;;
-      *) echo "Note: your checkout still holds an edited copy of $_q. $_warn Then clear it ($_clear $_q)$_why" ;;
+      "??") echo "Note: your checkout still holds an untracked $_q that the trunk now tracks. $_warn Then clear it ($_clear $_p)$_why" ;;
+      [!\ ]*) echo "Note: your checkout still holds a staged copy of $_q. $_warn Then clear it ($_clear $_p)$_why" ;;
+      *) echo "Note: your checkout still holds an edited copy of $_q. $_warn Then clear it ($_clear $_p)$_why" ;;
     esac
   done
 else
   [ "$_n_untr" -eq 0 ] || echo "Note: your checkout still holds $_n_untr untracked path(s) that the trunk now tracks. $_warn Then clear them ($_clear$_l_untr)$_why"
   [ "$_n_stag" -eq 0 ] || echo "Note: your checkout still holds $_n_stag staged cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_stag)$_why"
   [ "$_n_edit" -eq 0 ] || echo "Note: your checkout still holds $_n_edit edited cop(ies) of what was landed. $_warn Then clear them ($_clear$_l_edit)$_why"
-  [ "$_n_same" -eq 0 ] || echo "Note: each of your checkout's $_n_same cop(ies) of$_l_same $_samew: clear them ($_clear$_l_same)$_why"
+  [ "$_n_same" -eq 0 ] || echo "Note: each of your checkout's $_n_same cop(ies) of$_l_same $_samew: clear them ($_clear$_c_same)$_why"
   # kit-route: git rm --cached => the operator's act, named so in this Note:
   [ "$_n_abs" -eq 0 ] || echo "Note: each of your checkout's $_n_abs cop(ies) of$_l_abs $_absw; removing an untracked one, or unstaging a staged one (git rm --cached <path>), is the operator's act: file it through ./scripts/ask.sh and carry on."
 fi

@@ -485,6 +485,7 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   against that copy, else the shipped example. A `⚠` line when `scripts/run-it.sh` exists and is not executable
   or not allowed, or when the row's command is one no allow rule covers: beside the script, a session that types
   the row is refused; without it, where the row or § The binding gate says a gate starts it, its card parks.
+  Another `⚠` where the trunk is not `main` and no deny rule of that profile stops a push to it, whatever the agent.
   It reports only; under another agent than Claude Code it says that no allow list is read. *Why:* the binding gate
   and the profile are written apart, and nothing else reads one against the other before the night.
 - **The checks behind arms `[d]` `[i]` `[l]` `[p]` `[q]` `[r]` live in `scripts/lib/board-properties.sh`,
