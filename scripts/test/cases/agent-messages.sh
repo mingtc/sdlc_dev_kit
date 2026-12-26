@@ -418,6 +418,58 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
 }
 
 # =============================================================================
+# CASE — A TRUNK OF ANOTHER NAME THAN main IS NOT LAUNCHED AT, UNGUARDED: the shipped deny rules name main alone.
+#   (main) nothing changes; (open) with trunk master --unattended prints no launch line and a command, [w] warns under an unattended run and with the project's own copy, and not in an attended project
+#   with none; (new) that command, run as printed, makes a valid copy whose rule the hook holds a push to, the launch line comes back and [w] is quiet; (again) the command works over a copy that is
+#   there and keeps its own rules; (last) with no remote HEAD the name kit-init wrote is the trunk, never init.defaultBranch; (remote) a remote of another name is told of the allow rules.
+# =============================================================================
+_ut_board() { ( cd "$SB_WORK" && KIT_UNATTENDED="$1" ./scripts/check-board.sh --full 2>&1 ) | sed -n '/^\[w\]/,/^$/p'; }
+_ut_setup() { out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended "$1" 2>&1 )"; }
+_ut_trunk() { git -C "$SB_WORK" update-ref "refs/remotes/origin/$1" HEAD; git -C "$SB_WORK" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$1"; }
+_ut_commit() { git -C "$SB_WORK" add -A; git -C "$SB_WORK" commit -q --no-verify -m '[PM] the profile'; git -C "$SB_WORK" update-ref refs/remotes/origin/master HEAD; }
+case_an_unattended_launch_is_refused_until_the_deny_list_names_the_projects_own_trunk() {
+  cf_reset
+  local L="agent-setup.sh --unattended prints no launch line where no deny rule names the project's trunk, and the command it prints adds one; check-board.sh [w] warns; a project on main sees no change" a out cmd P=.claude/settings.unattended.json AM_ENV="KIT_UNATTENDED=1"
+  _am_setup; publish_sandbox; mkdir -p "$SB_WORK/.claude" "$SB_WORK/process/templates"; cp "$REAL_REPO_ROOT/$P.example" "$SB_WORK/.claude/"; cp "$REAL_REPO_ROOT/process/templates/AGENT.template.md" "$SB_WORK/process/templates/"
+  _ut_trunk main; _ut_setup claude || cf "(main) refused: $out"
+  case "$(_ut_board 1)" in *"names this project's trunk"*) cf "(main) [w] warns of the trunk" ;; esac
+  grep -v ':main\*' "$SB_WORK/$P.example" > "$SB_WORK/$P"; _ut_setup claude || cf "(main) a copy whose own list leaves main out is refused: $out"
+  mv "$SB_WORK/$P" "$SB_TMP/copy-without-main"
+  _ut_trunk master; _ut_commit
+  for a in claude codex antigravity; do
+    _ut_setup "$a" && cf "(open) $a: exits 0 though nothing stops a push to master"
+    case "$out" in *"claude -p"*|*"codex exec"*|*"agy -p"*) cf "(open) $a: the launch line is printed" ;; *"trunk is master, and no deny rule of $P.example names it"*"Next: "*"sed "*) : ;; *) cf "(open) $a: $out" ;; esac
+  done
+  _ur_call codex 'git push origin feature/x:master'; _ur_passed "open, control: the hook stops no such push" codex
+  a="$(_ut_board 1)"; case "$a" in *"⚠ no deny rule"*"trunk, master"*"agent-setup.sh --unattended"*) : ;; *) cf "(open) [w] does not warn under an unattended run: $a" ;; esac
+  a="$(_ut_board '')"; case "$a" in *"trunk, master"*) cf "(open) [w] warns in a project that does not run unattended" ;; esac
+  for a in new again; do
+    if [ "$a" = again ]; then
+      sed 's/"Bash(git push --force:\*)"/"Bash(make deploy:*)"/' "$SB_WORK/$P.example" > "$SB_WORK/$P"; _ut_commit
+      case "$(_ut_board '')" in *"trunk, master"*) : ;; *) cf "(again) [w] does not warn with the project's own copy" ;; esac
+    fi
+    _ut_setup claude; cmd="$(printf '%s\n' "$out" | sed -n 's/^  \(sed .*\)$/\1/p')"
+    ( cd "$SB_WORK" && eval "$cmd" ) >/dev/null 2>&1 || cf "($a) the printed command failed: $cmd"
+    _ut_setup claude || cf "($a) after the printed command the launch is still refused: $out"
+    case "$out" in "claude -p"*"$P "*) : ;; *) cf "($a) no launch line over the copy: $out" ;; esac
+    ! command -v python3 >/dev/null 2>&1 || python3 -m json.tool "$SB_WORK/$P" >/dev/null 2>&1 || cf "($a) the copy is no JSON"
+    _ur_call codex 'git push origin feature/x:master'; _ur_refused "$a" codex; _ur_call codex 'git push -u origin feature/x'; _ur_passed "$a" codex
+    _ut_commit; case "$(_ut_board 1)" in *"trunk, master"*) cf "($a) [w] still warns" ;; "") cf "($a) no [w] section" ;; esac
+  done
+  _ur_call codex 'make deploy now'; _ur_refused "again: the copy's own rule is gone" codex
+  git -C "$SB_WORK" rm -q "$P"; git -C "$SB_WORK" symbolic-ref -d refs/remotes/origin/HEAD
+  git -C "$SB_WORK" config init.defaultBranch master; _ut_setup claude || cf "(last) this machine's init.defaultBranch is taken for the trunk: $out"
+  sed 's/^KWT_TRUNK_LAST_RESORT=.*/KWT_TRUNK_LAST_RESORT="${KWT_TRUNK_LAST_RESORT:-trunk\/x}"/' "$SB_WORK/scripts/lib/kanban-worktree.sh" > "$SB_TMP/k" && cat "$SB_TMP/k" > "$SB_WORK/scripts/lib/kanban-worktree.sh"
+  _ut_setup claude && cf "(last) the trunk kit-init wrote is not read"
+  case "$out" in *"trunk is trunk/x"*) : ;; *) cf "(last) $out" ;; esac
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^  \(sed .*\)$/\1/p')"; ( cd "$SB_WORK" && eval "$cmd" ); _ut_setup claude || cf "(last) the printed command does not hold for a trunk with a slash: $out"
+  case "$out" in *"remote is"*) cf "(remote) a word on the remote where it is origin" ;; esac
+  out="$( cd "$SB_WORK" && KWT_REMOTE=up ./scripts/agent-setup.sh --unattended claude 2>&1 )"; case "$out" in "claude -p"*"remote is up"*) : ;; *) cf "(remote) $out" ;; esac
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — EVERY STORED MESSAGE IS READ WHOLE, A FIELD AN AGENT RENAMED IS NAMED, AND NONE HOLDS A REAL HOME FOLDER OR ID.
 # The controls: a message with one field renamed, for each agent, gives a line that names the agent and the field; a planted home folder, id, lost header and lost half each give theirs.
 # =============================================================================

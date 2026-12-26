@@ -462,6 +462,83 @@ case_register_commit_refusal_puts_back_a_modified_a_deleted_and_a_glob_named_pat
   teardown
 }
 
+# A NAMED PATH IS THAT PATH, NEVER A PATTERN: docs/[a].md is a glob to git, which matches docs/a.md too (git 2.39 took only the named one, a newer git both). (del) --delete takes the
+# named files off the trunk and no other; (note) the clear a Note prints, run as printed in a linked worktree and in the main checkout, leaves the unlanded edit of the file beside it;
+# (many) so does the one line that stands for more than three copies; (stale), (absent) the routes of the stale-copy and the absent-path refusal do too; (dir) the listing route lists the named directory alone; (ign) a path
+# the trunk ignores is refused as that although a tracked file beside it matches; (quiet) no Note is printed for a clean
+# copy with an edited file beside it; (plain) an ordinary name is printed as before.
+_rl_route() { printf '%s\n' "$_ru_out" | grep -F "$1" | sed -n "s|.*\($2 '[^']*\[[^']*'\).*|\1|p" | sed -n 1p; }   # <the line's words> <the command before the path>; the command with its bracketed path
+case_register_commit_and_the_routes_it_prints_take_a_named_path_literally() {
+  cf_reset
+  local L="register-commit.sh lands, deletes and judges a path whose name is a glob as that one path, and the git commands it prints for it touch no other file" wt r f
+  make_sandbox; wt="$SB_TMP/side"
+  mkdir -p "$SB_WORK/docs" "$SB_WORK/app/[id]" "$SB_WORK/app/i"
+  for f in 'docs/[a].md' docs/a.md 'docs/[b].md' docs/b.md 'docs/why?.md' docs/why2.md docs/plain.md docs/z.md 'app/[id]/p.md' app/i/p.md docs/1.md docs/2.md docs/3.md; do printf 'one\n' > "$SB_WORK/$f"; done
+  printf 'docs/\\[z\\].md\n' >> "$SB_WORK/.gitignore"
+  publish_sandbox
+  git -C "$SB_WORK" worktree add -q -b side "$wt" "origin/$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make a linked worktree"
+  # (dir), (ign)
+  printf 'two\n' > "$SB_WORK/app/[id]/p.md"; printf 'two\n' > "$SB_WORK/app/i/p.md"
+  _ru_run env -u MSG_OK ./scripts/register-commit.sh --role PM --message log 'app/[id]'
+  r="$(printf '%s\n' "$_ru_out" | sed -n "s/.*\(git status --porcelain -uall -- '[^']*'\).*/\1/p")"; r="$( cd "$SB_WORK" && eval "$r" 2>&1 )"
+  case "$r" in *app/i/*) cf "(dir) the listing route also lists the directory beside it: $r" ;; *'app/[id]/p.md'*) : ;; *) cf "(dir) the listing route does not list the changed file: $r" ;; esac
+  git -C "$SB_WORK" checkout -q -- app
+  printf 'x\n' > "$SB_WORK/docs/[z].md"
+  _ru_run env -u MSG_OK ./scripts/register-commit.sh --role PM --message log 'docs/[z].md'
+  _ru_rule register-path-ignored || cf "(ign) an ignored path beside a tracked one its name matches is not refused as ignored: $(printf '%s' "$_ru_out" | tr '\n' '|' | cut -c1-240)"
+  rm -f "${SB_WORK:?}/docs/[z].md"
+  # (note) the linked worktree lands its edit; both checkouts hold an unlanded edit of the file beside it
+  printf 'mine\n' > "$SB_WORK/docs/a.md"; printf 'mine\n' > "$SB_WORK/docs/[a].md"; printf 'mine\n' > "$wt/docs/a.md"; printf 'landed\n' > "$wt/docs/[a].md"; printf 'landed\n' > "$wt/docs/plain.md"
+  _ru_out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message log 'docs/[a].md' docs/plain.md 2>&1 )" || cf "(note) the landing failed: $_ru_out"
+  origin_file_contains 'docs/[a].md' '^landed$' || cf "(note) the named path did not land"
+  origin_file_contains docs/a.md '^one$' || cf "(note) the file beside it was landed too"
+  r="$(_rl_route "your checkout's copy of" 'git checkout HEAD --')"; [ -n "$r" ] || cf "(note) no route is printed for this checkout: $(printf '%s' "$_ru_out" | tr '\n' '|' | cut -c1-900)"
+  ( cd "$wt" && eval "$r" ) >/dev/null 2>&1
+  [ "$(cat "$wt/docs/a.md")" = mine ] || cf "(note) the printed route ($r) threw away the unlanded edit of docs/a.md"
+  [ "$(cat "$wt/docs/[a].md")" = one ] || cf "(note) the printed route ($r) did not clear the named copy"
+  case "$_ru_out" in *"(git checkout HEAD -- 'docs/plain.md')"*) : ;; *) cf "(plain) an ordinary name is no longer printed as it was" ;; esac
+  r="$(_rl_route 'main checkout is on' 'git checkout HEAD --')"; [ -n "$r" ] || cf "(note) no route is printed for the main checkout: $(printf '%s' "$_ru_out" | tr '\n' '|' | cut -c1-900)"
+  ( cd "$SB_WORK" && eval "$r" ) >/dev/null 2>&1
+  [ "$(cat "$SB_WORK/docs/a.md")" = mine ] || cf "(note) the main checkout's printed route ($r) threw away the unlanded edit of docs/a.md"
+  [ "$(cat "$SB_WORK/docs/[a].md")" = one ] || cf "(note) the main checkout's printed route ($r) did not clear the named copy"
+  git -C "$SB_WORK" checkout -q -- docs; git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  # (many)
+  for f in 'why?' 1 2 3; do printf 'landed\n' > "$wt/docs/$f.md"; done; printf 'mine\n' > "$wt/docs/why2.md"
+  _ru_out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message log 'docs/why?.md' docs/1.md docs/2.md docs/3.md 2>&1 )" || cf "(many) the landing failed: $_ru_out"
+  r="$(printf '%s\n' "$_ru_out" | sed -n "s/.*clear them (\(git checkout HEAD -- .*'\)).*/\1/p")"; ( cd "$wt" && eval "$r" ) >/dev/null 2>&1
+  [ "$(cat "$wt/docs/why2.md")" = mine ] || cf "(many) the printed route ($r) threw away the unlanded edit of docs/why2.md"
+  [ "$(cat "$wt/docs/why?.md" "$wt/docs/3.md" | tr '\n' ' ')" = 'one one ' ] || cf "(many) the printed route ($r) did not clear the named copies"
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1
+  # (stale) the worktree's branch predates the trunk's new line in docs/[b].md
+  printf 'one\ngained\n' > "$SB_WORK/docs/[b].md"; git -C "$SB_WORK" add -A; git -C "$SB_WORK" commit -q --no-verify -m '[PM] gain'; git -C "$SB_WORK" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1
+  printf 'mine\n' > "$wt/docs/b.md"; printf 'one\nadded\n' > "$wt/docs/[b].md"
+  _ru_out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message log 'docs/[b].md' 2>&1 )" && cf "(stale) a stale copy landed"
+  git -C "$wt" fetch -q origin
+  r="$(_rl_route 'Next:' "git checkout origin/$SB_TRUNK --")"; [ -n "$r" ] || cf "(stale) no route is printed: $(printf '%s' "$_ru_out" | tr '\n' '|' | cut -c1-900)"
+  ( cd "$wt" && eval "$r" ) >/dev/null 2>&1
+  [ "$(cat "$wt/docs/b.md")" = mine ] || cf "(stale) the printed route ($r) threw away the unlanded edit of docs/b.md"
+  grep -q '^gained$' "$wt/docs/[b].md" || cf "(stale) the printed route ($r) did not bring the trunk's copy"
+  # (quiet) a named copy that is as this checkout's HEAD has it is clean, whatever the file beside it holds: no Note
+  printf 'landed\nbranch\n' > "$wt/docs/[a].md"; git -C "$wt" reset -q; git -C "$wt" checkout -q -- docs/b.md 'docs/[b].md'; git -C "$wt" checkout -q -- docs/a.md; git -C "$wt" add ':(literal)docs/[a].md'; git -C "$wt" commit -q --no-verify -m '[Dev] on the branch'; printf 'mine\n' > "$wt/docs/a.md"
+  _ru_out="$( cd "$wt" && env -u MSG_OK ./scripts/register-commit.sh --role PM --message log 'docs/[a].md' 2>&1 )" || cf "(quiet) the landing failed: $_ru_out"
+  case "$_ru_out" in *"your checkout's copy of"*|*"your checkout still holds"*) cf "(quiet) the edit of docs/a.md is told of as one of docs/[a].md: $(printf '%s' "$_ru_out" | tr '\n' '|' | cut -c1-900)" ;; esac
+  # (absent) a named path this checkout lacks: the refusal's route brings back that one
+  git -C "$SB_WORK" pull -q --ff-only >/dev/null 2>&1; rm -f "${SB_WORK:?}/docs/[b].md"; printf 'mine\n' > "$SB_WORK/docs/b.md"
+  _ru_run env -u MSG_OK ./scripts/register-commit.sh --role PM --message log 'docs/[b].md'
+  r="$(_rl_route 'Next:' "git checkout origin/$SB_TRUNK --")"; [ -n "$r" ] || cf "(absent) no route is printed: $(printf '%s' "$_ru_out" | tr '\n' '|' | cut -c1-900)"
+  ( cd "$SB_WORK" && eval "$r" ) >/dev/null 2>&1
+  [ "$(cat "$SB_WORK/docs/b.md")" = mine ] && [ -f "$SB_WORK/docs/[b].md" ] || cf "(absent) the printed route ($r) did not bring back the named file alone"
+  git -C "$SB_WORK" checkout -q -- docs/b.md
+  # (del)
+  rm -f "${SB_WORK:?}/docs/[a].md" "${SB_WORK:?}/docs/why?.md"
+  _ru_run env -u MSG_OK ./scripts/register-commit.sh --role PM --message log --delete 'docs/[a].md' 'docs/why?.md'
+  [ "$_ru_rc" -eq 0 ] || cf "(del) the deletion was refused (exit $_ru_rc): $(printf '%s' "$_ru_out" | tail -4 | tr '\n' '|')"
+  for f in 'docs/[a].md' 'docs/why?.md'; do origin_has_path "$f" && cf "(del) $f is still on the trunk"; done
+  for f in docs/a.md docs/why2.md; do origin_has_path "$f" || cf "(del) $f was deleted too, and nobody named it"; done
+  finish "$L"
+  teardown
+}
+
 case_register_commit_that_carries_the_role_declaration_still_lands() {
   cf_reset
   local L="register-commit.sh --role <new> with process/ROLES among its paths lands, because the check reads the tree the call will commit, and the role is then on the trunk"

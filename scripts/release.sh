@@ -409,7 +409,7 @@ if [ "$APPROVE_SHIPPED" = true ]; then
          "release.sh: SHIP_MANIFEST names '$SHIP_MANIFEST', which does not exist." \
          "Next: correct SHIP_MANIFEST in the config block, or clear it and run  ./scripts/release.sh --approve-shipped  to draft a manifest."
   _as_changed=0; _as_nodiff=0
-  _as_show() { git -C "$REPO_ROOT" --no-pager diff --no-color --no-ext-diff --no-textconv "$1" ${_as_base:+"$_as_base"} -- "$_as_f"; }
+  _as_show() { GIT_LITERAL_PATHSPECS=1 git -C "$REPO_ROOT" --no-pager diff --no-color --no-ext-diff --no-textconv "$1" ${_as_base:+"$_as_base"} -- "$_as_f"; }
   _as_base="$(sed -n 's/^# approved-at: \([0-9a-f]\{7,64\}\)$/\1/p' "$REPO_ROOT/$SHIP_MANIFEST" | head -1)"
   [ -z "$_as_base" ] || git -C "$REPO_ROOT" rev-parse --verify -q "$_as_base^{commit}" >/dev/null 2>&1 || _as_base=""
   while IFS= read -r _as_f; do
@@ -424,7 +424,8 @@ if [ "$APPROVE_SHIPPED" = true ]; then
       [ -z "$_as_diff" ] || printf '%s\n' "$_as_diff" | sed 's/^/    /'
       if [ -z "$_as_diff" ] || grep '^Binary files .* differ$' <<< "$_as_diff" >/dev/null; then
         _as_nodiff=$(( _as_nodiff + 1 ))
-        echo "    (no diff to show${_as_base:+ against $_as_base}: read it with  git log -p -- $_as_f , or open it if it is binary)"
+        _as_q="$(kit_shq "$_as_f")"; [ "$_as_q" = "$_as_f" ] || _as_q="$(kit_psq "$_as_f")"
+        echo "    (no diff to show${_as_base:+ against $_as_base}: read it with  git log -p -- $_as_q , or open it if it is binary)"
       fi
     fi
   done <<EOF

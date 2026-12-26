@@ -5717,7 +5717,7 @@ case_the_pull_skill_gives_the_two_steps_for_a_partial_acceptance() {
   para="$(grep -A3 'To take one canvas edit and reject another' "$s" 2>/dev/null)"
   [ -n "$para" ] || cf "the skill has no account of taking one canvas edit and rejecting another"
   _dm_has "$para" "answer yes to the pull" || cf "the account does not say to answer yes to the pull first"
-  _dm_has "$para" 'git checkout <base> -- requirements/design/<canvas>/<path>' || cf "the account does not give the restore from the base"
+  _dm_has "$para" "git checkout <base> -- ':(literal)requirements/design/<canvas>/<path>'" || cf "the account does not give the restore from the base"
   _dm_has "$para" 'restore <path>' || cf "the account does not say to commit the restore"
   finish "$L"
   teardown

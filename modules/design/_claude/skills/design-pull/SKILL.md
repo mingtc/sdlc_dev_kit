@@ -108,13 +108,13 @@ If it prints any line, **do not place**. For each file show the human the repo's
 Laying the pull over the file would drop the repo's change from the tip.
 
 ```sh showboth
-git diff <base> HEAD -- requirements/design/<canvas>/<path>
+git diff <base> HEAD -- ':(literal)requirements/design/<canvas>/<path>'
 diff -u requirements/design/<canvas>/<path> .cache/design/pull/<path>
 ```
 
 On their go-ahead take the canvas's file in, then redo the repo's change on it with the role's order and publish it. On a "no", the pull is over.
 
-**To take one canvas edit and reject another**, answer yes to the pull, and when it is committed restore the rejected file from the base: `git checkout <base> -- requirements/design/<canvas>/<path>`,
+**To take one canvas edit and reject another**, answer yes to the pull, and when it is committed restore the rejected file from the base: `git checkout <base> -- ':(literal)requirements/design/<canvas>/<path>'`,
 commit it (`[Designer] design: restore <path>`) and push it (`bash scripts/design/trunk-sync.sh push`). The human has now named that file, so `/design-publish` sends the repo's bytes for it (its step 2) and every other file is left as it was taken in.
 
 A **new** board (a pulled `.dc.html` that no registry row names) is invisible to the link check until it has a row. Add its row to `CANVAS.md` before the check: the
