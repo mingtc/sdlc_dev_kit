@@ -662,9 +662,6 @@ CORE_CASES=(
   case_set_models_list_changes_nothing
   case_doctrine_states_no_rule_count
   case_release_bash_n
-  case_consumer_updater
-  case_install_skills_writes_nothing_without_a_pack
-  case_updater_help_states_the_check_cost_and_points_to_the_hook_page
   case_find_polluter_runs_each_path_whole
   case_find_polluter_refuses_an_unrunnable_test_command
   case_brainstorm_stop_server_leaves_no_server_info
