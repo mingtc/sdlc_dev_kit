@@ -375,7 +375,7 @@ case_a_landing_that_leaves_the_trunk_without_its_gate_runner_is_refused_from_eve
 # landing-gate-unusable says which it is and names process/contracts/verify-gate.md § 7. The commands are taken from that section's own block, by letter,
 # and run as printed in the state the letter is for, each through to a landing:
 #   (a) the file missing, edited and staged, or without its bit in a checkout whose HEAD records 100755; the last also under core.fileMode=false, with the chmod the section gives;
-#   (b) committed on the branch as 100644, with the hooks on and CODE_GLOBS not naming the runner: alone the hook refuses it, with code or under MSG_OK=1 it passes; restored after the verdict, the
+#   (b) committed on the branch as 100644, with the hooks on and CODE_GLOBS not naming the runner: alone the hook refuses it; with code, on a branch that changed it beside code, or under MSG_OK=1 it passes; restored after the verdict, the
 #       landing asks for a re-read, whose printed route, followed, lands; (e) untracked;
 #   (c) deleted on the branch, from the branch's checkout; (d) a main checkout with no runner, the branch holding one;
 #   (f) the trunk lost the bit after the branch was cut, whether or not the branch changes the runner, so the branch has nothing to record; (g) the trunk
@@ -437,7 +437,10 @@ case_a_gate_checkout_without_its_runner_is_sent_to_the_contract_whose_commands_b
   ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $id: the bit" ) >/dev/null 2>&1 && cf "(b) the hook passes the bit committed alone, and § 7 says it refuses"
   mkdir -p "$SB_WORK/src"; echo code > "$SB_WORK/src/more.js"; git -C "$SB_WORK" add src/more.js
   ( cd "$SB_WORK" && env -u MSG_OK git commit -q -m "[Dev] $id: code, and the bit" ) >/dev/null 2>&1 || cf "(b) the hook refuses the bit committed with a code change"
-  git -C "$SB_WORK" reset -q --soft HEAD^ >/dev/null 2>&1; git -C "$SB_WORK" reset -q -- src/more.js >/dev/null 2>&1; mv "$SB_WORK/src/more.js" "$SB_TMP/more.js"
+  git -C "$SB_WORK" reset -q --soft HEAD^ >/dev/null 2>&1; git -C "$SB_WORK" update-index --chmod=-x $v
+  ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[Dev] $id: code" && git update-index --chmod=+x $v && env -u MSG_OK git commit -q -m "[Dev] $id: the bit" ) >/dev/null 2>&1 || cf "(b) the hook refuses the bit alone on a branch that changed the runner beside code, and § 7 says it passes"
+  sed -n '/^## 7\. /,$p' "$REAL_REPO_ROOT/process/contracts/verify-gate.md" | tr '\n' ' ' | grep -F 'unless the branch changed it beside code' >/dev/null || cf "(b) § 7 does not say when the hook passes the runner committed alone"
+  git -C "$SB_WORK" reset -q --soft HEAD~2 >/dev/null 2>&1; git -C "$SB_WORK" reset -q -- src/more.js >/dev/null 2>&1; mv "$SB_WORK/src/more.js" "$SB_TMP/more.js"
   ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[Dev] $id: the bit" ) >/dev/null 2>&1 || cf "(b) the commit under MSG_OK=1 failed"
   _rbk_run b a; git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1
   _gdr_land; _rbk_reread b; _rbk_landed b
@@ -898,14 +901,21 @@ case_finish_pr_refuses_code_that_changed_after_the_verdict() {
   _vca_branch 824; _vca_code -12 src/s3.txt "round one"; _vca_push -12; _vca_git -12 checkout -q --detach; _vca_code -12 src/s3.txt "round two"; _vca_git -12 push -q origin "HEAD:$br"; _vca_verdict
   _vca_land --dry-run; _vca_refused s3 qa-verdict-code-changed
 
-  # (q) all the code removed, a note left; (q2) a branch of notes alone owes nothing, also where git does not know what it held
+  # (q) all the code removed, a note left; (q2) a branch of documents alone, one rewritten after the verdict, where git does not know what it held: it cannot tell; (q4) the same of the board's records alone owes nothing
   _vca_branch 820; _vca_code -10 src/q.txt reviewed; _vca_push -9; _vca_verdict
   _vca_git 10 checkout -q "$br"; _vca_git 10 rm -q src/q.txt; _vca_code 10 docs/q.md "a note"; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"
   _vca_land --dry-run; _vca_refused q qa-verdict-code-changed
   _vca_branch 821; _vca_code -10 docs/q2.md "a note"; _vca_push -9; _vca_verdict
-  _vca_git 10 checkout -q "$br"; _vca_git 10 commit -q --amend --no-edit; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
-  _vca_land --dry-run; _vca_passes q2
-  # (q3) a git that fails while it reads the change prints the hash of nothing: that is not "no code"
+  _vca_git 10 checkout -q "$br"; _vca_put docs/q2.md unread; _vca_git 10 commit -q --amend --no-edit; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
+  _vca_land --dry-run; _vca_refused q2 qa-verdict-code-changed
+  printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNRUNNABLE' >/dev/null || cf "(q2) nothing says the check could not run: $(_vca_tail)"
+  _vca_land --dry-run --unchecked "VERDICT_CODE_CHECK: a reason"; { [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep '^VERDICT_CODE_CHECK: UNCHECKED — .*a reason' >/dev/null; } || cf "(q2, --unchecked) the plan did not pass with the reason (rc=$rc): $(_vca_tail)"
+  held="$(. "$SB_WORK/scripts/lib/decision-register.sh" && kit_registers_declared "$SB_WORK/scripts/check-board.sh" | sed -n '1s/|.*//p')"
+  _vca_branch 827; _vca_put "dev/evidence/$id/x.txt" proof; _vca_put progress.md "a line of the log"; _vca_code -10 "$held" "<!-- a line of the register -->"; _vca_push -9; _vca_verdict
+  _vca_git 10 checkout -q "$br"; _vca_put "dev/evidence/$id/x.txt" "more proof"; _vca_git 10 commit -q --amend --no-edit; _vca_push 11; _vca_git 11 checkout -q "$SB_TRUNK"; _vca_forget
+  _vca_land --dry-run; _vca_passes q4
+  printf '%s\n' "$out" | grep "^VERDICT_CODE_CHECK: PASS — .* changes no code and no document but the board's records" >/dev/null || cf "(q4) the line does not say what was compared: $(_vca_tail)"
+  # (q3) a git that fails while it reads the change prints the hash of nothing: that is not "no change"
   out="$( cd "$SB_WORK" && set +eu && . scripts/config.sh && for f in scripts/lib/*.sh; do . "$f"; done >/dev/null 2>&1
     _vcc_change() { git hash-object --stdin < /dev/null; return 1; }
     kit_verdict_code_check "$PWD" "origin/$SB_TRUNK" "$id" "progress/dev_complete/$id-code.md" "$br" "$(git rev-parse "$br")" origin QA 2>&1 )"

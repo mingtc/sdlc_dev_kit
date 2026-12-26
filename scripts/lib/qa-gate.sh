@@ -895,10 +895,11 @@ kit_gate_table_by_hand() {
     # shellcheck disable=SC2254  # the entry is a glob, matched as register-commit.sh matches it
     case scripts/verify.sh in
       $g)
+        # kit-route: chmod +x <the new script> => the operator's act, named so in this Next:
         # kit-route: git push => the operator's act, named so in this Next:
         printf '%s\n' \
-          "Next: ${3}'s CODE_GLOBS names scripts/verify.sh ('$g'), so ./scripts/register-commit.sh refuses it, and a branch cannot land it either, with no gate that runs on ${3} to judge it. A commit made on ${3} and pushed is the way out (process/contracts/verify-gate.md § 7), the operator's act: file it through ./scripts/ask.sh and carry on. In a checkout of ${3}, pulled, the operator ${do}, then runs these, the first only for a script a gate newly names:" \
-          "         git add --chmod=+x <the new script>" \
+          "Next: ${3}'s CODE_GLOBS names scripts/verify.sh ('$g'), so ./scripts/register-commit.sh refuses it, and a branch cannot land it either, with no gate that runs on ${3} to judge it. A commit made on ${3} and pushed is the way out (process/contracts/verify-gate.md § 7), the operator's act: file it through ./scripts/ask.sh and carry on. In a checkout of ${3}, pulled, the operator ${do}, then runs these, each the operator's act, the first only for a script a gate newly names:" \
+          "         chmod +x <the new script> && git add --chmod=+x <the new script>" \
           "         git add scripts/verify.sh && git commit -m \"[${4}] ${msg}\" && git push ${KWT_REMOTE:-origin} ${3}" \
           "       then ${6}"
         return 0 ;;
@@ -2558,7 +2559,7 @@ kit_card_placeholder_check() {
 # ── kit_verdict_code_check <repo> <trunk-rev> <card-id> <card-path> <branch> <tip> <remote> <role> [<unchecked reason>] ──
 #     WHAT LANDS IS WHAT THE VERDICT SAW (process/contracts/landing-gate.md § 3 states the rule and its limits). One comparison: the change the branch makes at its
 #     tip, to code and to every document but the board's records (kit_record_globs), against the one it made when the card's newest verdict was committed, by content; a commit that only re-points rows is no verdict (_vcc_stated). One refusal, qa-verdict-code-changed. Where git does not know what the
-#     branch held then, it prints UNRUNNABLE and refuses the same way, unless <unchecked reason> is given: KIT_VERDICT_CODE_UNCHECKED_USED is then 1.
+#     branch held then, a branch of the board's records alone passes, and any other prints UNRUNNABLE and is refused the same way, unless <unchecked reason> is given: KIT_VERDICT_CODE_UNCHECKED_USED is then 1.
 #     Needs lib/agent-record.sh sourced beside this file (its reader of the card's verdict section finds the verdict commit here as it does there) and lib/push-retry.sh (the set-aside command).
 kit_verdict_code_check() {
   local repo="$1" trunk="$2" id="$3" card="$4" branch="$5" tip="$6" remote="$7" role="$8" unchecked="${9:-}"
@@ -2611,7 +2612,7 @@ kit_verdict_code_check() {
   if [ -n "$held" ]; then
     why="when QA's verdict was committed the branch was at ${held:0:9} and made another change to the code or a document$moved"
   else
-    if r="$(_vcc_change "$repo" "$trunk" "$tip" "$tip")" && [ "$r" = "$(git -C "$repo" hash-object --stdin < /dev/null)" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes no code path."; return 0; fi
+    if r="$(_vcc_change "$repo" "$trunk" "$tip" "$tip" "$records")" && [ "$r" = "$(git -C "$repo" hash-object --stdin < /dev/null)" ]; then echo "VERDICT_CODE_CHECK: PASS — '$branch' changes no code and no document but the board's records."; return 0; fi
     [ -n "$why" ] || why="git does not know what the branch held when QA's verdict was committed, so a harmless rebase cannot be told from a change"
     echo "VERDICT_CODE_CHECK: UNRUNNABLE — $why."
     [ -z "$unchecked" ] || { KIT_VERDICT_CODE_UNCHECKED_USED=1; echo "VERDICT_CODE_CHECK: UNCHECKED — $unchecked"; return 0; }

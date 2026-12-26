@@ -236,8 +236,8 @@ git checkout HEAD -- scripts/verify.sh
   empty gate table) and declare your gates, or, in a repository that holds no card yet, generate it with `./scripts/kit-init.sh --prefix <P> --trunk
   <trunk> --gate-command '<your test command>'`, the operator's act.
 - **The commit.** Where `CODE_GLOBS` is declared and does not name `scripts/verify.sh`, the pre-commit hook refuses the runner committed
-  alone on a branch: stage it by name with the branch's next code change. With no code left to change, committing it alone under
-  `MSG_OK=1` is the operator's act (file it through `./scripts/ask.sh` and carry on). Where it does name the file, `register-commit.sh`
+  alone, unless the branch changed it beside code: stage it by name with the next code change. With none left, a commit
+  under `MSG_OK=1` is the operator's act (file it through `./scripts/ask.sh` and carry on). Where it does name the file, `register-commit.sh`
   refuses (f), and a commit made on `<trunk>` and pushed is the operator's act too. A script a gate row newly names lands in the same call or commit, made executable first (`chmod +x`).
 - **`core.fileMode=false`.** Git does not see the bit on the file, so (a) may leave it off: `chmod +x scripts/verify.sh`, the operator's act.
 - **A runner that moves** leaves an executable `scripts/verify.sh` that runs the new one, because the landing, the mover and
