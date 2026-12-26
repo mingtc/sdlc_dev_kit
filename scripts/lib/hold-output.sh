@@ -1,6 +1,6 @@
 # KIT-CLASS: KIT — keeps a script's own output writable after its reader has gone. See process/EXTRACTION.md.
 #   Sourced by scripts/lib/kanban-worktree.sh (so every script that commits to the board has it) and
-#   by scripts/release.sh, and by reports that write line by line (below). Defines kwt_hold_output and nothing else; sourcing it runs nothing.
+#   by scripts/release.sh and scripts/kit-init.sh, and by reports that write line by line (below). Defines kwt_hold_output and nothing else; sourcing it runs nothing.
 #
 # A CLOSED OUTPUT PIPE MUST NOT STOP A SCRIPT BETWEEN TWO OF ITS WRITES TO THE REPOSITORY. A caller
 # that reads `<op> | head -1` closes the pipe after one line, and the op's next write then fails:

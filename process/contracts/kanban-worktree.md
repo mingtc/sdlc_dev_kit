@@ -236,7 +236,7 @@ other sheet carries them.
   checkout (a hand-made direct-to-trunk commit), under the same contract.
 - `scripts/lib/hold-output.sh` — KIT-CLASS: KIT. `kwt_hold_output`: keeps a script's stdout and stderr
   writable after its reader has closed the pipe (`op | head -1`), so the op is not stopped between
-  its commit and its push. Sourced by the worktree library; `scripts/release.sh` sources it too, and so do
+  its commit and its push. Sourced by the worktree library; `scripts/release.sh` and `scripts/kit-init.sh` source it too, and so do
   the reports `check-board.sh`, `read-verdict.sh` and `pack.sh list`, which otherwise print a write error for
   each line after the reader has gone.
 - The trunk-confirmation invariant in § 2 is a standing finding in
