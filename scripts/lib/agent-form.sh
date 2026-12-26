@@ -392,10 +392,10 @@ kit_aform_put() {
 kit_aform_trunk_open() {
   local r="${KWT_REMOTE:-origin}" t deny rule text
   t="$(git -C "$1" symbolic-ref --short "refs/remotes/$r/HEAD" 2>/dev/null)" || t=""; t="${t#"$r"/}"
-  if [ -z "$t" ] || ! git -C "$1" show-ref --verify --quiet "refs/remotes/$r/$t" 2>/dev/null; then
-    t="$(sed -n 's/^# Stamped by scripts\/kit-init\.sh.*, trunk \([^ ]*\) (kit-init.*/\1/p' "$1/scripts/config.sh" 2>/dev/null | sed -n 1p)"
-    [ -n "$t" ] && git -C "$1" show-ref --verify --quiet "refs/remotes/$r/$t" 2>/dev/null || return 3   # return-class: predicate
-  fi
+  for t in "$t" "$(sed -n 's/^# Stamped by scripts\/kit-init\.sh.*, trunk \([^ ]*\) (kit-init.*/\1/p' "$1/scripts/config.sh" 2>/dev/null | sed -n 1p)" ""; do
+    [ -z "$t" ] || ! git -C "$1" show-ref --verify --quiet "refs/remotes/$r/$t" 2>/dev/null || break   # card-read-exempt: the trunk's name, not a card's branch
+  done
+  [ -n "$t" ] || return 3   # return-class: predicate
   [ "$t" != main ] || return 0
   deny="$( { kit_json_get 'permissions.deny.[]' < "$2"; } 2>/dev/null)" || return 0
   case "$deny" in *"Bash("*) ;; *) return 0 ;; esac
