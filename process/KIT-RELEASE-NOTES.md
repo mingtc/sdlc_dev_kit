@@ -334,6 +334,20 @@ columns and never the cards.*
 
 ## [Unreleased]
 
+**In plain words**
+
+Shortens the self-test of a new project from hours to minutes, and mends faults that a first-time user and an outside review found in 0.17.0.
+
+- Setting up a new project now asks for a short self-test, about seven minutes on a fast Mac. It also passes after you remove the optional parts that setup offers to remove; before, it failed.
+- A check command that holds a wildcard such as `*` is refused, with the reason. It could skip some of your tests and still pass.
+- When the kit saves or deletes a file whose name holds a character such as `[`, it touches that file and no other.
+- An agent that works with nobody watching is held back from your main branch whatever that branch is called, not only when it is `main`.
+- A mistake that a review finds in a document can be mended on the branch it belongs to. A document changed after its approval must be read again.
+- The kit's licence files no longer sit at the top of your project, where they could pass for your own licence.
+- The `consumers` folder of helper scripts no longer comes with the kit. A copy you have stays yours.
+
+**What you need to do:** Nothing for most projects. Two things apply to some: move a check command that holds a wildcard into a small script, and add one safety rule if your main branch is not called `main` and agents work there unwatched. The "Action required" list below has both.
+
 ### Action required
 
 - **Only if your trunk is not called `main` and you launch sessions that nobody watches: add one deny rule.** The unattended profile's deny rules name `main`, so with a trunk called, say, `master` such a session could push straight to it (`git push origin feature/x:master`). Run `./scripts/agent-setup.sh --unattended <agent>` once: where no rule names your trunk it now prints no launch line, but one command that adds the rule to your own copy, `.claude/settings.unattended.json`; run it, commit the file, and launch with the line the script then prints. A launch line you wrote down earlier may still pass the shipped example: replace it. `check-board.sh` `[w]` warns until the rule is there. With a trunk called `main` nothing changes.
