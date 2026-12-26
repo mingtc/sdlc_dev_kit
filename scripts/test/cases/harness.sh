@@ -333,21 +333,20 @@ case_shipped_membership_tests_do_not_pipe_a_list() {
              | grep -vxF -f <(_harness_sources) || true)"
   [ -n "$files" ] \
     || _fixture_die "case_shipped_membership_tests_do_not_pipe_a_list: found no shipped scripts to census — a guard over an empty population passes forever."
+  local paths=() p   # one word a path: the project's own path may hold a space
+  while IFS= read -r p; do paths+=("$p"); done <<< "$files"
   # INSTRUMENT: with nothing declared the census must find the single-value pipes the shipped
   # scripts do carry, or it is not reading them.
-  # shellcheck disable=SC2086
-  total="$(_pipes_a_list_rows '' $files | grep -c . || true)"
+  total="$(_pipes_a_list_rows '' "${paths[@]}" | grep -c . || true)"
   [ "${total:-0}" -ge 1 ] \
     || _fixture_die "case_shipped_membership_tests_do_not_pipe_a_list: with no names declared the census found no piped membership test anywhere in the shipped scripts, which carry single-value ones — its pattern no longer reads them."
-  # shellcheck disable=SC2086
-  rows="$(_pipes_a_list_rows "$single" $files)"
+  rows="$(_pipes_a_list_rows "$single" "${paths[@]}")"
   [ -z "$rows" ] \
     || cf "a shipped script pipes a variable that can hold a list into a quiet grep; once the list outgrows the pipe buffer and the reader leaves at its first match, pipefail reports the writer's death and a present item reads as absent. Read the variable through a here-string (grep -qx -- \"\$id\" <<< \"\$list\"), or declare the name single-valued in this case: $(printf '%s' "$rows" | sed "s|$REAL_REPO_ROOT/||" | tr '\n' ' ' | cut -c1-400)"
 
   # A FUNCTION PRODUCER: the names are derived from the shipped scripts themselves.
   local fnames
-  # shellcheck disable=SC2086
-  fnames="$(cat $files | sed -n 's/^[[:space:]]*\([A-Za-z_][A-Za-z0-9_]*\)() *{.*/\1/p' | sort -u | tr '\n' ' ')"
+  fnames="$(cat "${paths[@]}" | sed -n 's/^[[:space:]]*\([A-Za-z_][A-Za-z0-9_]*\)() *{.*/\1/p' | sort -u | tr '\n' ' ')"
   [ -n "$fnames" ] \
     || _fixture_die "case_shipped_membership_tests_do_not_pipe_a_list: derived no function names from the shipped scripts — the function-producer census would be green over nothing."
   sample="$(mktemp "${TMPDIR:-/tmp}/pipes-a-fn.XXXXXX")"
@@ -367,8 +366,7 @@ case_shipped_membership_tests_do_not_pipe_a_list() {
   [ "$(printf '%s\n' "$rows" | grep -c .)" -eq 5 ] \
     || _fixture_die "case_shipped_membership_tests_do_not_pipe_a_list: the function-producer census flagged $(printf '%s\n' "$rows" | grep -c .) lines of a sample that holds 5 piped function producers (after a bang, after &&, behind a middle stage, inside an assignment substitution, inside a bare substitution) and 5 lines it must pass (a here-string, a count, a printf pipe, a comment, a here-string over a piped substitution). Rows: $rows"
   rm -f "$sample"
-  # shellcheck disable=SC2086
-  rows="$(_pipes_a_function_rows "$fnames" $files)"
+  rows="$(_pipes_a_function_rows "$fnames" "${paths[@]}")"
   [ -z "$rows" ] \
     || cf "a shipped script pipes a FUNCTION's output into a quiet grep; once the function prints more than the pipe buffer holds and the reader leaves at its first match, pipefail reports the function's death and a present item reads as absent. Read it through a here-string (grep -qx -- \"\$id\" <<< \"\$(fn …)\"): $(printf '%s' "$rows" | sed "s|$REAL_REPO_ROOT/||" | tr '\n' ' ' | cut -c1-400)"
 
@@ -430,13 +428,13 @@ SAMPLE
   rm -f "$sample"
 
   files="$(ls "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR"/cases/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh 2>/dev/null || true)"
+  local paths=() p   # one word a path: the project's own path may hold a space
+  while IFS= read -r p; do paths+=("$p"); done <<< "$files"
   # INSTRUMENT: read with no guard honoured, the population must hold clones, or the census reads nothing.
-  # shellcheck disable=SC2086
-  all="$(_local_clone_rows all $files | grep -c . || true)"
+  all="$(_local_clone_rows all "${paths[@]}" | grep -c . || true)"
   [ "${all:-0}" -ge 1 ] \
     || _fixture_die "case_every_harness_clone_reads_through_the_transport: found no clone line in the harness or the add-ons' cases ($(printf '%s\n' "$files" | grep -c .) files read), which hold several; the census no longer reads them."
-  # shellcheck disable=SC2086
-  rows="$(_local_clone_rows $files)"
+  rows="$(_local_clone_rows "${paths[@]}")"
   [ -z "$rows" ] \
     || cf "$(printf '%s\n' "$rows" | grep -c .) of the $all clone lines in the harness and the add-ons' cases clone a local path with neither --no-local nor a file:// source; such a clone copies the source's object files and loses to a repack that replaces them (git 2.54.0: 'hardlink different from source'). Add --no-local to each: $(printf '%s' "$rows" | sed "s|$REAL_REPO_ROOT/||" | cut -c1-160 | tr '\n' ' ' | cut -c1-1800)"
 
@@ -1020,6 +1018,31 @@ case_the_run_clears_every_git_variable_that_could_point_a_sandbox_at_another_rep
   [[ "$out" != *"fx survived"* ]] || cf "(c) a git variable reached the cases: $(printf '%s\n' "$out" | grep 'fx survived' | sed 's/.*fx survived //' | tr '\n' ' ')"
   [ "$(_harness_gev_state)" = "$before" ] || cf "(c) the stand-in repository or its remote changed when every variable was set"
 
+  rm -rf "${fx:?}"
+  finish "$L"
+}
+
+# =============================================================================
+# CASE — A CENSUS OF THE SHIPPED FILES READS A TREE WHOSE PATH HOLDS A SPACE.
+# The harness runs where the project lives, and "my projects/an app" is a folder a project may live in. A census that hands its list
+# of absolute paths on unquoted there gives awk half a path, reads nothing, and its own check of the instrument then ends the whole run.
+# The rows run each census that takes such a list in a copy of this tree under a parent and a name that hold a space.
+# WHAT IT CANNOT SEE: a case not named here; a run of the list in such a tree is what finds one.
+# =============================================================================
+case_the_censuses_of_shipped_files_read_a_tree_whose_path_holds_a_space() {
+  cf_reset
+  local L="the censuses that take a list of the shipped files' paths pass in a copy of this tree whose parent folder and own name hold a space"
+  local fx out rc c d
+  fx="$(mktemp -d "${TMPDIR:-/tmp}/spaced-path.XXXXXX")" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
+  d="$fx/my projects/an app"
+  mkdir -p "$d" && cp -R "$REAL_SCRIPTS" "$d/scripts" && cp -R "$REAL_REPO_ROOT/process" "$d/process" || _fixture_die "${FUNCNAME[0]}: could not copy scripts/ and process/"
+  [ ! -d "$REAL_REPO_ROOT/modules" ] || cp -R "$REAL_REPO_ROOT/modules" "$d/modules" || _fixture_die "${FUNCNAME[0]}: could not copy modules/"
+  for c in case_shipped_membership_tests_do_not_pipe_a_list case_every_harness_clone_reads_through_the_transport; do
+    rc=0; out="$( cd "$d" && env -u KIT_TEST_CASES bash scripts/test/run.sh --cases "$c" 2>&1 )" || rc=$?
+    out="$(printf '%s' "$out" | sed $'s/\x1b\\[[0-9;]*m//g')"
+    [ "$rc" -eq 3 ] && grep -qx "case-outcome: $c PASS" <<< "$out" \
+      || cf "$c did not pass there (exit $rc): $(printf '%s\n' "$out" | grep -E 'FAIL|FIXTURE|REFUSING|cannot open' | head -3 | tr '\n' '|' | cut -c1-400)"
+  done
   rm -rf "${fx:?}"
   finish "$L"
 }

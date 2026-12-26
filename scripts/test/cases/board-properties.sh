@@ -1163,7 +1163,7 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
   done
 
   # (h) interrupted mid-comparison: a line planted where the scratch worktree exists marks the moment and waits.
-  #     INT is Ctrl-C (bash 3.2 lets the function run on to its own cleanup); TERM ends the subshell, and only the
+  #     INT is Ctrl-C; each signal ends the subshell through its own trap, and only the
   #     EXIT trap's reap can leave nothing, so TERM is the row an absent trap turns red.
   #     The wait's status must be the signal's own: a run that ended by itself was not interrupted. INT is set back to its
   #     default first, because a harness started with a plain `&` in a non-interactive script hands it down ignored.

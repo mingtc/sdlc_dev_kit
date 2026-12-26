@@ -562,8 +562,11 @@ _reset_model_state() {
     grep -qx 'model: seed-model' "$f" || _fixture_die "_reset_model_state: $f carries no 'model:' line to reset"
   done
   for label in "Orchestrator" "Refactorer" "PM-hat mint" "Spike / probe" "Dev" "QA" "XS / mechanical" "Cleanup / classifier"; do
-    # The Refactorer row goes with the role when a project removes it.
-    [ "$label" = Refactorer ] && _member_removed .claude/roles/refactorer.md && continue
+    # The Refactorer row goes with the role when a project removes it: set-models.sh takes it out at its first run, so it is taken out here.
+    if [ "$label" = Refactorer ] && _member_removed .claude/roles/refactorer.md; then
+      awk 'index($0, "| **Refactorer") != 1' "$lad" > "$lad.new" && mv "$lad.new" "$lad"
+      continue
+    fi
     _blank_ladder_row "$lad" "$label"
     row="$(grep -E "^\| \*\*${label}" "$lad")"
     [[ "$row" =~ ^[^|]*\|[^|]*\|[[:space:]]*\`\<fill\ in[^\`]*\`[[:space:]]*\|[[:space:]]*\`\<fill\ in ]] \
@@ -1129,7 +1132,32 @@ case_model_seam_fixtures_ignore_live_model_state() {
   d2="$(diff "$SB_TMP/seed.ladder.before" "$lad" 2>&1)"
   [ -z "$d2" ] || cf "the seeded ladder (process/MODELS.md) differs when the real tree ran set-models.sh --all: $(printf '%s' "$d2" | tr '\n' '|' | cut -c1-300)"
 
-  finish "the model-seam fixture seeds the same sandbox from a tree that already ran set-models.sh --all as from one that did not"
+  # A PROJECT THAT REMOVED THE REFACTORER, before and after its first set-models.sh: the ladder's row for that role is there, then gone.
+  local gone="$SB_TMP/gone-tree" r
+  rm -rf "$used"; mkdir -p "$gone/process"
+  for d in "$real_root/_claude" "$real_root/.claude"; do
+    [ -d "$d/agents" ] && cp -R "$d" "$gone/.claude"
+  done
+  cp -R "$REAL_SCRIPTS" "$gone/scripts"; cp "$real_root/process/MODELS.md" "$gone/process/MODELS.md"
+  rm -f "$gone/.claude/roles/refactorer.md" "$gone/.claude/agents/refactorer-worker.md"
+  printf 'aa  .claude/roles/refactorer.md  KIT  DELETE-IF-UNUSED\nbb  .claude/agents/refactorer-worker.md  KIT  DELETE-IF-UNUSED\n' > "$gone/process/KIT-MANIFEST"
+  grep -q "^$KIT_STAMP_MARK" "$gone/scripts/config.sh" || printf '%s\n' "$KIT_STAMP_MARK" >> "$gone/scripts/config.sh"
+  if ! grep -qF '| **Refactorer' "$gone/process/MODELS.md"; then   # this tree's own set-models.sh took the row already
+    awk '{ print } /^\| \*\*Orchestrator/ { print "| **Refactorer** | `<fill in>` | `<fill in>` |" }' "$real_root/process/MODELS.md" > "$gone/process/MODELS.md"
+  fi
+  _blank_ladder_row "$gone/process/MODELS.md" Refactorer   # set-models.sh leaves a filled row of a removed role
+  for r in before after; do
+    [ "$r" = before ] || { out="$( cd "$gone" && ./scripts/set-models.sh --all --model used-model --effort xhigh 2>&1 )" \
+      || _fixture_die "set-models.sh --all refused over the copy without the Refactorer: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+      ! grep -qF '| **Refactorer' "$gone/process/MODELS.md" || _fixture_die "set-models.sh --all kept the removed Refactorer's row, so the two seeds below could not differ"; }
+    rm -rf "$SB_WORK/.claude" "$SB_WORK/process/MODELS.md"
+    REAL_REPO_ROOT="$gone" REAL_SCRIPTS="$gone/scripts" _seed_provisioning_sandbox >/dev/null || _fixture_die "_seed_provisioning_sandbox died; its message is above"
+    cp "$lad" "$SB_TMP/seed.gone.$r"
+  done
+  d2="$(diff "$SB_TMP/seed.gone.before" "$SB_TMP/seed.gone.after" 2>&1)"
+  [ -z "$d2" ] || cf "in a project that removed the Refactorer the seeded ladder differs once set-models.sh --all has run: $(printf '%s' "$d2" | tr '\n' '|' | cut -c1-300)"
+
+  finish "the model-seam fixture seeds the same sandbox from a tree that already ran set-models.sh --all as from one that did not, the Refactorer removed or not"
   teardown
 }
 
