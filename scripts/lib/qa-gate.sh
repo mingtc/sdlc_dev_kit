@@ -884,6 +884,28 @@ kit_prep_rc_hint() {
     "         POST_MERGE_PREP='. \"\$HOME/.nvm/nvm.sh\" && npm ci'"
 }
 
+# kit_gate_table_by_hand <repo> <trunk-rev> <trunk> <role> <class> <then> — the way out of a trunk with no gate that runs (KIT_GATE_CLASS empty-table or
+# refused) where its CODE_GLOBS names scripts/verify.sh: register-commit.sh refuses the file and a landing needs the gate. Prints nothing where
+# register-commit.sh takes it. The runner's refusal may have the reader write a new script, which is untracked, so the commands add it too.
+kit_gate_table_by_hand() {
+  local g do="mends in scripts/verify.sh what its own refusal above names" msg="mend the gate table"
+  [ "$5" != empty-table ] || { do="declares the gates in scripts/verify.sh (at least one of class core or select)"; msg="declare the gates"; }
+  while IFS= read -r g; do
+    case "$g" in E\|*) g="${g#E|}" ;; *) continue ;; esac
+    # shellcheck disable=SC2254  # the entry is a glob, matched as register-commit.sh matches it
+    case scripts/verify.sh in
+      $g)
+        # kit-route: git push => the operator's act, named so in this Next:
+        printf '%s\n' \
+          "Next: ${3}'s CODE_GLOBS names scripts/verify.sh ('$g'), so ./scripts/register-commit.sh refuses it, and a branch cannot land it either, with no gate that runs on ${3} to judge it. A commit made on ${3} and pushed is the way out (process/contracts/verify-gate.md § 7), the operator's act: file it through ./scripts/ask.sh and carry on. In a checkout of ${3}, pulled, the operator ${do}, then runs these, the first only for a script a gate newly names:" \
+          "         git add --chmod=+x <the new script>" \
+          "         git add scripts/verify.sh && git commit -m \"[${4}] ${msg}\" && git push ${KWT_REMOTE:-origin} ${3}" \
+          "       then ${6}"
+        return 0 ;;
+    esac
+  done < <({ git -C "$1" show "${2}:scripts/config.sh" 2>/dev/null || true; } | kit_glob_array CODE_GLOBS - 2>/dev/null)
+}
+
 # kit_trunk_gate_check <repo> <trunk-rev> <kanban worktree> <card-id> <role> — the gate on the trunk tip, for a move
 # to qa_complete/ that no finish-pr.sh landing vouches for (a change squash-merged by hand, a direct-to-trunk close).
 # It runs the measurement of kit_gate_run on <trunk-rev>. Exit 0 passes. 1 (or any other status) is a red, 2 a runner that did not
@@ -901,7 +923,7 @@ kit_trunk_gate_check() {
   else
     kit_gate_run "$repo" "$tip" "$kwt" move-issue-gate --banner "Trunk gate (blocking): scripts/verify.sh --quick, run in a fresh worktree at ${tip:0:9}"
   fi
-  local phint pshown
+  local phint pshown byhand gate_next
   phint="$(kit_prep_rc_hint "$KIT_GATE_PREP_RC")"
   pshown="       The last lines it printed: (none)"
   [ -z "$KIT_GATE_PREP_TAIL" ] || pshown="       The last lines it printed:
@@ -921,10 +943,14 @@ $KIT_GATE_PREP_TAIL"
         "Error: the trunk at ${tip:0:9} has no executable scripts/verify.sh, so the gate did not run and ${id} cannot move to qa_complete/." \
         "       Nothing about the trunk was measured: the runner is absent, empty, or there without its executable bit (mode 100755)." \
         "Next: bring the runner back on the trunk by the row of process/contracts/verify-gate.md § 7 that fits (it holds the commands; do NOT write a new runner over, or in place of, one the trunk holds or once held: its gates go with it). Only a trunk that never held one gets a new one (the operator's act: file it through ./scripts/ask.sh and carry on): write it (the kit ships it as a frame; declare your gates in it), record its bit with  git add --chmod=+x scripts/verify.sh  and land it as that section says. Then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
-    refused|empty-table) kit_refuse 1 qa-complete-gate-refused-to-run \
-         "Error: the trunk's quick gate REFUSED TO RUN (verify.sh status 2: an empty or malformed GATES table, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
+    refused|empty-table)
+       gate_next="Next: declare at least one gate of class core or select in the GATES table of scripts/verify.sh on the trunk (./scripts/verify.sh --list prints the table; the runner's own refusal names anything else it needs) and land it with ./scripts/register-commit.sh, any script a gate newly names in the same call, then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED."
+       byhand="$(kit_gate_table_by_hand "$repo" "$tip" "${DEFAULT_BRANCH:-<trunk>}" "$role" "$KIT_GATE_CLASS" "re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED.")"
+       [ -z "$byhand" ] || gate_next="$byhand"
+       kit_refuse 1 qa-complete-gate-refused-to-run \
+         "Error: the trunk's quick gate REFUSED TO RUN (verify.sh status 2: an empty or malformed GATES table, a command with shell syntax or a glob, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
          "       Nothing about the trunk was measured: this is the gate's own configuration. A move that no finish-pr.sh landing vouches for needs a gate that runs." \
-         "Next: declare at least one gate of class core or select in the GATES table of scripts/verify.sh on the trunk (./scripts/verify.sh --list prints the table; the runner's own refusal names anything else it needs) and land it with ./scripts/register-commit.sh, then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
+         "$gate_next" ;;
     could-not-run) kit_refuse 1 qa-complete-gate-could-not-run \
          "Error: the trunk's quick gate COULD NOT RUN (verify.sh exit 3: a gate never executed, and none failed) — ${id} cannot move to qa_complete/." \
          "       Nothing about the trunk was measured." \
@@ -2493,7 +2519,7 @@ _KIT_NORM_AWK='function norm(s) { gsub(/\r/, "", s); gsub(/[ \t]+/, " ", s); sub
 # carries it word for word was written. The awk runs under LC_ALL=C, so a character outside ASCII is its bytes, none of them excluded. What the token still misreads is
 # stated once, in process/contracts/landing-gate.md § 3. The release notes' Verify line for this check selects the same lines with the same token, byte for byte.
 # KIT_TEMPLATE_TOKEN is that token, its one definition. The readers that do not source this library carry it byte for byte, and the self-test holds them identical:
-# kit-init.sh's self-check, which writes its scratch card over the same lines, consumers/update_vendored.sh's UNFILLED_RE, which reads a seam's blank, and
+# kit-init.sh's self-check, which writes its scratch card over the same lines, and
 # register-commit.sh's stale-copy guard, which reads a card's blank the caller filled.
 KIT_TEMPLATE_TOKEN='<[^<>[:space:][:digit:]=!-][^<>]*>'
 _kit_template_literals() {

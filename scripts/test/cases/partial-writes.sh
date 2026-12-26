@@ -275,39 +275,6 @@ case_set_models_refuses_a_write_it_cannot_make_and_prints_no_success_line() {
 }
 
 # =============================================================================
-# CASE — update_vendored.sh: A FAILED rm OR cp ON THE FAST PATH IS NOT A VENDORING.
-# A vendor directory the user cannot write to, beside an older artifact. The updater exits non-zero, prints
-# no pin line on stdout (consumers capture it), and the older artifact is the only one there.
-# =============================================================================
-case_update_vendored_does_not_print_a_pin_for_an_artifact_it_could_not_write() {
-  cf_reset
-  local L="update_vendored.sh exits non-zero with an empty stdout when the vendor directory cannot be written, and vendors normally when it can"
-  if _pw_is_root; then skp "$L" "running as root: chmod cannot make a directory unwritable"; return; fi
-  make_sandbox
-  if [ ! -f "$SB_WORK/consumers/update_vendored.sh" ]; then teardown; skp "$L" "consumers/ absent"; return; fi
-  local P="$SB_TMP/cp" out err rc upd
-  mkdir -p "$P"
-  _consumer_project "$P"
-  upd="$P/consumers/update_vendored.sh"
-  _consumer_fill "$upd" pin first refresh config docs
-  mkdir -p "$P/consumer/vendor-ro" "$P/consumer/vendor-ok"
-  : > "$P/consumer/vendor-ro/thing-0.9.0.tgz"
-  chmod 555 "$P/consumer/vendor-ro"
-  rc=0; out="$( cd "$P/consumer" && env VENDORED_NAME=thing ARTIFACT_GLOB='thing-*.tgz' VENDORED_REPO_URL="file://$P/upstream" VENDOR_DIR=./vendor-ro bash "$upd" 2>"$SB_TMP/upd.err" )" || rc=$?
-  err="$(cat "$SB_TMP/upd.err")"
-  [ "$rc" -ne 0 ] || cf "(fault) exited 0 although the artifact could not be written: $(printf '%s' "$err" | tr '\n' '|' | cut -c1-240)"
-  [ -z "$out" ] || cf "(fault) printed a pin line on stdout for an artifact that is not there: $out"
-  case "$err" in *"Vendored:"*) cf "(fault) said Vendored: for an artifact that is not there" ;; esac
-  [ ! -e "$P/consumer/vendor-ro/thing-1.0.0.tgz" ] || cf "(prereq) the artifact was written, so the fault did nothing"
-  chmod 755 "$P/consumer/vendor-ro"
-  rc=0; out="$( cd "$P/consumer" && env VENDORED_NAME=thing ARTIFACT_GLOB='thing-*.tgz' VENDORED_REPO_URL="file://$P/upstream" VENDOR_DIR=./vendor-ok bash "$upd" 2>/dev/null )" || rc=$?
-  [ "$rc" -eq 0 ] && [ -f "$P/consumer/vendor-ok/thing-1.0.0.tgz" ] && [ -n "$out" ] \
-    || cf "(control) a writable vendor directory did not vendor (rc=$rc, stdout [$out])"
-  finish "$L"
-  teardown
-}
-
-# =============================================================================
 # CASE — module.sh disable: A REMOVAL THAT FAILS IS NOT COUNTED, THE RECORD IS NOT DROPPED, AND THE
 # REFUSAL IS TRUE ABOUT WHAT WAS CHANGED. Three shapes: a placed file in a directory the user cannot
 # write to, a block host the user cannot write, and a dangling symlink at a placed path. After the

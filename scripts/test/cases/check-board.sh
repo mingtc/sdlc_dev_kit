@@ -75,8 +75,7 @@ _cb_g_a_declaring_file() {
 }
 
 # _cb_g_remove_delete_if_unused_members — removes, from $SB_WORK, every file that declares
-# KIT-DISPOSITION: DELETE-IF-UNUSED, a valid discharge, and consumers/ (it ships packed and declares nothing, so an
-# unpacked copy goes too). The population is read
+# KIT-DISPOSITION: DELETE-IF-UNUSED, a valid discharge. The population is read
 # from the tree BEFORE the removal, never typed, so a member added to the kit is removed too.
 _cb_g_remove_delete_if_unused_members() {
   local _decl='^[[:space:]]*(#|<!--|//|--)?[[:space:]]*KIT-DISPOSITION:[[:space:]]*DELETE-IF-UNUSED([^A-Za-z0-9_]|$)'
@@ -85,7 +84,6 @@ _cb_g_remove_delete_if_unused_members() {
   while IFS= read -r _gf; do [ -n "$_gf" ] && rm -f "$SB_WORK/$_gf"; done <<GONE_EOF
 $_gone
 GONE_EOF
-  rm -rf "$SB_WORK/consumers"
 }
 
 # Same shape as _cb_g_section, for arm [l] (declared reference integrity).
@@ -1939,7 +1937,7 @@ case_log_heading_is_one_bounded_declaration() {
   # INSTRUMENT CHECK: the census pattern finds the declaration, or it is blind.
   printf '%s\n' "$decl" | grep -E "$pat" >/dev/null \
     || _fixture_die "case_log_heading_is_one_bounded_declaration: the census pattern does not match the declaration itself — it would pass over every copy."
-  rows="$( { grep -rnE "$pat" "$SB_WORK/scripts" "$SB_WORK/setup.sh" "$SB_WORK/consumers" 2>/dev/null || true; } \
+  rows="$( { grep -rnE "$pat" "$SB_WORK/scripts" "$SB_WORK/setup.sh" 2>/dev/null || true; } \
            | { grep -v '/scripts/lib/lived-probe.sh:[0-9]*:KIT_LOG_HEADING_ERE=' || true; } | sed "s|^$SB_WORK/||")"
   [ -z "$rows" ] \
     || cf "(census) a shipped script spells § Log's heading instead of reading KIT_LOG_HEADING_ERE: $(printf '%s' "$rows" | tr '\n' '|' | cut -c1-300)"
@@ -2776,7 +2774,7 @@ case_check_board_graduation() {
     || cf "(b) the REPLACE finding did not name README.md: $out"
   printf '%s\n' "$out" | _cb_g_section | grep -i 'PROJECT.md still holds' >/dev/null \
     || cf "(b) the FILL finding did not fire on a PROJECT.md holding <trunk>: $out"
-  # make_sandbox copies the real scripts/ (and, where present, consumers/), whose Refactorer files (scripts/new-refactor.sh)
+  # make_sandbox copies the real scripts/, whose Refactorer files (scripts/new-refactor.sh)
   # declare KIT-DISPOSITION: DELETE-IF-UNUSED (the release route ships packed and declares none) — with no process/LOCAL-PROCEDURES.md in this
   # sandbox (process/ is not copied by make_sandbox), every one of them must report unfilled.
   printf '%s\n' "$out" | _cb_g_section | grep 'DELETE-IF-UNUSED:.*no recorded decision' >/dev/null \
@@ -2817,7 +2815,7 @@ case_check_board_graduation() {
   _cb_g_fill_glob_array CODE_GLOBS '  "src/*"'
   _cb_g_fill_glob_array TEST_GLOBS '  # DECLARED EMPTY -- fixture has no test tree.'
   # DELETE-IF-UNUSED: record the kept-on-purpose decision for every real declaring file the
-  # sandbox carries (the release route, the Refactorer files, and consumers/ where present) — graduation reaches
+  # sandbox carries (the release route and the Refactorer files) — graduation reaches
   # COMPLETE only once this member, too, is discharged. .gitignore/.env.example: make_sandbox
   # never seeds either (the real kit ships both, filled), so they are filled here too.
   _cb_g_discharge_delete_if_unused
@@ -3103,7 +3101,7 @@ case_check_board_replace_population_is_derived() {
 # =============================================================================
 # CASE — arm [g]'s (g3) DELETE-IF-UNUSED class: a real recorded decision, exactly matched.
 #
-# make_sandbox copies the real scripts/ (and, where present, consumers/), whose Refactorer files declare
+# make_sandbox copies the real scripts/, whose Refactorer files declare
 # KIT-DISPOSITION: DELETE-IF-UNUSED (the release route ships packed and declares none) — an otherwise-graduated tree with none of them
 # discharged must NOT read COMPLETE, and the member must be NAMED as unfilled; the exact kept-
 # on-purpose line clears it; a mention by basename or in free prose does not.
@@ -4641,7 +4639,7 @@ case_check_board_graduation_refuses_complete_over_nothing_measured() {
   # UNREADABLE, not merely clean. scripts/config.sh IS copied by make_sandbox (it ships under
   # scripts/), so CODE_GLOBS/TEST_GLOBS would otherwise be readable here — removed too. REPLACE
   # and DELETE-IF-UNUSED still read 0-and-measured over an empty population (no AGENTS.md/
-  # README.md here, and no consumers/ or other DELETE-IF-UNUSED member once removed) — g_measured ends up 2,
+  # README.md here, and no DELETE-IF-UNUSED member once removed) — g_measured ends up 2,
   # not 0, which is this case's real premise now: EVERY class the markers alone cannot answer is
   # unmeasured, while the two whole-tree scans still count.
   rm -f "$SB_WORK/scripts/config.sh"

@@ -9,7 +9,7 @@ things up, and how a newer version arrives. What the project itself does is in i
 
 | Where | Whose |
 |---|---|
-| `process/`, `.claude/`, `scripts/`, `modules/`, the packs ([`MODULES.md`](MODULES.md) § Packs), `consumers/`, `install-kit.sh`, `.gitattributes` | **The kit's.** Leave them unedited and an upgrade replaces them for you; one you changed is handed to you to merge. |
+| `process/`, `.claude/`, `scripts/`, `modules/`, the packs ([`MODULES.md`](MODULES.md) § Packs), `install-kit.sh`, `.gitattributes` | **The kit's.** Leave them unedited and an upgrade replaces them for you; one you changed is handed to you to merge. |
 | Inside those: `scripts/config.sh`, `scripts/verify.sh`, `process/ROLES`, `process/MODELS.md`, `process/LOCAL-PROCEDURES.md`, `process/KIT-FEEDBACK.md`, `process/AGENT.md`, `.claude/settings.json` | **Yours to fill:** this project's settings, checks, roles, models, local rules, notes about the kit, and your agent's wiring. |
 | `README.md`, `AGENTS.md`, `PROJECT.md`, `progress.md`, `ARCHIVE.md`, and everything the kit did not bring | **Yours.** |
 | `setup.sh`, `.gitignore`, `.env.example` | The kit's, each with a part for you to fill. |

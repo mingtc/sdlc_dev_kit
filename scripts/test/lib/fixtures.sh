@@ -62,10 +62,6 @@ fi
 # resets it to.
 SB_ROLE="${KIT_NEUTRAL_ROLE_PREFIXES%%|*}"
 
-# ── The CONSUMER_SCRIPT seam. Point it at this project's vendoring/updater script
-#    to activate the consumer-updater family; leave it empty and that family SKIPs.
-CONSUMER_SCRIPT="${CONSUMER_SCRIPT:-}"
-
 # --- Result accounting -------------------------------------------------------
 PASS=0; FAIL=0; SKIP=0; LIVED=0
 declare -a RESULTS
@@ -346,12 +342,11 @@ make_sandbox() {
   # The scripts-under-test, neutral (below).
   _sandbox_scripts
 
-  # The rest of the shipped executable surface, so a case can execute consumers/ and
-  # setup.sh. Guarded: an adopter may have deleted either, and the population accounting in
+  # The rest of the shipped executable surface, so a case can execute setup.sh.
+  # Guarded: an adopter may have deleted it, and the population accounting in
   # case_cli_shape_across_the_shipped_set reports a shipped program gone missing.
   # NOT COPIED: .claude/, process/, docs/ and the root documents. Cases needing .claude/ build
   # it (kit_init_sandbox), and cases reading process/ read the REAL tree on purpose.
-  [ -d "$REAL_REPO_ROOT/consumers" ] && cp -R "$REAL_REPO_ROOT/consumers" "$SB_WORK/consumers"
   [ -f "$REAL_REPO_ROOT/setup.sh" ]  && cp "$REAL_REPO_ROOT/setup.sh" "$SB_WORK/setup.sh"
 
   mkdir -p "$SB_WORK/progress/todo" "$SB_WORK/progress/in_progress" \
