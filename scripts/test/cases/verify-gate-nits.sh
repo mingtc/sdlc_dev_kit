@@ -294,10 +294,11 @@ case_kit_init_fails_a_board_check_that_never_ran() {
 # untracked and the next run was UNRUNNABLE. And a table with a refused record had only the register-commit.sh route, which CODE_GLOBS can close.
 # Four states of the trunk (an empty table or a record with a glob; CODE_GLOBS naming scripts/* or not), each read by the landing and by the mover, eight rows.
 # In each the reader writes scripts/unit.sh (not executable), points the table at it, and runs the printed commands as they stand, hooks live, only the
-# placeholder for the new script filled in; the landing, or the move, then goes through with that script run as the gate.
+# placeholder for the new script filled in; the landing, or the move, then goes through with that script run as the gate, and the
+# operator's checkout is left clean: a script whose bit is in the index alone stays modified there and stops a later pull that changes it.
 # =============================================================================
-_vgn_cmds() {   # <refusal text> — the commands it prints, one per line: the indented git lines, or the register-commit.sh call
-  printf '%s\n' "$1" | sed -n 's/^         \(git .*\)$/\1/p'
+_vgn_cmds() {   # <refusal text> — the commands it prints, one per line: the indented git and chmod lines, or the register-commit.sh call
+  printf '%s\n' "$1" | sed -n -e 's/^         \(git .*\)$/\1/p' -e 's/^         \(chmod .*\)$/\1/p'
 }
 case_every_refusal_over_the_trunks_gate_table_lands_a_new_script_as_printed() {
   cf_reset
@@ -335,6 +336,7 @@ case_every_refusal_over_the_trunks_gate_table_lands_a_new_script_as_printed() {
     rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -e -c "$cmds" ) > "$SB_TMP/way" 2>&1 || rc=$?
     [ "$rc" -eq 0 ] || cf "($tag) the printed commands exited $rc: $(printf '%s' "$cmds" | tr '\n' '|'): $(tail -5 "$SB_TMP/way" | tr '\n' '|' | cut -c1-300)"
     git -C "$SB_WORK" config --unset core.hooksPath
+    git -C "$SB_WORK" diff --quiet || cf "($tag) the printed commands leave the checkout modified: $(git -C "$SB_WORK" diff --summary | tr '\n' '|')"
     _vgn_run
     { [ "$rc" -eq 0 ] && _has_text "$out" "the-new-script-ran"; } \
       || cf "($tag) after the printed commands the re-run exited $rc: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
