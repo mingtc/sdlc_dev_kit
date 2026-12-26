@@ -397,7 +397,7 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
   case "$out" in *"git checkout "*"-- .claude/settings.unattended.json.example"*) : ;; *) cf "(g2) a broken shipped example gets no git checkout route: $out" ;; esac
   cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/"
   # (i)
-  _ut_trunk main
+  publish_sandbox; _ut_trunk main   # the trunk's ref needs a commit to stand on
   r="$(git -C "$SB_WORK" status --porcelain)"
   for a in 'claude:claude -p' 'codex:KIT_UNATTENDED=1 codex exec' 'antigravity:KIT_UNATTENDED=1 agy -p'; do
     out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended "${a%%:*}" 2>&1 )" || cf "(i) ${a%%:*}: exited non-zero: $out"
@@ -428,7 +428,10 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
 # =============================================================================
 _ut_board() { ( cd "$SB_WORK" && KIT_UNATTENDED="$1" ./scripts/check-board.sh --full 2>&1 ) | sed -n '/^\[w\]/,/^$/p'; }
 _ut_setup() { out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended "$1" 2>&1 )"; }
-_ut_trunk() { git -C "$SB_WORK" update-ref "refs/remotes/origin/$1" HEAD; git -C "$SB_WORK" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$1"; }
+_ut_trunk() {   # <name> — the remote's trunk, as a fetch leaves it
+  git -C "$SB_WORK" update-ref "refs/remotes/origin/$1" HEAD && git -C "$SB_WORK" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$1" \
+    || _fixture_die "_ut_trunk: the remote's trunk '$1' could not be set in the sandbox (has it a commit?)."
+}
 _ut_commit() { git -C "$SB_WORK" add -A; git -C "$SB_WORK" commit -q --no-verify -m '[PM] the profile'; git -C "$SB_WORK" update-ref refs/remotes/origin/master HEAD; }
 case_an_unattended_launch_is_refused_until_the_deny_list_names_the_projects_own_trunk() {
   cf_reset
