@@ -2255,7 +2255,7 @@ _bpc_new_findings() {
 kit_board_property_check() {
   local repo="$1" old_rev="$2" new_rev="$3" card_rel="${4:-}" card_dest="${5:-}"
   local scratch tree decl cfgdecl sfdecl missing touched p col rest ex rpath rmark rshape reg_hit ex_hit
-  local g_d=0 g_l=0 g_p=0 g_r=0 g_q=0 fwd="" fwd_id="" fwd_row fwd_hits=0 hits=0 only="" reg_touched=0 cite_touched=0
+  local g_d=0 g_l=0 g_p=0 g_r=0 g_q=0 fwd="" fwd_id="" fwd_rows fwd_hits=0 corpus_hit=0 hits=0 only="" reg_touched=0 cite_touched=0
   local old_sha new_sha arm base new first_rule="" msg=() ran="" skipped="" kept=0 n
   local -a cols
 
@@ -2357,6 +2357,7 @@ kit_board_property_check() {
     done <<< "$(printf '%s\n' "$REGISTERS")"
     if [ "$reg_hit" -eq 1 ]; then g_d=1; g_q=1; g_p=1; reg_touched=1; fi
     case "$p" in requirements/*|"$CORPUS_FILE") g_p=1 ;; esac
+    if [ "$p" = "$CORPUS_FILE" ]; then corpus_hit=1; fi
     # shellcheck disable=SC2254  # PRD_SURFACE is a derived glob, matched as one
     case "$p" in $PRD_SURFACE) g_p=1 ;; esac
     ex_hit=0
@@ -2374,8 +2375,10 @@ kit_board_property_check() {
   case "$card_dest" in progress/qa_complete/*) fwd_id="$(kit_card_id_of_path "$card_dest")" ;; esac
   if [ -n "$fwd_id" ]; then
     fwd="forward-referenced ($fwd_id)"
-    fwd_row="$(git -C "$repo" show "${old_rev}:${CORPUS_FILE}" 2>/dev/null | tr -d '`' || true)"
-    case "$fwd_row" in *"$fwd"*) g_p=1 ;; *) fwd="" ;; esac
+    fwd_rows="$(git -C "$repo" show "${old_rev}:${CORPUS_FILE}" 2>/dev/null | _bp_corpus_marks 2>/dev/null || true)"
+    if grep -qxF -- "$fwd" <<< "$fwd_rows"; then g_p=1; else fwd=""; fi
+    # A branch that edits the manifest itself makes the edit there: the same edit on the trunk would conflict with it.
+    [ "$corpus_hit" -eq 0 ] || fwd=""
   fi
 
   # THE TREE THE LANDING PRODUCES, and the trunk's own tree beside it as the baseline.
@@ -2452,7 +2455,7 @@ kit_board_property_check() {
   done
   _bpc_cleanup
 
-  # The one finding is this card's own CORPUS row, on the trunk already: one cell to edit, and no code, so the route is that edit and not a hand-back.
+  # The one finding is this card's own CORPUS row, on the trunk already, and the branch leaves that file alone: one cell to edit, and no code, so the route is that edit and not a hand-back.
   if [ "$hits" -gt 0 ] && [ "$hits" -eq "$fwd_hits" ]; then
     kit_refuse 1 board-corpus-coverage \
       "Error: landing '${new_rev}' onto ${old_rev} lands ${fwd_id}, and ${CORPUS_FILE} still marks what it lands as \`${fwd}\`." \
@@ -2460,6 +2463,7 @@ kit_board_property_check() {
       "Next: on ${old_rev#*/}, freshly pulled, change \`${fwd}\` to \`present\` in the Status cell of each ${CORPUS_FILE} row that carries it, land that edit, then re-run the command that refused:" \
       "         ./scripts/register-commit.sh --role <role> --message \"${fwd_id}: its CORPUS row is present\" ${CORPUS_FILE}" \
       "       (or the Dev makes the same edit on the branch). If ${fwd_id} does not land what the row names, re-point the row at the item that will." \
+      "       If ${fwd_id} is handed back after that edit and does not land, put the marker back the same way: no report names a \`present\` row whose card never landed." \
       "       NOTHING WAS CHANGED."
   fi
   if [ -n "$first_rule" ]; then

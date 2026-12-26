@@ -527,12 +527,16 @@ _bpf_flip() {
 #       own; read through --branch, since the mover stops at two cards of one id
 #   (e) the row is the branch's own, not the trunk's: refused, by the general route (a trunk edit could not mend it)
 #   (f) --branch for a branch no open card names: said, and no ⚠
+#   (g) the row is the trunk's and the branch edits CORPUS.md beside it: refused by the general route, which, followed, lands
+#       (the same edit on the trunk would conflict with the branch)
+#   (h) the trunk's CORPUS.md holds the marker in its prose and in a Why cell, in no Status cell: lands, [p] not run
+#   (i) --branch for a branch whose name begins another card's: the card is the one that names it whole
 # =============================================================================
 case_a_landing_that_makes_its_own_corpus_row_stale_is_refused_and_the_preview_says_so() {
   cf_reset
   make_sandbox
   _bpf_seed_requirements
-  local ida="$SB_PREFIX-771" idb="$SB_PREFIX-772" idc="$SB_PREFIX-773" idd="$SB_PREFIX-774" ide="$SB_PREFIX-775" old="$SB_PREFIX-779" out cmd row
+  local ida="$SB_PREFIX-771" idb="$SB_PREFIX-772" idc="$SB_PREFIX-773" idd="$SB_PREFIX-774" ide="$SB_PREFIX-775" idg="$SB_PREFIX-776" idh="$SB_PREFIX-777" old="$SB_PREFIX-779" out cmd row
   seed_issue done "$old" landed chore "Landed long ago" >/dev/null
   seed_issue done "$idd" twin chore "An earlier card of the id" >/dev/null
   for row in "$ida" "$idb" "$idd" "$old"; do
@@ -551,6 +555,7 @@ case_a_landing_that_makes_its_own_corpus_row_stale_is_refused_and_the_preview_sa
   printf '%s\n' "$out" | grep -F "card: progress/dev_complete/$ida-stale.md" >/dev/null || cf "(a) --branch does not name the card whose move it reads: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   _bpf_expect_refused "(a) a landing that leaves its own corpus row marked" "$ida" stale board-corpus-coverage "$ida has LANDED"
   case "$_BPF_OUT" in *"$old has LANDED"*) cf "(a) the refusal names a row an earlier landing left: $(printf '%s' "$_BPF_OUT" | grep LANDED | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$_BPF_OUT" in *"put the marker back"*) : ;; *) cf "(a) the refusal does not say what a hand-back owes the row: $(printf '%s' "$_BPF_OUT" | tail -4 | tr '\n' '|' | cut -c1-400)" ;; esac
   # the route as printed: the one cell, then the printed command with its <role> filled in
   cmd="$(printf '%s\n' "$_BPF_OUT" | sed -n 's/^ *\(\.\/scripts\/register-commit\.sh .*\)$/\1/p' | head -1 | sed 's/<role>/QA/')"
   if [ -z "$cmd" ]; then
@@ -594,7 +599,36 @@ case_a_landing_that_makes_its_own_corpus_row_stale_is_refused_and_the_preview_sa
   printf '%s\n' "$out" | grep -F "no open card on origin/$SB_TRUNK names 'nobodys'" >/dev/null || cf "(f) --branch does not say that no card was read: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
   printf '%s\n' "$out" | grep '⚠' >/dev/null && cf "(f) a branch with no card printed a ⚠: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
 
-  finish "a landing whose card a CORPUS row on the trunk still marks as forward-referenced is refused though its branch touches no requirement (refusal=board-corpus-coverage), check-board.sh --branch says it first, and the printed route lets the same branch land; a branch that flips the row lands, and so does a card no row names; a row stale before the landing is the trunk's; a row only the branch holds goes back to the branch"
+  # (g)
+  printf '| `g.md` | `file` | `forward-referenced (%s)` | (g) |\n' "$idg" >> "$SB_WORK/requirements/CORPUS.md"
+  _bpf_begin "$idg" beside
+  printf '| `g2.md` | `file` | present | the branch adds it |\n' >> "$SB_WORK/requirements/CORPUS.md"
+  _bpf_end "$idg" beside
+  _bpf_expect_refused "(g) a branch that edits the manifest beside its own marked row" "$idg" beside board-corpus-coverage "$idg has LANDED"
+  case "$(printf '%s\n' "$_BPF_OUT" | grep '^Next')" in *"the Dev amends the branch's change"*) : ;; *) cf "(g) a branch that edits CORPUS.md is sent to the trunk first: $(printf '%s' "$_BPF_OUT" | grep '^Next' | cut -c1-300)" ;; esac
+  git -C "$SB_WORK" checkout -q "feature/$idg-beside" >/dev/null 2>&1 || _fixture_die "(g): the branch could not be checked out"
+  _bpf_flip "$idg"
+  git -C "$SB_WORK" add -A >/dev/null 2>&1
+  sbcommit -m "[Dev] $idg: its CORPUS row is present" --quiet >/dev/null 2>&1
+  git -C "$SB_WORK" push -q origin "feature/$idg-beside" >/dev/null 2>&1
+  git -C "$SB_WORK" checkout -q "$SB_TRUNK" >/dev/null 2>&1
+  _bpf_expect_landed "(g) the same branch after the Dev's edit" "$idg" beside "d i l p r" "q"
+
+  # (h)
+  printf '| `h.md` | `file` | present | was `forward-referenced (%s)` |\n\nA row reads `forward-referenced (%s)` until its card lands.\n' "$idh" "$idh" >> "$SB_WORK/requirements/CORPUS.md"
+  _bpf_begin "$idh" prose
+  _bpf_end "$idh" prose
+  _bpf_expect_landed "(h) a marker outside the Status column" "$idh" prose "d i l" "p r q"
+
+  # (i)
+  seed_issue in_progress "$SB_PREFIX-78" short chore "The short name" "feature/$SB_PREFIX-78" >/dev/null
+  seed_issue in_progress "$SB_PREFIX-780" long chore "A name that begins with it" "feature/$SB_PREFIX-780" >/dev/null
+  publish_sandbox
+  git -C "$SB_WORK" branch -q "feature/$SB_PREFIX-78" "$SB_TRUNK" >/dev/null 2>&1
+  out="$(_bpv "feature/$SB_PREFIX-78")"
+  printf '%s\n' "$out" | grep -F "card: progress/in_progress/$SB_PREFIX-78-short.md" >/dev/null || cf "(i) --branch does not read the one card whose branch: is that name: $(printf '%s' "$out" | grep 'card:' | cut -c1-300)"
+
+  finish "a landing whose card a CORPUS row on the trunk still marks as forward-referenced is refused though its branch touches no requirement (refusal=board-corpus-coverage), check-board.sh --branch says it first, and the printed route lets the same branch land; a branch that flips the row lands, and so does a card no row names; a row stale before the landing is the trunk's; a row only the branch holds goes back to the branch, and so does one beside which the branch edits CORPUS.md; a marker outside the Status column is no row"
   teardown
 }
 
