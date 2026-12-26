@@ -173,6 +173,9 @@ kit_init_sandbox() {   # [work_subdir] — passed to make_sandbox
   sandbox_hat_clear
 }
 
+# _kit_init_rerun_line <kit-init.sh's output> — the line a refusal of its preflight prints to run it again, as it stands
+_kit_init_rerun_line() { printf '%s\n' "$1" | sed -n 's/^ *\(\(bash \)\{0,1\}\(\.\/\)\{0,1\}scripts\/kit-init\.sh .*\)$/\1/p' | sed -n 1p; }
+
 _old_sha() {
   if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" 2>/dev/null | awk '{print $1}'
   elif command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" 2>/dev/null | awk '{print $1}'; fi
@@ -1210,7 +1213,7 @@ case_shipped_scripts_stay_on_the_floor() {
     if [ "$f" -ef "$HARNESS_ENTRY" ]; then
       ops=()
       while IFS= read -r _pf; do [ -n "$_pf" ] && ops+=("$_pf"); done <<FLOOR_POP_EOF
-$(_harness_sources)
+$(_harness_kit_sources)
 FLOOR_POP_EOF
       _harness_population_is_whole <(cat "${ops[@]}")
     fi

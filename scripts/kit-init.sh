@@ -1068,7 +1068,8 @@ if [ -n "$WITH_NEW" ]; then
   fi
   [ "$GATE_MODE" != "write" ] || _with_own="$_with_own scripts/verify.sh"
   _with_tmp="$(mktemp -d "${TMPDIR:-/tmp}/kit-init-with.XXXXXX")" || { echo "Error: could not make a scratch directory." >&2; exit 1; }   # exit-class: internal
-  if [ ! -x "$SCRIPT_DIR/module.sh" ] || [ ! -f "$SCRIPT_DIR/lib/modules.sh" ] || [ ! -f "$SCRIPT_DIR/lib/marker-block.sh" ] || [ ! -f "$SCRIPT_DIR/lib/card-head.sh" ] || [ ! -f "$SCRIPT_DIR/lib/pack-overlay.sh" ]; then
+  # A lost executable bit is not asked for here: § 4 puts it back before anything runs.
+  if [ ! -f "$SCRIPT_DIR/module.sh" ] || [ ! -f "$SCRIPT_DIR/lib/modules.sh" ] || [ ! -f "$SCRIPT_DIR/lib/marker-block.sh" ] || [ ! -f "$SCRIPT_DIR/lib/card-head.sh" ] || [ ! -f "$SCRIPT_DIR/lib/pack-overlay.sh" ]; then
     pf "--with: scripts/module.sh, scripts/lib/modules.sh, scripts/lib/marker-block.sh, scripts/lib/card-head.sh or scripts/lib/pack-overlay.sh is missing, so no module can be enabled. Restore them:  for f in scripts/module.sh scripts/lib/modules.sh scripts/lib/marker-block.sh scripts/lib/card-head.sh scripts/lib/pack-overlay.sh; do git checkout \$(git log -1 --format=%h --diff-filter=AM -- \$f) -- \$f; done"
   else
     # `read -a` drops a trailing empty element, so the stray comma is looked for in the string itself.
@@ -1112,8 +1113,9 @@ if [ ${#PF[@]} -gt 0 ]; then
   for _a in ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}; do
     _pf_args="${_pf_args}$(printf ' %q' "$_a")"
   done
+  _pf_run=./scripts/kit-init.sh; [ -x "$SCRIPT_DIR/kit-init.sh" ] || _pf_run="bash scripts/kit-init.sh"   # its own bit comes back in § 4
   _pf_next="Next: fix the above (change any value it refuses), then re-run (adding any option a line above names):
-    ./scripts/kit-init.sh${_pf_args}"
+    $_pf_run${_pf_args}"
   if [ "$PF_TOPOLOGY" -eq 1 ]; then
     # Dragged over whole and pasted, the prose must not stop the commands: no quote, bracket or # in it (an interactive zsh reads no # as a comment).
     # Quoted for the shell: the directory's name may carry a space or an apostrophe.
@@ -1518,7 +1520,7 @@ fi
 if [ ${#WITH_NAMES[@]} -gt 0 ]; then
   step "Enabling modules (--with)"
   for _wn in "${WITH_NAMES[@]}"; do
-    _wrc=0; _wo="$("$ROOT/scripts/module.sh" enable "$_wn" 2>&1)" || _wrc=$?
+    _wrc=0; _wo="$(bash "$ROOT/scripts/module.sh" enable "$_wn" 2>&1)" || _wrc=$?
     # module.sh ends by telling the caller to commit; this script commits next.
     # ...and its "NOTHING WAS CHANGED" speaks for the module alone, which is no longer the whole tree's state.
     awk '/^Nothing is committed\./ { exit } /NOTHING WAS CHANGED/ { next } { l[++n] = $0 } END { while (n && l[n] == "") n--; for (i = 1; i <= n; i++) print "  " l[i] }' <<< "$_wo"

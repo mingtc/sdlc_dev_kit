@@ -6893,7 +6893,9 @@ _cb_w_gate() {  # <check>: § The binding gate of PROJECT.md, in the shipped sha
 }
 case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   cf_reset
+  local SB_TRUNK=harbour   # not main: the shipped deny rules name main alone, and a project of another trunk must pass here too
   make_sandbox
+  rm -f "$SB_WORK/scripts/run-it.sh"   # the project's own, where it wrote the one PROJECT.md asks for: the rows below plant theirs
   publish_sandbox
   local out sec base head row
   # the sandbox's PROJECT.md is a fixture's, which may hold no Run it row: plant the shipped one
@@ -6901,8 +6903,12 @@ case_check_board_reads_the_run_it_row_against_the_unattended_profile() {
   # and the shipped unattended profile, which the sandbox does not carry
   if [ ! -f "$SB_WORK/.claude/settings.unattended.json.example" ]; then
     [ -f "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" ] || _fixture_die "case_check_board_reads_the_run_it_row_against_the_unattended_profile: no .claude/settings.unattended.json.example at $REAL_REPO_ROOT"
-    mkdir -p "$SB_WORK/.claude" && cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/" && _cb_republish
+    mkdir -p "$SB_WORK/.claude" && cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/"
   fi
+  # with the rule such a project adds for its trunk, or [w] warns of the trunk in every row below
+  sed "s|\"deny\": \[|&\"Bash(git push *:$SB_TRUNK*)\",|" "$SB_WORK/.claude/settings.unattended.json.example" > "$SB_TMP/prof" && cp "$SB_TMP/prof" "$SB_WORK/.claude/settings.unattended.json.example"
+  grep -F ":$SB_TRUNK*)" "$SB_WORK/.claude/settings.unattended.json.example" >/dev/null || _fixture_die "${FUNCNAME[0]}: the shipped profile took no deny rule for the sandbox's trunk"
+  _cb_republish
   base="$( (unset KIT_UNATTENDED; cb_run) | grep '^── board-drift')"
   # (attended)
   out="$( (unset KIT_UNATTENDED; cb_run) )"; sec="$(printf '%s\n' "$out" | _nr_arm_section w)"

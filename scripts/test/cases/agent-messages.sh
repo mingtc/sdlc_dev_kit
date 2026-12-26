@@ -423,6 +423,7 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
 #   (main) nothing changes; (open) with trunk master --unattended prints no launch line and a command, [w] warns under an unattended run and with the project's own copy, and not in an attended project
 #   with none; (new) that command, run as printed, makes a valid copy whose rule the hook holds a push to, the launch line comes back and [w] is quiet; (again) the command works over a copy that is
 #   there and keeps its own rules; (last) with no remote HEAD the trunk is the one kit-init.sh stamped in scripts/config.sh, in a tree that it stamped;
+#   (stale) where that name is no branch of the remote any more, the trunk is as unknown as with no name at all, and a remote HEAD that names such a branch (a pruned clone) settles nothing either;
 #   (guess) where neither names it, never init.defaultBranch nor `main`: no launch line, and the command that settles it, which [w] prints too; (remote) a remote of another name is told of the allow rules.
 # =============================================================================
 _ut_board() { ( cd "$SB_WORK" && KIT_UNATTENDED="$1" ./scripts/check-board.sh --full 2>&1 ) | sed -n '/^\[w\]/,/^$/p'; }
@@ -484,11 +485,24 @@ case_an_unattended_launch_is_refused_until_the_deny_list_names_the_projects_own_
   case "$(_ut_board 1)" in *"trunk, master"*) : ;; *) cf "(last) [w] does not warn: $(_ut_board 1)" ;; esac
   cmd="$(printf '%s\n' "$out" | sed -n 's/^  \(sed .*\)$/\1/p')"; ( cd "$SB_WORK" && eval "${cmd:-false}" ); _ut_setup claude || cf "(last) the printed command does not hold: $out"
   rm -f "$SB_WORK/$P"; sed 's/, trunk master (/, trunk trunk\/x (/' "$SB_WORK/scripts/config.sh" > "$SB_TMP/k" && cat "$SB_TMP/k" > "$SB_WORK/scripts/config.sh"
+  git -C "$SB_WORK" update-ref refs/remotes/origin/trunk/x HEAD
   _ut_setup claude && cf "(last) a trunk with a slash is not read"
   cmd="$(printf '%s\n' "$out" | sed -n 's/^  \(sed .*\)$/\1/p')"; ( cd "$SB_WORK" && eval "${cmd:-false}" ); _ut_setup claude || cf "(last) the printed command does not hold for a trunk with a slash: $out"
   rm -f "$SB_WORK/$P"; sed 's/, trunk trunk\/x (/, trunk main (/' "$SB_WORK/scripts/config.sh" > "$SB_TMP/k" && cat "$SB_TMP/k" > "$SB_WORK/scripts/config.sh"
+  git -C "$SB_WORK" update-ref refs/remotes/origin/main HEAD; git -C "$SB_WORK" update-ref refs/remotes/up/main HEAD
   _ut_setup claude || cf "(last) a project on main with no remote HEAD is refused: $out"
-  a="$out"; _ut_trunk main; _ut_setup claude; [ "$a" = "$out" ] || cf "(last) on main the launch reads otherwise with no remote HEAD"
+  a="$out"
+  # (stale) the trunk was renamed after day one: the stamp still says main, and the remote has no such branch
+  git -C "$SB_WORK" update-ref -d refs/remotes/origin/main
+  for cmd in claude codex antigravity; do
+    _ut_setup "$cmd" && cf "(stale) $cmd: exits 0 on a stamp that names a branch the remote has not"
+    case "$out" in *"claude -p"*|*"codex exec"*|*"agy -p"*) cf "(stale) $cmd: the launch line is printed" ;; *"trunk is not known"*"Next: "*"git remote set-head origin <your-trunk>"*) : ;; *) cf "(stale) $cmd: $out" ;; esac
+  done
+  case "$(_ut_board 1)" in *"trunk is not known"*"git remote set-head origin <your-trunk>"*) : ;; *) cf "(stale) [w] says nothing of it: $(_ut_board 1)" ;; esac
+  git -C "$SB_WORK" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  _ut_setup claude && cf "(stale) exits 0 on a remote HEAD that names a branch the remote has not"
+  case "$out" in *"trunk is not known"*) : ;; *) cf "(stale) a remote HEAD that names no branch: $out" ;; esac
+  _ut_trunk main; _ut_setup claude; [ "$a" = "$out" ] || cf "(last) on main the launch reads otherwise with no remote HEAD"
   case "$out" in *"remote is"*) cf "(remote) a word on the remote where it is origin" ;; esac
   out="$( cd "$SB_WORK" && KWT_REMOTE=up ./scripts/agent-setup.sh --unattended claude 2>&1 )"; case "$out" in "claude -p"*"remote is up"*) : ;; *) cf "(remote) $out" ;; esac
   finish "$L"

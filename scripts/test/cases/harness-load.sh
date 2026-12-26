@@ -95,7 +95,7 @@ case_no_script_checks_syntax_by_reading_the_text_on_stdin() {
   rm -rf "$d"
   local files=()
   while IFS= read -r f; do [ -n "$f" ] && [ "$f" != "$HARNESS_DIR/cases/harness-load.sh" ] && files+=("$f"); done <<HARNESS_BASHN_EOF
-$(_harness_sources)
+$(_harness_kit_sources)
 HARNESS_BASHN_EOF
   # the kit's own scripts, as process/KIT-MANIFEST lists them (an adopter's own scripts are not ours to judge)
   local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" rel n_man=0
@@ -149,7 +149,7 @@ case_no_script_writes_an_unbraced_name_against_a_non_ascii_byte() {
   rm -rf "$d"
   local files=()
   while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done <<HARNESS_NAME_EOF
-$(_harness_sources)
+$(_harness_kit_sources)
 HARNESS_NAME_EOF
   local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" rel first n_man=0
   [ -f "$man" ] || _fixture_die "case_no_script_writes_an_unbraced_name_against_a_non_ascii_byte: process/KIT-MANIFEST is absent, which the startup guard should already have refused."

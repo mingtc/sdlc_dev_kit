@@ -68,7 +68,7 @@ each agent's own form:* those forms match the opening words of a command and can
 binds attended sessions too, and one sits in a person's own settings. A profile that cannot be read refuses every call but
 `./scripts/ask.sh`, since a list that is not read looks the same as one that is. The shipped rules that keep
 a push off the trunk name `main`: where the trunk has another name and no deny rule covers it, `--unattended` prints no launch line but the command that adds the rule;
-where neither `<remote>/HEAD` nor the line `kit-init.sh` stamps in `scripts/config.sh` names the trunk, it prints the command that settles it;
+where neither `<remote>/HEAD` nor the line `kit-init.sh` stamps in `scripts/config.sh` names a branch the remote has, it prints the command that settles it;
 and `check-board.sh` `[w]` warns of both. A command is judged as the shell parts it, an edit by its
 path as written and by where its folder really is, and `--unattended` prints what is still not held. The line sets no `KIT_SESSION_ID`: it would stand before the agent's own
 variable and make its sub-agents one. Allow rules are not applied, since an agent that reads files by command would stand still.

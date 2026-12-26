@@ -292,7 +292,7 @@ case_kit_init_fails_a_board_check_that_never_ran() {
 
 # =============================================================================
 # CASE — DAY ONE PUTS BACK THE EXECUTABLE BITS A COPY OR AN UNPACK DROPPED, ON THE KIT'S PROGRAMS ALONE.
-# Each row commits the lost bits, runs kit-init.sh through bash, types the line a refusal prints as it stands, and runs it again. It ends COMPLETE and
+# Each row commits the lost bits, runs kit-init.sh through bash, and types the two lines a refusal prints, the mend and the run again, as they stand. It ends COMPLETE and
 # PROVEN, check-board.sh says clean, and the trunk's commit holds the bits, read in a fresh clone.
 #   (all) every bit lost: the one refusal is over scripts/verify.sh, which is named and not repaired; (nomode) the same where core.fileMode is false, so git
 #   sees no bit on a file, with two programs that have theirs on the disk and not in git; (gate) that state again, scripts/verify.sh with the bit on the
@@ -308,6 +308,7 @@ case_day_one_puts_back_the_executable_bits_a_copy_dropped() {
   _bits() { git -C "$1" ls-tree -r HEAD -- scripts | awk '$1 == 100755 { print $4 }' | grep -vE '^scripts/(lib/|own-)' | sort; }
   for row in all nomode gate one none; do
     kit_init_sandbox
+    while IFS= read -r f; do [ -z "$f" ] || rm -f "$SB_WORK/scripts/$f"; done <<< "$OWN_SCRIPTS"   # the rows plant the project's scripts themselves
     printf 'echo ours\n' > "$SB_WORK/scripts/own-plain.sh"; { echo '#!/bin/sh'; echo 'echo ours'; } | tee "$SB_WORK/scripts/own-shebang.sh" > "$SB_WORK/scripts/own-run.sh"
     chmod +x "$SB_WORK/scripts/own-run.sh"; ln -s own-shebang.sh "$SB_WORK/scripts/own-link.sh"
     ( cd "$SB_WORK" && find scripts -type f ! -name 'own-*' | sort | while IFS= read -r f; do printf '%s  %s  KIT  -\n' "$(_old_sha "$f")" "$f"; done; echo '0  scripts/own-link.sh  KIT  -' ) > "$SB_TMP/man"
@@ -328,7 +329,8 @@ case_day_one_puts_back_the_executable_bits_a_copy_dropped() {
       [ "$rc" -ne 0 ] && [ -n "$line" ] || cf "($row) the runner without its bit is not refused with a line to type (exit $rc)"
       [ -z "$(git -C "$SB_WORK" status --porcelain)" ] && [ ! -x "$SB_WORK/scripts/check-board.sh" ] || cf "($row) the refused run changed the tree or a mode"
       ( cd "$SB_WORK" && env -u MSG_OK bash -c "$line" ) > "$SB_TMP/typed" 2>&1 || cf "($row) the printed line failed: $line -> $(tr '\n' '|' < "$SB_TMP/typed" | cut -c1-300)"
-      _di_run ;;
+      line="$(_kit_init_rerun_line "$out")"; [ -n "$line" ] || cf "($row) the refusal prints no line that runs kit-init.sh again"
+      rc=0; out="$( cd "$SB_WORK" && bash -c "${line:-false}" 2>&1 )" || rc=$? ;;
     esac
     { [ "$rc" -eq 0 ] && _has_text "$out" "COMPLETE and PROVEN"; } || cf "($row) day one is not proven (exit $rc): $(printf '%s\n' "$out" | grep -E '✗|•|Error' | head -4 | tr '\n' '|' | cut -c1-400)"
     n="$(printf '%s\n' "$out" | sed -n 's/^ *executable bit put back on \([0-9]*\) .*/\1/p')"

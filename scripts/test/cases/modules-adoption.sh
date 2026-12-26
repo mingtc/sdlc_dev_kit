@@ -205,6 +205,7 @@ _mu_subject_ok() {
 # CASE — kit-init --with ENABLES A MODULE INSIDE THE INITIALIZATION COMMIT.
 #   Operand: the commit kit-init makes, read back from git. What the module places is in THAT commit, carries this project's prefix and
 #   name, and is on the trunk. The self-check's card passes the module's own move check. Without --with nothing is enabled.
+#   (bits) in a copy that lost every executable bit, each line the refusals print is typed as it stands until day one is proven.
 # =============================================================================
 case_kit_init_with_enables_a_module_inside_the_initialization_commit() {
   cf_reset
@@ -262,6 +263,22 @@ case_kit_init_with_enables_a_module_inside_the_initialization_commit() {
   grep -E 'edited|missing' "$SB_TMP/status.out" >/dev/null && cf "(d) status shows an edited or missing thing straight after kit-init: $(tr '\n' '|' < "$SB_TMP/status.out" | cut -c1-200)"
   "$SB_WORK/scripts/kit-init.sh" --help 2>&1 | grep -F -- '--with' >/dev/null || cf "(e) kit-init --help does not describe --with"
 
+  teardown
+
+  # (bits)
+  local line
+  _mu_ki_sandbox
+  while IFS= read -r f; do [ -z "$f" ] || rm -f "$SB_WORK/scripts/$f"; done <<< "$OWN_SCRIPTS"
+  ( cd "$SB_WORK" && find scripts -type f | sort | while IFS= read -r f; do printf '%s  %s  KIT  -\n' "$(_old_sha "$f")" "$f"; done ) > "$SB_TMP/man" && mv "$SB_TMP/man" "$SB_WORK/process/KIT-MANIFEST"
+  find "$SB_WORK/scripts" -type f -exec chmod a-x {} +
+  publish_sandbox
+  out="$( cd "$SB_WORK" && bash scripts/kit-init.sh --prefix SBX --trunk "$SB_TRUNK" --with example 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] && ! grep -F 'so no module can be enabled' <<< "$out" >/dev/null || cf "(bits) want the refusal over scripts/verify.sh alone (exit $rc): $(grep '•' <<< "$out" | tr '\n' '|' | cut -c1-300)"
+  line="$(printf '%s\n' "$out" | sed -n 's/^.*scripts\/verify\.sh is not executable.*commit it:  //p')"
+  ( cd "$SB_WORK" && env -u MSG_OK bash -c "${line:-false}" ) >/dev/null 2>&1 || cf "(bits) the printed line over scripts/verify.sh failed: $line"
+  line="$(_kit_init_rerun_line "$out")"; out="$( cd "$SB_WORK" && bash -c "${line:-false}" 2>&1 )"; rc=$?
+  { [ "$rc" -eq 0 ] && grep -F 'kit-init COMPLETE and PROVEN' <<< "$out" >/dev/null; } || cf "(bits) the printed run [$line] does not end proven (exit $rc): $(grep -E '•|✗|Error|denied' <<< "$out" | head -4 | tr '\n' '|' | cut -c1-300)"
+  grep '^module example ' "$SB_WORK/process/MODULES" >/dev/null 2>&1 || cf "(bits) the module is not enabled"
   finish "$L"
   teardown
 }

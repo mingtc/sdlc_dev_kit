@@ -104,6 +104,15 @@ case_minting_cases_probe_for_the_template() {
   grep -q '^case_minting_cases_probe_for_the_template() {' "$probe" \
     && _fixture_die "case_minting_cases_probe_for_the_template: the excision left this case's own body in the probe."
 
+  # A PROJECT'S OWN CASE is not judged, on a made-up project past day one: a file the manifest names, and one it does not.
+  local own; own="$(
+    REAL_REPO_ROOT="$SB_TMP/own"; REAL_SCRIPTS="$REAL_REPO_ROOT/scripts"; HARNESS_DIR="$REAL_SCRIPTS/test"; HARNESS_ENTRY="$HARNESS_DIR/run.sh"
+    mkdir -p "$HARNESS_DIR/cases" "$REAL_REPO_ROOT/process" && printf '%s\n' "$KIT_STAMP_MARK" > "$REAL_SCRIPTS/config.sh"
+    printf 'aa  scripts/test/run.sh  KIT  -\nbb  scripts/test/cases/kit.sh  KIT  -\n' > "$REAL_REPO_ROOT/process/KIT-MANIFEST"
+    printf 'case_%s() {\n}\n' entry > "$HARNESS_ENTRY"; printf 'case_%s() {\n}\n' kits > "$HARNESS_DIR/cases/kit.sh"; printf 'case_%s() {\n}\n' owners > "$HARNESS_DIR/cases/own.sh"
+    _harness_kit_sources | sed 's|.*/||' | tr '\n' ' ' )"
+  [ "$own" = "run.sh kit.sh " ] || cf "(own) of a project with one case file of its own a census reads [$own], want the files the kit ships"
+
   # For each case function: does it invoke a creator, and does it probe?
   local rows n=0 bad=0 row
   rows="$(awk '
@@ -133,7 +142,7 @@ EOF
   [ "$n" -ge 5 ] \
     || _fixture_die "case_minting_cases_probe_for_the_template: the derivation found only $n card-minting case(s) — the creator names or the case-function shape changed, and 'all of them probe' would then be true of almost nothing."
 
-  finish "all $n cases that invoke a creation script probe for the issue template first, so a tree without it SKIPS rather than reporting a missing capability as a defect — and the population is derived from the harness's text, so the next minting case cannot arrive unguarded"
+  finish "all $n cases of the kit that invoke a creation script probe for the issue template first, so a tree without it SKIPS rather than reporting a missing capability as a defect — and the population is derived from the harness's text, so the next minting case cannot arrive unguarded"
   teardown
 }
 
@@ -427,7 +436,7 @@ SAMPLE
     || _fixture_die "case_every_harness_clone_reads_through_the_transport: the census flagged $(printf '%s\n' "$rows" | grep -c HAZARD) of the 6 unguarded clones and $(printf '%s\n' "$rows" | grep -c CURE) of the 5 lines it must pass, so it would be green over the hazard or red over the cure. Rows: $rows"
   rm -f "$sample"
 
-  files="$(ls "$HARNESS_DIR/run.sh" "$HARNESS_DIR"/lib/*.sh "$HARNESS_DIR"/cases/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh 2>/dev/null || true)"
+  files="$(_harness_kit_sources)"
   local paths=() p   # one word a path: the project's own path may hold a space
   while IFS= read -r p; do paths+=("$p"); done <<< "$files"
   # INSTRUMENT: read with no guard honoured, the population must hold clones, or the census reads nothing.
@@ -614,7 +623,7 @@ case_population_row_counts_the_defined_cases_not_the_run_list() {
   while IFS= read -r f; do
     [ -n "$f" ] && [ ! "$f" -ef "$HARNESS_DIR/cases/harness.sh" ] && cat "$f" >> "$part"
   done <<POP_PART_EOF
-$(_harness_sources)
+$(_harness_kit_sources)
 POP_PART_EOF
   got="$(CASES=(case_isolation case_population_row_counts_the_defined_cases_not_the_run_list); _cf=""; _harness_population_is_whole "$part"; printf '%s' "$_cf")"
   case "$got" in *"(population)"*) ;; *) cf "(lost a file) the harness text without cases/harness.sh left the population row quiet: ${got:-no row}" ;; esac
@@ -778,7 +787,7 @@ case_every_plain_text_na_reason_names_a_file_the_helper_accepts() {
   local L="every plain-text reason a case gives skp_lived names a file, so no N/A turns into a FAIL on the tree that takes it"
   local out n row fx f w=skp_lived
   local files=()
-  for f in "$REAL_SCRIPTS"/test/cases/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh; do [ ! -f "$f" ] || files+=("$f"); done
+  while IFS= read -r f; do case "$f" in */test/cases/*) files+=("$f") ;; esac; done <<< "$(_harness_kit_sources)"
   [ "${#files[@]}" -gt 0 ] || { cf "(prereq) no case file found under scripts/test/cases"; finish "$L"; return; }
   out="$(_na_unnamed "${files[@]}")"
   n="$(printf '%s\n' "$out" | awk '$1 == "READ" { print $2; exit }')"
@@ -966,7 +975,7 @@ case_the_run_clears_every_git_variable_that_could_point_a_sandbox_at_another_rep
   cp "$HARNESS_ENTRY" "$fx/scripts/test/run.sh"
   cp "$HARNESS_DIR"/lib/*.sh "$fx/scripts/test/lib/"
   for v in "$REAL_SCRIPTS"/*; do [ "$v" = "$REAL_SCRIPTS/test" ] || cp -R "$v" "$fx/scripts/"; done   # the sandbox builder copies the scripts in
-  : > "$fx/process/KIT-MANIFEST"
+  cp "$REAL_REPO_ROOT/process/KIT-MANIFEST" "$fx/process/KIT-MANIFEST"   # the sandbox builder tells the project's scripts from the kit's by it
   perl -0pi -e 'BEGIN { $c = shift; $i = shift } s/\nCASES=\(\n.*?\n\)\n/\nCASES=(\n  $c\n  $i\n)\n/s' "$core" "$iso" "$fx/scripts/test/run.sh"
   grep -qx "  $core" "$fx/scripts/test/run.sh" || _fixture_die "${FUNCNAME[0]}: the CASES block of run.sh was not replaced — its shape moved, so no run below tests the real harness."
   # The stand-in builds and publishes a real sandbox through the harness's own fixtures, then names the git

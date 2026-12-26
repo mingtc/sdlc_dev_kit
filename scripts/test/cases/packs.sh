@@ -1291,8 +1291,10 @@ case_unpack_all_restores_the_full_population() {
   else
     # What leaves for the pack: the case list and every case file but the two that stay loose.
     cp "$fx/scripts/test/CASE-LIST" "$t/src/scripts/test/CASE-LIST" && rm "$fx/scripts/test/CASE-LIST"
+    local mine; mine="$(_harness_own_files)"   # a file the kit does not ship is in no pack, so it stays
     for f in "$fx"/scripts/test/cases/*.sh; do
       case "${f##*/}" in smoke.sh|packs.sh) continue ;; esac
+      ! grep -xF -- "$HARNESS_DIR/cases/${f##*/}" <<< "$mine" >/dev/null || continue
       mv "$f" "$t/src/scripts/test/cases/" || _fixture_die "case_unpack_all_restores_the_full_population: could not move ${f##*/}"
     done
   fi
@@ -1342,7 +1344,7 @@ case_smoke_list_is_defined_and_alone_sufficient() {
   # (a) each name of the array is defined in a file on disk, and listed once
   while IFS= read -r c; do
     [ -n "$c" ] || continue
-    cnt="$(cat "$HARNESS_DIR"/cases/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh 2>/dev/null | grep -c "^$c() {" || true)"
+    cnt="$(cat "$HARNESS_DIR"/cases/*.sh "$REAL_REPO_ROOT"/modules/*/test/cases/*.sh 2>/dev/null | grep -c "^$c *() {" || true)"
     [ "$cnt" -eq 1 ] || cf "(a) the CASES array names $c, which $cnt file(s) define; want one"
   done <<EOF_SMK_ARRAY
 $(_smk_array)
@@ -1375,6 +1377,8 @@ EOF_SMK_ARRAY
   done <<EOF_SMK_MAN
 $(grep -v '^#' "$man" | awk '{print $2}')
 EOF_SMK_MAN
+  # a project's own case file is loose in its tree, and the CASES array copied with run.sh names its cases
+  while IFS= read -r f; do [ -z "$f" ] || cp -p "$f" "$F/${f#"$REAL_REPO_ROOT"/}"; done <<< "$(_harness_own_files)"
   awk 'NR == FNR { k[$0] = 1; next } /^#/ || ($2 in k)' "$t/kept" "$man" > "$F/process/KIT-MANIFEST"
   n="$(cd "$F" && env -u KIT_TEST_CASES bash scripts/test/run.sh --cases "$census" 2>&1 | sed $'s/\x1b\\[[0-9;]*m//g')"
   for c in ${census//,/ }; do

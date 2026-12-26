@@ -18,7 +18,7 @@
 #   kit_aform_missing <root> <agent> <path>  the parts a `differs` file lacks
 #   kit_aform_put <root> <agent> <path>  writes an absent file, whole or not at all; never one that exists
 #   kit_aform_unattended <root> <agent>  the line that launches it with nobody watching, and what is then held
-#   kit_aform_trunk_open <root> <profile>  the project's trunk, where no deny rule of that file stops a push of a work branch to it; nothing where one does, for `main`, which the shipped rules name, or where it holds no list; 3 where nothing names the trunk; the caller sources hook-json.sh
+#   kit_aform_trunk_open <root> <profile>  the project's trunk, where no deny rule of that file stops a push of a work branch to it; nothing where one does, for `main`, which the shipped rules name, or where it holds no list; 3 where nothing names a trunk the remote has; the caller sources hook-json.sh
 #   kit_aform_after <root> <agent>       what the person must still do
 #   kit_aform_blanks <form>              the names of the lines not filled in
 #   kit_aform_owed <form>                the checks of scripts/agent-check.sh this form must have passed, by id
@@ -386,13 +386,16 @@ kit_aform_put() {
 }
 
 # The trunk is <remote>/HEAD's, which a clone sets and `git remote add` with a fetch does not, else the one kit-init.sh stamped in scripts/config.sh. Any other
-# source, a machine's init.defaultBranch or the library's last resort, is a guess, and a guess of `main` would read as a pass: status 3 instead.
+# source, a machine's init.defaultBranch or the library's last resort, is a guess, and a guess of `main` would read as a pass: status 3 instead. So is a name
+# that is no branch of the remote as last fetched, from either: the trunk was renamed since.
 # Claude Code and scripts/hooks/unattended-rules.sh match a rule against the text of a call, so the question is put as a call.
 kit_aform_trunk_open() {
   local r="${KWT_REMOTE:-origin}" t deny rule text
   t="$(git -C "$1" symbolic-ref --short "refs/remotes/$r/HEAD" 2>/dev/null)" || t=""; t="${t#"$r"/}"
-  [ -n "$t" ] || t="$(sed -n 's/^# Stamped by scripts\/kit-init\.sh.*, trunk \([^ ]*\) (kit-init.*/\1/p' "$1/scripts/config.sh" 2>/dev/null | sed -n 1p)"
-  [ -n "$t" ] || return 3   # return-class: predicate
+  if [ -z "$t" ] || ! git -C "$1" show-ref --verify --quiet "refs/remotes/$r/$t" 2>/dev/null; then
+    t="$(sed -n 's/^# Stamped by scripts\/kit-init\.sh.*, trunk \([^ ]*\) (kit-init.*/\1/p' "$1/scripts/config.sh" 2>/dev/null | sed -n 1p)"
+    [ -n "$t" ] && git -C "$1" show-ref --verify --quiet "refs/remotes/$r/$t" 2>/dev/null || return 3   # return-class: predicate
+  fi
   [ "$t" != main ] || return 0
   deny="$( { kit_json_get 'permissions.deny.[]' < "$2"; } 2>/dev/null)" || return 0
   case "$deny" in *"Bash("*) ;; *) return 0 ;; esac

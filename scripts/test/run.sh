@@ -233,14 +233,31 @@ _harness_sources() {  # every file of the harness: the entry point, then what it
   _harness_sourced
 }
 
-_harness_probe_copy() {  # <dest> — the whole population, concatenated in load order
+_harness_own_files() {  # the files of the harness a project wrote: loaded, and shipped by no kit; none on a tree not adopted
+  local f shipped
+  [ -n "$(_tree_has_lived)" ] || return 0
+  shipped="$(_shipped_paths "$REAL_REPO_ROOT")"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    grep -xF -- "${f#"$REAL_REPO_ROOT"/}" <<< "$shipped" >/dev/null || printf '%s\n' "$f"
+  done <<HARNESS_OWN_EOF
+$(_harness_sources)
+HARNESS_OWN_EOF
+}
+
+_harness_kit_sources() {  # every file of the harness the kit ships: what a census that judges the text reads. A project's own case is its own to write.
+  local own; own="$(_harness_own_files)"
+  if [ -z "$own" ]; then _harness_sources; else _harness_sources | grep -vxF -e "$own"; fi
+}
+
+_harness_probe_copy() {  # <dest> — the kit's half of the population, concatenated in load order
   local dest="$1" f
   : > "$dest" || return 1
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     cat "$f" >> "$dest" || return 1
   done <<HARNESS_SOURCES_EOF
-$(_harness_sources)
+$(_harness_kit_sources)
 HARNESS_SOURCES_EOF
 }
 
@@ -257,7 +274,7 @@ _harness_where() {
     esac
     total=$(( total + len )); ends+=("$total")
   done <<HARNESS_WHERE_EOF
-$(_harness_sources)
+$(_harness_kit_sources)
 HARNESS_WHERE_EOF
   while IFS= read -r line; do
     n="${line%%[!0-9]*}"
@@ -273,10 +290,12 @@ HARNESS_WHERE_EOF
 # Counted on the copy BEFORE any excision, so a case that cuts its own body out is still counted.
 # Held to the case_* functions this shell defines, not to CASES: the case-list check holds the two
 # equal before any case runs, and a run cut to fewer cases after that check still defines them all.
+# The cases of a project's own files are in neither count, in whatever shape they are written.
 _harness_population_is_whole() {
-  local n d
+  local n d own f
   n="$(grep -c '^case_[a-z_0-9]*() {' "$1" || true)"
-  d="$(declare -F | grep -c '^declare -f case_' || true)"
+  own="$(while IFS= read -r f; do [ -z "$f" ] || sed -nE 's/^(function[[:space:]]+)?(case_[A-Za-z0-9_]*)[[:space:]]*(\(|\{).*/declare -f \2/p' "$f"; done <<< "$(_harness_own_files)")"
+  d="$(declare -F | grep '^declare -f case_' | grep -cvxF -e "${own:-none}" || true)"
   [ "${n:-0}" -eq "${d:-0}" ] \
     || cf "(population) the harness text this case read defines ${n:-0} case_*() function(s) and the shell running it defines ${d:-0}. Either _harness_sources no longer names every file the entry point loads (this census has shrunk to part of the harness and would stay green about the rest), or a case_*() is defined in a shape this count does not read — it reads 'name() {' at column 0 — or text that is not a definition matches it"
 }

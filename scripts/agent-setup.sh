@@ -77,7 +77,7 @@ if [ -n "$UNATTENDED" ]; then
   T="$(kit_aform_trunk_open "$ROOT" "$ROOT/$P")"; TRC=$?
   # kit-route: git remote set-head => the operator's act, named so in this Next:
   [ "$TRC" -ne 3 ] || kit_refuse 1 agent-setup-trunk-unknown \
-    "Error: this project's trunk is not known: ${KWT_REMOTE:-origin}/HEAD is not set here and scripts/config.sh has no line of kit-init.sh's that names it, so nobody can tell whether a deny rule of $P stops a push to it." \
+    "Error: this project's trunk is not known: neither ${KWT_REMOTE:-origin}/HEAD nor kit-init.sh's line in scripts/config.sh names a branch the remote has, as last fetched here, so nobody can tell whether a deny rule of $P stops a push to it." \
     "Next: the operator's act: git remote set-head ${KWT_REMOTE:-origin} <your-trunk>   (git fetch ${KWT_REMOTE:-origin} first, if git calls that no valid ref), then run this again." \
     "       NOTHING WAS CHANGED."
   # kit-route: git push *: => the operator's act, named so in this Next:

@@ -150,10 +150,11 @@ case_the_generated_runner_has_no_dead_loop_the_failed_self_check_names_the_undo_
 case_no_case_label_holds_an_unescaped_backtick_span_in_double_quotes() {
   cf_reset
   local L="no line under scripts/test/cases/ that opens a label (local L=, finish or skp) in double quotes holds an unescaped backtick before the string closes"
-  local dir="$REAL_SCRIPTS/test/cases" hits pat
+  local dir="$REAL_SCRIPTS/test/cases" hits pat f files=()
   if [ ! -d "$dir" ]; then skp "$L" "scripts/test/cases/ absent (the cases are in a pack that is not unpacked)"; return; fi
   pat='(^|[[:space:];])(local L=|finish |skp )"([^"`\\]|\\.)*`'
-  hits="$(grep -nE "$pat" "$dir"/*.sh 2>/dev/null | cut -c1-160)" || true
+  while IFS= read -r f; do case "$f" in "$dir"/*) files+=("$f") ;; esac; done <<< "$(_harness_kit_sources)"
+  hits="$(grep -nE "$pat" /dev/null ${files[@]+"${files[@]}"} 2>/dev/null | cut -c1-160)" || true
   [ -z "$hits" ] || cf "(a) a label runs a command substitution when the case runs: $(printf '%s' "$hits" | head -3 | tr '\n' '|')"
   finish "$L"
 }
