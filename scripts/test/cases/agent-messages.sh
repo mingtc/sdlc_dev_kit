@@ -424,10 +424,13 @@ case_an_unattended_session_of_another_agent_is_held_to_the_deny_list() {
 #   with none; (new) that command, run as printed, makes a valid copy whose rule the hook holds a push to, the launch line comes back and [w] is quiet; (again) the command works over a copy that is
 #   there and keeps its own rules; (last) with no remote HEAD the trunk is the one kit-init.sh stamped in scripts/config.sh, in a tree that it stamped;
 #   (stale) where that name is no branch of the remote any more, the trunk is as unknown as with no name at all, and a remote HEAD that names such a branch (a pruned clone) settles nothing either;
+#   the command that settles it, typed as printed with the trunk's name put in: (one) in a clone of one work branch, where a plain fetch never brings the trunk; (unset) where the remote HEAD is not
+#   set and nothing is stamped; (renamed) where the trunk was renamed on the remote and nothing was pruned, after which the missing rule is named; [w] prints the same command;
 #   (guess) where neither names it, never init.defaultBranch nor `main`: no launch line, and the command that settles it, which [w] prints too; (remote) a remote of another name is told of the allow rules.
 # =============================================================================
 _ut_board() { ( cd "$SB_WORK" && KIT_UNATTENDED="$1" ./scripts/check-board.sh --full 2>&1 ) | sed -n '/^\[w\]/,/^$/p'; }
 _ut_setup() { out="$( cd "$SB_WORK" && ./scripts/agent-setup.sh --unattended "$1" 2>&1 )"; }
+_ut_settle() { printf '%s\n' "$out" | sed -n "s/^Next: the operator's act[^:]*: \(git .*<your-trunk>\).*/\1/p"; }   # the command that settles an unknown trunk, as printed
 _ut_trunk() {   # <name> — the remote's trunk, as a fetch leaves it
   git -C "$SB_WORK" update-ref "refs/remotes/origin/$1" HEAD && git -C "$SB_WORK" symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$1" \
     || _fixture_die "_ut_trunk: the remote's trunk '$1' could not be set in the sandbox (has it a commit?)."
@@ -435,7 +438,7 @@ _ut_trunk() {   # <name> — the remote's trunk, as a fetch leaves it
 _ut_commit() { git -C "$SB_WORK" add -A; git -C "$SB_WORK" commit -q --no-verify -m '[PM] the profile'; git -C "$SB_WORK" update-ref refs/remotes/origin/master HEAD; }
 case_an_unattended_launch_is_refused_until_the_deny_list_names_the_projects_own_trunk() {
   cf_reset
-  local L="agent-setup.sh --unattended prints no launch line where no deny rule names the project's trunk, and the command it prints adds one; check-board.sh [w] warns; a project on main sees no change" a out cmd P=.claude/settings.unattended.json AM_ENV="KIT_UNATTENDED=1"
+  local L="agent-setup.sh --unattended prints no launch line where no deny rule names the project's trunk, and the command it prints adds one; check-board.sh [w] warns; a project on main sees no change" a x out cmd P=.claude/settings.unattended.json AM_ENV="KIT_UNATTENDED=1"
   _am_setup; publish_sandbox; mkdir -p "$SB_WORK/.claude" "$SB_WORK/process/templates"; cp "$REAL_REPO_ROOT/$P.example" "$SB_WORK/.claude/"; cp "$REAL_REPO_ROOT/process/templates/AGENT.template.md" "$SB_WORK/process/templates/"
   _ut_trunk main; _ut_setup claude || cf "(main) refused: $out"
   case "$(_ut_board 1)" in *"names this project's trunk"*) cf "(main) [w] warns of the trunk" ;; esac
@@ -505,6 +508,21 @@ case_an_unattended_launch_is_refused_until_the_deny_list_names_the_projects_own_
   git -C "$SB_WORK" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
   _ut_setup claude && cf "(stale) exits 0 on a remote HEAD that names a branch the remote has not"
   case "$out" in *"trunk is not known"*) : ;; *) cf "(stale) a remote HEAD that names no branch: $out" ;; esac
+  # (one) (unset) (renamed) the command as printed, with the trunk's name put in, against the sandbox's own remote
+  x="$(git -C "$SB_ORIGIN" for-each-ref --format='%(objectname)' refs/heads | sed -n 1p)"; git -C "$SB_ORIGIN" update-ref refs/heads/main "$x" || _fixture_die "the launch case: the sandbox's remote holds no branch."
+  git -C "$SB_WORK" symbolic-ref -d refs/remotes/origin/HEAD; git -C "$SB_WORK" config remote.origin.fetch '+refs/heads/feature/x:refs/remotes/origin/feature/x'
+  _ut_setup claude; cmd="$(_ut_settle)"; [ -n "$cmd" ] || cf "(one) no command is printed: $out"
+  case "$(_ut_board 1)" in *"${cmd:-no command}"*) : ;; *) cf "(one) [w] prints another command than [$cmd]" ;; esac
+  ( cd "$SB_WORK" && eval "${cmd//<your-trunk>/main}" ) >/dev/null 2>&1 || cf "(one) the printed command fails: $cmd"
+  _ut_setup claude || cf "(one) the printed command does not settle it: $out"
+  git -C "$SB_WORK" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'; git -C "$SB_WORK" symbolic-ref -d refs/remotes/origin/HEAD
+  cp "$SB_WORK/scripts/config.sh" "$SB_TMP/stamped"; grep -v '^# Stamped by scripts/kit-init' "$SB_TMP/stamped" > "$SB_WORK/scripts/config.sh"
+  _ut_setup claude; cmd="$(_ut_settle)"
+  ( cd "$SB_WORK" && eval "${cmd//<your-trunk>/main}" ) >/dev/null 2>&1 && _ut_setup claude || cf "(unset) the printed command [$cmd] does not settle it: $out"
+  cat "$SB_TMP/stamped" > "$SB_WORK/scripts/config.sh"
+  git -C "$SB_ORIGIN" update-ref refs/heads/master "$x"; git -C "$SB_ORIGIN" update-ref -d refs/heads/main; git -C "$SB_WORK" update-ref -d refs/remotes/origin/master
+  ( cd "$SB_WORK" && eval "${cmd//<your-trunk>/master}" ) >/dev/null 2>&1; _ut_setup claude
+  case "$out" in *"trunk is master, and no deny rule"*) : ;; *) cf "(renamed) after the printed command [$cmd] the missing rule is not named: $out" ;; esac
   _ut_trunk main; _ut_setup claude; [ "$a" = "$out" ] || cf "(last) on main the launch reads otherwise with no remote HEAD"
   case "$out" in *"remote is"*) cf "(remote) a word on the remote where it is origin" ;; esac
   out="$( cd "$SB_WORK" && KWT_REMOTE=up ./scripts/agent-setup.sh --unattended claude 2>&1 )"; case "$out" in "claude -p"*"remote is up"*) : ;; *) cf "(remote) $out" ;; esac
