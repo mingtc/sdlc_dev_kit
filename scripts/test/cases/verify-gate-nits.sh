@@ -331,7 +331,7 @@ case_day_one_puts_back_the_executable_bits_a_copy_dropped() {
       *)    [ "${n:-0}" -ge 20 ] || cf "($row) the run says '$n' programs got their bit back" ;;
     esac
     out="$( cd "$SB_WORK" && ./scripts/check-board.sh 2>&1 )"; _has_text "$out" "board-drift: clean" || cf "($row) check-board.sh does not end clean: $(printf '%s' "$out" | tail -2 | tr '\n' '|' | cut -c1-300)"
-    git clone -q "$SB_ORIGIN" "$SB_TMP/fresh" >/dev/null 2>&1
+    git clone -q --no-local "$SB_ORIGIN" "$SB_TMP/fresh" >/dev/null 2>&1
     [ "$(_bits "$SB_TMP/fresh")" = "$before" ] || cf "($row) a fresh clone holds other bits than the kit ships: $(diff <(printf '%s\n' "$before") <(_bits "$SB_TMP/fresh") | grep '^[<>]' | head -4 | tr '\n' '|')"
     [ -x "$SB_TMP/fresh/scripts/check-board.sh" ] && [ -x "$SB_TMP/fresh/scripts/githooks/commit-msg" ] || cf "($row) the board report or a git hook is not executable in a fresh clone"
     for f in "$SB_WORK" "$SB_TMP/fresh"; do
