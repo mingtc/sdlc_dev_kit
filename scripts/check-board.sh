@@ -2519,7 +2519,8 @@ done
 # on one `↳` line, which the folded report keeps, when it lists no change ticket, has no change read as not yet built, no open
 # card names it (prd:, changes_prd: or a story), and each story in its headings and index table is on a landed card. It has at
 # least one. A read that fails while the trail is built drops the whole line: a name must never come from a card not read.
-m_trail=""; m_ready=""; m_cand=""; m_busy=""; m_unbuilt=""
+# NO FRONT MATTER: a PRD with no `---` pair, a key in it, above its first `## ` heading has no status to read; it is named as that instead.
+m_trail=""; m_ready=""; m_nofm=""; m_cand=""; m_busy=""; m_unbuilt=""
 m_trail_add() { m_trail="${m_trail}${m_trail:+
 }$1"; }
 # Every card is read once with the others of its column (kit_card_rows), and git is asked once for each different commit or
@@ -2571,14 +2572,17 @@ if command -v kit_card_field >/dev/null 2>&1 && command -v kit_card_list >/dev/n
       { sub(/\r$/, "") }
       /^---[ \t]*$/ { fm++ }
       fm == 1 && /^status:/ { status = $0; sub(/^status:[ \t]*/, "", status); gsub(/["\047]/, "", status); sub(/[ \t#].*$/, "", status); status = tolower(status) }   # card-read-exempt: the status of a PRD file, not of a card
+      fm == 1 && !body && /^[A-Za-z_]+:/ { key = 1 }
+      /^## / && !body { body = 1; if (fm < 2) key = 0 }
       /^###+[ \t]/ { h = $0; sub(/^#+/, "", h); story(h) }
       /^\|/ { story(substr($0, 2)) }
       /^## Changes[ \t]*$/ { on = 1; next } /^## / { on = 0 } on && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { n++; if (match($3, /^[A-Za-z0-9_-]+/)) { i = substr($3, 1, RLENGTH); if (!(i in s)) { s[i] = 1; t = t " " i } } }
-      END { print (n + 0) t; print status st }' "$pf" 2>/dev/null || true)"
+      END { if (!key || fm < 2) status = "!none"; print (n + 0) t; print status st }' "$pf" 2>/dev/null || true)"
     m_meta="${m_chg#*"$m_nl"}"; m_chg="${m_chg%%"$m_nl"*}"
     m_status="${m_meta%% *}"; m_ss="${m_meta#"$m_status"}"
     case "$m_status" in
       completed|superseded) ;;
+      '!none') case "requirements/${pf##*/}" in ${PRD_SURFACE:-none}) m_nofm="$m_nofm $m_pid" ;; esac ;;   # an ADR or another document of requirements/ owes none
       *) [ -n "$m_pend" ] || [ -z "$m_ss" ] || m_cand="$m_cand$m_pid$m_ss$m_nl" ;;
     esac
     m_nchg="${m_chg%% *}"; m_ids="${m_chg#* }"; [ "$m_ids" != "$m_chg" ] || m_ids=""
@@ -2706,6 +2710,7 @@ else
   fi
 fi
 [ -z "$m_trail" ] || printf '%s\n' "$m_trail"
+[ -z "$m_nofm" ] || echo "      ⚠ no front matter:$m_nofm — so no status: and no pending_changes: is read, and it is never called ready to close. Put it back from the file's history (git log -p) or as .claude/templates/PRD.template.md has it."
 [ -z "$m_ready" ] || echo "      ↳ ready to close:$m_ready (every story has landed). Take the PRD reading (.claude/roles/on-demand/prd-reading.md), then set status: completed."
 # END prd-coverage arm
 

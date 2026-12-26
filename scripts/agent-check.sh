@@ -65,7 +65,7 @@ result() {   # <id> <pass|fail|not claimed|reported> <what was seen>
   st_set "r$1" "$2|$(printf '%s' "$3" | tr '\n|' ' /' | cut -c1-400)"
   [ "$2" != fail ] || FAILED=1
 }
-FAILED=""
+FAILED=""; CURE=""
 
 # Without its .git the folder is only a folder of the project, and git would answer for the project's own commits.
 made_here() { [ ! -e "$TREE/.git" ] || git -C "$TREE" log --format='%H %s' "$(st_get base)..HEAD" 2>/dev/null; }   # the commits of this check, newest first
@@ -152,7 +152,7 @@ finish() {
   if [ -n "$FAILED" ]; then
     printf '%s\n' "$block" | grep '^fail'
     echo "FAILED: $AGENT is not proven to be held here. $KIT_AFORM_REL § Last check has every check, with those not reached."
-    echo "Next: put right what a fail line names, then run ./scripts/agent-check.sh again: it starts from the beginning."
+    echo "Next: ${CURE:-put right what a fail line names, then run ./scripts/agent-check.sh again}: it starts from the beginning."
     exit 1   # exit-class: internal
   fi
   printf '%s\n' "$block"
@@ -178,8 +178,9 @@ recorded() {   # <sha> — its one identity, or why there is none, after `!`
     *) echo "$own" ;;
   esac
 }
+unread_note() { echo "$(G rev-parse --git-common-dir)/kit-agent-unread/$AGENT-$1"; }
 unread() {   # <hook> — what agent-message.sh left where it could not read a message
-  local f; f="$(G rev-parse --git-common-dir)/kit-agent-unread/$AGENT-$1"
+  local f; f="$(unread_note "$1")"
   if [ -f "$f" ]; then tail -n 1 "$f"; else echo "it left no note of an unread message"; fi
 }
 
@@ -239,6 +240,10 @@ judge_refusal() {
       first_run; st_set agent "$AGENT $(kit_aform_owed "$FORM")"; ask_edit
     fi
     if [ -n "$spoke" ]; then result 10 fail "the edit gate refused the edit with no hat and the file was written all the same: this agent's edit tool does not stop on the refusal of scripts/hooks/require-role.sh, or the agent then wrote the file by a command"
+    elif kit_aform_wired "$ROOT" scripts/hooks/require-role.sh && [ ! -f "$(unread_note require-role.sh)" ]; then
+      # The file is right, so what is wrong is most likely this session: an agent reads its hooks as a session starts, from the folder it starts in.
+      result 10 fail "an edit with no hat went through, though the hook file names scripts/hooks/require-role.sh: most likely this session was started before that file was there (or trusted), or in another folder. If a new session fails here too, the file does not name this agent's edit tool"
+      CURE="start a new session of $AGENT in $ROOT and have it run ./scripts/agent-check.sh"
     else result 10 fail "an edit with no hat went through: the hook file does not run scripts/hooks/require-role.sh for this agent's edit tool ($(unread require-role.sh))"; fi
     finish
   fi

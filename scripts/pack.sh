@@ -279,7 +279,7 @@ case "$CMD" in
         else printf '%s: wrote %s member(s); %s already on disk, left as they are.\n' "$n" "$w" "$k"; fi
         [ "$c" -eq 0 ] || printf '%s: removed %s temporary file(s) (.kitpack.*) a killed unpack had left.\n' "$n" "$c"
       done <<< "$names"
-      echo "Nothing is committed. Next: review what was written, then commit it like any file."
+      echo "Nothing is committed. Next: review what was written, take out each pack you do not keep (./scripts/pack.sh remove <name>), then commit the rest like any file."
     fi ;;
   remove)
     member_paths "$ARG"

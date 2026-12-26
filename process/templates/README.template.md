@@ -36,7 +36,7 @@
 
 ## Status
 
-<early, usable or finished; what comes next>
+<early, usable or finished today>
 
 ## Documentation
 

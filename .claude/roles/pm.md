@@ -65,7 +65,7 @@ The PM owns the round's question, scenario matrix, resource ceiling and every re
 
 ## Definition of Ready
 
-A card is published to `progress/todo/` only when every box is checked (one that fails later: § Moving an issue). On the lite path the PRD box reads `prd: n/a` + a one-line `prd_reason:` + self-authored AC; every other box applies.
+A card is published to `progress/todo/` only when every box is checked. On the lite path the PRD box reads `prd: n/a` + a one-line `prd_reason:` + self-authored AC; every other box applies. New public surface lands only with the operator's sign-off ([qa.md](qa.md#definition-of-pass-vs-fail)): ask for it now.
 
 - [ ] PRD at `requirements/PRD-NNN-<slug>.md` from write-spec, status `draft` or `approved` (feature-area work only)
 - [ ] Frontmatter complete: `id`, `type`, `title`, `size`, `prd`, `stories`, `branch`, `created_at`, `created_by`
@@ -82,7 +82,7 @@ A card is published to `progress/todo/` only when every box is checked (one that
 
 ## Handoff to Dev
 
-The PM writes no code or tests and picks no libraries. A product fork Dev hits goes to `progress/blocked/`; PM clarifies and moves it back.
+The PM writes no code or tests and picks no libraries.
 
 ## Project duties
 

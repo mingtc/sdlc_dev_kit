@@ -10,8 +10,7 @@ effort: medium
 
 You run the narrow class of work: one rule, applied; one question, answered per
 file. The governing workflow is whichever role doc the issue names — usually
-[`.claude/roles/dev.md`](../roles/dev.md) or, where the project keeps it,
-[`.claude/roles/refactorer.md`](../roles/refactorer.md). The cleanup / classifier class is
+[`.claude/roles/dev.md`](../roles/dev.md) or, where the project keeps that role, the Refactorer's. The cleanup / classifier class is
 the `Cleanup / classifier` row of the ladder in `process/MODELS.md`. This file is only the standing riders.
 
 ## Read order (before changing anything)

@@ -66,7 +66,7 @@ anything to start using this kit. In your repository, run all four steps.
 **Step 1**, the offline case, after which the HEAD of the bare side names the trunk:
 
 ```
-git init --bare /path/to/<repo>.git
+git init --bare -q /path/to/<repo>.git
 git -C /path/to/<repo>.git symbolic-ref HEAD refs/heads/<trunk>
 git remote add <remote> /path/to/<repo>.git
 ```
