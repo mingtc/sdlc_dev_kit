@@ -18,7 +18,9 @@ Both search every PRD and ruling and read whole only the PRDs the code was writt
 
 The reader built and reviewed none of it and is told of no suspicion. The session that would set `completed` starts it (in an orchestrated run the Orchestrator, once, at the end, then a PM-hat leg for § 2) or, able to start none, reads by the brief itself and says so in the report.
 
-If one reader cannot hold the scope, divide it by PRD, the code no PRD asked for being one part more: each reader reads its own PRDs whole, and searches all the requirements for what its code does and all the code for what its PRDs rule, so a crossing is met from both sides.
+**The whole product takes two readers.** Each gets the same brief; neither is told of the other. Join their lists before § 2: one finding is one line, in the stronger class (UNMET, GAP, UNSURE, FREE); in doubt, keep both lines. The report says there were two.
+
+If one reader cannot hold the scope, divide it by PRD instead, one reader a part, the code no PRD asked for being one part more: each reader reads its own PRDs whole, and searches all the requirements for what its code does and all the code for what its PRDs rule, so a crossing is met from both sides.
 
 Fill the two blanks and hand it over as it stands:
 
@@ -30,11 +32,11 @@ Fill the two blanks and hand it over as it stands:
 >
 > Read whole `<the PRDs the scope was written for>`, each ruling they cite and each marked `[cross-cutting]`. Search all the rest. Print every title (`grep -hE '^(# |###+ )' requirements/*.md`); search for rules on everything ("every", "no", "any" command, list or file); then, for each behaviour in the scope, for the commands, files, fields and functions it touches, the everyday words a requirement would use for the same, and each shared check or format it calls, or that code like it calls and it does not. Where your tool cuts an answer short, take it in parts. Open the whole story or ruling at each title or hit that could bear on it.
 >
-> List each thing in the scope that a user or a calling program could notice, and that a rebuild from the requirements alone could do differently because none says it: an output and its exact shape where someone depends on it, a limit, a default, an order, rounding, dates, what counts as the same, what is refused and when, what empty or bad input does, data held only in the code.
+> List each thing in the scope that a user or a calling program could notice, and that a rebuild from the requirements alone could do differently because none says it: an output and its exact shape where someone depends on it, the layout of stored data a rebuild must open, a limit, a default, an order, rounding, dates, what counts as the same, what is refused, when, and what the person is told (who, which, what next), what empty or bad input does, what of a person's data is in sight and when, data held only in the code.
 >
 > Then list each requirement or ruling, in any PRD, the scope breaks, leaves out or meets differently. For the PRDs you read whole, do not wait to notice one: take every acceptance criterion in turn, in the scope or not, and compare it with the product. Where it quotes words or a figure, search the product for them. An entry in `superseded_in_part`, or a later ruling, excuses only what it changed. A criterion that still states what a ruling changed, with no such entry, is listed too.
 >
-> Class each line of the first list: GAP (a rebuild could be wrong in a way someone would mind), FREE (nobody would mind) or UNSURE (say who could tell). Every line of the second is UNMET; where two requirements disagree, quote both. FREE lines take one sentence each, those of a kind together. For each other line give:
+> Class each line of the first list by itself: GAP (a rebuild could be wrong in a way someone would mind), FREE (nobody would mind; never where another answer could put a person's data in sight, send someone to the wrong place or leave them stuck) or UNSURE (say who could tell). Every line of the second is UNMET; where two requirements disagree, quote both. FREE lines take one sentence each, those of a kind together. For each other line give:
 >
 > 1. what the product does: `path:line`, and an input that shows it, run where cheap and allowed;
 > 2. the search you made, and the nearest sentence it found;
@@ -63,4 +65,4 @@ Fill the two blanks and hand it over as it stands:
 
 ## What it cannot see
 
-Another reader finds other lines: an empty list proves nothing. A count says each criterion was taken, not that it was compared well. A requirement sharing no word with the code it rules is missed unless its PRD was read whole. What a rebuild gets wrong, only a rebuild shows (`process/doctrine/calibration.md` § A.1, `rituals` pack).
+Another reader finds other lines, which is why the whole product takes two; two miss some as well, and an empty list proves nothing. A count says each criterion was taken, not that it was compared well. A requirement sharing no word with the code it rules is missed unless its PRD was read whole. What a rebuild gets wrong, only a rebuild shows (`process/doctrine/calibration.md` § A.1, `rituals` pack).
