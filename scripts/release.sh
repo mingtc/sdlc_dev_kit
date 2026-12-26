@@ -201,9 +201,7 @@ DIST_ARTIFACT_GLOB=""
 DIST_DOCS=(
 )
 # With no BUILD_COMMAND the manifest is the build, and its tarball is <stem>-vX.Y.Z.tar.gz (the tag): set the
-# stem to the VENDORED_NAME the consumer updater (consumers/update_vendored.sh) is configured with;
-# empty, it is this checkout's directory name. A document's name on the branch is that updater's
-# `<VENDORED_NAME>-<LABEL>.md`.
+# stem; empty, it is this checkout's directory name.
 DIST_ARTIFACT_NAME=""
 DIST_BRANCH="${RELEASE_DIST_BRANCH:-dist}"
 

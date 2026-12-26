@@ -513,7 +513,6 @@ case_a_project_that_shows_signatures_lands_and_stays_signed() {
 # =============================================================================
 _gs_named() {
   cat <<'EOF'
-consumers/update_vendored.sh	another project's file, with no scripts/lib beside it; its tag list asks for no columns
 modules/design/move-check.d/50-design-pin.sh	run by its path; asks only whether a commit is there, and takes an archive's bytes
 modules/design/scripts/design/check-design-cell.py	Python
 modules/design/scripts/design/check-design-links.py	Python
@@ -603,22 +602,3 @@ EOF_GS
   finish "every shipped program that reads what git prints loads lib/refuse.sh, whose git sets back the settings that change it, before its first read, or is named with the reason it does not"
 }
 
-# =============================================================================
-# CASE — update_vendored.sh TAKES THE NEWEST TAG WHERE git PRINTS LISTS IN COLUMNS (column.ui=always).
-# =============================================================================
-case_update_vendored_takes_the_newest_tag_under_column_output() {
-  cf_reset
-  local L="update_vendored.sh builds from the newest release tag although column.ui=always puts several tags on a line" list want
-  make_sandbox
-  [ -f "$SB_WORK/consumers/update_vendored.sh" ] || { teardown; skp "$L" "consumers/ absent"; return; }
-  list="$(sed -n 's/^ *TAG=\$(\(git -C "\$CLONE" tag .*\))$/\1/p' "$SB_WORK/consumers/update_vendored.sh")"
-  [ -n "$list" ] || _fixture_die "${FUNCNAME[0]}: the line that lists the clone's tags was not found"
-  git init -q "$SB_TMP/up"
-  git -C "$SB_TMP/up" -c user.name=t -c user.email=t@sandbox.invalid commit -q --allow-empty -m a
-  for want in 1.0.0 1.1.0 1.2.0 1.10.0; do git -C "$SB_TMP/up" tag "v$want"; done
-  git -C "$SB_TMP/up" config column.ui always
-  want="$(CLONE="$SB_TMP/up" RELEASE_TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+$' COLUMNS=200 bash -c "$list")"
-  [ "$want" = v1.10.0 ] || cf "the newest of four tags was read as [$want]"
-  finish "$L"
-  teardown
-}

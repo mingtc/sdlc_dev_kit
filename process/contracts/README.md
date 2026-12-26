@@ -106,11 +106,7 @@ reason.**
   here.)* The rule above says every travelling script has a sheet. Read
   literally it is false, and it should be — a sheet describes a **reimplementable behaviour**, and
   no class below has one.
-  1. **The consumer-side integration surface** — `consumers/` (the `consumers` pack). These serve a DIFFERENT AUDIENCE:
-     not a project adopting this kit, but a downstream project that VENDORS an artifact from one.
-     A reimplementer building this process from the sheets would not create `consumers/`, and would
-     not be wrong — the test below, applied.
-  2. **Shared internals of contracted scripts** — `scripts/lib/`. These exist so that two or three
+  1. **Shared internals of contracted scripts** — `scripts/lib/`. These exist so that two or three
      consumers do not duplicate an idiom; the behaviour they carry is already specified by the
      sheets of the scripts that call them. **A reimplementer working from the sheets alone would not
      create these files, and would not be wrong.** A library is a factoring decision, not a contract.
@@ -124,7 +120,7 @@ reason.**
   project's to add. A sweep matching literal paths reports every shipped case file as uncovered; it is not.
 <!-- EXEMPT-CLASSES:END -->
 
-**A file `process/MODULES` records** — one a module placed in this project on enable — is the project's, not the kit's, and the self-test's census of travelling scripts skips it: no sheet is owed for a module's script. The census reads `scripts/`, `consumers/` and `setup.sh` only, never `modules/`: a module's own source is covered by [module-lifecycle.md](module-lifecycle.md) as a whole.
+**A file `process/MODULES` records** — one a module placed in this project on enable — is the project's, not the kit's, and the self-test's census of travelling scripts skips it: no sheet is owed for a module's script. The census reads `scripts/` and `setup.sh` only, never `modules/`: a module's own source is covered by [module-lifecycle.md](module-lifecycle.md) as a whole.
 
 **THE HAZARD THIS BLOCK'S SHAPE ANSWERS, stated here because it cannot be stated inside the block.**
 The self-test derives the exempt prefixes from the block above, so **anything in that block that
