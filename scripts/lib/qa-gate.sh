@@ -884,10 +884,12 @@ kit_prep_rc_hint() {
     "         POST_MERGE_PREP='. \"\$HOME/.nvm/nvm.sh\" && npm ci'"
 }
 
-# kit_gate_table_by_hand <repo> <trunk-rev> <trunk> <role> <then> — the way out of a trunk with no gate where its CODE_GLOBS names scripts/verify.sh:
-# register-commit.sh refuses the file and a landing needs the gate that is missing. Prints nothing where register-commit.sh takes it.
+# kit_gate_table_by_hand <repo> <trunk-rev> <trunk> <role> <class> <then> — the way out of a trunk with no gate that runs (KIT_GATE_CLASS empty-table or
+# refused) where its CODE_GLOBS names scripts/verify.sh: register-commit.sh refuses the file and a landing needs the gate. Prints nothing where
+# register-commit.sh takes it. The runner's refusal may have the reader write a new script, which is untracked, so the commands add it too.
 kit_gate_table_by_hand() {
-  local g
+  local g do="mends in scripts/verify.sh what its own refusal above names" msg="mend the gate table"
+  [ "$5" != empty-table ] || { do="declares the gates in scripts/verify.sh (at least one of class core or select)"; msg="declare the gates"; }
   while IFS= read -r g; do
     case "$g" in E\|*) g="${g#E|}" ;; *) continue ;; esac
     # shellcheck disable=SC2254  # the entry is a glob, matched as register-commit.sh matches it
@@ -895,9 +897,10 @@ kit_gate_table_by_hand() {
       $g)
         # kit-route: git push => the operator's act, named so in this Next:
         printf '%s\n' \
-          "Next: ${3}'s CODE_GLOBS names scripts/verify.sh ('$g'), so ./scripts/register-commit.sh refuses it, and a branch cannot land it either, with no gate that runs on ${3} to judge it. A commit made on ${3} and pushed is the way out (process/contracts/verify-gate.md § 7), the operator's act: file it through ./scripts/ask.sh and carry on. In a checkout of ${3}, pulled, the operator declares the gates in scripts/verify.sh (at least one of class core or select), then:" \
-          "         git commit -m \"[${4}] declare the gates\" scripts/verify.sh && git push ${KWT_REMOTE:-origin} ${3}" \
-          "       then ${5}"
+          "Next: ${3}'s CODE_GLOBS names scripts/verify.sh ('$g'), so ./scripts/register-commit.sh refuses it, and a branch cannot land it either, with no gate that runs on ${3} to judge it. A commit made on ${3} and pushed is the way out (process/contracts/verify-gate.md § 7), the operator's act: file it through ./scripts/ask.sh and carry on. In a checkout of ${3}, pulled, the operator ${do}, then runs these, the first only for a script a gate newly names:" \
+          "         git add --chmod=+x <the new script>" \
+          "         git add scripts/verify.sh && git commit -m \"[${4}] ${msg}\" && git push ${KWT_REMOTE:-origin} ${3}" \
+          "       then ${6}"
         return 0 ;;
     esac
   done < <({ git -C "$1" show "${2}:scripts/config.sh" 2>/dev/null || true; } | kit_glob_array CODE_GLOBS - 2>/dev/null)
@@ -941,11 +944,11 @@ $KIT_GATE_PREP_TAIL"
         "       Nothing about the trunk was measured: the runner is absent, empty, or there without its executable bit (mode 100755)." \
         "Next: bring the runner back on the trunk by the row of process/contracts/verify-gate.md § 7 that fits (it holds the commands; do NOT write a new runner over, or in place of, one the trunk holds or once held: its gates go with it). Only a trunk that never held one gets a new one (the operator's act: file it through ./scripts/ask.sh and carry on): write it (the kit ships it as a frame; declare your gates in it), record its bit with  git add --chmod=+x scripts/verify.sh  and land it as that section says. Then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED." ;;
     refused|empty-table)
-       gate_next="Next: declare at least one gate of class core or select in the GATES table of scripts/verify.sh on the trunk (./scripts/verify.sh --list prints the table; the runner's own refusal names anything else it needs) and land it with ./scripts/register-commit.sh, then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED."
-       byhand="$(kit_gate_table_by_hand "$repo" "$tip" "${DEFAULT_BRANCH:-<trunk>}" "$role" "re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED.")"
+       gate_next="Next: declare at least one gate of class core or select in the GATES table of scripts/verify.sh on the trunk (./scripts/verify.sh --list prints the table; the runner's own refusal names anything else it needs) and land it with ./scripts/register-commit.sh, any script a gate newly names in the same call, then re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED."
+       byhand="$(kit_gate_table_by_hand "$repo" "$tip" "${DEFAULT_BRANCH:-<trunk>}" "$role" "$KIT_GATE_CLASS" "re-run  ./scripts/move-issue.sh ${id} qa_complete --role ${role}. NOTHING WAS CHANGED.")"
        [ -z "$byhand" ] || gate_next="$byhand"
        kit_refuse 1 qa-complete-gate-refused-to-run \
-         "Error: the trunk's quick gate REFUSED TO RUN (verify.sh status 2: an empty or malformed GATES table, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
+         "Error: the trunk's quick gate REFUSED TO RUN (verify.sh status 2: an empty or malformed GATES table, a command with shell syntax or a glob, or --quick over a table whose every gate is class full) — ${id} cannot move to qa_complete/." \
          "       Nothing about the trunk was measured: this is the gate's own configuration. A move that no finish-pr.sh landing vouches for needs a gate that runs." \
          "$gate_next" ;;
     could-not-run) kit_refuse 1 qa-complete-gate-could-not-run \

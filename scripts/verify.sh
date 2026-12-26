@@ -235,7 +235,7 @@ for rec in "${GATES[@]}"; do
          "Next: put the command in a script and name the script in the GATES array: \"$g_name|$g_class|./scripts/<your-script>.sh\"." ;;
     *[*?[]*) kit_refuse 2 gate-command-shell-syntax \
          "verify.sh: REFUSING — gate '$g_name' holds a glob (one of * ? [): '$g_cmd'. The shell here reads ** as *, one directory level, so the gate could pass over tests it never ran." \
-         "Next: put the command in a script and name the script in the GATES array: \"$g_name|$g_class|./scripts/<your-script>.sh\". In the script, quote a pattern the tool expands itself ('src/**/*.test.js'); unquoted, ** is one level there too." ;;
+         "Next: put the command in a script and name the script in the GATES array: \"$g_name|$g_class|./scripts/<your-script>.sh\". In the script, quote a pattern the tool expands itself ('src/**/*.test.js'); unquoted, ** is one level there too. A select gate's script passes \"\$@\" on to the tool, or --scope selects nothing." ;;
   esac
 done
 

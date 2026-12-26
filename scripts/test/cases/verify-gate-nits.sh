@@ -159,7 +159,7 @@ _vgr_world() {   # <CODE_GLOBS entry> — an empty table on the trunk, a landing
   publish_sandbox
   seed_branch "$SB_PREFIX-881" loop CHANGE881.txt
 }
-_vgr_cmd() { printf '%s\n' "$1" | sed -n 's/^ *\(git commit .*git push .*\)$/\1/p'; }
+_vgr_cmd() { printf '%s\n' "$1" | sed -n 's/^ *\(git .*git push .*\)$/\1/p'; }
 _vgr_follow() {   # <label> <refusal text> — declare a gate in a trunk checkout and run the printed command as it stands, hooks live, a hat declared
   local cmd rel out rc=0; cmd="$(_vgr_cmd "$2")"
   [ -n "$cmd" ] || { cf "$1: the refusal prints no commit-and-push command to follow: $(printf '%s' "$2" | tail -5 | tr '\n' '|' | cut -c1-500)"; return 1; }
@@ -239,7 +239,7 @@ case_finish_pr_sends_a_refused_table_to_the_trunk() {
 # =============================================================================
 # CASE — kit-init's SELF-CHECK FAILS WHERE check-board.sh NEVER RAN, AND A MISSING hat-file.sh DOES NOT HIDE ITS REFUSALS.
 #   (a) check-board.sh committed without its executable bit: exit nonzero, ✗ that says no verdict was printed, no "COMPLETE and PROVEN";
-#   (b) a check-board.sh that dies before its verdict: the same, and what it printed is shown;
+#   (b) a check-board.sh that dies before its verdict, with nothing printed or after its header: the same, and what it printed is shown;
 #   (c) CONTROL: the untouched tree is proven;
 #   (d) a fresh tree with no commits, no remote and no lib/hat-file.sh: the refusals print, the missing file among them, with no unbound variable.
 # =============================================================================
@@ -249,11 +249,12 @@ case_kit_init_fails_a_board_check_that_never_ran() {
   local out rc row
   if ! has_kit_init; then skp "$L" "scripts/kit-init.sh absent"; return; fi
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  for row in bit dead control; do
+  for row in bit dead header control; do
     kit_init_sandbox
     case "$row" in
       bit)  chmod -x "$SB_WORK/scripts/check-board.sh" ;;
       dead) printf '#!/usr/bin/env bash\necho "board reader broke here" >&2\nexit 7\n' > "$SB_WORK/scripts/check-board.sh" ;;
+      header) printf '#!/usr/bin/env bash\necho "── check-board.sh — board-drift report @ now"\nexit 7\n' > "$SB_WORK/scripts/check-board.sh" ;;
     esac
     publish_sandbox
     rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" 2>&1)" || rc=$?
@@ -278,4 +279,59 @@ case_kit_init_fails_a_board_check_that_never_ran() {
   _has_text "$out" "remote add" || cf "(d) the remote recipe is not printed with it"
   finish "$L"
   teardown
+}
+
+# =============================================================================
+# CASE — EVERY REFUSAL OVER THE TRUNK'S GATE TABLE HAS PRINTED COMMANDS THAT LAND A NEW SCRIPT WITH THE TABLE.
+# The runner's refusal says to write a new script, so the way out has to land that file too: printed for scripts/verify.sh alone, it left the script
+# untracked and the next run was UNRUNNABLE. And a table with a refused record had only the register-commit.sh route, which CODE_GLOBS can close.
+# Four states of the trunk (an empty table or a record with a glob; CODE_GLOBS naming scripts/* or not), each read by the landing and by the mover, eight rows.
+# In each the reader writes scripts/unit.sh (not executable), points the table at it, and runs the printed commands as they stand, hooks live, only the
+# placeholder for the new script filled in; the landing, or the move, then goes through with that script run as the gate.
+# =============================================================================
+_vgn_cmds() {   # <refusal text> — the commands it prints, one per line: the indented git lines, or the register-commit.sh call
+  printf '%s\n' "$1" | sed -n 's/^         \(git .*\)$/\1/p'
+}
+case_every_refusal_over_the_trunks_gate_table_lands_a_new_script_as_printed() {
+  cf_reset
+  local L="over an empty gate table and over a refused record, with CODE_GLOBS naming the runner or not, finish-pr.sh and move-issue.sh print a way out that lands the table with the new script it names, and the landing or the move then goes through"
+  local who state globs out rc cmds rel tag
+  make_sandbox; [ -f "$SB_WORK/scripts/verify.sh" ] || { skp "$L" "scripts/verify.sh absent"; teardown; return; }; teardown
+  _vgn_run() { if [ "$who" = landing ]; then rc=0; out="$( cd "$SB_WORK" && ./scripts/finish-pr.sh "$SB_PREFIX-881" 2>&1 )" || rc=$?; else _mvg_run 882; out="$MVG_OUT"; rc="$MVG_RC"; fi; }
+  for who in landing mover; do for state in empty glob; do for globs in 'scripts/*' 'src/*'; do
+    tag="$who, $state table, CODE_GLOBS $globs"
+    _vgr_world "$globs"
+    if [ "$state" = glob ]; then
+      _declare_gate 'unit|core|cat src/*.txt'
+      git -C "$SB_WORK" add -A; sbcommit -q -m "[Dev] a gate" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+    fi
+    _vgn_run
+    { [ "$rc" -ne 0 ] && _has_text "$out" "REFUSED TO RUN"; } || cf "($tag) not refused (exit $rc)"
+    if [ "$globs" = 'scripts/*' ]; then
+      { _has_text "$out" "operator's act" && _has_text "$out" "'scripts/*'"; } || cf "($tag) the refusal does not say that CODE_GLOBS closes register-commit.sh, nor whose act the way out is"
+      if [ "$state" = glob ]; then _has_text "$out" "the operator declares the gates" && cf "($tag) a table that holds a gate is told to declare one"; fi
+    fi
+    cmds="$(_vgn_cmds "$out")"
+    if [ "$globs" != 'scripts/*' ]; then   # the register-commit.sh route: the call the refusal prints or cites, the new script named in it
+      printf '%s\n' "$out" | sed -n '/REFUSED TO RUN/,$p' | grep '^Next:' | grep -F 'register-commit.sh' | grep -F 'script a gate newly names' >/dev/null \
+        || printf '%s\n' "$out" | sed -n '/REFUSED TO RUN/,$p' | grep '^Next:' | grep -F 'verify-gate.md § 7' | grep -F 'script a gate newly names' >/dev/null \
+        || cf "($tag) the Next does not name the new script beside the table"
+      cmds="./scripts/register-commit.sh --role QA --message \"declare the gates\" scripts/verify.sh scripts/unit.sh"
+    fi
+    [ -n "$cmds" ] || { cf "($tag) the refusal prints no command to follow"; teardown; continue; }
+    printf '#!/bin/sh\necho the-new-script-ran\n' > "$SB_WORK/scripts/unit.sh"
+    [ "$globs" = 'scripts/*' ] || chmod +x "$SB_WORK/scripts/unit.sh"
+    _neu_array "$SB_WORK/scripts/verify.sh" GATES; _declare_gate 'unit|core|./scripts/unit.sh'
+    cmds="$(printf '%s\n' "$cmds" | sed 's#<[^>]*script[^>]*>#scripts/unit.sh#g')"
+    rel="$(_sandbox_hat_file)"; mkdir -p "$SB_WORK/$(dirname "$rel")"; printf 'QA %s\n' "$who" > "$SB_WORK/$rel"
+    git -C "$SB_WORK" config core.hooksPath scripts/githooks
+    rc=0; ( cd "$SB_WORK" && env -u MSG_OK bash -e -c "$cmds" ) > "$SB_TMP/way" 2>&1 || rc=$?
+    [ "$rc" -eq 0 ] || cf "($tag) the printed commands exited $rc: $(printf '%s' "$cmds" | tr '\n' '|'): $(tail -5 "$SB_TMP/way" | tr '\n' '|' | cut -c1-300)"
+    git -C "$SB_WORK" config --unset core.hooksPath
+    _vgn_run
+    { [ "$rc" -eq 0 ] && _has_text "$out" "the-new-script-ran"; } \
+      || cf "($tag) after the printed commands the re-run exited $rc: $(printf '%s' "$out" | tail -6 | tr '\n' '|' | cut -c1-400)"
+    teardown
+  done; done; done
+  finish "$L"
 }
