@@ -707,6 +707,7 @@ case_pack_unpack_then_remove_leaves_the_tree_as_it_was() {
   [ "$(cat "$t/p/docs/other.md")" = mine ] || cf "(c) the project's own file changed"
   case "$PKC_OUT" in *"wrote 3 member"*) ;; *) cf "(c) unpack did not say it wrote 3 members: $(printf '%s' "$PKC_OUT" | head -2 | tr '\n' '|')" ;; esac
   case "$PKC_OUT" in *"Nothing is committed"*) ;; *) cf "(c) unpack did not say nothing is committed" ;; esac
+  case "$PKC_OUT" in *"pack.sh remove <name>"*"then commit"*) ;; *) cf "(c) unpack does not say to take out a pack nobody keeps before the commit" ;; esac
   _pkc_pack list
   case "$PKC_OUT" in *"unpacked"*) ;; *) cf "(d) list does not say unpacked after an unpack: $(printf '%s' "$PKC_OUT" | tr '\n' '|' | cut -c1-200)" ;; esac
   _pkc_pack unpack fix

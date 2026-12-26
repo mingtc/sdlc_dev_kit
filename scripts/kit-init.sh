@@ -1114,7 +1114,7 @@ if [ ${#PF[@]} -gt 0 ]; then
   bare repo is a perfectly good $REMOTE, and needs no forge account.
 
   Step 1, after which the HEAD of the bare side names the trunk:
-        git init --bare /path/to/${_bare}
+        git init --bare -q /path/to/${_bare}
         git -C /path/to/${_bare} symbolic-ref HEAD refs/heads/${TRUNK:-<your-trunk>}
         git remote add $REMOTE /path/to/${_bare}
   Step 2, the trunk if it does not exist yet, then, if there are no commits yet, the kit AS UNZIPPED:

@@ -2118,7 +2118,7 @@ case_kit_init_directory_name_is_validated() {
   rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --project-name "The Bell and Rota" 2>&1)" || rc=$?
   printf '%s\n' "$out" | grep -F 'remote + trunk recipe' >/dev/null \
     || cf "(control) origin/HEAD unset, and the remote recipe was not printed: $(printf '%s' "$out" | tail -4 | tr '\n' '|')"
-  printf '%s\n' "$out" | grep -F 'git init --bare /path/to/The\ Bell\ \&\ Rota.git' >/dev/null \
+  printf '%s\n' "$out" | grep -F 'git init --bare -q /path/to/The\ Bell\ \&\ Rota.git' >/dev/null \
     || cf "(control) the recipe does not shell-quote the directory's name: $(printf '%s\n' "$out" | grep -F 'init --bare')"
   git -C "$SB_WORK" remote set-head origin "$SB_TRUNK" >/dev/null 2>&1
 

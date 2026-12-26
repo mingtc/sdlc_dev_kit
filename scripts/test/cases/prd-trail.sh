@@ -785,6 +785,7 @@ case_the_prd_trail_asks_git_once_a_commit_and_answers_from_the_commit_the_report
 # reaches only a session that opens it. Arm [m] names each on one `↳` line, which the folded report keeps. Silent: a PRD already
 # completed or superseded, one with a change ticket listed, a change not yet built, an open card (by prd:, changes_prd: or a
 # story), a story no landed card covers (in a heading or the index table; a declined card covers none), or no story at all.
+# A PRD with no front matter is named on a line of its own, on which the verdict does not turn either.
 # =============================================================================
 # _pt_stories <F-S id>… — story headings, the body _pt_prd writes.
 _pt_stories() { local s; for s in "$@"; do printf '##### %s — a story\n\n- [ ] AC1: a thing\n\n' "$s"; done; }
@@ -859,6 +860,17 @@ $(_pt_stories F1-S1)"; _pt_prd PRD-$i tabled ;;
     out="$( PATH="$SB_TMP/shim-ready:$PATH" cb_run )"
     printf '%s\n' "$out" | grep -F 'ready to close:' >/dev/null && cf "(unread) a PRD is called ready although its pending_changes: could not be read"
   fi
+  # with no front matter there is no status to read: each such PRD is named on one line and never as ready, and another document of requirements/ is not
+  printf '%s\n' "$out" | grep -F 'no front matter' >/dev/null && cf "(whole) PRDs with front matter are called without"
+  printf '# PRD-014\n\n#### PRD-014-F1-S1 — a story\n' > "$SB_WORK/requirements/PRD-014-bare.md"
+  printf -- '<!-- a comment -->\n\n---\n\n# PRD-015\n\n## Context\n\nNote: a word.\n\n---\n' > "$SB_WORK/requirements/PRD-015-half.md"
+  printf '# ADR-001\n' > "$SB_WORK/requirements/ADR-001-other.md"
+  _pt_card done "$p-814" s014 "prd: PRD-014" "stories: [PRD-014-F1-S1]"
+  _pt_publish "two PRDs without front matter"
+  out="$( cd "$SB_WORK" && env -u CLAUDE_PROJECT_DIR ./scripts/check-board.sh 2>&1 )"
+  case "$out" in *"⚠ no front matter: PRD-014 PRD-015 — "*) ;; *) cf "(bare) the default report does not name the two PRDs with no front matter, and them alone: $(printf '%s\n' "$out" | grep -F 'no front matter' | cut -c1-200)" ;; esac
+  printf '%s\n' "$out" | grep -F 'ready to close:' | grep -F 'PRD-014' >/dev/null && cf "(bare) a PRD whose status nobody can read is called ready to close"
+  [ "$(printf '%s\n' "$out" | grep '^── board-drift:')" = "$(printf '%s\n' "$v")" ] || cf "(bare) the line moved the verdict"
   # the PRDs set completed: the line is gone, so it can always be cleared
   for c in PRD-001-ready PRD-002-crlf; do sed -i.bak 's/^status: [a-z]*/status: completed/' "$SB_WORK/requirements/$c.md"; done
   rm -f "$SB_WORK"/requirements/*.bak

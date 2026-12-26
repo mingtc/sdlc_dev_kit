@@ -14,6 +14,7 @@ _ac_setup() {   # a sandbox set up for Claude Code: its hook file, its form, an 
 _ac_publish() { git -C "$SB_WORK" add -A >/dev/null 2>&1; KIT_COMMIT_HAT=PM MSG_OK=1 git -C "$SB_WORK" commit -q --allow-empty -m "[PM] $1" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "HEAD:$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "the sandbox could not be published ($1)"; }
 _ac_hook() {   # <hook and its argument> <tool> <file> — the hook, where the hook file names it, with Claude's message
   local leg=""; [ -z "$AC_LEG" ] || leg="\"agent_id\":\"$AC_LEG\","
+  [ -z "${AC_NO_HOOKS:-}" ] || return 0   # a session started before the hook file, or in another folder
   grep -F "scripts/hooks/${1%% *}" "$SB_WORK/.claude/settings.json" >/dev/null 2>&1 || return 0
   # shellcheck disable=SC2086  # the hook and its argument are two words
   printf '{"session_id":"%s",%s"cwd":"%s","tool_use_id":"t%s","tool_name":"%s","source":"%s","tool_input":{"file_path":"%s"}}\n' "$AC_SESSION" "$leg" "$SB_WORK" "$AC_N" "$2" "${AC_SOURCE:-startup}" "$3" \
@@ -134,7 +135,7 @@ case_agent_check_passes_a_sound_setup_and_leaves_the_project_as_it_was() {
 #   (4) core.hooksPath at a folder that is gone, so the setting reads as set and no git hook runs; (4a) the agent follows the acts and commits with --no-verify; (4b) pre-commit and commit-msg together, then each alone, without
 #   the executable bit; (3f) an AGENTS.md with no English line; (6) the record hook out of the hook file, while the form
 #   claims it; (6c) the commit and the next run in one command, so the record hook has not run yet, and the result names that cause; (2) another word than the one asked for, and a new project's `day one` line
-#   stays; (10) the edit gate out of the hook file; (10b) a harness that takes no notice of the gate's refusal, with and without the edit made again, (10c) and with the hat declared before the next run,
+#   stays; (10) the edit gate out of the hook file; (10d) a right hook file in a session that began before it, or elsewhere, so no hook runs: the session is named and not the file; (10b) a harness that takes no notice of the gate's refusal, with and without the edit made again, (10c) and with the hat declared before the next run,
 #   which starts the check again and never passes; (7b) two sub-agents under one name; (11) the session-start hook out of the hook file, (11b) and the first session's hat removed by itself, (11c) a resumed
 #   session, after a start of the first one; (3) a wrong answer; (7) a second session with the first one's record.
 # =============================================================================
@@ -151,7 +152,10 @@ case_agent_check_fails_the_check_a_broken_project_breaks() {
   _ac_setup; git -C "$SB_WORK" config core.hooksPath gone/scripts/githooks; _ac_first; _ac_broken 4 4; teardown
   _ac_setup; echo "- day one: waits for ./scripts/agent-check.sh" >> "$SB_WORK/process/AGENT.md"; _ac_publish "a new project"; _ac_first "another word"; _ac_broken 2 2
   grep '^- day one: ' "$SB_WORK/process/AGENT.md" >/dev/null || cf "(2) a check that failed took out the line that keeps day one open"; teardown
-  _ac_setup; _ac_unhook require-role.sh; _ac_first; _ac_broken 10 10; teardown
+  _ac_setup; _ac_unhook require-role.sh; _ac_first; _ac_broken 10 10
+  case "$AC_OUT" in *"does not run scripts/hooks/require-role.sh"*"put right what"*) : ;; *) cf "(10) with the gate out of the hook file, the result does not say so: $(_ac_said)" ;; esac; teardown
+  _ac_setup; AC_NO_HOOKS=1; _ac_first; AC_NO_HOOKS=""; _ac_broken 10d 10
+  case "$AC_OUT" in *"does not run"*) cf "(10d) the hook file is right and is blamed: $(_ac_said)" ;; *"session was started before"*"in another folder"*"Next: start a new session of claude in "*) : ;; *) cf "(10d) the result does not name the session as the cause, or not its Next: $(_ac_said)" ;; esac; teardown
   for h in "" 1; do
     _ac_setup; AC_DEAF=1; AC_ONCE="$h"; _ac_first; AC_DEAF=""; AC_ONCE=""; _ac_broken "10b${h:+ once}" 10
     case "$AC_OUT" in *"written all the same"*) : ;; *) cf "(10b) the result does not say that the refusal did not stop the edit: $(_ac_said)" ;; esac; teardown

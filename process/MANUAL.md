@@ -351,7 +351,7 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
   ticket its PRD neither lists nor holds a `## Changes` line for; an open ticket whose `prd_at:` is behind the PRD's latest version, or that names a PRD and no
   `prd_at:`. All are silent for a PRD that lists no change ticket and holds no `## Changes` line, and a ticket with no
   `prd_at:` is warned about only once its PRD is on that trail: older PRDs and tickets work untouched, and a PRD's
-  first version is the commit it is at.
+  first version is the commit it is at. A PRD with no front matter is always named.
 
 ## The Dev → QA handoff (the boundary)
 

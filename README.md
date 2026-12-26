@@ -118,7 +118,7 @@ If the remote is to be a folder on your own disk, create it now, so that the HEA
 ([`process/GIT-HOSTING.md`](process/GIT-HOSTING.md) § 3 says why):
 
 ```sh
-git init --bare /abs/path/to/<project>.git
+git init --bare -q /abs/path/to/<project>.git
 git -C /abs/path/to/<project>.git symbolic-ref HEAD refs/heads/main
 ```
 
