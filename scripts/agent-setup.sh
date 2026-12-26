@@ -73,6 +73,13 @@ if [ -n "$UNATTENDED" ]; then
       "Error: $OUT is missing, or its deny list or launch line cannot be read, so nothing would hold a run that nobody watches." \
       "$NEXT" "       NOTHING WAS CHANGED."
   fi
+  P=.claude/settings.unattended.json; [ -f "$ROOT/$P" ] || P="$P.example"
+  T="$(kit_aform_trunk_open "$ROOT" "$ROOT/$P")"
+  [ -z "$T" ] || kit_refuse 1 agent-setup-trunk-not-denied \
+    "Error: this project's trunk is $T, and no deny rule of $P names it, so a run that nobody watches could push straight to it (git push ${KWT_REMOTE:-origin} feature/x:$T)." \
+    "Next: a person adds the deny rule \"Bash(git push *:$T*)\" with the command below, at the project's root, commits .claude/settings.unattended.json, and runs this again:" \
+    "  $(kit_aform_trunk_rule "$P" "$T")" \
+    "       NOTHING WAS CHANGED."
   printf '%s\n' "$OUT"; exit 0
 fi
 

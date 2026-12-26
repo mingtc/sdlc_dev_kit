@@ -3214,6 +3214,11 @@ echo "[w] The Run it row against the unattended profile (reports only; never cha
 # BEGIN run-it arm
 w_prof="$CB_TREE/.claude/settings.unattended.json"
 [ -f "$w_prof" ] || w_prof=""
+# A trunk of another name than main, which the shipped deny rules do not name: read where the project runs unattended, whatever its agent.
+if [ -n "$w_prof" ] || [ "${KIT_UNATTENDED:-}" = 1 ]; then
+  w_open="$(kit_aform_trunk_open "$REPO_ROOT" "${w_prof:-$CB_TREE/.claude/settings.unattended.json.example}" 2>/dev/null || true)"
+  [ -z "$w_open" ] || echo "      ⚠ no deny rule of the unattended profile names this project's trunk, $w_open, so a run that nobody watches could push straight to it. Next: a person runs ./scripts/agent-setup.sh --unattended <agent>, which prints the command that adds the rule"
+fi
 if [ -z "$w_prof" ] && [ "${KIT_UNATTENDED:-}" != 1 ]; then
   echo "      – not read: no .claude/settings.unattended.json, and KIT_UNATTENDED is not 1, so this project is not read as running unattended  (skipped)"
 elif w_agent="$(kit_aform_get "$CB_TREE/$KIT_AFORM_REL" agent 2>/dev/null)"; [ -n "$w_agent" ] && [ "$w_agent" != claude ]; then

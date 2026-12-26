@@ -227,6 +227,9 @@ kit_require_issue_id() {
 # one of the two: a folder's name may hold a space or an apostrophe, and the command is pasted as it is printed.
 kit_sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 kit_shq() { case "$1" in ''|*[!A-Za-z0-9_./+:@%,=-]*) kit_sq "$1" ;; *) printf '%s' "$1" ;; esac; }
+# kit_psq <path>: kit_sq for a path a printed git command takes. Git reads such a path as a pattern, so `git checkout HEAD -- 'docs/[a].md'`
+# also writes over docs/a.md: a name with a pattern character, or a leading `:`, gets git's own mark for "exactly this path".
+kit_psq() { case "$1" in *[]*?[\\]*|:*) kit_sq ":(literal)$1" ;; *) kit_sq "$1" ;; esac; }
 
 # kit_hooks_replaced <root>: what wiring core.hooksPath to scripts/githooks is about to stop, as the text to print once it is wired;
 # nothing where no hook of the project's own is in force. Git runs the hooks of one directory only. Call it BEFORE the config is set.
