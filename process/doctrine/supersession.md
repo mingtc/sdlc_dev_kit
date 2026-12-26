@@ -81,6 +81,8 @@ It joins the existing `supersedes: []` / `references: []` frontmatter fields.
   optional line at the overtaken section or AC, a pointer too, restating nothing:
   `Superseded in part: <issue-id>, <YYYY-MM-DD>.` (a `[decision: D-NN]` may stand for the issue id).
   The list stays the index; the line warns the reader who opens the section and skips the frontmatter.
+  Neither reaches a second copy of the rule elsewhere in the spec, such as a story table's `AC summary` cell:
+  empty that cell, or cut the copy, in the same change.
 - **Document it in three places** so a session cannot miss it: the spec-authoring role doc (where
   a ruling is authored — `.claude/roles/pm.md` in a stock installation), the spec template's
   frontmatter (where a new spec inherits it — `.claude/templates/PRD.template.md`), and this rule

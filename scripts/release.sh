@@ -185,7 +185,7 @@ RELEASE_DOCS=(
 # docs, no scripts — the allowlist is the point.
 #
 # HISTORY POLICY: REPLACE. The orphan is rebuilt from nothing and force-pushed, so
-# the branch is always ONE commit; the archive is the annotated tags plus your
+# the branch is always ONE commit; the archive is the annotated tags (the source, no artifact) plus your
 # changelog on the trunk. Anyone who made a FULL clone of the dist branch needs
 # --force on their next pull; the documented consumer command is a fresh shallow clone.
 RELEASE_PUBLISH=false
@@ -597,7 +597,7 @@ _publish_cleanup() {
 }
 
 publish_dist() {
-  local work tagtree distdir artifact rec src dst _pd_list
+  local work tagtree distdir artifact rec src dst _pd_list _pd_beside
   publish_configured || return 1
   work="$(mktemp -d)" || { echo "release.sh: could not create a temp dir for the publish step." >&2; return 1; }
   _PUBLISH_WORK="$work"
@@ -639,9 +639,13 @@ publish_dist() {
   distdir="$work/pub"
   mkdir -p "$distdir"
   cp "$artifact" "$distdir/"
+  _pd_beside="    $(basename "$artifact")"
   for rec in ${DIST_DOCS[@]+"${DIST_DOCS[@]}"}; do
     src="${rec%%|*}"; dst="${rec#*|}"
-    [ -f "$tagtree/$src" ] && cp "$tagtree/$src" "$distdir/$dst"
+    [ -f "$tagtree/$src" ] || continue
+    case "$dst" in ''|*/) dst="$dst$(basename "$src")" ;; esac
+    mkdir -p "$distdir/$(dirname "$dst")" && cp "$tagtree/$src" "$distdir/$dst" || continue
+    _pd_beside="$_pd_beside"$'\n'"    $dst"
   done
 
   cat > "$distdir/README.md" <<EOF
@@ -649,11 +653,11 @@ publish_dist() {
 
 The current release's artifact and its documents. Nothing else lives here.
 
-    $(basename "$artifact")
+$_pd_beside
 
 This branch is REPLACED on every release (one commit, force-pushed) — clone it
-with \`--depth 1\`. Older artifacts come from the annotated tags, which are
-authoritative.
+with \`--depth 1\`. No older artifact is kept: a release's annotated tag holds the source
+to build it from.
 EOF
 
   # A FRESH repo rather than `git checkout --orphan` in this one: it starts with no

@@ -1036,11 +1036,14 @@ case_release_ship_manifest_is_driven_against_the_bump() {
 case_release_publish() {
   cf_reset
   if ! has_release; then skp "release.sh distribution branch" "scripts/release.sh absent"; return; fi
-  local out rc files
+  local out rc files page
 
   make_sandbox
   seed_release_files 1.1.0
   enable_publish
+  # a document the tag lacks, one for a folder of its own, one with no destination, and a record with no `|`
+  rel_insert DIST_DOCS '"NO-SUCH-GUIDE.md|sandbox-GUIDE.md" "NOTES.md|docs/GUIDE.md" "NOTES.md|" "docs/HOW.md"'
+  mkdir -p "$SB_WORK/docs"; echo how > "$SB_WORK/docs/HOW.md"
   publish_sandbox
   write_board_stub "$SB_TMP/board-clean.sh" clean
   write_build_stub "$SB_TMP/build-stub.sh"
@@ -1063,10 +1066,16 @@ case_release_publish() {
     || cf "the run never printed the consumer clone line: $out"
   # THE ALLOWLIST, exactly.
   files="$(dist_files)"
-  [ "$files" = "$(printf '%s\n' README.md sandbox-1.1.0.pkg sandbox-NOTES.md | sort)" ] \
+  [ "$files" = "$(printf '%s\n' NOTES.md README.md docs/GUIDE.md docs/HOW.md sandbox-1.1.0.pkg sandbox-NOTES.md | sort)" ] \
     || cf "dist carries the wrong file set: $(printf '%s' "$files" | tr '\n' ' ')"
   printf '%s\n' "$files" | grep -E '^(scripts/|progress/|pkg\.conf|VERSION)$' >/dev/null \
     && cf "dist carries repo material it must never carry: $files"
+  # THE PAGE NAMES WHAT LIES BESIDE IT, and sends nobody to a tag for an artifact: a tag holds the source.
+  page="$(git -C "$SB_ORIGIN" show refs/heads/dist:README.md 2>/dev/null)"
+  [ "$(printf '%s\n' "$page" | sed -n 's/^    //p' | sort)" = "$(printf '%s\n' "$files" | grep -vx README.md)" ] \
+    || cf "the page does not list exactly what lies beside it: $(printf '%s' "$page" | tr '\n' '|')"
+  case "$page" in *"artifacts come from the annotated tags"*) cf "the page says an older artifact comes from its tag, which holds only the source" ;; esac
+  case "$page" in *"annotated tag holds the source"*) : ;; *) cf "the page does not say what an older release's tag holds: $(printf '%s' "$page" | tr '\n' '|')" ;; esac
   # BUILT AT THE TAG: the artifact's name carries the TAGGED version, which exists
   # only in the tag's tree, and it is byte-identical to a fresh build there.
   local a b

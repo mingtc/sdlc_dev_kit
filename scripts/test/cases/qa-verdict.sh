@@ -465,7 +465,9 @@ case_finish_pr_qa_verdict_fail_row_on_pass_refuses() {
 # =============================================================================
 # CASE — THE TABLE'S AC IDS MUST MATCH THE CARD'S AC CHECKLIST ONE FOR ONE.
 # (a) the card's AC checklist grew an id the table never gained; (b) the table names an id the
-# checklist does not have.
+# checklist does not have; (c) a table whose first column is headed `AC` is refused by the line of its heading,
+# which is counted as no row; (d) the same with a FAIL row in it: the FAIL is still refused;
+# (e) a criterion's own row whose verdict cell reads `verdict` is a row with a bad verdict, never the heading.
 # =============================================================================
 case_finish_pr_qa_verdict_ac_mismatch_refuses() {
   cf_reset
@@ -507,8 +509,23 @@ case_finish_pr_qa_verdict_ac_mismatch_refuses() {
   origin_has_path "CHANGE655B.txt" && cf "(b) the branch was merged before the refusal"
   grep -q 'refusal=qa-verdict-ac-mismatch' "$SB_TMP/rec-b"/*.tsv 2>/dev/null \
     || cf "(b) no progress record carries refusal=qa-verdict-ac-mismatch: $(cat "$SB_TMP/rec-b"/*.tsv 2>/dev/null)"
+  case "$out" in *"AC9 (line $(grep -n '^| AC9 ' "$fb" | cut -d: -f1))"*) : ;; *) cf "(b) the refusal does not give the line of the AC9 row: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
 
-  finish "finish-pr.sh refuses a landing whose QA Verdict table's AC ids do not match the card's own AC checklist one for one — missing (a) or extra (b) — naming the mismatch, with a refusal=qa-verdict-ac-mismatch record"
+  local fc="$SB_TMP/headed.md" ln
+  perl -ne 's/^\| AC id \|/| AC |/; print unless /^\| AC9 /' "$fb" > "$fc"
+  ln="$(grep -n '^| AC |' "$fc" | cut -d: -f1)"
+  [ -n "$ln" ] || _fixture_die "case_finish_pr_qa_verdict_ac_mismatch_refuses: (c) the heading was not changed"
+  _acm_gate() { rc=0; out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-c" bash -c '. scripts/lib/refuse.sh; . scripts/config.sh; . scripts/lib/qa-gate.sh; kit_qa_verdict_check "$@"' _ "$fc" "$idb" "$SB_WORK" HEAD 2>&1 )" || rc=$?; }
+  _acm_gate
+  [ "$rc" -ne 0 ] || cf "(c) a table headed 'AC' passed the gate"
+  case "$out" in *"line $ln"*"'AC id'"*) : ;; *) cf "(c) the refusal does not name line $ln and the heading it wants: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  case "$out" in *"evidence kind 'evidence kind'"*|*"Extra in the table"*) cf "(c) the heading is refused as a row too: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  perl -i -pe 's/^(\| AC1 \|) PASS /$1 FAIL_AC /' "$fc"; _acm_gate
+  case "$rc:$out" in 0:*) cf "(d) a FAIL row under the wrong heading passed" ;; *"has FAIL row(s) on a PASS landing: AC1"*) : ;; *) cf "(d) the FAIL row under the wrong heading is not named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+  perl -ne 's/^(\| AC1 \|) PASS /$1 verdict /; print unless /^\| AC9 /' "$fb" > "$fc"; _acm_gate
+  case "$rc:$out" in 0:*|*"is headed"*) cf "(e) a criterion's own row whose verdict cell reads 'verdict' is taken for the heading: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; *"AC1 (verdict 'verdict')"*) : ;; *) cf "(e) the row's verdict is not named: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)" ;; esac
+
+  finish "finish-pr.sh refuses a landing whose QA Verdict table's AC ids do not match the card's own AC checklist one for one — missing (a) or extra (b) — naming the mismatch, with a refusal=qa-verdict-ac-mismatch record, and names the line of a heading other than 'AC id' (c, d), which a criterion's own row is never taken for (e)"
   teardown
 }
 

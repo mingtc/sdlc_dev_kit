@@ -329,12 +329,11 @@ for _hf in "$(git rev-parse --show-toplevel 2>/dev/null || true)/$KIT_HAT_FILE_R
 done
 if [ -n "$_hat_decl" ] && [ "$(printf '%s' "$_hat_decl" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$ROLE" | tr 'A-Z' 'a-z')" ]; then
   {
-    echo "Warning: this session's declared hat is '$_hat_decl', and this landing signs as '$ROLE'. The seat that lands a change is the reviewing one,"
-    echo "         not the one that wrote it (process/contracts/landing-gate.md § 2). This warning alone stops nothing, but a verdict this session's own thread"
-    echo "         committed is refused under another hat (qa-verdict-seat-hat). If '$_hat_decl' wrote"
-    echo "         this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
-    echo "         A sub-agent declares no hat (its brief says so), so the hat named here is the dispatching session's, not the sub-agent's: for a"
-    echo "         QA sub-agent landing as QA the warning is expected, and it is not a refusal or a reason to stop."
+    echo "Warning: this session's declared hat is '$_hat_decl', and this landing signs as '$ROLE'."
+    echo "         A sub-agent declares no hat, so the one named here is the dispatching session's: a QA sub-agent landing as QA carries on."
+    echo "         Any other session: the seat that lands a change is the reviewing one, not the one that wrote it (process/contracts/landing-gate.md § 2)."
+    echo "         If '$_hat_decl' wrote this branch, stop and hand the landing to the reviewing seat; if it did not, declare the right hat or pass --role."
+    echo "         This warning alone stops nothing, but a verdict this session's own thread committed is refused under another hat (qa-verdict-seat-hat)."
   } >&2
 fi
 
