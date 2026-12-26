@@ -591,7 +591,7 @@ case_no_shipped_file_hard_codes_the_grep_path() {
     case "$rel" in */KIT-RELEASE-NOTES.md|*/KIT-RELEASE-HISTORY.md|process/KIT-RELEASE-NOTES.md|process/KIT-RELEASE-HISTORY.md) continue ;; esac
     grep -F -- "$needle" "$f" >/dev/null 2>&1 && hits="$hits $rel"
   done <<EOF_MAN
-$(_shipped_paths "$REAL_REPO_ROOT")
+$(_shipped_paths "$REAL_REPO_ROOT" | _only_kit_text)
 EOF_MAN
   [ "$n" -gt 0 ] || cf "(control) no shipped path was read, from process/KIT-MANIFEST or a pack, so the scan covered nothing"
   [ -z "$hits" ] || cf "a shipped file names a grep binary by its path — use plain grep (a non-interactive shell resolves it from PATH), or move the reason beside the one test that needs a specific binary:$hits"
@@ -606,7 +606,7 @@ EOF_MAN
 # =============================================================================
 case_the_notification_feature_is_not_shipped_and_the_watchdog_is_at_scripts_stall() {
   cf_reset
-  local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" rel f hits="" paths="" n=0 ctl
+  local man="$REAL_REPO_ROOT/process/KIT-MANIFEST" rel f hits="" paths="" n=0 ctl ours; ours="$(_kit_text_paths)"
   local names="no""tify\\.sh|no""tify-hook|scripts/no""tify/|NO""TIFY_|TELE""GRAM_|notifi""cation\\.md|Outbound notifi""cation"
   [ -f "$man" ] || _fixture_die "case_the_notification_feature_is_not_shipped_and_the_watchdog_is_at_scripts_stall: process/KIT-MANIFEST is absent, which the startup guard should already have refused."
   ctl="$(mktemp)"; printf 'x=scripts/%s.sh\n' "no""tify" > "$ctl"
@@ -617,6 +617,7 @@ case_the_notification_feature_is_not_shipped_and_the_watchdog_is_at_scripts_stal
     case "$rel" in scripts/no""tify*|*/notifi""cation.md|scripts/no""tify.sh) paths="$paths $rel" ;; esac
     f="$REAL_REPO_ROOT/$rel"
     [ -f "$f" ] || continue
+    grep -Fx -- "$rel" <<< "$ours" >/dev/null || continue
     n=$((n+1))
     case "$rel" in process/KIT-RELEASE-NOTES.md|process/KIT-RELEASE-HISTORY.md) continue ;; esac
     grep -E -- "$names" "$f" >/dev/null 2>&1 && hits="$hits $rel"
@@ -1232,7 +1233,7 @@ req.end(); setTimeout(() => { console.log('TIMEOUT'); process.exit(1) }, 5000)
 WSEOF
   _bs_start() {   # <scripts dir>: starts its server.cjs on a free port; sets BS_PORT BS_PID BS_TOK; 1 when it never announced itself
     local sd="$1" i
-    BS_PORT="$("$nodebin" -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
+    BS_PORT="$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
     rm -rf "$SB_TMP/sess"; mkdir -p "$SB_TMP/sess"
     BRAINSTORM_PORT="$BS_PORT" BRAINSTORM_DIR="$SB_TMP/sess" "$nodebin" "$sd/server.cjs" > "$SB_TMP/server.out" 2>&1 &
     BS_PID=$!
@@ -1392,7 +1393,7 @@ $rel
     grep -rqE "$(printf '%s' "${rel%/*}" | sed 's/[.[\*^$]/\\&/g')/<[a-z-]+>\.(sh|py|message)" "$cdir" 2>/dev/null && continue
     miss="$miss $rel"
   done <<EOF
-$(grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/setup.sh" "$REAL_REPO_ROOT/install-kit.sh" 2>/dev/null | sort)
+$(grep -rlE '^(#|<!--) KIT-CLASS: (KIT|MIXED)' "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/setup.sh" "$REAL_REPO_ROOT/install-kit.sh" 2>/dev/null | _only_kit_text | sort)
 EOF
 
   [ -z "$miss" ] \
@@ -1420,10 +1421,10 @@ EOF
 case_missing_option_value_refuses() {
   cf_reset
   make_sandbox
-  local f base arms=0 guarded=0 defs="" bad=""
+  local f base arms=0 guarded=0 defs="" bad="" ours; ours="$(_kit_text_paths)"
 
   for f in "$REAL_SCRIPTS"/*.sh; do
-    [ -f "$f" ] || continue
+    [ -f "$f" ] && grep -Fx "scripts/${f##*/}" <<< "$ours" >/dev/null || continue   # the kit's text only
     base="$(basename "$f")"
     # A value-taking arm is a case arm that shifts TWO. Derived, never listed.
     while IFS= read -r ln; do
@@ -3328,6 +3329,9 @@ case_project_md_one_row_per_contract_sheet() {
                 seen && /^```sh$/ { inblk=1; next }
                 inblk && /^```$/ { exit }
                 inblk { print }' "$pm")"
+  if [ -z "$block" ] && [ -n "$(_tree_has_lived)" ]; then
+    skp_lived "PROJECT.md: one row per contract sheet" "this project's PROJECT.md no longer prints the contract-sheet check"; teardown; return
+  fi
   case "$block" in *"process/contracts/"*"UNROWED"*) : ;; *) cf "PROJECT.md's printed contract-sheet check was not found — the extraction no longer reads its shape, so the assertions below have no operand"; finish "PROJECT.md: one row per contract sheet"; teardown; return ;; esac
 
   local got
@@ -3678,7 +3682,7 @@ $ghostpre" ] || cf "(control) the resolver did not report exactly the two undefi
     fi
     [ -z "$got" ] || miss="$miss $rel:$(printf '%s' "$got" | tr '\n' ',')"
   done <<EOF_MAN
-$(awk '!/^#/ && NF >= 2 { print $2 }' "$man")
+$(awk '!/^#/ && NF >= 2 { print $2 }' "$man" | _only_kit_text)
 EOF_MAN
   [ "$n" -gt 0 ] || cf "(control) no path was read from process/KIT-MANIFEST, so the scan covered nothing"
   [ "$ncited" -gt 20 ] || cf "(control) only $ncited case name(s) were found cited across $n file(s) — the pattern stopped matching"
@@ -3888,7 +3892,7 @@ case_status_folder_set_is_declared_in_one_shipped_script() {
     n=$((n+1))
     grep -E -- "$re" "$f" >/dev/null 2>&1 && hits="$hits $rel"
   done <<EOF_MAN
-$(awk '!/^#/ && NF >= 2 { print $2 }' "$man")
+$(awk '!/^#/ && NF >= 2 { print $2 }' "$man" | _only_kit_text)
 EOF_MAN
   [ "$n" -ge 20 ] \
     || cf "(control) only $n shipped script file(s) were scanned, too few to be the shipped script population; the scan lost its operand"
@@ -3946,7 +3950,7 @@ _manifest_files_naming_a_module() {  # <root> <module name>… — "<file>" for 
     case "$rel" in packs/*) continue ;; esac
     [ -f "$root/$rel" ] && list+=("$rel")
   done <<C1_ROWS_EOF
-$(grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}')
+$(grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}' | if [ "$root" = "$REAL_REPO_ROOT" ]; then _only_kit_text; else cat; fi)
 C1_ROWS_EOF
   for n in "$@"; do
     # The module's own path, not a longer name that starts with it or a directory that ends in `modules`.
@@ -3993,7 +3997,7 @@ case_core_names_no_packed_module() {
 # =============================================================================
 case_manifest_walking_checks_see_pack_members() {
   cf_reset
-  local L="the shipped paths a census walks include a file a pack holds once it is on disk, so a planted call past the floor in a module pack's script is found as in a loose one, and none is listed while the pack is unpacked nowhere"
+  local L="the shipped paths a census walks include a file a pack holds once it is on disk, so a planted call past the floor in a module pack's script is found as in a loose one, and none is listed while the pack is unpacked nowhere; the reader that tells the project's text from the kit's names the shipped files a project wrote in and no other"
   local kp="$REAL_SCRIPTS/lib/kitpack.sh" t got w i1='py''thon3' pack n nm=0 want members
   [ -f "$kp" ] || { cf "scripts/lib/kitpack.sh is absent: there is no reader to drive"; finish "$L"; return; }
   t="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: no scratch directory"
@@ -4012,6 +4016,15 @@ case_manifest_walking_checks_see_pack_members() {
   [ "$got" = "$want" ] || cf "(b) with the pack unpacked the paths are [$got], want [$want]"
   [ -n "$(_floor_hits "$i1" "$t/r" "$t/r/modules/pk/hooks/x.sh")" ] || cf "(c) the census's detector does not find the planted call in the member"
   got="$(grep -v '^#' "$t/r/process/KIT-MANIFEST" | awk '{print $2}' | sort | tr '\n' ' ')"
+  # THE KIT'S TEXT AND THE PROJECT'S: with rows that hold the files' own checksums nothing is the project's; a kit file and a pack's
+  # member the project wrote in are, and a file of the project's own is no shipped path.
+  printf 'a rule\n' > "$t/r/process/SHEET.md"; printf 'a rule\n' > "$t/r/process/OTHER.md"
+  ( cd "$t/r" && for w in scripts/lib/kitpack.sh packs/pk.kitpack process/SHEET.md process/OTHER.md; do printf '%s  %s  KIT  -\n' "$(_ku_sha "$w")" "$w"; done ) > "$t/r/process/KIT-MANIFEST"
+  w="$(_project_text_in "$t/r" | tr '\n' ' ')"
+  [ -z "$w" ] || cf "(f) no file was written in, and the reader calls these the project's: [$w]"
+  printf 'our rule\n' >> "$t/r/process/SHEET.md"; printf '# ours\n' >> "$t/r/modules/pk/hooks/x.sh"; printf 'ours\n' > "$t/r/process/OURS.md"
+  w="$(_project_text_in "$t/r" | sort | tr '\n' ' ')"
+  [ -z "$(_ku_sha "$kp")" ] || [ "$w" = "modules/pk/hooks/x.sh process/SHEET.md " ] || cf "(f) of a kit file and a pack's member written in, the reader calls [$w] the project's"
   case "$got" in *modules/pk/hooks/x.sh*) cf "(d) the manifest alone lists the member, so the ablation below proves nothing" ;; esac
   # THE TREE: each shell program a module pack holds, on disk, is among the paths.
   for pack in "$REAL_REPO_ROOT"/packs/*.kitpack; do

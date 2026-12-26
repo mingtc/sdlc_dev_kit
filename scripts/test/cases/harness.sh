@@ -220,7 +220,7 @@ case_probe_victim_selection_survives_pipefail() {
   #    as a population, so each file is judged by exactly one of the two rules.
   local shipped_rows shipped_files
   shipped_files="$(find "$REAL_SCRIPTS" "$REAL_REPO_ROOT/consumers" -type f \
-                     \( -name '*.sh' -o -name 'commit-msg' \) 2>/dev/null \
+                     \( -name '*.sh' -o -name 'commit-msg' \) 2>/dev/null | _only_kit_text \
                    | grep -vxF -f <(_harness_sources) || true)"
   [ -n "$shipped_files" ] \
     || _fixture_die "case_probe_victim_selection_survives_pipefail: found no shipped scripts to census — a guard over an empty population passes forever."
@@ -329,7 +329,7 @@ case_shipped_membership_tests_do_not_pipe_a_list() {
     || _fixture_die "case_shipped_membership_tests_do_not_pipe_a_list: the census flagged $(printf '%s\n' "$rows" | grep -c .) of the 3 hazardous spellings (printf with a newline, echo, a braced name) and none of the 4 lines it must pass — it would be green over the hazard or red over the cure. Rows: $rows"
   rm -f "$sample"
 
-  files="$(find "$REAL_SCRIPTS" "$REAL_REPO_ROOT/consumers" -type f 2>/dev/null \
+  files="$(find "$REAL_SCRIPTS" "$REAL_REPO_ROOT/consumers" -type f 2>/dev/null | _only_kit_text \
              | grep -vxF -f <(_harness_sources) || true)"
   [ -n "$files" ] \
     || _fixture_die "case_shipped_membership_tests_do_not_pipe_a_list: found no shipped scripts to census — a guard over an empty population passes forever."
@@ -1381,7 +1381,7 @@ case_every_core_case_is_defined_where_the_shipped_add_ons_are() {
       [ -d "$REAL_REPO_ROOT/modules/$m" ] || gone="$gone $m"
     done < <(awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^modules\/[^\/]+\//) { split($i, p, "/"); print p[2]; break } }' "$man" | sort -u)
   fi
-  if [ -n "$gone" ]; then skp "$L" "the add-on(s)$gone this kit ships are absent from this tree, so which listed cases they define cannot be judged here"; return; fi
+  if [ -n "$gone" ]; then _skp_absent "$L" "the add-on(s)$gone this kit ships are absent from this tree (no module.manifest), so which listed cases they define cannot be judged here" "modules/$(set -- $gone; echo "$1")/module.manifest"; return; fi
   names="$(awk '/^CORE_CASES=\(/ { f = 1; next } f && /^\)/ { exit } f { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 != "") print }' "$HARNESS_ENTRY")"
   [ -n "$names" ] || _fixture_die "${FUNCNAME[0]}: no CORE_CASES block was read from run.sh — its shape moved."
   packed="$( _harness_packed_note "$REAL_REPO_ROOT"; printf '%s\n' "$PACKED_CASES" | cut -f1 )"

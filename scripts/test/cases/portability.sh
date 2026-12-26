@@ -185,7 +185,7 @@ case_no_awk_program_in_a_shipped_shell_program_uses_an_interval_expression() {
   done < <( { find "$REAL_REPO_ROOT/scripts" "$REAL_REPO_ROOT/consumers" "$REAL_REPO_ROOT/modules" "$REAL_REPO_ROOT/.claude/skills" -type f -not -path '*/test/*' 2>/dev/null; [ -f "$REAL_REPO_ROOT/setup.sh" ] && echo "$REAL_REPO_ROOT/setup.sh"; [ -f "$REAL_REPO_ROOT/install-kit.sh" ] && echo "$REAL_REPO_ROOT/install-kit.sh"; } |
     while IFS= read -r f; do
       head -n 1 "$f" 2>/dev/null | grep -aE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)' >/dev/null && printf '%s\n' "$f"
-    done | sort )
+    done | _only_kit_text | sort )
   [ "$n" -gt 5 ] || cf "(b) the scan read only $n shell program(s): the population was not found"
   # (c) the population is every file with a shell shebang, not the files named *.sh: the hooks and the skills' scripts too.
   for f in githooks/prepare-commit-msg githooks/commit-msg githooks/post-commit githooks/post-merge consumers/hooks/post-merge; do

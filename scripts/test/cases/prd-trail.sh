@@ -85,7 +85,7 @@ case_the_creating_scripts_pin_a_ticket_to_the_prd_version() {
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   kit_init_sandbox
   local v1 v2 c n out rc p="$SB_PREFIX"
-  [ -x "$SB_WORK/scripts/new-bug.sh" ] && [ -x "$SB_WORK/scripts/new-refactor.sh" ] || { skp "$L" "a creating script is absent from this tree"; teardown; return; }
+  [ -x "$SB_WORK/scripts/new-bug.sh" ] && [ -x "$SB_WORK/scripts/new-refactor.sh" ] || { _skp_absent "$L" "new-bug.sh or new-refactor.sh is absent from this tree" scripts/new-refactor.sh; teardown; return; }
   _pt_templates
   _pt_prd PRD-001 probe
   _pt_publish "a PRD"

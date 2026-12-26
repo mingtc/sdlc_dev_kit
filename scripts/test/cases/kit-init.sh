@@ -520,6 +520,7 @@ case_hat_file_lives_outside_the_harness_directory() {
   # release notes and their history (which say what moved): the role docs, skills, templates and the stub
   # are where an instruction to write the hat file lives. A project's own words about the move are not.
   _old_literal_hits "$REAL_REPO_ROOT" "$old"; hits="$_OLD_HITS"
+  local ours; ours="$(_kit_text_paths)"
   [ "$_OLD_N_MAN" -gt 0 ] || cf "(control) no path was read from process/KIT-MANIFEST, so the old-literal scan covered nothing"
   [ "$_OLD_N_JUDGED" -gt 0 ] || cf "(control) every manifest path was set aside as the project's own, so the old-literal scan judged nothing"
   # The new literal: in the lib (the definition) and the shipped ignore file, and in no other code. The
@@ -527,6 +528,7 @@ case_hat_file_lives_outside_the_harness_directory() {
   for f in "$REAL_SCRIPTS"/*.sh "$REAL_SCRIPTS"/lib/*.sh "$REAL_SCRIPTS"/hooks/* "$REAL_SCRIPTS"/githooks/* \
            "$REAL_REPO_ROOT/.gitignore" "$REAL_REPO_ROOT"/process/*.md "$REAL_REPO_ROOT"/process/contracts/*.md; do
     [ -f "$f" ] || continue
+    case "$f" in */scripts/*.sh) grep -Fx "${f#"$REAL_REPO_ROOT"/}" <<< "$ours" >/dev/null || continue ;; esac
     case "$f" in */KIT-RELEASE-NOTES.md|*/KIT-RELEASE-HISTORY.md) continue ;; esac
     [ -z "$rel" ] || ! grep -F -- "$rel" "$f" >/dev/null 2>&1 || case "$f" in *.md) : ;; *) lits="$lits ${f#"$REAL_REPO_ROOT"/}" ;; esac
   done
@@ -3656,21 +3658,21 @@ case_role_set_read_is_one_expression() {
     || _fixture_die "case_role_set_read_is_one_expression: could not derive the canonical read out of lib/role-set.sh — a census with no expression to compare against passes forever."
 
   # Every site that reads ROLE_PREFIXES through sed uses THAT expression.
-  rows="$(grep -rn "sed -n \"s/\^ROLE_PREFIXES" "$REAL_SCRIPTS" 2>/dev/null \
+  local f miss="" sites
+  sites="$( { grep -rl "sed -n \"s/\^ROLE_PREFIXES" "$REAL_SCRIPTS" 2>/dev/null || true; } | _only_kit_text | sort )"
+  rows="$(while IFS= read -r f; do [ -z "$f" ] || grep -Hn "sed -n \"s/\^ROLE_PREFIXES" "$f"; done <<< "$sites" \
           | grep -vF "$expr_" || true)"
   [ -z "$rows" ] \
     || cf "a ROLE_PREFIXES read uses an expression other than the canonical one ('$expr_') — the copies then disagree about the same file with nothing in either to show it: $(printf '%s' "$rows" | tr '\n' ' ' | cut -c1-220)"
 
   # ── INSTRUMENT CHECK: the census still finds the population. A search that stopped
   #    matching reports "no divergence" about nothing.
-  n="$(grep -rc "sed -n \"s/\^ROLE_PREFIXES" "$REAL_SCRIPTS" 2>/dev/null | awk -F: '{t+=$2} END{print t+0}')"
+  n="$(while IFS= read -r f; do [ -z "$f" ] || grep -c "sed -n \"s/\^ROLE_PREFIXES" "$f"; done <<< "$sites" | awk '{t+=$1} END{print t+0}')"
   [ "$n" -ge 4 ] \
     || cf "the census found only $n ROLE_PREFIXES read(s) — expected at least 4. A low count means the idiom changed shape, NOT that the sites agree"
 
   # EVERY SITE DECLARES ITS FALLBACK POLICY, over the derived site set and never a typed list: a
   # new site that copies the canonical expression and declares nothing passes arm 1.
-  local f miss="" sites
-  sites="$( { grep -rl "sed -n \"s/\^ROLE_PREFIXES" "$REAL_SCRIPTS" 2>/dev/null || true; } | sort )"
   [ -n "$sites" ] \
     || _fixture_die "case_role_set_read_is_one_expression: the site derivation found no file reading ROLE_PREFIXES, so the fallback-policy arm would pass over an empty population. Arm 1's own instrument check above should have caught this first."
   while IFS= read -r f; do

@@ -104,7 +104,7 @@ HARNESS_BASHN_EOF
     [ -n "$rel" ] && [ -f "$REAL_REPO_ROOT/$rel" ] || continue
     case "$rel" in scripts/*) files+=("$REAL_REPO_ROOT/$rel"); n_man=$((n_man + 1)) ;; esac
   done <<HARNESS_MANIFEST_EOF
-$(awk '!/^#/ && NF >= 2 { print $2 }' "$man")
+$(awk '!/^#/ && NF >= 2 { print $2 }' "$man" | _only_kit_text)
 HARNESS_MANIFEST_EOF
   [ "$n_man" -gt 0 ] || cf "(control) no script was read from process/KIT-MANIFEST, so the scan covered only the harness"
   hits="$(_stdin_syntax_uses ${files[@]+"${files[@]}"})"
@@ -162,7 +162,7 @@ HARNESS_NAME_EOF
     esac
     files+=("$REAL_REPO_ROOT/$rel"); n_man=$((n_man + 1))
   done <<HARNESS_NAMEMAN_EOF
-$(awk '!/^#/ && NF >= 2 { print $2 }' "$man")
+$(awk '!/^#/ && NF >= 2 { print $2 }' "$man" | _only_kit_text)
 HARNESS_NAMEMAN_EOF
   [ "$n_man" -gt 0 ] || cf "(control) no shell program was read from process/KIT-MANIFEST, so the scan covered only the harness"
   hits="$(_unbraced_name_uses ${files[@]+"${files[@]}"} | LC_ALL=C sort -u)"

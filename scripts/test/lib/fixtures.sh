@@ -307,6 +307,11 @@ _sandbox_scripts() {
   # an arm or a check plants it. Only the files go; the directory's README stays.
   rm -f "$SB_WORK"/scripts/check-board.d/[0-9][0-9]-*.sh
   rm -rf "$SB_WORK/scripts/move-check.d" "$SB_WORK/scripts/qa-cell.d"
+  # ...and so is every script the project wrote beside the kit's: a census of the sandbox's scripts/ judges the kit's programs.
+  if [ -n "$(_tree_has_lived)" ]; then
+    _shipped_paths "$REAL_REPO_ROOT" | sed -n 's|^scripts/|./|p' | awk 'NR == FNR { k[$0] = 1; next } !($0 in k)' - <(cd "$SB_WORK/scripts" && find . -type f) |
+      while IFS= read -r key; do rm -f "$SB_WORK/scripts/$key"; done
+  fi
   # ...and reset every config-block seam `cp` just carried in (see _kit_neutral_config).
   # PLACEMENT IS LOAD-BEARING: it must run BEFORE _declare_sandbox_gate, which declares the
   # sandbox's gate into the emptied GATES table. case_kit_init_gate_and_remote_refusals(a)
@@ -583,6 +588,12 @@ _member_removed_in() {
   local man="$1/process/KIT-MANIFEST" d="$2"
   [ ! -e "$1/$2" ] && [ -f "$man" ] || return 1
   _manifest_row_is_optional "$man" "$2" && return 0
+  # Two options no row marks, both in process/EXTRACTION.md's DELETE-IF-UNUSED row: the pack of a module the catalogue lists, and what serves the Refactorer alone.
+  case "$2" in
+    packs/*.kitpack) d="${2#packs/}"; _manifest_names_row "$man" "$2" && grep -F "| \`${d%.kitpack}\` |" "$1/process/MODULES.md" >/dev/null 2>&1; return ;;
+    .claude/skills/refactor-audit/*|.claude/skills/refactor-planning/*|.claude/skills/safety-net-check/*|.claude/skills/migration-planning/*|dev/refactor/*)
+      [ ! -e "$1/.claude/roles/refactorer.md" ] && _manifest_row_is_optional "$man" .claude/roles/refactorer.md && [ ! -e "$1/${2%/*}" ] && return 0 ;;
+  esac
   while [ "${d%/*}" != "$d" ]; do
     d="${d%/*}"
     [ -e "$1/$d" ] && return 1
@@ -636,6 +647,43 @@ SHIPPED_PACK_EOF
   return 0
 }
 
+# THE KIT'S TEXT AND THE PROJECT'S. A case that polices the words the kit ships (a name spelled once, a program on the floor, no
+# batch runner named) reads the kit's files, never the project's: an owner may write any word in a README, a register or a script
+# of their own. On a tree not adopted every shipped path is the kit's. On one past day one a file is the kit's while its bytes are
+# what process/KIT-MANIFEST, or the pack that holds it, records. Without a sha256 tool nothing tells the two apart, so all are read.
+# case_manifest_walking_checks_see_pack_members holds the reader on a fabricated root.
+#
+# _project_text_in <root> — the shipped paths of <root> on disk with other bytes than the kit gave them, one per line.
+_project_text_in() {
+  local root="$1" kp="$1/scripts/lib/kitpack.sh" dir ext pk t m sums=""
+  if command -v shasum >/dev/null 2>&1; then sums="shasum -a 256 -c -"
+  elif command -v sha256sum >/dev/null 2>&1; then sums="sha256sum -c -"; else return 0; fi
+  awk '!/^#/ && NF >= 2 { print $1 "  " $2 }' "$root/process/KIT-MANIFEST" | ( cd "$root" && LC_ALL=C $sums 2>/dev/null ) | sed -n 's/: FAILED$//p'
+  [ -f "$kp" ] || return 0
+  read -r dir ext <<< "$( . "$kp" >/dev/null 2>&1; printf '%s %s' "${KIT_PACK_DIR:-}" "${KIT_PACK_EXT:-}" )"
+  [ -n "$dir" ] && [ -n "$ext" ] || return 0
+  t="$(_tmp_make d kit-text)" || return 0
+  for pk in "$root/$dir"/*."$ext"; do
+    [ -f "$pk" ] && mkdir "$t/m" && sh "$kp" unpack "$pk" "$t/m" >/dev/null 2>&1 </dev/null || { rm -rf "$t/m"; continue; }
+    ( cd "$t/m" && find . -type f ) | while IFS= read -r m; do
+      m="${m#./}"; [ ! -f "$root/$m" ] || cmp -s "$t/m/$m" "$root/$m" || printf '%s\n' "$m"
+    done
+    rm -rf "$t/m"
+  done
+  rm -rf "$t"
+}
+# _kit_text_paths — the shipped paths whose text is the kit's in this tree, one per line.
+_kit_text_paths() {
+  if [ -z "$(_tree_has_lived)" ]; then _shipped_paths "$REAL_REPO_ROOT"; return; fi
+  awk 'NR == FNR { p[$0] = 1; next } !($0 in p)' <(_project_text_in "$REAL_REPO_ROOT"; echo) <(_shipped_paths "$REAL_REPO_ROOT")
+}
+# _only_kit_text — a filter for a census that walks this tree: the paths on standard input, absolute or from the root, less those
+# whose text is the project's: a file of its own and a kit file it wrote in. On a tree not adopted every path passes.
+_only_kit_text() {
+  if [ -z "$(_tree_has_lived)" ]; then cat; return; fi
+  R="$REAL_REPO_ROOT/" awk 'NR == FNR { k[$0] = 1; next } { p = $0; if (index(p, ENVIRON["R"]) == 1) p = substr(p, length(ENVIRON["R"]) + 1); if (p in k) print }' <(_kit_text_paths; echo) -
+}
+
 # _setup_kit_half <root> — <root>/setup.sh as the self-test reads and runs it, on standard output. A copy the manifest records is
 # all the kit's and comes whole. In any other, what stands between the FILL markers is the project's: it comes out as blank
 # lines (line numbers hold), with the GATE the closing report prints set. Status 1 without one pair of markers.
@@ -656,6 +704,12 @@ _setup_kit_half() {
 # case must fail on it.
 _member_removed() {
   [ -n "$(_tree_has_lived)" ] && _member_removed_in "$REAL_REPO_ROOT" "$1"
+}
+
+# _skp_absent <case finish line> <why, naming the file> <kit-root-relative path> — the outcome of a case whose subject is not in
+# this tree: N/A where the project removed it as the kit invites, SKIP otherwise.
+_skp_absent() {
+  if _member_removed "$3"; then skp_lived "$1" "$2"; else skp "$1" "$2"; fi
 }
 
 # _delete_if_unused_members_all_removed [<path prefix>…] — true when process/KIT-MANIFEST names at

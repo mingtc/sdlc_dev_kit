@@ -596,7 +596,7 @@ _pkc_named_outside() {
       if grep -sIE -e "$n" "$f" >/dev/null 2>&1; then printf '%s\n' "$rel"; break; fi
     done
   done <<EOF_PKC_NAMED
-$(grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}')
+$(grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}' | if [ "$root" = "$REAL_REPO_ROOT" ]; then _only_kit_text; else cat; fi)
 EOF_PKC_NAMED
 }
 
@@ -630,7 +630,7 @@ case_packs_dir_is_named_once() {
     n=$(( n + 1 ))
     grep -nE "(KIT_PACK_DIR|KIT_PACK_EXT)=|=\"?$dir\"?([[:space:]]|\$)|\\.$ext\"" "$REAL_REPO_ROOT/$rel" 2>/dev/null | grep -v '^[0-9]*:[[:space:]]*#' >/dev/null && cf "(d) $rel assigns the pack directory or extension itself instead of asking the reader"
   done <<EOF_PKC_PROGS
-$(grep -v '^#' "$man" | awk '{print $2}')
+$(grep -v '^#' "$man" | awk '{print $2}' | _only_kit_text)
 EOF_PKC_PROGS
   [ "$n" -gt 0 ] || cf "(instrument) not one shipped shell program was read"
 

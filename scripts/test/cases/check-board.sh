@@ -3618,9 +3618,9 @@ case_check_board_arm_s_names_the_blank_ladder_rows() {
   _set_table_cells "$lad" "<fill in>"
   want="$(_rows_in_table "$lad")"
   [ "$want" -gt 0 ] || _fixture_die "$lad has no ladder rows to blank"
-  # A project that removed the Refactorer leaves its optional ladder row blank (the seam skips a class
-  # whose leaf worker is gone), and that row is not a blank left.
-  if _member_removed .claude/agents/refactorer-worker.md; then want=$((want - 1)); fi
+  # A project that removed the Refactorer deletes its optional ladder row or leaves it blank (the seam skips a class
+  # whose leaf worker is gone), and a row left is not a blank left.
+  if _member_removed .claude/agents/refactorer-worker.md && grep -E '^\| \*\*Refactorer' "$lad" >/dev/null; then want=$((want - 1)); fi
   publish_sandbox
   out="$(cb_run)"; sec="$(printf '%s\n' "$out" | _cb_s_section)"
   v_blank="$(printf '%s\n' "$out" | grep '^── board-drift')"
@@ -4550,6 +4550,9 @@ case_check_board_fill_arm_reads_the_shipped_fixed_gate_rows() {
 $rows
 ROWS_EOF
   nfixed="$(wc -l < "$fixed" | tr -d ' ')"
+  if [ "${nfixed:-0}" -eq 0 ] && [ -n "$(_tree_has_lived)" ]; then
+    skp_lived "check (g2): the shipped fixed gate rows" "no gate row of this project's PROJECT.md names a script the kit ships"; teardown; return
+  fi
   [ "${nfixed:-0}" -ge 1 ] \
     || _fixture_die "case_check_board_fill_arm_reads_the_shipped_fixed_gate_rows: no gate row names a shipped script, so the derivation lost its operand."
 
@@ -4802,6 +4805,12 @@ case_project_credential_blank_is_countable() {
   # copies, and a case that SKIPS is not a case that passed.
   local pm="$REAL_REPO_ROOT/PROJECT.md"
   if [ ! -f "$pm" ]; then skp "PROJECT.md's credential blank stays countable" "PROJECT.md absent"; teardown; return; fi
+
+  # The sheet offers the whole section for deletion to a project that touches no secret, so on a tree past day one its absence is an answer.
+  if [ -n "$(_tree_has_lived)" ] && ! grep -q 'Read vs write separation' "$pm"; then
+    skp_lived "PROJECT.md's credential blank stays countable" "PROJECT.md has no 'Read vs write separation' line: this project deleted the credential section, which the sheet offers"
+    teardown; return
+  fi
 
   # INSTRUMENT: the section must be found, or the count below is zero-over-nothing.
   grep -q 'Read vs write separation' "$pm" \
@@ -6842,9 +6851,10 @@ case_check_board_fold_keeps_the_graduation_verdict_and_the_hooks_line() {
   def="$(cb_run_default)"
   printf '%s\n' "$def" | grep -F 'hooks: off' >/dev/null && cf "(4) hooks: off printed with .claude/settings.json present"
   printf '%s\n' "$def" | grep -E '→ graduation COMPLETE' >/dev/null || cf "(4) the verdict line is gone once the hooks are on"
-  # A [g] with a finding prints whole.
+  # A [g] with a finding prints whole: an optional member with no recorded answer (planted, since a project may have removed every one).
   printf '%s\n' "# LOCAL-PROCEDURES.md" > "$SB_WORK/process/LOCAL-PROCEDURES.md"
-  git -C "$SB_WORK" add process/LOCAL-PROCEDURES.md >/dev/null 2>&1
+  printf '# KIT-DISPOSITION: DELETE-IF-UNUSED\n' > "$SB_WORK/scripts/planted-option.sh"
+  git -C "$SB_WORK" add process/LOCAL-PROCEDURES.md scripts/planted-option.sh >/dev/null 2>&1
   sbcommit -m "[PM] forget the kept lines" --quiet >/dev/null 2>&1
   git -C "$SB_WORK" push origin "$SB_TRUNK" >/dev/null 2>&1
   def="$(cb_run_default)"
