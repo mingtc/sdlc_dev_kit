@@ -1202,6 +1202,57 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
 }
 
 # =============================================================================
+# CASE — A SIGNAL ENDS check-board.sh --branch WITH ITS OWN STATUS, AND LEAVES NOTHING, WHEREVER IT LANDS.
+# Bash drops an INT when the step it waits for handled it and ended by itself, so without a trap the read ran on and exited 0. Two stubs on
+# PATH fix the moment: each marks it, waits for the signal, and then ends 0 as a program that handles it does.
+#   (a) `sed`, printing the comparison's answer, which the script itself waits for: INT, TERM and HUP give 130, 143 and 129
+#   (b) `mktemp`, the scratch directory made and its name not yet read: the same, and the directory is gone
+# =============================================================================
+case_check_board_branch_ends_with_the_signals_status_and_no_trace_wherever_the_signal_lands() {
+  cf_reset
+  make_sandbox
+  _bpf_seed_requirements
+  local id="$SB_PREFIX-795" bin="$SB_TMP/sig-bin" tmpd="$SB_TMP/sig-tmp" mark="$SB_TMP/sig-mark" step sig want pid st i before after
+  _bpf_begin "$id" sig
+  _bpf_end "$id" sig
+  mkdir -p "$bin" "$tmpd"
+  {
+    printf '#!/usr/bin/env bash\nreal=%q\n' "$(command -v sed)"
+    printf '%s\n' '{ [ "${SIG_STEP:-}" = sed ] && [ "$*" = "s/^/      /" ]; } || exec "$real" "$@"' "trap 'exit 0' INT TERM HUP" ': > "$SIG_MARK"; i=0' 'while [ $i -lt 300 ]; do sleep 0.2; i=$((i+1)); done; exit 9'
+  } > "$bin/sed"
+  {
+    printf '#!/usr/bin/env bash\nreal=%q\n' "$(command -v mktemp)"
+    printf '%s\n' '{ [ "${SIG_STEP:-}" = mktemp ] && case "$*" in *check-board-branch.*) true ;; *) false ;; esac; } || exec "$real" "$@"' "trap 'echo \"\$d\"; exit 0' INT TERM HUP" 'd="$("$real" "$@")"; : > "$SIG_MARK"; i=0' 'while [ $i -lt 300 ]; do sleep 0.2; i=$((i+1)); done; exit 9'
+  } > "$bin/mktemp"
+  chmod +x "$bin/sed" "$bin/mktemp"
+  before="$(git -C "$SB_WORK" worktree list --porcelain)"
+  for step in sed mktemp; do
+    for sig in INT TERM HUP; do
+      rm -f "$mark"
+      ( cd "$SB_WORK" && exec perl -e 'use POSIX; setsid(); $SIG{$_} = "DEFAULT" for qw(INT TERM HUP); exec @ARGV' env -u CLAUDE_PROJECT_DIR PATH="$bin:$PATH" TMPDIR="$tmpd" SIG_STEP="$step" SIG_MARK="$mark" ./scripts/check-board.sh --branch "feature/$id-sig" > "$SB_TMP/sig.out" 2>&1 ) &
+      pid=$!
+      for i in $(seq 1 300); do [ -e "$mark" ] && break; sleep 0.2; done
+      if [ ! -e "$mark" ]; then
+        kill -KILL "-$pid" 2>/dev/null; wait "$pid" 2>/dev/null || :
+        cf "($step, $sig) the read never reached the step within 60 s: $(tail -3 "$SB_TMP/sig.out" | tr '\n' '|' | cut -c1-200)"; continue
+      fi
+      kill -"$sig" "-$pid" 2>/dev/null
+      for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+      if kill -0 "$pid" 2>/dev/null; then kill -KILL "-$pid" 2>/dev/null; cf "($step, $sig) the read was still running 30 s after the signal"; fi
+      st=0; wait "$pid" 2>/dev/null || st=$?
+      case "$sig" in INT) want=130 ;; TERM) want=143 ;; *) want=129 ;; esac
+      [ "$st" -eq "$want" ] || cf "($step, $sig) the read ended with status $st, not $want"
+      for i in 1 2 3 4 5; do [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] && break; sleep 0.2; done
+      [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || { cf "($step, $sig) the read left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"; rm -rf "${tmpd:?}"; mkdir -p "$tmpd"; }
+      after="$(git -C "$SB_WORK" worktree list --porcelain)"
+      [ "$before" = "$after" ] || cf "($step, $sig) the read changed the worktree list"
+    done
+  done
+  finish "check-board.sh --branch ends with 130, 143 or 129 on INT, TERM or HUP and leaves no directory and no worktree, where the step it waits for handles the signal and ends 0 (sed), and where its scratch directory is made and not yet named (mktemp)"
+  teardown
+}
+
+# =============================================================================
 # CASE — A MERGE THAT CONFLICTS LEAVES THE CHECK UNRUNNABLE, SAID ON STDOUT, AND THE SQUASH REFUSES.
 # The check reads the tree the landing would produce; with no such tree it prints that it did not
 # run instead of reading as a pass, and the landing is still refused by the squash itself.
