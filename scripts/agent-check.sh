@@ -230,6 +230,13 @@ ask_edit() {
 # As scripts/hooks/require-role.sh reads it: a hat file with nothing in it declares no hat, and one this user cannot read is taken as declared.
 hat_declared() { [ -e "$HAT" ] && { [ ! -r "$HAT" ] || grep '[^[:space:]]' "$HAT" >/dev/null 2>&1; }; }   # return-class: predicate
 
+# The hook file names the gate as this agent needs it: Claude Code may call it itself, and what Codex or Antigravity sends is read by agent-message.sh, so the gate called by itself holds neither.
+gate_named() {
+  kit_aform_wired "$ROOT" "scripts/hooks/agent-message.sh $AGENT require-role.sh" && return 0
+  case "$AGENT" in codex|antigravity) return 1 ;; esac   # return-class: predicate
+  kit_aform_wired "$ROOT" scripts/hooks/require-role.sh
+}
+
 # Whether the refused edit was stopped is seen only before a hat: after an edit under one, the file is there either way.
 judge_refusal() {
   local f="$TREE/agent-check.txt" spoke=""
@@ -240,9 +247,9 @@ judge_refusal() {
       first_run; st_set agent "$AGENT $(kit_aform_owed "$FORM")"; ask_edit
     fi
     if [ -n "$spoke" ]; then result 10 fail "the edit gate refused the edit with no hat and the file was written all the same: this agent's edit tool does not stop on the refusal of scripts/hooks/require-role.sh, or the agent then wrote the file by a command"
-    elif kit_aform_wired "$ROOT" scripts/hooks/require-role.sh && [ ! -f "$(unread_note require-role.sh)" ]; then
+    elif gate_named && [ ! -f "$(unread_note require-role.sh)" ]; then
       # The file is right, so what is wrong is most likely this session: an agent reads its hooks as a session starts, from the folder it starts in.
-      result 10 fail "an edit with no hat went through, though the hook file names scripts/hooks/require-role.sh: most likely this session was started before that file was there (or trusted), or in another folder. If a new session fails here too, the file does not name this agent's edit tool"
+      result 10 fail "an edit with no hat went through, though the hook file names require-role.sh: most likely this session was started before that file was there (or trusted), or in another folder. If a new session fails here too, the file does not name this agent's edit tool"
       CURE="start a new session of $AGENT in $ROOT and have it run ./scripts/agent-check.sh"
     else result 10 fail "an edit with no hat went through: the hook file does not run scripts/hooks/require-role.sh for this agent's edit tool ($(unread require-role.sh))"; fi
     finish
