@@ -1206,7 +1206,7 @@ case_check_board_branch_prints_the_new_findings_the_landing_would_refuse() {
 # Bash drops an INT when the step it waits for handled it and ended by itself, so without a trap the read ran on and exited 0. Two stubs on
 # PATH fix the moment: each marks it, waits for the signal, and then ends 0 as a program that handles it does.
 #   (a) `sed`, printing the comparison's answer, which the script itself waits for: INT, TERM and HUP give 130, 143 and 129
-#   (b) `mktemp`, the scratch directory made and its name not yet read: the same, and the directory is gone
+#   (b) `mktemp`, the scratch directory made and its name not yet read: the same, the directory is gone, and a worktree of the user's stays
 # =============================================================================
 case_check_board_branch_ends_with_the_signals_status_and_no_trace_wherever_the_signal_lands() {
   cf_reset
@@ -1225,6 +1225,7 @@ case_check_board_branch_ends_with_the_signals_status_and_no_trace_wherever_the_s
     printf '%s\n' '{ [ "${SIG_STEP:-}" = mktemp ] && case "$*" in *check-board-branch.*) true ;; *) false ;; esac; } || exec "$real" "$@"' "trap 'echo \"\$d\"; exit 0' INT TERM HUP" 'd="$("$real" "$@")"; : > "$SIG_MARK"; i=0' 'while [ $i -lt 300 ]; do sleep 0.2; i=$((i+1)); done; exit 9'
   } > "$bin/mktemp"
   chmod +x "$bin/sed" "$bin/mktemp"
+  git -C "$SB_WORK" worktree add -q --detach "$SB_TMP/own-wt" "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not make a worktree of the user's"
   before="$(git -C "$SB_WORK" worktree list --porcelain)"
   for step in sed mktemp; do
     for sig in INT TERM HUP; do
@@ -1245,7 +1246,7 @@ case_check_board_branch_ends_with_the_signals_status_and_no_trace_wherever_the_s
       for i in 1 2 3 4 5; do [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] && break; sleep 0.2; done
       [ -z "$(ls -A "$tmpd" 2>/dev/null)" ] || { cf "($step, $sig) the read left files in TMPDIR: $(ls -A "$tmpd" | tr '\n' ' ')"; rm -rf "${tmpd:?}"; mkdir -p "$tmpd"; }
       after="$(git -C "$SB_WORK" worktree list --porcelain)"
-      [ "$before" = "$after" ] || cf "($step, $sig) the read changed the worktree list"
+      [ "$before" = "$after" ] || { cf "($step, $sig) the read changed the worktree list: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | tr '\n' '|' | cut -c1-300)"; before="$after"; }
     done
   done
   finish "check-board.sh --branch ends with 130, 143 or 129 on INT, TERM or HUP and leaves no directory and no worktree, where the step it waits for handles the signal and ends 0 (sed), and where its scratch directory is made and not yet named (mktemp)"
