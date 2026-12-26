@@ -83,7 +83,7 @@ case_verify_refuses_a_glob_in_a_gate_command() {
   { [ "$rc" -eq 0 ] && _has_text "$out" "ran 1 test(s)"; } || cf "(c control) the plain command did not run and pass (exit $rc)"
   teardown
   if has_kit_init && has_issue_template; then
-    kit_init_sandbox; publish_sandbox
+    kit_init_sandbox; _neu_array "$SB_WORK/scripts/verify.sh" GATES; publish_sandbox   # an empty table, or the flag is refused for that
     before="$(git -C "$SB_WORK" rev-parse HEAD)"
     for row in 'node --test src/**/*.test.js' 'node --test a?.js' 'node --test [a].js'; do
       rc=0; out="$("$SB_WORK/scripts/kit-init.sh" --prefix SBX --trunk "$SB_TRUNK" --gate-command "$row" 2>&1)" || rc=$?
@@ -153,8 +153,7 @@ _vgr_world() {   # <CODE_GLOBS entry> — an empty table on the trunk, a landing
   make_sandbox
   _neu_array "$SB_WORK/scripts/verify.sh" GATES
   _neu_array "$SB_WORK/scripts/config.sh" CODE_GLOBS
-  perl -i -pe 'BEGIN{$g=shift} $_ .= "  \"$g\"\n" if /^CODE_GLOBS=\($/' "$1" "$SB_WORK/scripts/config.sh"
-  grep -qxF "  \"$1\"" "$SB_WORK/scripts/config.sh" || _fixture_die "_vgr_world: CODE_GLOBS did not take '$1'"
+  _cb_g_fill_glob_array CODE_GLOBS "  \"$1\""
   seed_issue dev_complete "$SB_PREFIX-881" loop chore "The gate table is code" "feature/$SB_PREFIX-881-loop"
   seed_issue dev_complete "$SB_PREFIX-882" direct chore "Closed with no branch"
   publish_sandbox
