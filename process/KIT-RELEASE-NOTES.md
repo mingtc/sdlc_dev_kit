@@ -369,6 +369,7 @@ Shortens the self-test of a new project from hours to minutes, and mends faults 
 ### Fixed
 
 - **The self-test runs in a project whose folder's path holds a space.** In `my projects/app` it stopped at one of its own checks with a FIXTURE FAILURE, the short `--core` too, so day one could not reach its green; 0.17.0 does this as well. Nothing to do.
+- **The full self-test runs on a machine whose hostname has no domain.** It stopped with a FIXTURE FAILURE and "Author identity unknown", and its later cases never ran. Nothing to do.
 - **`kit-init.sh` finishes when its output is cut short.** `./scripts/kit-init.sh … | head -20` stopped day one half way, with files stamped and nothing committed, or with the scratch card left on the board, and nothing said so. It now runs to its end; only what you see is shorter. Nothing to do.
 - **An interrupted `check-board.sh --branch` says so.** Stopped with Ctrl-C it could run on and exit 0, as a finished read does, or leave its scratch directory in the temporary folder. It now ends with 130 (143 or 129 where another signal stops it) and leaves no scratch directory. Nothing to do.
 - **Landing the same file again after a push race no longer deletes the other session's line.** Two clones that ran `register-commit.sh` on one file at the same moment both landed. The one that lost the race was told to land its copy first, and doing so took the other's line off the trunk with exit 0. That second landing is now refused, with the commands that keep both. Nothing to do.
