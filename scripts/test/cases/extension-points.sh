@@ -2078,7 +2078,7 @@ case_an_issue_fragment_reaches_a_minted_bug_refactor_and_slice_only_while_enable
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local t
   for t in BUG REFACTOR SUBTASK; do
-    if [ ! -f "$REAL_REPO_ROOT/.claude/templates/$t.template.md" ]; then skp "$L" ".claude/templates/$t.template.md is absent from this tree"; return; fi
+    if [ ! -f "$REAL_REPO_ROOT/.claude/templates/$t.template.md" ]; then _skp_absent "$L" ".claude/templates/$t.template.md is absent from this tree" ".claude/templates/$t.template.md"; return; fi
   done
   make_sandbox
   mkdir -p "$SB_WORK/.claude/templates"

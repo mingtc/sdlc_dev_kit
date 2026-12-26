@@ -1021,7 +1021,7 @@ fi
 
 # The squash's record line marks it a landing, so a later sync publishes it only as the fast-forward gated here, or drops it and names the re-run.
 KWT_RECORD_LANDING="$(printf '%s\t%s\t%s' "$ISSUE_ID" "$BRANCH" "$QA_READ_FULL")"
-kwt_commit "$SQUASH_MSG" "the squash" "the branch's own content is what was refused (a hook names the staged path, for example a hat file the branch committed): fix it on '${BRANCH}', push the branch, then run finish-pr.sh again. ${ISSUE_ID} stays in dev_complete/."
+kwt_commit "$SQUASH_MSG" "the squash" "the branch's own content is what was refused (a hook names the staged path, for example a hat file the branch committed): its Dev fixes it on '${BRANCH}' and pushes, ${ROLE} reads the new tip and commits its verdict again, then run finish-pr.sh again. ${ISSUE_ID} stays in dev_complete/."
 # Two lines, the second after the push, which reads the published sha back off the ref.
 _squash_pending=false   # committed: what is in the worktree now is a commit, not a staged change
 KWT_RECORD_LANDING=""   # the card's own move after the landing is an ordinary board commit
@@ -1129,7 +1129,7 @@ if [ -n "${KWT_LANDED_SHA:-}" ] && ! _local_moved \
    && git -C "$GATE_WORKTREE" diff --quiet 2>/dev/null && git -C "$GATE_WORKTREE" diff --cached --quiet 2>/dev/null \
    && git -C "$GATE_WORKTREE" checkout --detach --quiet "$KWT_LANDED_SHA" 2>/dev/null; then
   echo "Detached the gate checkout '${GATE_WORKTREE}' at the landed commit ${KWT_LANDED_SHA} (it was on '${BRANCH}'),"
-  echo "  so the branch can be deleted. It is left there: the post-merge check reads it."
+  echo "  so the branch can be deleted. It is left there."
 fi
 
 # ── THE DELETE ARMS REPORT WHAT THEY DID. git's stderr is shown; the remote delete is CONFIRMED

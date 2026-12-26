@@ -11,7 +11,7 @@ case_card_title_templates_quote_and_the_reader_strips() {
   local t f got lib="$REAL_REPO_ROOT/scripts/lib/card-field.sh" d row want
   for t in ISSUE BUG REFACTOR SUBTASK PRD; do
     f="$REAL_REPO_ROOT/.claude/templates/$t.template.md"
-    [ -f "$f" ] || { cf "(precondition) no $t.template.md in this tree"; continue; }
+    [ -f "$f" ] || { _member_removed ".claude/templates/$t.template.md" || cf "(precondition) no $t.template.md in this tree"; continue; }
     grep -E '^title: "<[^>]+>"$' "$f" >/dev/null || cf "$t.template.md: the title: line is not a quoted <placeholder>"
   done
   d="$(mktemp -d)"; _scratch_register "$d"

@@ -166,6 +166,7 @@ whole payload.
   path (the newer base, where the local trunk's is newer); and every path a document the branch's own commits, against that
   base, already changed beside code, with no merge being concluded: none of them under `progress/` or `dev/evidence/`, `progress.md`
   or a register `REGISTERS` declares (after a verdict it owes a re-read, [`landing-gate.md`](landing-gate.md) § 3).
+  Any edit of such a document passes, also one that has nothing to do with the card; a new name for it does not, and goes with the branch's next code.
   *Why:* such a document is in the reviewer's diff already, and the same edit on the trunk conflicts with the branch. A staged `dev/evidence/` path
   the trunk holds, with other content or mode or removed, is refused in any commit, code or not, as
   `pre-commit-evidence-trunk-file` (`dev/evidence/README.md`); the trunk's own copy, as a merge stages it, is not.

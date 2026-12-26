@@ -3457,6 +3457,78 @@ case_register_commit_lands_from_a_linked_worktree() {
 }
 
 # =============================================================================
+# CASE — AFTER A LANDING THAT LOST A PUSH RACE, THE NOTE'S OWN WORDS DO NOT DELETE THE OTHER SESSION'S LINE.
+# The retry's rebase merges the other session's line into the landed file. The landed row recorded that merged file, so the guard read the copy here, which
+# never held the line, as one that had removed it: the Note says to land the copy first, and the same command again then took the line off the trunk, exit 0.
+# Two clones run register-commit.sh at once. The remote's pre-receive hook holds the push of this one until the other's landing is through.
+#   (a) both land and the trunk holds both lines; the loser's Note says to land its copy first (the premise);
+#   (b) that said command, run again as it stands, is refused by name, the line it lacks is printed, and both lines stay on the trunk;
+#   (c) the same with a new edit in the copy;
+#   (d) the refusal's first route, as printed, lands the new edit with both lines kept;
+#   (e) CONTROL: a landing that raced nobody still lets the line it added be reworded from the same copy.
+# =============================================================================
+case_register_commit_after_a_lost_push_race_keeps_the_other_sessions_line() {
+  cf_reset
+  local L="register-commit.sh records what this checkout landed, not what a lost push race merged: the same command again, which its Note asks for, is refused and the other session's line stays"
+  make_sandbox
+  if [ ! -x "$SB_WORK/scripts/register-commit.sh" ]; then skp "$L" "scripts/register-commit.sh is absent from this tree"; teardown; return; fi
+  local reg="docs/race-register.md" D="$SB_TMP/rc-race" other="$SB_TMP/rc-other" out rc i apid row
+  mkdir -p "$SB_WORK/docs" "$D"
+  printf '# Register\n\n## A\n\nfirst of A\n\nkept one\n\nkept two\n\nkept three\n\n## B\n\nfirst of B\n' > "$SB_WORK/$reg"
+  publish_sandbox
+  git clone --no-local -q "$SB_ORIGIN" "$other" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not clone the sandbox's remote."
+  git -C "$other" config user.email t@sandbox.invalid; git -C "$other" config user.name t
+  _rcr_add() {   # <checkout> <heading's first line> <line> — the line goes after that one
+    awk -v at="$2" -v l="$3" '{ print } $0 == at { print l }' "$1/$reg" > "$D/new" && cat "$D/new" > "$1/$reg"
+  }
+  _rcr_land() { ( cd "$1" && env GIT_PUSH_RETRY_SLEEP=0 ./scripts/register-commit.sh --role "$SB_ROLE" --message "$2" "$reg" 2>&1 ); }
+  _rcr_holds() { git -C "$SB_ORIGIN" show "$SB_TRUNK:$reg" 2>/dev/null | grep -Fx -- "$1" >/dev/null; }
+  _rcr_flat() { printf '%s' "$1" | tr '\n' '|' | cut -c1-400; }
+
+  # The first push to reach the hook takes `held` and waits (at most 60 s) for `go`; any other push passes at once.
+  printf '#!/bin/sh\nD=%s\nif mkdir "$D/held" 2>/dev/null; then n=0; while [ ! -e "$D/go" ] && [ "$n" -lt 300 ]; do sleep 0.2; n=$((n+1)); done; fi\nexit 0\n' "'$D'" > "$SB_ORIGIN/hooks/pre-receive"
+  chmod +x "$SB_ORIGIN/hooks/pre-receive"
+  _rcr_add "$SB_WORK" "first of B" "FROM-B: this session's line"
+  _rcr_add "$other" "first of A" "FROM-A: the other session's line"
+  ( _rcr_land "$SB_WORK" "record B's line" > "$D/b.out"; echo $? > "$D/b.rc" ) &
+  apid=$!
+  for i in $(seq 1 200); do [ ! -e "$D/held" ] && [ ! -e "$D/b.rc" ] || break; sleep 0.2; done
+  if [ ! -e "$D/held" ]; then : > "$D/go"; wait "$apid" 2>/dev/null; cf "(a) the landing under test never reached the remote's hook: $(_rcr_flat "$(cat "$D/b.out")")"; finish "$L"; teardown; return; fi
+  rc=0; out="$(_rcr_land "$other" "record A's line")" || rc=$?
+  : > "$D/go"; wait "$apid" 2>/dev/null
+  [ "$rc" -eq 0 ] || cf "(a) the other session's landing, which won the race, exited $rc: $(_rcr_flat "$out")"
+  out="$(cat "$D/b.out")"; rc="$(cat "$D/b.rc")"
+  [ "$rc" -eq 0 ] || cf "(a) the landing that lost the race exited $rc: $(_rcr_flat "$out")"
+  { _rcr_holds "FROM-A: the other session's line" && _rcr_holds "FROM-B: this session's line"; } || cf "(a) the trunk does not hold both lines after the race"
+  printf '%s\n' "$out" | grep -F "$reg" | grep -F 'land it first' >/dev/null || cf "(a) the premise is gone: the loser's Note does not say to land its copy first: $(_rcr_flat "$out")"
+
+  for row in b c; do
+    [ "$row" = b ] || _rcr_add "$SB_WORK" "FROM-B: this session's line" "FROM-B-2: a new edit"
+    rc=0; out="$(_rcr_land "$SB_WORK" "record B's line")" || rc=$?
+    [ "$rc" -ne 0 ] || cf "($row) the landing the Note asks for exited 0 from a copy that lacks the other session's line: $(_rcr_flat "$out")"
+    printf '%s\n' "$out" | grep -F "lacks a line the trunk gained" >/dev/null || cf "($row) it is not refused as a stale checkout: $(_rcr_flat "$out")"
+    printf '%s\n' "$out" | grep -F "FROM-A: the other session's line" >/dev/null || cf "($row) the refusal does not name the line the copy lacks"
+    { _rcr_holds "FROM-A: the other session's line" && _rcr_holds "FROM-B: this session's line"; } || cf "($row) the trunk no longer holds both lines"
+  done
+
+  # (d) the route the refusal prints for an edit that only adds lines.
+  printf '%s\n' "$out" | grep -F "git checkout origin/$SB_TRUNK -- '$reg'" >/dev/null || cf "(d) the refusal does not print the route this row follows: $(_rcr_flat "$out")"
+  ( cd "$SB_WORK" && git fetch -q origin && git checkout -q "origin/$SB_TRUNK" -- "$reg" ) >/dev/null 2>&1 || cf "(d) the printed fetch and checkout failed"
+  _rcr_add "$SB_WORK" "FROM-B: this session's line" "FROM-B-2: a new edit"
+  rc=0; out="$(_rcr_land "$SB_WORK" "record B's second line")" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(d) the printed route does not land (exit $rc): $(_rcr_flat "$out")"
+  { _rcr_holds "FROM-A: the other session's line" && _rcr_holds "FROM-B: this session's line" && _rcr_holds "FROM-B-2: a new edit"; } || cf "(d) the trunk does not hold all three lines after the printed route"
+
+  # (e) the control.
+  sed 's/^FROM-B-2: .*/FROM-B-2: reworded/' "$SB_WORK/$reg" > "$D/new" && cat "$D/new" > "$SB_WORK/$reg"
+  rc=0; out="$(_rcr_land "$SB_WORK" "reword B's second line")" || rc=$?
+  [ "$rc" -eq 0 ] || cf "(e) rewording the line the last landing added was refused (exit $rc): $(_rcr_flat "$out")"
+  _rcr_holds "FROM-B-2: reworded" || cf "(e) the reworded line did not reach the trunk"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — register-commit.sh will not land a second copy of a card the trunk holds at another path.
 # The real order: the card is in_progress, the Dev's linked worktree is cut, the card is then moved to
 # dev_complete on the trunk (the hand-off's move), and the Dev, whose checkout still has the in_progress

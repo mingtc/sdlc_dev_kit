@@ -1782,7 +1782,7 @@ case_the_unattended_posture_allow_list_covers_what_the_roles_run() {
   out="$(_ask_posture_gaps "$f" "$t")"
   n="$(printf '%s\n' "$out" | awk '/^--$/ {exit} {print}' | tr '\n' ' ')"
   [ -z "$n" ] || cf "(b) the role docs and skills tell an agent to run script(s) the allow list neither allows nor exempts: ${n}— under dontAsk that step is denied by the harness"
-  n="$(printf '%s\n' "$out" | awk 'f {print} /^--$/ {f=1}' | tr '\n' ' ')"
+  n="$(printf '%s\n' "$out" | awk 'f {print} /^--$/ {f=1}' | while IFS= read -r n; do _member_removed "scripts/$n" || printf '%s ' "$n"; done)"
   [ -z "$n" ] || cf "(a) the allow list names script(s) the kit does not ship: $n"
   ! grep -qF '"Bash(./scripts/run-it.sh:' "$f" || cf "(a) the allow list lets ./scripts/run-it.sh take arguments: the project's own script is allowed in its exact spelling only"
   for n in $(_ask_posture_exempt "$f"); do

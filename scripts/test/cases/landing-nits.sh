@@ -375,7 +375,8 @@ case_a_landing_that_leaves_the_trunk_without_its_gate_runner_is_refused_from_eve
 # landing-gate-unusable says which it is and names process/contracts/verify-gate.md § 7. The commands are taken from that section's own block, by letter,
 # and run as printed in the state the letter is for, each through to a landing:
 #   (a) the file missing, edited and staged, or without its bit in a checkout whose HEAD records 100755; the last also under core.fileMode=false, with the chmod the section gives;
-#   (b) committed on the branch as 100644, with the hooks on and CODE_GLOBS not naming the runner: alone the hook refuses it, with code or under MSG_OK=1 it passes; (e) untracked;
+#   (b) committed on the branch as 100644, with the hooks on and CODE_GLOBS not naming the runner: alone the hook refuses it, with code or under MSG_OK=1 it passes; restored after the verdict, the
+#       landing asks for a re-read, whose printed route, followed, lands; (e) untracked;
 #   (c) deleted on the branch, from the branch's checkout; (d) a main checkout with no runner, the branch holding one;
 #   (f) the trunk lost the bit after the branch was cut, whether or not the branch changes the runner, so the branch has nothing to record; (g) the trunk
 #       deleted or emptied it after the cut. Each is refused from the branch's checkout, where the commit still holds a good runner.
@@ -399,6 +400,20 @@ _rbk_refused() {   # <row> <refusal id> [<the word of the fact>]
   origin_has_path "progress/dev_complete/$id-back.md" || cf "($1) the card left dev_complete/"
 }
 _rbk_landed() { { [ "$rc" -eq 0 ] && origin_has_path "progress/qa_complete/$id-back.md"; } || cf "($1) the landing after the restore did not land (rc=$rc): $(_gdr_tail)"; }
+_rbk_reread() {   # <row> — the landing asked for a re-read of the branch changed after the verdict; its Next is followed as printed, to its last line, the landing
+  local n cmd card="$SB_WORK/progress/dev_complete/$id-back.md"
+  { [ "$rc" -eq 1 ] && grep -q 'refusal=qa-verdict-code-changed' "$SB_TMP/rec-gdr"/*.tsv 2>/dev/null; } || cf "($1) a runner restored after the verdict does not ask for a re-read (rc=$rc): $(_gdr_tail)"
+  sed -n '/^## 7\. /,$p' "$REAL_REPO_ROOT/process/contracts/verify-gate.md" | grep -F 'qa-verdict-code-changed' >/dev/null || cf "($1) § 7 does not say that the restore owes a re-read"
+  n="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p' | sed 's/^ *//')"
+  cmd="$(printf '%s\n' "$n" | grep '^git diff ')"; cmd="$( cd "$SB_WORK" && [ -n "$cmd" ] && eval "$cmd" 2>&1 )"
+  case "$cmd" in *scripts/verify.sh*) cf "($1) the printed diff still shows the runner as changed" ;; *'diff --git'*) : ;; *) cf "($1) the refusal prints no diff that shows the branch's change: $(printf '%s' "$cmd" | tail -2 | tr '\n' '|' | cut -c1-200)" ;; esac
+  { git -C "$SB_WORK" checkout -q "$SB_TRUNK" && git -C "$SB_WORK" pull -q --ff-only origin "$SB_TRUNK"; } >/dev/null 2>&1 || _fixture_die "_rbk_reread: could not go to the trunk"
+  NEW="$(printf '%s\n' "$n" | sed -n 's/^\(Re-read at [0-9a-f]*\): .*/\1/p'): the bit is back, the gate run" perl -pi -e 's/^(\| shadow-check.*)$/$1\n\n$ENV{NEW}/' "$card"
+  grep -E '^Re-read at [0-9a-f]{9}: the' "$card" >/dev/null || cf "($1) the refusal prints no line to add: $(_gdr_tail)"
+  cmd="$(printf '%s\n' "$n" | grep '^\./scripts/register-commit\.sh ')"; ( cd "$SB_WORK" && eval "$cmd" ) > "$SB_TMP/rbk.out" 2>&1 || cf "($1) the printed command failed: ${cmd:-none printed}: $(tr '\n' '|' < "$SB_TMP/rbk.out" | cut -c1-400)"
+  [ "$(printf '%s\n' "$n" | grep '^\./scripts/finish-pr\.sh ')" = "./scripts/finish-pr.sh $id" ] || cf "($1) the refusal does not end its route in the landing: $(_gdr_tail)"
+  _gdr_land
+}
 case_a_gate_checkout_without_its_runner_is_sent_to_the_contract_whose_commands_bring_it_back() {
   cf_reset
   local id br out rc row wt="" x v=scripts/verify.sh
@@ -425,7 +440,7 @@ case_a_gate_checkout_without_its_runner_is_sent_to_the_contract_whose_commands_b
   git -C "$SB_WORK" reset -q --soft HEAD^ >/dev/null 2>&1; git -C "$SB_WORK" reset -q -- src/more.js >/dev/null 2>&1; mv "$SB_WORK/src/more.js" "$SB_TMP/more.js"
   ( cd "$SB_WORK" && MSG_OK=1 git commit -q -m "[Dev] $id: the bit" ) >/dev/null 2>&1 || cf "(b) the commit under MSG_OK=1 failed"
   _rbk_run b a; git -C "$SB_WORK" push -q origin "$br" >/dev/null 2>&1
-  _gdr_land; _rbk_landed b
+  _gdr_land; _rbk_reread b; _rbk_landed b
   teardown
 
   make_sandbox   # (e) untracked, its bit off

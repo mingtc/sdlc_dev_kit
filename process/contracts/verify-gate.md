@@ -209,8 +209,9 @@ git ls-tree -l HEAD -- scripts/verify.sh
 | nothing, and `<trunk>` holds none | **(g)**, then **(f)**, if `git log -1 origin/<trunk> -- scripts/verify.sh` prints a commit: it held one; otherwise **(e)** |
 
 A change of the branch is its Dev's: QA hands the card back first
-(`./scripts/move-issue.sh <id> in_progress --role QA --note "<what the runner lacks>"`). Dev commits, pushes and hands off, QA reads the new
-tip, and the landing is re-run, with **(d)** where the main checkout is not on that branch.
+(`./scripts/move-issue.sh <id> in_progress --role QA --note "<what the runner lacks>"`). Dev commits, pushes and hands off. The runner
+judges the branch, so after a PASS its change owes a re-read: QA reads the new tip and states the verdict again, as the landing's
+`qa-verdict-code-changed` refusal prints it. Then the landing is re-run, with **(d)** where the main checkout is not on that branch.
 
 ```sh
 # (a) the committed copy, its bit included
@@ -237,7 +238,7 @@ git checkout HEAD -- scripts/verify.sh
 - **The commit.** Where `CODE_GLOBS` is declared and does not name `scripts/verify.sh`, the pre-commit hook refuses the runner committed
   alone on a branch: stage it by name with the branch's next code change. With no code left to change, committing it alone under
   `MSG_OK=1` is the operator's act (file it through `./scripts/ask.sh` and carry on). Where it does name the file, `register-commit.sh`
-  refuses (f), and a commit made on `<trunk>` and pushed is the operator's act too. A script a gate row newly names lands in the same call or commit.
+  refuses (f), and a commit made on `<trunk>` and pushed is the operator's act too. A script a gate row newly names lands in the same call or commit, made executable first (`chmod +x`).
 - **`core.fileMode=false`.** Git does not see the bit on the file, so (a) may leave it off: `chmod +x scripts/verify.sh`, the operator's act.
 - **A runner that moves** leaves an executable `scripts/verify.sh` that runs the new one, because the landing, the mover and
   `release.sh` run that path: `exec "$(dirname "$0")/../<path of the new runner>" "$@"`.

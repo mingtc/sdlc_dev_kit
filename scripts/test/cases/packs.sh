@@ -596,7 +596,7 @@ _pkc_named_outside() {
       if grep -sIE -e "$n" "$f" >/dev/null 2>&1; then printf '%s\n' "$rel"; break; fi
     done
   done <<EOF_PKC_NAMED
-$(grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}')
+$(grep -v '^#' "$root/process/KIT-MANIFEST" | awk '{print $2}' | if [ "$root" = "$REAL_REPO_ROOT" ]; then _only_kit_text; else cat; fi)
 EOF_PKC_NAMED
 }
 
@@ -630,7 +630,7 @@ case_packs_dir_is_named_once() {
     n=$(( n + 1 ))
     grep -nE "(KIT_PACK_DIR|KIT_PACK_EXT)=|=\"?$dir\"?([[:space:]]|\$)|\\.$ext\"" "$REAL_REPO_ROOT/$rel" 2>/dev/null | grep -v '^[0-9]*:[[:space:]]*#' >/dev/null && cf "(d) $rel assigns the pack directory or extension itself instead of asking the reader"
   done <<EOF_PKC_PROGS
-$(grep -v '^#' "$man" | awk '{print $2}')
+$(grep -v '^#' "$man" | awk '{print $2}' | _only_kit_text)
 EOF_PKC_PROGS
   [ "$n" -gt 0 ] || cf "(instrument) not one shipped shell program was read"
 
@@ -1093,6 +1093,7 @@ case_run_says_how_many_cases_are_in_a_pack() {
   [ "$SMK_RC" -eq 3 ] || cf "(b2) --core over a name in a pack exited $SMK_RC, want 3: $(printf '%s' "$SMK_OUT" | grep -E '^(core|run.sh):' | head -3 | tr '\n' '|' | cut -c1-240)"
   case "$SMK_OUT" in *"core: left out 1 listed case(s) held in $dir/fxrest.$ext"*"${P}fx_rest_1"*"./scripts/pack.sh unpack"*) ;; *) cf "(b2) --core does not say the left-out case is held in $dir/fxrest.$ext and how to unpack it: $(printf '%s' "$SMK_OUT" | grep '^core:' | cut -c1-300)" ;; esac
   case "$SMK_OUT" in *"core: left out 1 listed case(s) this tree does not define (an add-on whose directory was removed): ${P}fx_gone"*) ;; *) cf "(b2) --core does not still say a name nothing holds is not defined: $(printf '%s' "$SMK_OUT" | grep '^core:' | cut -c1-300)" ;; esac
+  case "$(printf '%s\n' "$SMK_OUT" | tail -1)" in "run.sh: NOT GREEN YET "*"1 case(s) of --core did not run: $dir/fxrest.$ext is not unpacked"*) ;; *) cf "(b2) a --core run with a listed case still in a pack does not end by saying it is not green yet, and which pack: $(printf '%s' "$SMK_OUT" | tail -1 | cut -c1-240)" ;; esac
   _smk_run "$fx" --cases "${P}fx_rest_2"
   { [ "$SMK_RC" -eq 2 ] && case "$SMK_OUT" in *"held in $dir/fxrest.$ext"*"${P}fx_rest_2"*"./scripts/pack.sh unpack"*) true ;; *) false ;; esac && case "$SMK_OUT" in *"does not define"*) false ;; *) true ;; esac; } \
     || cf "(b2) --cases over a case in a pack (exit $SMK_RC) does not say it is held in $dir/fxrest.$ext, nor name the unpack, or calls it undefined: $(printf '%s' "$SMK_OUT" | grep 'REFUSING' | cut -c1-240)"

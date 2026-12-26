@@ -12,7 +12,7 @@
 #   ./scripts/test/run.sh --list   # print the case names, one a line, and run nothing; all else, the count of cases held in a pack included, goes to standard error
 #   UNPACK FIRST: the whole list and --core need ./scripts/pack.sh unpack --all, since a case held in a pack does not run.
 #   A SELECTED RUN IS A PARTIAL RUN, AND IS NEVER A GREEN FULL RUN: it prints a `partial:` line, exits 1 when a
-#   selected case FAILs and exits 3 (never 0) when none did, a case that SKIPped or was N/A included (the summary counts them). Exit 0 is the full list's alone.
+#   selected case FAILs and exits 3 (never 0) when none did (--core's last line then says GREEN), a case that SKIPped or was N/A included (the summary counts them). Exit 0 is the full list's alone.
 #   A name that is not a defined case refuses the run (exit 2) before anything runs. The selection is applied
 #   after the case-list check, so the full run is the same run it always was. Every run prints each case's
 #   seconds in `case-seconds:` lines after its outcome table, and the whole run's in `run-seconds:`.
@@ -911,5 +911,13 @@ if [ -n "$_multi" ]; then
   exit 2
 fi
 [ "$FAIL" -eq 0 ] || exit 1
+# The last line of a --core run with no failure says how to read it: day one asks for that run, and its status 3 looks like a failure.
+if [ -n "$SEL_CORE" ]; then
+  if [ "$_core_n_packed" -eq 0 ]; then
+    echo "run.sh: GREEN — no case of --core failed. Its exit status is 3, not 0, because it runs a part of the list; a failed case would give 1."
+  else
+    echo "run.sh: NOT GREEN YET — no case that ran failed, but $_core_n_packed case(s) of --core did not run: $_core_in is not unpacked. The core: line above gives the command."
+  fi
+fi
 [ -z "$PARTIAL" ] || exit 3
 exit 0

@@ -856,7 +856,7 @@ case_set_models_all_skips_a_removed_role_and_writes_nothing_on_refusal() {
   if [ -z "$ad" ]; then skp "set-models.sh --all skips a removed role and is all-or-nothing" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   local sm="$SB_WORK/scripts/set-models.sh"
   [ -x "$sm" ] || { cf "scripts/set-models.sh is absent or not executable — the kit ships it"; finish "set-models.sh --all skips a removed role and is all-or-nothing"; teardown; return; }
-  [ -f "$ad/refactorer-worker.md" ] || { skp "set-models.sh --all skips a removed role and is all-or-nothing" "this tree ships no refactorer-worker.md"; teardown; return; }
+  [ -f "$ad/refactorer-worker.md" ] || { _skp_absent "set-models.sh --all skips a removed role and is all-or-nothing" "this tree has no refactorer-worker.md" .claude/agents/refactorer-worker.md; teardown; return; }
   local out rc
   # (b) first, on the full tree: a pin the script cannot rewrite refuses before ANY write.
   local snapshot="$SB_TMP/claude.before-b"
@@ -1010,7 +1010,7 @@ case_set_models_removed_role_ladder_row_goes_only_while_blank() {
   local _seeded; _seeded="$(_seed_provisioning_sandbox)" || _fixture_die "_seed_provisioning_sandbox died; its message is above"; read -r ad lad <<<"$_seeded"
   if [ -z "$ad" ]; then skp "set-models.sh drops a removed role's blank ladder row only" "no .claude/agents + roles/orchestrator.md in the real tree"; teardown; return; fi
   [ -x "$SB_WORK/scripts/set-models.sh" ] || { cf "scripts/set-models.sh is absent or not executable"; finish "set-models.sh drops a removed role's blank ladder row only"; teardown; return; }
-  [ -f "$ad/refactorer-worker.md" ] && grep -qE '^\| \*\*Refactorer' "$lad" || { skp "set-models.sh drops a removed role's blank ladder row only" "this tree ships no Refactorer pin or ladder row"; teardown; return; }
+  [ -f "$ad/refactorer-worker.md" ] && grep -qE '^\| \*\*Refactorer' "$lad" || { _skp_absent "set-models.sh drops a removed role's blank ladder row only" "this tree has no refactorer-worker.md, or no ladder row for it" .claude/agents/refactorer-worker.md; teardown; return; }
   local out rc after
   rm -f "$ad/refactorer-worker.md"
   cp "$lad" "$SB_TMP/lad.filled"
@@ -1110,6 +1110,7 @@ case_model_seam_fixtures_ignore_live_model_state() {
   done
   cp -R "$REAL_SCRIPTS" "$used/scripts"
   mkdir -p "$used/process" && cp "$real_root/process/MODELS.md" "$used/process/MODELS.md"
+  cp "$real_root/process/KIT-MANIFEST" "$used/process/" 2>/dev/null   # what a removed Refactorer is read from
   out="$( cd "$used" && ./scripts/set-models.sh --all --model used-model --effort xhigh 2>&1 )"; rc=$?
   [ "$rc" -eq 0 ] || _fixture_die "set-models.sh --all refused over the copy of the real tree: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
   grep -rq 'used-model' "$used"/.claude "$used"/_claude 2>/dev/null && grep -q 'used-model' "$used/process/MODELS.md" \
