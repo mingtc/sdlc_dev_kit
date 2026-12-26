@@ -47,20 +47,12 @@ user-rejected, and it tells the session what a refusal means and how to carry on
   that the transcript does not show where the arm looks (a harness that renamed the block's trace), and
   without the trace every stop would re-block the same refusal until the session's caps ended it.
 - **What the denial arm keys on is stated, and it is a field, not prose.** A denial is a transcript
-  row (one JSON object per line) that holds, unescaped, `"type":"user"` and `"permissionDecision":{`, with
-  `"decision":"reject"` and `"source":"config"` inside that object, and, in the payload's own transcript when the payload
-  names a `prompt_id`, `"promptId":"<that id>"`. It is never `is_error` alone, and never the harness's wording. A PreToolUse
-  hook's deny (the role gate's, for one) is written with the same decision but
-  `"source":"hook"`, and is not this arm's: that hook prints its own route. *Why:* the transcript also holds
-  `"type":"api-request-blob"` rows that replay the same `is_error` tool results with no
-  `permissionDecision`, so `is_error` counts one refusal several times; a tool result that only QUOTES the
-  field sits inside a JSON string, where its quotes are escaped, so an unescaped match cannot read it;
-  and prose changes with the harness's version and mode. The key is the object, not a
-  `toolDenialKind`: a call a path deny rule refused (an Edit, Write or Read of a file the profile denies) is written
-  with the same object and no `toolDenialKind`, and other refusals (an auto mode classifier's, a command the harness
-  could not check before it ran) under other kinds. On the pinned harness's transcripts, every row
-  that held the object's reject and config unescaped was a refusal row of the session or of a leg; no other row did. An accepted call's row holds the same object
-  with `"decision":"accept"`, so the decision is read inside the object, never anywhere in the row.
+  row that records, as a field of its own, a decision to reject a call taken by the harness's own configuration, and, in the
+  payload's own transcript when the payload names a turn, that turn. It is never the mark of a failed call alone, and never
+  the harness's wording. A hook's deny (the role gate's, for one) is recorded as a hook's, and is not this arm's: that hook
+  prints its own route. *Why:* a transcript can replay one refusal's result in several rows, so a failed-call mark counts it
+  several times; a tool result can quote the field; and prose changes with the harness's version and mode. § 6 names the
+  fields.
 - **A dispatched leg's refusal is read from where it is written.** A leg's (subagent's) denial is not
   in the payload's `transcript_path` file: an Agent's leg writes it to
   `${transcript_path%.jsonl}/subagents/agent-*.jsonl`, a Workflow's legs to
@@ -164,8 +156,18 @@ default — those are the role's and `scripts/ask.sh`'s.
   `last_assistant_message` out of the single-line payload, tracking JSON escape sequences so an
   escaped quote inside the message is never mistaken for the string's end, and un-escaping `\n`
   before deciding which paragraph is last. The denial arm scans the transcript rows with `awk`
-  (plain substring tests on the fields above and a text comparison of the ISO timestamps).
+  (plain substring tests on the fields below and a text comparison of the ISO timestamps).
   Wired only in
   [`.claude/settings.unattended.json.example`](../../.claude/settings.unattended.json.example)'s
   `hooks.Stop`, alongside `env.KIT_UNATTENDED=1`, which `.claude/skills/start/SKILL.md` § 4 reads
   as the signal that nobody is watching.
+- **The fields the denial arm reads.** One JSON object per line that holds, unescaped, `"type":"user"` and
+  `"permissionDecision":{`, with `"decision":"reject"` and `"source":"config"` inside that object, and, where § 2 asks for the
+  turn, `"promptId":"<the payload's prompt_id>"`. A PreToolUse hook's deny has the same decision and `"source":"hook"`. The
+  `"type":"api-request-blob"` rows replay the same `is_error` tool results with no `permissionDecision`. A tool result that
+  only QUOTES the field sits inside a JSON string, where its quotes are escaped, so an unescaped match cannot read it. The key
+  is the object, not a `toolDenialKind`: a call a path deny rule refused (an Edit, Write or Read of a file the profile denies) is
+  written with the same object and no `toolDenialKind`, and other refusals (an auto mode classifier's, a command the harness
+  could not check before it ran) under other kinds. On the pinned harness's transcripts, every row that held the object's
+  reject and config unescaped was a refusal row of the session or of a leg; no other row did. An accepted call's row holds the
+  same object with `"decision":"accept"`, so the decision is read inside the object, never anywhere in the row.

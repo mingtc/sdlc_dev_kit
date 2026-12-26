@@ -142,7 +142,7 @@ know refuses the manifest.
 
 **What a module needs.** A `requires:` line is a command the shell can run and a way to get what it finds absent.
 The fields are split at ` | `, and the check is whatever lies between the id and the last two fields, so it may hold a pipe.
-**The way to get it and the `optional:` text may not contain ` | `:** one that does is read as more check, and runs.
+**The way to get it and the `optional:` text may not contain ` | `:** a way that does is read as more check, and runs; a text that does makes a line that is refused or misread.
 `enable` runs every check first: a failed `required` one refuses, naming the id and the way to get it (the `Next:` line
 points at them); a failed `optional` one warns and says what is lost. A version floor or an installed app is a shell check. A need no shell
 can check, such as a signed-in account, is a `requires-agent:` line: `enable` prints it and cannot refuse on it, and the

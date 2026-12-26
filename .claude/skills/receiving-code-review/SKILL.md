@@ -126,7 +126,7 @@ Push back when:
 - Reference working tests/code
 - Involve your human partner if architectural
 
-**Signal if uncomfortable pushing back out loud:** "Strange things are afoot at the Circle K"
+**If you are uncomfortable pushing back out loud,** say so in plain words.
 
 ## Acknowledging Correct Feedback
 
