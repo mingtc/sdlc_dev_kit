@@ -863,7 +863,7 @@ $(_pt_stories F1-S1)"; _pt_prd PRD-$i tabled ;;
   # with no front matter there is no status to read: each such PRD is named on one line and never as ready, and another document of requirements/ is not
   printf '%s\n' "$out" | grep -F 'no front matter' >/dev/null && cf "(whole) PRDs with front matter are called without"
   printf '# PRD-014\n\n#### PRD-014-F1-S1 — a story\n' > "$SB_WORK/requirements/PRD-014-bare.md"
-  printf -- '<!-- a comment -->\n\n---\n\n# PRD-015\n\n## Context\n\nNote: a word.\n\n---\n' > "$SB_WORK/requirements/PRD-015-half.md"
+  printf -- '<!-- a comment -->\n\n---\n\n# PRD-015\n\nOwner: the PM.\n\n## Context\n\nNote: a word.\n\n---\n' > "$SB_WORK/requirements/PRD-015-half.md"
   printf '# ADR-001\n' > "$SB_WORK/requirements/ADR-001-other.md"
   _pt_card done "$p-814" s014 "prd: PRD-014" "stories: [PRD-014-F1-S1]"
   _pt_publish "two PRDs without front matter"
