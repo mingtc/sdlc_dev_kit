@@ -167,7 +167,9 @@ except where a bullet says otherwise.
 - `progress.md` exists with no `## Log` heading, or `ARCHIVE.md` with no `## Archived` ⇒ refuse: the board tools write beneath them.
 - An ignore rule covers the cards of a status folder, though the folder itself can be committed ⇒ refuse, naming the folders.
 - A work file that a killed card command left lies under a path the initializer commits ⇒ refuse, naming it and the command that deletes it.
-- A library the initializer reads is missing, or does not define what it is read for ⇒ refuse, naming it and how to restore it.
+- A library the initializer reads is missing, or does not define what it is read for ⇒ refuse, naming it and how to restore it. Those of modules and packs
+  are asked for only with `--with`; without `lib/refuse.sh` or `lib/platform.sh` the shell's own error ends the run, and `lib/usage.sh` and
+  `lib/kit-manifest.sh` are not asked for.
 - The adopter's own untracked, non-ignored files lie under a path the initializer commits ⇒
   refuse, naming them, before anything is written. *Why:* the commit step stages those paths
   whole, so the files would be committed and pushed with the init commit, and the contract says
@@ -208,9 +210,9 @@ except where a bullet says otherwise.
 requirements prefix, the gate command, the command to run after a merge, the agent and whether to wire its hooks, and the modules to enable; from the environment, the
 remote's name (`KWT_REMOTE`) and the hat of its commits (`KIT_INIT_ROLE`); a repository that already holds the files the manifest lists.
 **Out:** a per-precondition confirmation, the confirmed trunk, the self-check's per-step verdicts,
-one completion statement — or a refusal that names every unmet precondition at once; a bad argument, a Windows shell and a
-repository that has already lived refuse alone.
-**Exit status:** 0 done; 2 a required option missing, an empty gate or prep command, a bad project name, an unknown option or one with no value; 1 everything else, a
+one completion statement — or a refusal that names every unmet precondition at once; a bad argument, a Windows shell, a
+repository that has already lived, and a shipped default the script cannot read back (asked after the preflight, before the first write) refuse alone.
+**Exit status:** 0 done; 2 a required option missing, an empty gate or prep command, a bad `--project-name`, an unknown option or one with no value; 1 everything else, a
 surplus word and a failed self-check included.
 **Not in:** copying the process in (the shipped `install-kit.sh` does that, before the initializer runs, and a
 reimplementation may leave it to `unzip`), creating a remote, or choosing the project's gates.
