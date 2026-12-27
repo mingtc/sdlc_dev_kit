@@ -75,11 +75,10 @@ if [ -n "$UNATTENDED" ]; then
   fi
   P=.claude/settings.unattended.json; [ -f "$ROOT/$P" ] || P="$P.example"
   T="$(kit_aform_trunk_open "$ROOT" "$ROOT/$P")"; TRC=$?
-  # kit-route: git remote set-branches => the operator's act, named so in this Next:
   # kit-route: git remote set-head => the operator's act, named so in this Next:
   [ "$TRC" -ne 3 ] || kit_refuse 1 agent-setup-trunk-unknown \
     "Error: this project's trunk is not known: neither ${KWT_REMOTE:-origin}/HEAD nor kit-init.sh's line in scripts/config.sh names a branch the remote has, as last fetched here, so nobody can tell whether a deny rule of $P stops a push to it." \
-    "Next: the operator's act, then run this again: git fetch ${KWT_REMOTE:-origin} +<your-trunk>:refs/remotes/${KWT_REMOTE:-origin}/<your-trunk> && git remote set-branches --add ${KWT_REMOTE:-origin} <your-trunk> && git remote set-head ${KWT_REMOTE:-origin} <your-trunk>" \
+    "Next: the operator's act, then run this again: $(kit_trunk_fetch "$ROOT" "${KWT_REMOTE:-origin}" "<your-trunk>") && git remote set-head ${KWT_REMOTE:-origin} <your-trunk>" \
     "       Both settings it changes are the operator's act. NOTHING WAS CHANGED."
   # kit-route: git push *: => the operator's act, named so in this Next:
   [ -z "$T" ] || kit_refuse 1 agent-setup-trunk-not-denied \

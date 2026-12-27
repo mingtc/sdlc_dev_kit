@@ -181,6 +181,8 @@ fi
 # Resolve repo root
 if [ -z "$REPO_ROOT" ]; then
   REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+else   # absolute, so a printed command that names a file works from any folder; one that is not there keeps its name for the refusal below
+  REPO_ROOT="$(cd "$REPO_ROOT" 2>/dev/null && pwd || printf '%s' "$REPO_ROOT")"
 fi
 
 PROGRESS="$REPO_ROOT/progress.md"
@@ -208,7 +210,7 @@ if [ "$DRY_RUN" != "true" ]; then
     [ -e "$_wt" ] || continue
     [ -w "$_wt" ] || kit_refuse 1 archive-target-unwritable \
       "Error: ${_wt#"$REPO_ROOT"/} is not writable by this user, and --apply rewrites it. Nothing was written." \
-      "Next: make it writable (chmod u+w '${_wt#"$REPO_ROOT"/}'), then re-run."
+      "Next: make it writable (chmod u+w $(kit_sq "$_wt")), then re-run."
   done
 fi
 # A MISSING INDEX (archive-sweep.md § 3: a new empty index reads as "nothing was ever
@@ -393,28 +395,29 @@ PRE_COUNT=$(awk "$_AP_COUNT_AWK" "$PRE_TMP")
 # for now. Where progress.md still holds every entry of it, the log was not rewritten: the chunk is a stray copy and is
 # deleted, so the entries are not archived twice. Where it does not, the log was rewritten or its copy was edited since,
 # which this run cannot tell apart: the act for each is printed.
-# _AP_HELD_AWK <progress.md> <the chunk's entries> exits 0 where the log holds each entry as one unbroken block, in the
-# chunk's order: two entries may share a heading line, and the chunk may be the only copy of one. The boundaries
-# are the rotation's own, above.
+# _AP_HELD_AWK <progress.md> <the chunk's entries> exits 0 where § Log holds each entry whole, in the chunk's order. Both are cut into entries at
+# the rotation's own boundaries, above, and whole entries are compared, but for blank lines at their end: two may share a heading line, and one
+# may open with all of another's text, while the chunk is the only copy of that other.
 _AP_HELD_AWK='
   function dateof(l) { match(l, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/); return substr(l, RSTART, 10) }
-  function find(  i, j) {
-    for (i = at + 1; i + m - 1 <= n; i++) {
-      for (j = 1; j <= m && e[j] == held[i + j - 1]; j++) ;
-      if (j > m) { at = i + m - 1; return }
-    }
-    lost = 1
+  function entry_ends() {
+    if (e == "") return
+    if (!chunk) held[++n] = e
+    else { while (++at <= n && held[at] != e) ; if (at > n) lost = 1 }
+    e = ""
   }
-  NR == FNR { held[++n] = $0 ""; next }
+  FNR == 1 && NR > 1 { entry_ends(); chunk = 1; dh = 0; h3 = 0 }
+  !chunk && in_log != 1 { if (!in_log && $0 ~ log_re) in_log = 1; next }
+  !chunk && /^##[[:space:]]/ && !/^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { in_log = 2; next }
+  $0 == "" { gap = gap "\n"; next }
   { new = 0 }
   /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { new = 1; dh = 1 }
   /^### / && !dh { h3 = 0 }
   /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !dh { new = 1; h3 = 1; h3d = dateof($0) }
   /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh && !(h3 && dateof($0) <= h3d) { new = 1; h3 = 0 }
-  !m && $0 == "" { next }
-  new && m { find(); m = 0 }
-  { e[++m] = $0 "" }
-  END { if (m) find(); exit (lost || !m) }'
+  new { entry_ends() }
+  { e = (e == "" ? "" : e gap) $0 "\n"; gap = "" }
+  END { entry_ends(); exit (lost || !at) }'
 if [ -f "$INDEX" ]; then
   while IFS= read -r _uc; do
     [ -n "$_uc" ] || continue
@@ -431,10 +434,10 @@ if [ -f "$INDEX" ]; then
     # comparison reads, and so may a line with a NUL byte, which awk can cut short.
     if printf '%s\n' "$_uhead" | grep -E '^---\|archived_at: [0-9TZ:-]+\|cutoff: ([0-9-]+|none \(kept the newest [0-9]+ entries\))\|source: progress\.md\|(rotated_on: [0-9-]+\|)?---\|$' >/dev/null \
       && LC_ALL=C tr -d '\000' < "$_uc" | cmp -s - "$_uc" \
-      && printf '%s\n' "$_ubody" | LC_ALL=C awk "$_AP_HELD_AWK" "$PROGRESS" -; then
+      && printf '%s\n' "$_ubody" | LC_ALL=C awk -v log_re="$LOG_RE" "$_AP_HELD_AWK" "$PROGRESS" -; then
       kit_refuse 1 rotation-chunk-orphan \
         "Error: ${_uc#"$REPO_ROOT"/} is in the history directory, ${INDEX#"$REPO_ROOT"/} does not name it, and progress.md still holds every entry of it — an earlier rotation was cut off after it wrote the chunk, before it rewrote the log." \
-        "Next: delete the chunk (rm '${_uc#"$REPO_ROOT"/}'), then run this command again."
+        "Next: delete the chunk (rm $(kit_sq "$_uc")), then run this command again."
     fi
     _u_first="$(printf '%s\n' "$_ubody" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | sort | sed -n '1p' || true)"
     _u_last="$(printf '%s\n' "$_ubody" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | sort | sed -n '$p' || true)"

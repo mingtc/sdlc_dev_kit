@@ -114,8 +114,8 @@ neither binds both.
   under it (`rotation-index-no-insertion-point`, `rotation-index-malformed`); the tool repairs neither.
 - The retired store already holds a name about to be moved there: a card (`archive-name-taken`), its slices' tree
   (`archive-subtask-tree-exists`), or the chunk the rotation was asked to write (`chunk-exists`) ⇒ refuse before any write.
-- A chunk the index does not name ⇒ the rotation refuses, whatever it was asked: the log still holds all of the chunk's entries, the whole
-  text compared and not a heading alone (`rotation-chunk-orphan`: delete the chunk), or it does not, or the chunk's head is not as the rotation writes it
+- A chunk the index does not name ⇒ the rotation refuses, whatever it was asked: § Log still holds each of the chunk's entries, compared
+  whole, to the entry's end (`rotation-chunk-orphan`: delete the chunk), or it does not, or the chunk's head is not as the rotation writes it
   (`rotation-chunk-unindexed`: the log was rewritten, or a copy was edited since; the refusal says what to compare and prints the act for each, the row to add among them).
 - The rotation is given no cut (`no-cut`), two cuts (`two-cuts`), a date that is not in the calendar (`before-malformed`), or a chunk name
   that is a path (`milestone-not-a-name`) ⇒ refuse. One cut a run: a date, or how many of the newest entries to keep.

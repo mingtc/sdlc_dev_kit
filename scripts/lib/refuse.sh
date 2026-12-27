@@ -231,6 +231,17 @@ kit_shq() { case "$1" in ''|*[!A-Za-z0-9_./+:@%,=-]*) kit_sq "$1" ;; *) printf '
 # also writes over docs/a.md: a name with a pattern character, or a leading `:`, gets git's own mark for "exactly this path".
 kit_psq() { case "$1" in *[]*?[\\]*|:*) kit_sq ":(literal)$1" ;; *) kit_sq "$1" ;; esac; }
 
+# kit_trunk_fetch <directory> <remote> <branch>: the command, as text, that brings a remote's trunk to the clone at <directory>. A clone of one branch
+# fetches that branch alone, so its fetch settings gain the trunk's line, or the next plain fetch leaves the trunk behind. Where a wildcard fetches every
+# branch they are left alone: a line that names one branch fails every plain fetch once that branch is renamed on the remote.
+kit_trunk_fetch() {
+  printf '%s' "git fetch $2 +$3:refs/remotes/$2/$3"
+  if ! git -C "$1" config --get-all "remote.$2.fetch" 2>/dev/null | grep -E '^[+]?refs/heads/[*]:' >/dev/null; then
+    # kit-route: git remote set-branches => the operator's act, named so by every caller
+    printf '%s' " && git remote set-branches --add $2 $3"   # the operator's act
+  fi
+}
+
 # kit_hooks_replaced <root>: what wiring core.hooksPath to scripts/githooks is about to stop, as the text to print once it is wired;
 # nothing where no hook of the project's own is in force. Git runs the hooks of one directory only. Call it BEFORE the config is set.
 kit_hooks_replaced() {

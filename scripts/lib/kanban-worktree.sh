@@ -152,7 +152,7 @@ fi
 # stays on step 1.
 # ---------------------------------------------------------------------------
 kwt_resolve() {
-  local cdup named common_dir
+  local cdup named common_dir settle
   cdup="$(git rev-parse --show-cdup 2>/dev/null)" &&
     named="$(CDPATH= cd "./$cdup" && git rev-parse --git-common-dir 2>/dev/null)" &&
     [ -n "$named" ] || kit_refuse 1 not-in-git-repository \
@@ -169,14 +169,15 @@ kwt_resolve() {
 
   DEFAULT_BRANCH="$(git -C "$MAIN_ROOT" symbolic-ref --short "refs/remotes/$KWT_REMOTE/HEAD" 2>/dev/null | sed "s|^$KWT_REMOTE/||" || true)"
   if [ -z "$DEFAULT_BRANCH" ]; then
+    settle="$(kit_trunk_fetch "$MAIN_ROOT" "$KWT_REMOTE" "<your-trunk>") && git remote set-head $KWT_REMOTE <your-trunk>"   # set-head needs the branch fetched
     DEFAULT_BRANCH="$(git -C "$MAIN_ROOT" config --get init.defaultBranch 2>/dev/null || true)"
     if [ -n "$DEFAULT_BRANCH" ]; then
       {
         echo "Warning: the trunk was NOT confirmed — $KWT_REMOTE/HEAD is not set, so this op fell"
         echo "         back to STEP 2 of the chain (git config init.defaultBranch) and is treating"
-        echo "         '$DEFAULT_BRANCH' as the trunk. If that is wrong, every board move below pushes"
-        echo "         to a branch nobody chose. Settle it once (the operator's act: file it through ./scripts/ask.sh and carry on):"
-        echo "           git remote set-head $KWT_REMOTE <your-trunk>"
+        echo "         '$DEFAULT_BRANCH' as the trunk. If that is wrong, a board move is refused, or is pushed to"
+        echo "         that branch where $KWT_REMOTE has one. Settle it once (the operator's act: file it through ./scripts/ask.sh and carry on):"
+        echo "           $settle"
       } >&2
     else
       DEFAULT_BRANCH="$KWT_TRUNK_LAST_RESORT"
@@ -184,9 +185,9 @@ kwt_resolve() {
         echo "Warning: the trunk is a GUESS — neither $KWT_REMOTE/HEAD nor git config"
         echo "         init.defaultBranch is set, so this op fell through to STEP 3 of the chain,"
         echo "         the kit's last-resort literal '$DEFAULT_BRANCH' (KWT_TRUNK_LAST_RESORT in"
-        echo "         scripts/lib/kanban-worktree.sh). Nothing here knows your trunk. Fix it before"
-        echo "         the next board move (the operator's act: file it through ./scripts/ask.sh and carry on):"
-        echo "           git remote set-head $KWT_REMOTE <your-trunk>"
+        echo "         scripts/lib/kanban-worktree.sh). If that is wrong, a board move is refused, or is pushed to"
+        echo "         that branch where $KWT_REMOTE has one. Settle it once (the operator's act: file it through ./scripts/ask.sh and carry on):"
+        echo "           $settle"
         echo "         (or run ./scripts/kit-init.sh --prefix <P> --trunk <your-trunk> on a fresh repo; the operator's act: file it through ./scripts/ask.sh and carry on)"
       } >&2
     fi
@@ -791,12 +792,11 @@ kwt_bootstrap() {
   if ! git -C "$MAIN_ROOT" worktree add --detach "$KWT" "$DEFAULT_BRANCH" --quiet 2>/dev/null; then
     # Fallback: the trunk may not exist locally yet; try <remote>/<trunk>.
     if ! git -C "$MAIN_ROOT" worktree add --detach "$KWT" "refs/remotes/$KWT_REMOTE/$DEFAULT_BRANCH" --quiet 2>/dev/null; then
-      # kit-route: git remote set-branches => the operator's act, named so in this Next:
       # kit-route: git remote set-head => the operator's act, named so in this Next:
       kit_refuse 1 kanban-wt-bootstrap-failed \
         "Error: failed to bootstrap kanban worktree at $KWT." \
         "       Neither '$DEFAULT_BRANCH' nor '$KWT_REMOTE/$DEFAULT_BRANCH' could be checked out." \
-        "Next: fetch the trunk, the operator's act (git fetch $KWT_REMOTE +${DEFAULT_BRANCH}:refs/remotes/$KWT_REMOTE/${DEFAULT_BRANCH} && git remote set-branches --add $KWT_REMOTE ${DEFAULT_BRANCH}) and re-run. If git worktree list shows $KWT as locked, its folder was deleted under a lock: run  git worktree unlock $(kwt__sq "$KWT")  and re-run. If '$DEFAULT_BRANCH' is not your trunk, the trunk warning earlier in this run says how it was chosen; setting it with  git remote set-head $KWT_REMOTE <your-trunk>  is the operator's act too: file it through ./scripts/ask.sh and carry on; then re-run."
+        "Next: fetch the trunk, the operator's act ($(kit_trunk_fetch "$MAIN_ROOT" "$KWT_REMOTE" "$DEFAULT_BRANCH")) and re-run. If git worktree list shows $KWT as locked, its folder was deleted under a lock: run  git worktree unlock $(kwt__sq "$KWT")  and re-run. If '$DEFAULT_BRANCH' is not your trunk, the trunk warning earlier in this run says how it was chosen; fetching yours and setting it with  $(kit_trunk_fetch "$MAIN_ROOT" "$KWT_REMOTE" "<your-trunk>") && git remote set-head $KWT_REMOTE <your-trunk>  is the operator's act too: file it through ./scripts/ask.sh and carry on; then re-run."
     fi
   fi
   return 0

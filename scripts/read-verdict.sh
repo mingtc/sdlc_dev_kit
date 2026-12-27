@@ -114,11 +114,10 @@ kit_config_loads "$ROOT/scripts/config.sh"
 
 rc=0; TRUNK_REF="$(kit_trunk_ref "$ROOT")" || rc=$?
 if [ "$rc" -ne 0 ]; then
-  # kit-route: git remote set-branches => the operator's act, named so in this Next:
   # kit-route: git remote set-head => the operator's act, named so in this Next:
   kit_refuse 1 trunk-unreadable \
     "Error: ${ID}'s card cannot be read: no remote-tracking trunk ref resolves in this repository." \
-    "Next: run it from inside the project's git checkout, after  git fetch ${KWT_REMOTE:-origin} +<your-trunk>:refs/remotes/${KWT_REMOTE:-origin}/<your-trunk> && git remote set-branches --add ${KWT_REMOTE:-origin} <your-trunk>  (the operator's act; the remote is '${KWT_REMOTE:-origin}'; KWT_REMOTE in the environment names another). If the remote then has no HEAD here, setting the trunk once (git remote set-head ${KWT_REMOTE:-origin} <your-trunk>) is the operator's act too: file it through ./scripts/ask.sh and carry on; then re-run."
+    "Next: run it from inside the project's git checkout, after  $(kit_trunk_fetch "$ROOT" "${KWT_REMOTE:-origin}" "<your-trunk>")  (the operator's act; the remote is '${KWT_REMOTE:-origin}'; KWT_REMOTE in the environment names another). If the remote then has no HEAD here, setting the trunk once (git remote set-head ${KWT_REMOTE:-origin} <your-trunk>) is the operator's act too: file it through ./scripts/ask.sh and carry on; then re-run."
 fi
 TIP="$(git -C "$ROOT" rev-parse --verify --quiet "refs/remotes/${TRUNK_REF}^{commit}")"  # card-read-exempt: the trunk, not a card branch
 

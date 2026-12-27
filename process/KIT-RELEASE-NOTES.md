@@ -309,11 +309,11 @@ Corrects the kit's own instructions, which had fallen behind what its tools do, 
 
 - **The process texts were read against the scripts, and corrected.** The contract sheets give exit statuses, refusal ids, what a refusal leaves behind, the activity and commit lines, and what happens offline. MANUAL and EXTRACTION lost sections another document says better. QA's commands for a slice carry `--role QA`; a refactor's undo runs on its work branch only and drops every move; QA reads a wrong quote before the landing with `read-verdict.sh --branch`; a failed cross-cut check goes on the row of its criterion, else on `shadow-check`. The licence page says that everything under `scripts/` is MIT, the two files you fill in included, except third-party code a module places there. Nothing to do.
 - **A diff the Orchestrator sends back before QA has judged it does not spend the one fix round;** the run report names each such return. Nothing to do.
-- **The command that fetches a missing trunk now keeps it current in a clone of one branch,** and a mistyped name leaves the clone's settings alone. Seven messages print `git fetch … && git remote set-branches --add …`; it is the operator's act, and the unattended profile is not widened. Nothing to do.
+- **The commands printed for a missing trunk now work in every clone.** In a clone of one branch the fetch adds `git remote set-branches --add …`, which keeps the trunk current; a full clone's settings are left alone. Where the trunk's name is a guess, the fetch of `<your-trunk>` stands before `git remote set-head`. With no remote, `move-issue.sh` and `subtask.sh` say so. They are the operator's acts. Nothing to do.
 
 ### Fixed
 
-- **A log rotation that was cut off no longer tells you to delete the only copy of an entry.** `archive-progress.sh` prints the delete command only where `progress.md` holds the whole chunk; otherwise it says what to compare and what to do in each case. Nothing to do.
+- **A log rotation that was cut off no longer tells you to delete the only copy of an entry.** `archive-progress.sh` prints the delete command only where § Log of `progress.md` holds every entry of the chunk whole, and with the file's full path, quoted; otherwise it says what to compare and what to do in each case. Nothing to do.
 - **The slice move that four messages print carries `--role QA`,** so the move is signed by QA and not by the Orchestrator. Nothing to do.
 - **The brainstorming visual companion shows a choice's label as text,** so a label such as `List<T>` appears whole. Nothing to do.
 - **The design module's `/design-pull` quotes the paths in its commands,** so a canvas file whose name holds a space is copied, compared and removed as one file. Nothing to do.

@@ -168,10 +168,12 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
   if [ "$_held_noref" = true ]; then
     _held_err="Error: cannot tell whether the landing tool here is ${_held_trunk}'s committed copy: no ${_held_rem}/${_held_trunk} ref could be read
        (the fetch failed, or this directory is not a clone of the project). NOTHING WAS CHANGED. (lander-not-trunk-copy)"
-    # kit-route: git remote set-branches => the operator's act, named so in this Next:
+    # The refusal is decided, and the helper is sourced inside $( ) alone: a library that was tampered with can spoil this command, not the refusal.
+    _held_fetch="$(. "$SCRIPT_DIR/lib/refuse.sh" >/dev/null 2>&1 && kit_trunk_fetch . "$_held_rem" "<your-trunk>" 2>/dev/null)" || _held_fetch=""
+    [ -n "$_held_fetch" ] || _held_fetch="git fetch ${_held_rem} +<your-trunk>:refs/remotes/${_held_rem}/<your-trunk>"
     # kit-route: git remote set-head => the operator's act, named so in this Next:
-    _held_next="Next: fetch the trunk, the operator's act (git fetch ${_held_rem} +${_held_trunk}:refs/remotes/${_held_rem}/${_held_trunk} && git remote set-branches --add ${_held_rem} ${_held_trunk}); if ${_held_trunk} is not your trunk, setting it with
-       git remote set-head ${_held_rem} <your-trunk> is the operator's act too: file it through ./scripts/ask.sh and carry on; then re-run."
+    _held_next="Next: fetch the trunk, the operator's act (${_held_fetch//<your-trunk>/$_held_trunk}); if ${_held_trunk} is not your trunk, fetching yours and setting it with
+       ${_held_fetch} && git remote set-head ${_held_rem} <your-trunk> is the operator's act too: file it through ./scripts/ask.sh and carry on; then re-run."
     git remote get-url "$_held_rem" >/dev/null 2>&1 || _held_next="Next: this repository has no remote '${_held_rem}', and a repository with no remote cannot land: adding one
        is the operator's act (process/GIT-HOSTING.md § 3: file it through ./scripts/ask.sh and carry on); then re-run."
   else
@@ -197,8 +199,8 @@ if [ -n "$_held_off" ] || [ "$_held_noref" = true ]; then
          git switch ${_held_trunk} && git pull --ff-only && ./scripts/finish-pr.sh <ID> --worktree <branch checkout>${_held_edit}
        If the trunk's copy cannot land this change, ask the human: there is no override."
   fi
-  # NOTHING IS SOURCED HERE, not even the refusal helper: a library that has just failed the comparison
-  # could redefine `exit`. So the refusal is printed in plain shell, and its progress record is not written.
+  # NOTHING IS SOURCED IN THIS SHELL, not even the refusal helper (the $( ) above is a shell of its own): a library
+  # that has just failed the comparison could redefine `exit`. So the refusal is printed in plain shell, and its progress record is not written.
   printf '%s\n%s\n' "$_held_err" "$_held_next" >&2
   exit 1   # exit-class: internal
 fi
