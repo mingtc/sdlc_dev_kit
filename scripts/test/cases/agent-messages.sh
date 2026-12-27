@@ -531,6 +531,93 @@ case_an_unattended_launch_is_refused_until_the_deny_list_names_the_projects_own_
 }
 
 # =============================================================================
+# CASE — THE PRINTED COMMAND SETTLES AN UNKNOWN TRUNK IN EVERY KIND OF CLONE. Real clones, each with the trunk main and with master; the command is typed as printed with the trunk's name put in:
+#   (shallow), (single) a clone of one work branch, with one commit and with its history; (unset) no remote HEAD and nothing stamped; (up) the same with a remote of another name;
+#   (pruned) the trunk was renamed on the remote and the clone has pruned the old one; (unpruned) it has not, so nothing is refused there, and the command of the pruned clone settles it too.
+# On main the launch line is then printed; on master the refusal names the missing deny rule.
+# =============================================================================
+_uc_remote() {   # <trunk> — a sandbox whose remote holds the trunk under that name and a work branch, with what a launch reads
+  _am_setup; mkdir -p "$SB_WORK/.claude" "$SB_WORK/process/templates"
+  cp "$REAL_REPO_ROOT/.claude/settings.unattended.json.example" "$SB_WORK/.claude/"; cp "$REAL_REPO_ROOT/process/templates/AGENT.template.md" "$SB_WORK/process/templates/"
+  publish_sandbox; _uc_trunk "$1"
+  git -C "$SB_WORK" push -q origin "$SB_TRUNK:refs/heads/feature/x" >/dev/null 2>&1 || _fixture_die "_uc_remote: could not push the work branch."
+}
+_uc_trunk() {   # <name> — the remote's one trunk is called so from now on
+  local old; old="$(git -C "$SB_ORIGIN" symbolic-ref --short HEAD)"
+  [ "$old" = "$1" ] || git -C "$SB_ORIGIN" branch -m "$old" "$1" >/dev/null 2>&1 || _fixture_die "_uc_trunk: could not rename $old to $1 on the sandbox's remote."
+}
+_uc_clone() {   # <dir> <clone flag>…
+  local d="$1"; shift
+  git clone -q "$@" "file://$SB_ORIGIN" "$d" >/dev/null 2>&1 || _fixture_die "_uc_clone: the clone with [$*] failed."
+  git -C "$d" config user.email t@sandbox.invalid; git -C "$d" config user.name t
+}
+_uc_setup() { UC_OUT="$( cd "$1" && KWT_REMOTE="$2" ./scripts/agent-setup.sh --unattended claude 2>&1 )"; }
+_uc_settled() {   # <row> <trunk>
+  case "$2:$UC_OUT" in "main:claude -p"*|"master:"*"trunk is master, and no deny rule"*) : ;; *) cf "($1, $2) after the printed command the trunk is not settled: $(printf '%s' "$UC_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+}
+case_the_command_that_settles_an_unknown_trunk_works_in_every_kind_of_clone() {
+  cf_reset
+  local t row d r out cmd="" UC_OUT
+  for t in main master; do
+    _uc_remote "$t"
+    for row in shallow single unset up; do
+      d="$SB_TMP/clone-$row"; r=origin
+      case "$row" in
+        shallow) _uc_clone "$d" --depth 1 -b feature/x ;;
+        single)  _uc_clone "$d" --single-branch -b feature/x ;;
+        unset)   _uc_clone "$d" ;;
+        up)      r=up; _uc_clone "$d" -o up ;;
+      esac
+      git -C "$d" symbolic-ref -q -d "refs/remotes/$r/HEAD" >/dev/null 2>&1
+      _uc_setup "$d" "$r"; out="$UC_OUT"; cmd="$(_ut_settle)"
+      [ -n "$cmd" ] || { cf "($row, $t) no command is printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; continue; }
+      ( cd "$d" && eval "${cmd//<your-trunk>/$t}" ) >/dev/null 2>&1 || cf "($row, $t) the printed command fails: $cmd"
+      _uc_setup "$d" "$r"; _uc_settled "$row" "$t"
+    done
+    teardown
+  done
+  cmd=""; t=master
+  _uc_remote main; _uc_clone "$SB_TMP/clone-pruned"; _uc_clone "$SB_TMP/clone-unpruned"; _uc_trunk master
+  git -C "$SB_TMP/clone-pruned" fetch -q --prune origin >/dev/null 2>&1; git -C "$SB_TMP/clone-unpruned" fetch -q origin >/dev/null 2>&1
+  _uc_setup "$SB_TMP/clone-pruned" origin; out="$UC_OUT"; cmd="$(_ut_settle)"
+  [ -n "$cmd" ] || cf "(pruned) no command is printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  for row in pruned unpruned; do
+    ( cd "$SB_TMP/clone-$row" && eval "${cmd//<your-trunk>/$t}" ) >/dev/null 2>&1 || cf "($row) the printed command fails: $cmd"
+    _uc_setup "$SB_TMP/clone-$row" origin; _uc_settled "$row" "$t"
+  done
+  finish "the command agent-setup.sh --unattended prints for an unknown trunk settles it in a clone of one work branch, with no remote HEAD, with a remote of another name, and after the trunk was renamed, on main and on master"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE FETCH A REFUSAL PRINTS BRINGS THE TRUNK TO A CLONE OF ONE WORK BRANCH, AND A PLAIN FETCH KEEPS IT CURRENT FROM THEN ON.
+# Such a clone fetches its one branch only. `git fetch <remote> <trunk>` brings no remote-tracking name there, and a fetch with its refspec brings one that the next plain fetch leaves behind.
+# Each script below is run in a fresh clone; what its Next prints is typed as it stands (with the trunk's name put in), the remote's trunk moves, and a plain `git fetch` follows.
+# The command is read from its first `git fetch` or `git remote set-branches` to the next `)`, `;`, `, `, double space or line end.
+# =============================================================================
+case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_branch() {
+  cf_reset
+  local row d out cmd tip
+  _uc_remote "$SB_TRUNK"
+  for row in "move-issue.sh $SB_PREFIX-1 in_progress --role Dev" "subtask.sh move $SB_PREFIX-1-s1 qa_complete --role QA" "finish-pr.sh $SB_PREFIX-1" "archive.sh" "agent-setup.sh --unattended claude"; do
+    d="$SB_TMP/clone-${row%% *}"
+    _uc_clone "$d" --single-branch -b feature/x; git -C "$d" config init.defaultBranch "$SB_TRUNK"
+    out="$( cd "$d" && eval "./scripts/$row" 2>&1 )"; row="${row%% *}"
+    cmd="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p' | grep -oE 'git (fetch|remote set-branches) .*' | sed -e 's/[);].*//' -e 's/, .*//' -e 's/  .*//' -e 's/ *$//' | sed -n 1p)"
+    [ -n "$cmd" ] || { cf "($row) the refusal prints no fetch of the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; continue; }
+    ( cd "$d" && eval "${cmd//<your-trunk>/$SB_TRUNK}" ) >/dev/null 2>&1 || cf "($row) the printed command fails: $cmd"
+    git -C "$d" rev-parse --verify -q "refs/remotes/origin/$SB_TRUNK" >/dev/null || { cf "($row) the printed command [$cmd] does not bring origin/$SB_TRUNK"; continue; }
+    sbcommit -q --allow-empty -m "[PM] the trunk moves on" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
+    tip="$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")"
+    [ "$(git -C "$d" rev-parse "refs/remotes/origin/$SB_TRUNK")" != "$tip" ] || _fixture_die "${FUNCNAME[0]}: ($row) the remote's trunk did not move."
+    git -C "$d" fetch -q origin >/dev/null 2>&1
+    [ "$(git -C "$d" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$tip" ] || cf "($row) after the printed command [$cmd] a plain git fetch leaves origin/$SB_TRUNK behind the remote's trunk"
+  done
+  finish "the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree and agent-setup.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that"
+  teardown
+}
+
+# =============================================================================
 # CASE — EVERY STORED MESSAGE IS READ WHOLE, A FIELD AN AGENT RENAMED IS NAMED, AND NONE HOLDS A REAL HOME FOLDER OR ID.
 # The controls: a message with one field renamed, for each agent, gives a line that names the agent and the field; a planted home folder, id, lost header and lost half each give theirs.
 # =============================================================================

@@ -1322,6 +1322,81 @@ WSEOF
 }
 
 # =============================================================================
+# CASE — THE VISUAL COMPANION SHOWS A CHOICE'S LABEL AS TEXT, NEVER AS HTML.
+# helper.js runs in the page. Here the real file runs in node over the few parts of a page it touches, and a click is sent to it; no browser is needed. The stand-in's innerHTML reads tags and
+# the entities as a page does, so a label that is escaped passes as well as one that is set as text.
+#   (heading) a heading that reads `List<T> & <b>co</b>` is shown so, character for character; (name) the same for an option with no heading, shown by its data-choice;
+#   (plain) CONTROL: a plain label is shown, and with the words after it.
+# =============================================================================
+case_brainstorm_companion_shows_a_choices_label_as_text() {
+  cf_reset
+  local L="brainstorming's helper.js shows the label of the chosen option as text: a label that holds <T> and markup is shown character for character"
+  local js="$REAL_REPO_ROOT/.claude/skills/brainstorming/scripts/helper.js" nodebin row label want got
+  [ -f "$js" ] || { skp "$L" ".claude/skills/brainstorming/scripts/helper.js absent"; return; }
+  nodebin="$(command -v node 2>/dev/null)" || { skp "$L" "node absent: the visual companion runs on node"; return; }
+  make_sandbox
+  cat > "$SB_TMP/page.js" <<'PAGE_EOF'
+const [file, row, label] = process.argv.slice(2)
+const decode = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&')
+class Node {
+  constructor(tag, text) { this.tag = tag; this.data = text || ''; this.kids = []; this.className = ''; this.dataset = {} }
+  get textContent() { return this.tag ? this.kids.map(k => k.textContent).join('') : this.data }
+  set textContent(v) { this.kids = [new Node('', String(v))] }
+  get innerText() { return this.textContent }
+  set innerText(v) { this.textContent = v }
+  set innerHTML(html) {
+    this.kids = []; const open = [this]
+    for (const m of String(html).matchAll(/<(\/?)([a-zA-Z][^\s>]*)([^>]*)>|[^<]+|</g)) {
+      const top = open[open.length - 1]
+      if (!m[2]) top.kids.push(new Node('', decode(m[0])))
+      else if (m[1]) { if (open.length > 1) open.pop() }
+      else { const n = new Node(m[2]); n.className = (/class="([^"]*)"/.exec(m[3]) || [])[1] || ''; top.kids.push(n); open.push(n) }
+    }
+  }
+  get firstChild() { return this.kids[0] || null }
+  get firstElementChild() { return this.kids.find(k => k.tag) || null }
+  append(...a) { this.kids.push(...a.map(x => x instanceof Node ? x : new Node('', String(x)))) }
+  prepend(...a) { const old = this.kids; this.kids = []; this.append(...a); this.kids.push(...old) }
+  appendChild(n) { this.append(n); return n }
+  replaceChildren(...a) { this.kids = []; this.append(...a) }
+  get classList() { return { add: c => { this.className = (this.className + ' ' + c).trim() } } }
+  querySelector(sel) {
+    for (const k of this.kids) {
+      if (!k.tag) continue
+      if (sel.split(',').some(s => { s = s.trim().split(' ').pop(); return s[0] === '.' ? k.className.split(' ').includes(s.slice(1)) : k.tag === s })) return k
+      const deep = k.querySelector(sel); if (deep) return deep
+    }
+    return null
+  }
+}
+const indicator = new Node('span'), option = new Node('div')
+if (row === 'name') option.dataset.choice = label
+else { option.dataset.choice = 'a'; const h = new Node('h3'); h.textContent = label; option.append(h) }
+const container = { querySelectorAll: () => [option] }
+option.closest = s => (s === '[data-choice]' ? option : s === '.options' ? container : null)
+let click = null
+const document = {
+  addEventListener: (type, fn) => { if (type === 'click') click = fn },
+  getElementById: id => (id === 'indicator-text' ? indicator : null),
+  createElement: tag => new Node(tag), createTextNode: s => new Node('', s)
+}
+const window = { location: { host: 'localhost', search: '' } }
+class WebSocket { send() {} }
+require('vm').runInNewContext(require('fs').readFileSync(file, 'utf8'), { window, document, WebSocket, console, setTimeout: fn => fn() })
+click({ target: option })
+console.log(indicator.textContent)
+PAGE_EOF
+  for row in heading name plain; do
+    label='List<T> & <b>co</b>'; [ "$row" != plain ] || label='Two columns'
+    want="$label selected — return to terminal to continue"
+    got="$("$nodebin" "$SB_TMP/page.js" "$js" "$row" "$label" 2>&1)"
+    [ "$got" = "$want" ] || cf "($row) the page shows [$(printf '%s' "$got" | tr '\n' '|' | cut -c1-300)], want [$want]"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE — EVERY TRAVELLING SCRIPT HAS A SHEET OR SITS IN A NAMED EXEMPT CLASS.
 #
 # contracts/README.md states the rule in both directions. This case guards one: every

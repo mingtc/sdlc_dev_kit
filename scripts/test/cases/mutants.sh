@@ -712,6 +712,54 @@ BUMP_EOF
 }
 
 # =============================================================================
+# CASE - A SLICE'S MOVE TO qa_complete THAT A REFUSAL PRINTS IS SIGNED BY QA WHEN IT IS TYPED AS PRINTED.
+# QA makes that move, and subtask.sh signs as Orchestrator where no --role is given. Each row brings about one refusal, types the move it prints, and reads the commit on the trunk:
+#   (unchecked) the same-agent check could not run (lib/agent-record.sh);
+#   (scratch) the mutant check got no scratch directory (lib/mutants.sh);
+#   (inputs) the mutants changed while they ran (subtask.sh).
+# =============================================================================
+_ms_typed_as_printed() {   # <row> <slice id> <refusal id> <output> — types the slice's move the output prints, and reads who signed it
+  local cmd subject
+  [ -n "$(grep -F "refusal=$3" "$SB_TMP/rec-$1"/*.tsv 2>/dev/null)" ] || _fixture_die "${FUNCNAME[0]}: ($1) the move was not refused $3: $(printf '%s' "$4" | tail -n 6 | tr '\n' '|' | cut -c1-400)"
+  cmd="$(printf '%s\n' "$4" | grep '^Next:' | grep -oE "\./scripts/subtask\.sh move $2 qa_complete( --role [A-Za-z<>]+)?( --unchecked \"<reason>\")?( --role [A-Za-z<>]+)?" | sed -n 1p)"
+  [ -n "$cmd" ] || { cf "($1) the Next prints no move of the slice: $(printf '%s\n' "$4" | grep '^Next:' | cut -c1-300)"; return 0; }
+  ( cd "$SB_WORK" && eval "${cmd//<reason>/read by another person}" ) > "$SB_TMP/typed" 2>&1 || { cf "($1) the printed move fails: $cmd: $(tail -n 4 "$SB_TMP/typed" | tr '\n' '|' | cut -c1-300)"; return 0; }
+  subject="$(git -C "$SB_ORIGIN" log "$SB_TRUNK" --format=%s -n 20 | grep -F "$2 → qa_complete" | sed -n 1p)"
+  case "$subject" in "[QA] "*) : ;; *) cf "($1) the printed move [$cmd] is signed [$subject], want [QA]" ;; esac
+}
+case_a_slices_move_that_a_refusal_prints_is_signed_by_qa_when_typed_as_printed() {
+  cf_reset
+  local L="the slice's move to qa_complete that a refusal prints is signed [QA] when it is typed as printed: where the same-agent check could not run, where the mutant check got no scratch directory, and where the mutants changed while they ran"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local p out
+  make_sandbox; p="$SB_PREFIX-761"
+  _ms_slice "$p" -
+  out="$( cd "$SB_WORK" && env KIT_AGENT_CHECK_LENIENT=0 KIT_PROGRESS_DIR="$SB_TMP/rec-unchecked" ./scripts/subtask.sh move "$p-s1" qa_complete --role QA 2>&1 )"
+  _ms_typed_as_printed unchecked "$p-s1" agent-check-unrunnable "$out"
+  teardown
+  make_sandbox; p="$SB_PREFIX-762"
+  _ms_slice "$p" "sh tests/run.sh"; _ms_fake_mktemp "$SB_TMP/fakebin"
+  out="$( cd "$SB_WORK" && env PATH="$SB_TMP/fakebin:$PATH" KIT_PROGRESS_DIR="$SB_TMP/rec-scratch" ./scripts/subtask.sh move "$p-s1" qa_complete --role QA 2>&1 )"
+  _ms_typed_as_printed scratch "$p-s1" mutant-check-could-not-run "$out"
+  teardown
+  make_sandbox; p="$SB_PREFIX-763"
+  _ms_slice "$p" "sh tests/run.sh && sh \"$SB_TMP/bump.sh\""
+  # Another clone rewords the mutant's own header while the command runs: the file still reads, and its key is another.
+  cat > "$SB_TMP/bump.sh" <<BUMP_EOF
+#!/bin/sh
+[ -e "$SB_TMP/bumped" ] && exit 0
+touch "$SB_TMP/bumped"
+git clone -q --no-local "$SB_ORIGIN" "$SB_TMP/bump" && cd "$SB_TMP/bump" && git config user.email t@t.invalid && git config user.name t \\
+  && f="dev/evidence/${p}-s1/mutants/AC1-01.patch" && sed 's/^Boundary: .*/Boundary: ten itself is accepted/' "\$f" > "$SB_TMP/reworded" && cat "$SB_TMP/reworded" > "\$f" \\
+  && git commit -qam bump && git push -q origin "$SB_TRUNK"
+BUMP_EOF
+  out="$( cd "$SB_WORK" && env KIT_PROGRESS_DIR="$SB_TMP/rec-inputs" ./scripts/subtask.sh move "$p-s1" qa_complete --role QA 2>&1 )"
+  _ms_typed_as_printed inputs "$p-s1" mutant-inputs-changed "$out"
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
 # CASE - THE RELEASE NOTES' LINE FOR A SLICE'S MUTANT COVERAGE NAMES THE SLICES THE MOVE WOULD REFUSE.
 # At a slice's move with its own branch the gate runs in full, which refuses a PASS row that has no mutant and no waiver (mutant-unusable). A project that upgrades with MUTANT_CMD armed and
 # such a slice in flight is refused at the move for the first time, so the notes carry a Verify line that finds them (KIT-RELEASE-NOTES.md, Action required).

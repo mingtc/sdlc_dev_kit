@@ -856,6 +856,50 @@ case_archive_progress_finds_a_cut_off_rotation_and_prints_the_row_a_rotation_wri
   teardown
 }
 
+# =============================================================================
+# CASE — THE REMOVAL OF A CHUNK IS PRINTED ONLY WHERE THE LOG HOLDS THE WHOLE CHUNK.
+# A rotation killed after the log's rename leaves a chunk that is the checkout's only copy of its entries. The next run judged it by its first heading line alone, so an entry kept
+# under the same line had it print `rm` for that copy.
+#   (same line) two entries under one heading line, the older one rotated: refused rotation-chunk-unindexed, with the index row and no `rm`;
+#   (other order) every line of the chunk stands in the log, its body only above the heading: the same;
+#   (whole) CONTROL: the kill came before the log's rename, so the log holds the whole chunk: refused rotation-chunk-orphan, with the `rm`;
+#   (apart) CONTROL: the same, where a --before cut took two entries with a kept one between them.
+# =============================================================================
+_ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's entries> <knife>… — a real rotation put back to the state of a kill, then the next run; sets AP_OUT, AP_ID
+  local row="$1" left="$2" R="$SB_TMP/apw-$1" rc=0; local h="$R/progress/history"
+  mkdir -p "$h"
+  printf '# idx\n\n| Chunk | Covers | Entries | Rotated | Cut |\n|---|---|---|---|---|\n' > "$h/INDEX.md"; cp "$h/INDEX.md" "$R/index-before"
+  printf '# progress.md\n\n## Log\n\n%b' "$3" > "$R/progress.md"; cp "$R/progress.md" "$R/log-before"
+  shift 3
+  AP_OUT="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone q3 "$@" --apply 2>&1 )" || rc=$?
+  { [ "$rc" -eq 0 ] && [ -s "$h/q3.md" ]; } || _fixture_die "_ap_killed: ($row) the real rotation failed (exit $rc): $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
+  cp "$R/index-before" "$h/INDEX.md"
+  [ "$left" = rotated ] || cp "$R/log-before" "$R/progress.md"
+  AP_OUT="$( KIT_PROGRESS_DIR="$SB_TMP/apw-rec-$row" "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone later --keep-last 9 2>&1 )" || true
+  AP_ID="$(cat "$SB_TMP/apw-rec-$row"/*.tsv 2>/dev/null | sed -n 's/.*refusal=\([a-z-]*\).*/\1/p' | sed -n 1p)"
+}
+_ap_keeps() {   # <row> — the chunk is the only copy: the row to add, never the removal
+  case "$AP_OUT" in *"rm 'progress/history/q3.md'"*) cf "($1) the removal is printed for a chunk the log does not hold: $(printf '%s\n' "$AP_OUT" | grep '^Next:' | cut -c1-200)" ;; esac
+  [ "$AP_ID" = rotation-chunk-unindexed ] || cf "($1) refused as [$AP_ID], want rotation-chunk-unindexed"
+  case "$AP_OUT" in *'| [`q3.md`](q3.md) |'*) : ;; *) cf "($1) the index row to add is not printed" ;; esac
+}
+_ap_removes() {   # <row> — the log still holds every line: the chunk is a stray copy
+  [ "$AP_ID" = rotation-chunk-orphan ] || cf "($1, control) refused as [$AP_ID], want rotation-chunk-orphan"
+  case "$AP_OUT" in *"rm 'progress/history/q3.md'"*) : ;; *) cf "($1, control) the removal is not printed: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+}
+case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole_chunk() {
+  cf_reset
+  local h='### 2026-08-01 [Dev] pickup' AP_OUT AP_ID two
+  make_sandbox
+  two="$h\nthe first body\n\n$h\nthe second body\n\n### 2026-08-03 [QA] review\npass\n"
+  _ap_killed same-line rotated "$two" --keep-last 2; _ap_keeps "same line"
+  _ap_killed other-order rotated "$h\nshared body\n\n### 2026-08-02 [QA] review\nshared body\n\n$h\nanother body\n" --keep-last 2; _ap_keeps "other order"
+  _ap_killed whole unrotated "$two" --keep-last 2; _ap_removes whole
+  _ap_killed apart unrotated "$h\nold\n\n### 2026-08-05 [QA] review\nkept\n\n### 2026-08-02 [PM] filed\nold too\n" --before 2026-08-03; _ap_removes apart
+  finish "archive-progress.sh, after a rotation cut off between its writes, prints a chunk's removal only where the log holds every line of it in order, and the index row to add where it does not"
+  teardown
+}
+
 # _tw_reap <pid> — waits at most 60 s for the op to end, then kills it; sets TW_RC to its status, or hung. A row whose op never ends
 # (the ablated form: a push held for ever) fails on its own instead of hanging the run.
 _tw_reap() {
