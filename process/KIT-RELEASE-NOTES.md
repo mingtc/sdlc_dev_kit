@@ -273,68 +273,38 @@ again, then commit and delete the branch as above (after a conflict, `git stash 
 
 **And one thing it gives you that the read does not.** Once an upgrade has landed,
 `git diff --name-status kit` lists every shipped file your project has changed (`M`) or removed (`D`)
-and every file of your own (`A`) — your values in `scripts/config.sh` among them. That is the enumeration
-§ Known gaps says the kit does not ship; here your own history makes it.
+and every file of your own (`A`) — your values in `scripts/config.sh` among them. It is the list
+`kit-upgrade.sh` makes from `process/KIT-MANIFEST`; here your own history makes it.
 
 ## Known gaps
 
 The kit ships an honest debt list rather than a clean claim: [`EXTRACTION.md` § 4](EXTRACTION.md)
 names what is still entangled, what it costs you, and how to check each one in your own copy.
 
-### UPGRADING CAN UN-CONFIGURE YOUR PROJECT — what to re-check, and why
+### If you copy a kit file over yours by hand
 
-**The upgrade above never overwrites a file you changed, because an automated overwrite *"would
-discard exactly the local hardening the kit tells you to do."* The hardening is ENUMERABLE, and
-`kit-upgrade.sh` enumerates it from `process/KIT-MANIFEST`: a file that differs from what your release
-shipped is staged for you to merge, never replaced. What follows is for the file you adopt by hand —
-a merge item, or the read.**
-
-**Several shipped files carry values the initializer wrote for YOUR project** — your issue prefix,
-your role set, your gate commands, your project name. **Adopting a newer copy of one of those files
-file-by-file replaces your value with the shipped placeholder**, and where you have no
-`process/KIT-MANIFEST` to enumerate them, nothing in the kit marks which files those are. **Derive the list against your own version rather than trusting a number here:**
-
-```sh
-# unzip the SAME kit version you are running into a scratch directory, then:
-diff -rq <that-scratch-tree> . -x .git -x .kanban-wt
-```
-
-Every file that differs and that you did not edit yourself is a file `kit-init.sh` filled in
-(`scripts/config.sh`, `PROJECT.md`, the gate in `scripts/verify.sh`) or, in a project an older `kit-init.sh`
-stamped, one the upgrade's migration has not put back. **Do that before adopting, and re-check those files after.**
-
-**Two behaviours to know, because they fail differently:**
-
-- **`scripts/verify.sh` fails LOUDLY** — an emptied `GATES` table refuses rather than reporting a
-  green summary with nothing behind it. You will not miss it.
-- **`scripts/config.sh` fails SILENTLY.** It carries `ISSUE_PREFIX`, `PRD_PREFIX` and `PROJECT_NAME`;
-  replace it and the tools begin looking for the shipped placeholder prefix, so `next-id.sh` reports
-  finding **no existing issues** on a board full of them. **This is the one to check first.**
-
-  **The one-command check, because a silent failure needs a positive test rather than a warning:**
-
-      ./scripts/new-issue.sh --help | grep -o -- '--id [A-Za-z][A-Za-z0-9]*-NNN'
-
-  **That line renders YOUR prefix.** On a correctly configured tree it shows your own — `--id
-  ABC-NNN`. If it shows **`--id KIT-NNN`**, the shipped placeholder is back and `scripts/config.sh`
-  is the file to restore. Everything still runs and exits 0, which is exactly why the check is worth
-  running rather than waiting for a symptom.
-
-**And `kit-init.sh` will not re-stamp for you.** It refuses on a repository that has already lived —
-correctly, because an initializer that can overwrite a working board is worse than none. **The repair
-is version control: restore the file and re-apply the upgrade's changes by hand**, which is what
-"file by file" was always asking for.
-
-*The guard that stops `kit-init` re-running on a live board reads part of its evidence from
-`scripts/config.sh`, so replacing that file weakens it. It does not defeat it — the board's own
-contents are a separate signal that no shipped file can overwrite, because the kit ships the empty
-columns and never the cards.*
+`kit-upgrade.sh` never overwrites a file you changed. A copy made by hand does: it puts the shipped placeholder
+where your value was. `scripts/verify.sh` then refuses; `scripts/config.sh` fails silently. Test it:
+`./scripts/new-issue.sh --help | grep -o -- '--id [A-Za-z][A-Za-z0-9]*-NNN'` prints your prefix, and `KIT` where the
+placeholder is back. Restore the file from git and apply the upgrade's change by hand; `kit-init.sh` refuses to run a
+second time.
 
 ---
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **The process texts were read against the scripts, and corrected.** The contract sheets give exit statuses, refusal ids, what a refusal leaves behind, the activity and commit lines, and what happens offline. MANUAL and EXTRACTION lost sections another document says better. QA's commands for a slice carry `--role QA`; a refactor's undo runs on its work branch only and drops every move; QA reads a wrong quote before the landing with `read-verdict.sh --branch`; a failed cross-cut check goes on the row of its criterion, else on `shadow-check`. The licence page says that everything under `scripts/` is MIT. Nothing to do.
+- **A diff the Orchestrator sends back before QA has judged it does not spend the one fix round;** the run report names each such return. Nothing to do.
+- **The command that fetches a missing trunk now keeps it current in a clone of one branch,** and a mistyped name leaves the clone's settings alone. Seven messages print `git fetch … && git remote set-branches --add …`; it is the operator's act, and the unattended profile is not widened. Nothing to do.
+
+### Fixed
+
+- **A log rotation that was cut off no longer tells you to delete the only copy of an entry.** `archive-progress.sh` prints the delete command only where `progress.md` holds the whole chunk; otherwise it says what to compare and what to do in each case. Nothing to do.
+- **The slice move that four messages print carries `--role QA`,** so the move is signed by QA and not by the Orchestrator. Nothing to do.
+- **The brainstorming visual companion shows a choice's label as text,** so a label such as `List<T>` appears whole. Nothing to do.
+- **The design module's `/design-pull` quotes the paths in its commands,** so a canvas file whose name holds a space is copied, compared and removed as one file. Nothing to do.
 
 ## [0.17.1] — 2026-12-27
 
