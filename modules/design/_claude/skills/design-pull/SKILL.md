@@ -80,7 +80,7 @@ reads as no change. Give it the pull's `project` folder:
 python3 scripts/design/normalise-canvas.py .cache/design/pull/project
 ```
 
-A file it names `UNREAD` is not trusted: show the human and take it out of the pull folder (`rm .cache/design/pull/<path>`) so that step 6 does not lay it over `project/`. Record for each file both shas: the **canvas sha** you verified and the
+A file it names `UNREAD` is not trusted: show the human and take it out of the pull folder (`rm '.cache/design/pull/<path>'`) so that step 6 does not lay it over `project/`. Record for each file both shas: the **canvas sha** you verified and the
 **repo sha** of the normalised bytes (they differ only for a file the normaliser rewrote). Unchanged files keep the repo bytes you already have.
 
 ## 6. Put the files in place, check them, diff, classify, ask
@@ -109,7 +109,7 @@ Laying the pull over the file would drop the repo's change from the tip.
 
 ```sh showboth
 git diff <base> HEAD -- ':(literal)requirements/design/<canvas>/<path>'
-diff -u requirements/design/<canvas>/<path> .cache/design/pull/<path>
+diff -u 'requirements/design/<canvas>/<path>' '.cache/design/pull/<path>'
 ```
 
 On their go-ahead take the canvas's file in, then redo the repo's change on it with the role's order and publish it. On a "no", the pull is over.
@@ -137,7 +137,7 @@ cp -R .cache/design/pull/project/. requirements/design/<canvas>/project/
 A file **gone** from the canvas is a person's deletion: remove it from `project/` too (plain `rm`, so the undo below brings it back). Its manifest line is dropped in step 8, after the go-ahead, and not before:
 
 ```sh gone
-rm requirements/design/<canvas>/<path>
+rm 'requirements/design/<canvas>/<path>'
 ```
 
 ```sh check
