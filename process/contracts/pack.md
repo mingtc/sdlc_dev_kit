@@ -35,13 +35,15 @@ them on disk and to take them off again without a hand edit and without touching
   *Why:* a half-unpacked pack, or one written through a link, cannot be undone by the pack; a member the
   record does not name would be read on the next run as the project's own and left by `remove`.
 - **Remove deletes only a member the record names that is still byte-equal to the pack's copy, then the
-  record, and names every member it kept.** An edited member, a member replaced by a link, a member under a
+  record, and names every member it kept.** The record goes even when members were kept, so a second `remove` finds nothing to do.
+  A directory it empties goes too, and one left holding only the temporary files of a killed unpack (`.kitpack.*`). An edited member, a member replaced by a link, a member under a
   link, a member git tracks (its case folded where `core.ignorecase` is true) and a file the project had before the
   unpack are the project's, and the record stays when git tracks it.
   *Why:* an edited file is work, a file the project had is not the pack's to take back, and a commit made an
   unpacked member the project's whatever the record says. The same rule the kit upgrade and `module.sh disable` apply.
 - **Neither verb commits, and a refusal from a check changes nothing.** A write that fails partway is not a check: it
-  leaves the members already written, and its message names the record.
+  leaves the members already written, and its message names the record. A `remove` that cannot delete a member (`pack-remove-failed`)
+  stops there: the members before it are gone, the record stays, and running it again goes on.
   *Why:* what lands in the project's history is the project's decision.
 
 ## 3. REFUSAL CONDITIONS
@@ -70,7 +72,8 @@ them on disk and to take them off again without a hand edit and without touching
 **In:** a command (`list`, `verify [<name>]`, `unpack <name>|--all`, `remove <name>`) and the packs in the
 project's pack directory.
 **Out:** a line per pack, or per kept member, and an exit status: 0 done, 1 a refusal that names its next step,
-2 a usage error. `unpack` and `remove` print that nothing was committed.
+2 a usage error. `list` names every pack and then refuses (`pack-damaged`) when any is damaged. With no pack in the project, `list`, `verify`
+and `unpack --all` say so and exit 0. `unpack` and `remove` print that nothing was committed, but for a `remove` that found nothing to do.
 **Not in:** enabling a module, editing a pack, or a decision about what ships packed.
 
 ## 6. REFERENCE IMPLEMENTATION

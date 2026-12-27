@@ -27,13 +27,15 @@ person runs; and to keep the facts about that agent in one short form that both 
 
 - A session variable of an agent the kit knows is set ⇒ refuse, naming the person's own terminal. Showing the text
   without writing is not refused.
-- A file cannot be written, or a part of the kit it needs is missing ⇒ refuse, naming it.
-- The form's hook file line is neither one path nor `none` ⇒ refuse, quoting it. The board report says the same.
-- A part of its `hooks claimed` line is none of the words of § 5 ⇒ refuse, quoting it, with the line to write; the check refuses it too, and
+- A write fails (`agent-setup-cannot-write`), or a part of the kit it needs is missing ⇒ refuse, naming it. The files written before a failed
+  write stay, and the next run writes the rest.
+- The form's hook file line is neither one path nor `none` ⇒ refuse, quoting it (not `--unattended`, which reads no form line). The board report says the same.
+- A part of its `hooks claimed` line is none of the words of § 5 ⇒ refuse, quoting it, with the line to write (again not `--unattended`); the check refuses it too, and
   the board report names it. *Why:* a claim nothing knows owes no check, so a check would pass without having looked.
 - No answer can be read to its question, and the caller did not waive the question ⇒ write nothing.
 
-A file left alone is not a refusal: the run goes on, writes the rest, and says that the file is not wired.
+A file left alone is not a refusal: the run goes on, writes the rest, says that the file is not wired (`NOT WIRED`, or `NOT WRITTEN` where a link
+stands in the way), and ends 0.
 
 ## 4. WHAT GREEN MEANS
 
@@ -43,7 +45,8 @@ compared in a file of your own, nor that the agent ran a hook: only a session sh
 
 ## 5. MINIMAL INTERFACE
 
-**In:** an agent's name. **Out:** its files, the form, and what the person must still do.
+**In:** an agent's name, in lower-case letters, digits and `-`. **Out:** its files, the form, and what the person must still do.
+**Exit status:** 0 done, nothing to do, or an answer that is not yes (so 0 does not mean wired: the output says it); 1 refused; 2 a usage error, or no answer could be read.
 
 The form is `process/AGENT.md`: one line for each fact, `- <name>: <value>`.
 
@@ -59,7 +62,8 @@ The form is `process/AGENT.md`: one line for each fact, `- <name>: <value>`.
 | `hooks claimed` | which hooks run, by commas: `edit gate`, `hat cleared` (at a new session), `commit record`; or `commit only`, or `none` | people, the command, the check, the board report |
 | `permissions` | what a person must allow | people |
 
-With no form, or with that line blank, the hook file is Claude Code's. A path outside the project is not read.
+With no form, or with that line blank, the hook file is Claude Code's. A path outside the project is not read: Claude Code's file is read in its
+place, so the board can call the project wired by a file its agent never opens.
 
 **Unattended runs.** `--unattended` prints the line that launches the agent with nobody watching, and what then holds it; it writes
 nothing, so a session may run it. The unattended profile's `deny` list is the one list for every agent: Claude Code enforces it,
@@ -105,7 +109,9 @@ result is reported and holds nothing open. A change to another agent before the 
 | 7b | two sub-agents are two identities | two sub-agents |
 | 3, 7, 11 | a new session has `AGENTS.md`, is another identity, and its start cleared the hat | a person starts it |
 
-It exits 3 while an act is left, and prints that act. It refuses a shell that is not a session of the form's agent where that can be told: where the kit knows the agent's session variable and `KIT_SESSION_ID` is not set.
+**Exit status:** 0 every owed check passed, or `--reset` or `--leg` did its part; 1 a check failed, or it refused; 2 a usage error; 3 an act is left, and is printed.
+A failed check ends the run at its step: the checks judged with it (2, 4 and 6 at the commit; 3 and 7) have their results; a failed 10 comes before the commit and ends the run alone. The later ones read
+`not reached`, the result is written, and the next run starts from the beginning. It also starts again where the form's agent or the checks it owes changed since it began. It refuses a shell that is not a session of the form's agent where that can be told: where the kit knows the agent's session variable and `KIT_SESSION_ID` is not set.
 
 ## 6. REFERENCE IMPLEMENTATION
 

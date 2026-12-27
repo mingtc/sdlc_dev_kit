@@ -22,7 +22,7 @@ project's own law.
 
 **Optional modules ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs
 (`./scripts/module.sh list` prints it): read the section a step cites. When the person asks for something a disabled module provides, say which one, what
-it needs, and offer to enable it; enable one only on their yes.
+it needs, and offer to enable it; enable one only on their yes. Other optional files (a release script, say) ship as packs: `./scripts/pack.sh list`.
 
 ## Session start
 
@@ -45,7 +45,7 @@ it needs, and offer to enable it; enable one only on their yes.
 
 **This table is this project's cast**, the source of truth for which hats exist here. It must match `.claude/roles/` and the role set the hooks enforce; adding a role is the
 ordered list in [`process/EXTRACTION.md`](process/EXTRACTION.md) § 2.4, and a role registered in only some of its places
-**cannot move a card**. The pattern: [`process/MANUAL.md`](process/MANUAL.md) § Roles as hats.
+**cannot move a card**. The pattern: MANUAL § Roles as hats.
 
 | Role | Doc | Owns |
 |------|-----|------|
@@ -61,7 +61,7 @@ ordered list in [`process/EXTRACTION.md`](process/EXTRACTION.md) § 2.4, and a r
 - **CODE is `scripts/config.sh`'s `CODE_GLOBS`, and a TEST PATH is its `TEST_GLOBS`** (left empty, the check does not run: fill it, or
   declare it deliberately empty as `scripts/lib/config-lib.sh` documents). Only a code path goes through a branch (and the card's own Dev evidence); the rest is metadata and
   commits direct to `<trunk>`, and metadata may ride the code branch of the change that makes it true
-  ([`process/MANUAL.md`](process/MANUAL.md) § The code-vs-metadata rule). **A card is never committed on a work
+  (MANUAL § The code-vs-metadata rule). **A card is never committed on a work
   branch:** `register-commit.sh` and the board movers land it.
 
 <!-- GLOBS: real globs, one per entry, rooted at the repository root (`src/*`, `tests/*`, the ONE manifest or build file your
@@ -96,7 +96,7 @@ Examples: `[<Role>] <PREFIX>-001: <what changed>` · `[<Role>] <PREFIX>-001 → 
 
 ## The binding gates here
 
-<!-- The two rules below are the kit's, not yours: keep them. --> Never optional ([`process/MANUAL.md`](process/MANUAL.md) § The default path is lite). The gate **definitions** are
+<!-- The two rules below are the kit's, not yours: keep them. --> Never optional (MANUAL § The default path is lite). The gate **definitions** are
 **[`PROJECT.md`](PROJECT.md) § Quality gates**, one row per sheet in [`process/contracts/`](process/contracts/README.md).
 
 - **`./scripts/verify.sh` green** on every change.
@@ -134,7 +134,7 @@ that card names the id in `forks:` (`.claude/roles/dev.md` Definition of Done). 
 
 **Default (lite):** issue → branch → tests → land; one issue, no spec, no subtask tree. **Full ceremony** (a spec, decomposition,
 subtasks) is for **<your threshold — e.g. work spanning multiple issues in one feature area>**, and the current example of it is
-**<name one>**. The rule is [`process/MANUAL.md`](process/MANUAL.md) § The default path is lite.
+**<name one>**. The rule: MANUAL § The default path is lite.
 
 ## Project duties — filled by the adapter
 
@@ -149,8 +149,8 @@ subtasks) is for **<your threshold — e.g. work spanning multiple issues in one
 
 ## Where the rest of the process lives
 
-Closing a session, execution discipline, board moves and the Dev → QA handoff are, in
-[`process/MANUAL.md`](process/MANUAL.md), § Session close ritual, § Execution discipline, § Kanban rules and § The Dev → QA handoff; every gate's contract is [`process/contracts/README.md`](process/contracts/README.md);
+[`process/MANUAL.md`](process/MANUAL.md) has § Session close ritual, § Execution discipline, § Kanban rules and
+§ The Dev → QA handoff; every gate's contract is [`process/contracts/README.md`](process/contracts/README.md);
 the doctrine is [`process/doctrine/`](process/doctrine/); hosting, starting from nothing and extraction are
 [`process/GIT-HOSTING.md`](process/GIT-HOSTING.md), [`process/SEED.md`](process/SEED.md) and [`process/EXTRACTION.md`](process/EXTRACTION.md).
 **Taking a newer kit:** run it when you hold the release, unless a leg is mid-card; then record the deferral as a work item, or

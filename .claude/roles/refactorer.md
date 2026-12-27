@@ -102,7 +102,7 @@ What Dev sees picking up a `type: refactor` issue from `progress/todo/`:
 
 - Issue file at `progress/todo/<PREFIX>-NNN-<slug>.md` with complete frontmatter and the four content sections (Target & Goal, Behaviors Preserved, Move Sequence, Safety-Net Assessment + Migration Plan if applicable)
 - Refactor pass doc at `dev/refactor/<YYYY-MM-DD>-<scope>-pass.md` — full context for the per-target detail, the audit that surfaced this target, the prioritization rationale
-- Baseline tag `refactor-baseline-<UTC instant>`: one command to revert a bad move
+- Baseline tag `refactor-baseline-<UTC instant>`: one command to drop the whole refactor on its work branch
 - PROJECT.md (the sections this doc names at the top) and `progress.md` for recent strategic decisions
 
 Dev follows the Refactor variation in [.claude/roles/on-demand/dev-variations.md](on-demand/dev-variations.md#refactor-variation) for the execution flow — same kanban transitions, same QA handoff, different first-step discipline (verify safety-net claims, no new failing test, TDD loop is Green → Move → Green per Fowler primitive).

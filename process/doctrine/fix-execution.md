@@ -27,7 +27,7 @@ release**.
 ### A.1 — A minted work item is a hypothesis; scrutinize the slate before implementing it
 
 The items were minted from findings by someone reasoning at **findings altitude**. Before any
-implementation: **one fresh-context reviewer per item, read-only**, answering four questions with
+implementation: **one fresh-context reviewer per item, read-only, never the minter**, answering four questions with
 file-level evidence.
 
 1. **Does the proposed fix close the finding it names?**
@@ -91,10 +91,6 @@ same-commit rule.
   instances that accumulate under it are **retrospective** — read backwards onto work that was going
   to happen anyway — and those look exactly like compliance. The mark comes off the first time a
   real case obeys the rule and the ruling survives the meeting.
-
-*The failure this prevents is not hypothetical: a ruling recorded on one writable surface while the
-coordinator's main surface went unpushed left the successor unable to find the authority its own
-launch prompt cited.*
 
 ### A.3 — Carry the round's own traps as acceptance criteria in every mint
 

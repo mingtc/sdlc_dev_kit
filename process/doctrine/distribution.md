@@ -216,9 +216,7 @@ worth interrupting someone for catches almost none of them.
 maintainers audit it by reading. **There is a population of defects that reading cannot reach at any
 strength** — a script that dies on a shape nobody wrote a test for, a rule that contradicts another
 only when both are obeyed at once, a tool that reports clean over a subject it structurally cannot
-see. Those are found by USE, and the only people using it are adopters. *Measured in this kit's own
-history: repeated rounds of fresh-context reading over one artifact, then findings from a single
-project running it that no round had reached.*
+see. Those are found by USE, and the only people using it are adopters.
 
 **Three obligations, and the third is the one everyone drops:**
 
@@ -228,9 +226,7 @@ project running it that no round had reached.*
    line. Never test-runner or gate output, which carries the project's test output, and never the
    project's source, diffs or file contents. An entry with no evidence costs the receiving side a
    round to disprove.
-3. **RECORD THE CHANNEL when you send.** *Measured: an adopter and a maintainer compared notes and
-   neither could say by what route the previous snapshot had travelled. Both knew it had arrived.*
-   A snapshot whose channel nobody wrote down cannot be sent the same way twice.
+3. **RECORD THE CHANNEL when you send.** A snapshot whose channel nobody wrote down cannot be sent the same way twice.
 
 **Where there is a destination, send early and send partial.** A finding that arrives while the kit
 is being worked on gets fixed; the same finding arriving after a cut waits for the one after it.

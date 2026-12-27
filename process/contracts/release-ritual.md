@@ -20,10 +20,11 @@ rather than deleting the row, so the decision is visible.
   touched. (A fetch writes `FETCH_HEAD`, and the progress records are untracked.)
   *Why:* rollback is a second thing that can fail, at the worst moment.
 - **The release documents are REQUIRED, and each missing one refuses in its own words.** Every
-  released version has its section in each required document before the version exists.
+  released version has its section in each required document before the version exists. (An empty list
+  of them gates nothing, and the run says so.)
   *Why:* an undocumented release is indistinguishable from an accidental one to the consumer who
   finds it; and a single merged refusal makes the author fix one document and be refused again.
-- **The name is unique and immutable.** A name that already exists refuses; a released name is
+- **The name is unique and immutable.** A name that already exists in this clone refuses; a released name is
   never moved to another point.
   *Why:* consumers pin the name; moving it changes what shipped without changing what they pinned.
 - **Naming happens on a clean trunk.** The point being named is the published trunk with no local
@@ -53,6 +54,10 @@ rather than deleting the row, so the decision is visible.
   follow-up step, and the follow-up is separately retryable.** It never rolls back the name.
   *Why:* rolling back a published name is worse than a missing artifact, and the retry path is
   what keeps the operator from improvising one.
+- **A bump that does not take, or a commit that is rejected or interrupted, restores every version file;
+  nothing is committed, named or pushed.** Three cases are not held to it: a malformed version-file record (§ 3); a signal
+  that lands once the commit exists, which keeps it and prints the commands that finish or undo; and `kill -9`, which restores nothing.
+  *Why:* the tree would otherwise claim a version nobody cut.
 
 - **Where a slate was minted from findings, the pre-cut sweep is a REQUIRED STEP of this ritual,
   with a NAMED OWNER, and it runs before the version is written.** The sweep reads the project's
@@ -78,24 +83,44 @@ rather than deleting the row, so the decision is visible.
 
 ## 3. REFUSAL CONDITIONS
 
-- The proposed name does not parse in the declared shape ⇒ refuse.
-- The name already exists ⇒ refuse (this is also what makes a re-run safe).
-- Not on the trunk, the workspace is not clean, or HEAD is not the published trunk's tip ⇒ refuse.
-  The last of the three requires reading the remote; if that read FAILS, refuse too, and say that
+Every refusal here comes before the first write, but for the two of the version bump.
+
+- The proposed name does not parse in the declared shape (`version-not-semver`) ⇒ refuse.
+- The name already exists in this clone (`tag-exists`) ⇒ refuse (this is also what makes a re-run safe). The
+  remote's names are not asked: one that is only there passes every gate, the release commit is pushed, and the push of the name fails.
+- No version file is declared and the project has not said that its version lives in the name alone
+  (`version-files-undeclared`) ⇒ refuse.
+- The remote is neither one of this clone's nor shaped like a URL or a path (`release-remote-unknown`), or no trunk name can be found (`trunk-unresolvable`) ⇒ refuse.
+- Not on the trunk (`not-on-trunk`), the workspace is not clean (`working-tree-dirty`), or HEAD is not the published trunk's tip (`head-not-remote-tip`) ⇒ refuse.
+  The last of the three requires reading the remote; if that read FAILS, or names no commit, refuse too (`remote-fetch-failed`, `remote-fetch-empty`), and say that
   the refusal is about reaching the remote rather than about the tree. An offline cut is legitimate
-  and is taken by declaring it, never by the ritual quietly skipping the check.
-- Any gate is red ⇒ refuse, naming the gate.
-- Any required release document is missing, or lacks the version's section, or holds nothing in it but
-  headings and blanks ⇒ refuse, naming **that** document and what to write in it.
-- The board is not clean ⇒ refuse. A release cut over a drifting board mislabels what shipped.
+  and is taken by declaring it (`--no-fetch`), never by the ritual quietly skipping the check.
+- Any gate is red (`verify-failed`, `preflight-gate-failed`), or could not run (`verify-could-not-run`) ⇒ refuse, naming the gate.
+- A gate or release-document record is malformed (`preflight-gate-record-malformed`, `release-docs-record-malformed`) ⇒ refuse, naming it.
+- A gate's command comes from the environment without the test-only marker (`gate-command-caller-supplied`) ⇒ refuse.
+- Any required release document is missing or lacks the version's section (`release-doc-section-missing`), or holds nothing in it but
+  headings and blanks (`release-doc-section-empty`: `<…>` lines, empty bullets, a lone TODO, TBD, N/A, NONE or WIP) ⇒ refuse, naming **that** document and what to write in it.
+- That section's heading carries no date (`release-doc-date-missing`), or one older than a date, up to today, written inside the
+  section (`release-doc-date-before-content`) ⇒ refuse. *Why:* the release would be dated before the changes it holds.
+- The board is not clean (`board-drift`) ⇒ refuse. A release cut over a drifting board mislabels what shipped. Acknowledged
+  drift passes, and each acknowledged commit is printed.
 - **What leaves the building is a declared, approved list.** Where the project publishes from its
   own repository (no build step), it declares a ship manifest: the paths that may leave, each
-  hashed when a person approved it. A manifest that is missing or lists no paths, a publish with
-  no build and no manifest, a release document outside it, or a listed path whose content changed
-  since it was approved ⇒ refuse, before anything is written, naming the paths. The version bump
-  is normalised out of the hash, so it is never the cause. The way out is a person reviewing the
+  hashed when a person approved it. A manifest that is missing, lists no paths, lists itself or names a path that is
+  not there; a publish with no build and no manifest; a document copied beside the artifact that the manifest does not
+  list, or that would replace the README generated there (`dist-docs-readme-clash`); or a listed path whose content changed
+  since it was approved (`shipped-files-changed`) ⇒ refuse, before anything is written, naming the paths. The version bump
+  is normalised out of the hash, so it is never the cause; a version-file record for which that does not work refuses
+  (`simulated-bump-mismatch`), and so does a host with no sha256 tool (`sha256-tool-missing`). The way out is a person reviewing the
   diffs and re-recording the approval, which cuts nothing.
   A project with a build declares its artifact glob instead, which is already an allowlist.
+- The bump of a version file does not read back (`version-bump-failed`) ⇒ refuse, every version file restored.
+- A version-file record is malformed (`version-files-record-malformed`) ⇒ refuse when its turn comes: the files of the records
+  before it stay bumped, not committed. A dry run does not see it.
+- A re-publication is asked for a name that is not in this clone (`publish-only-tag-missing`) ⇒ refuse. With publishing not declared its dry run
+  refuses (`publish-not-configured`); the real run says that re-publishing failed and ends 1, with no id. It runs no gate, no check of the tree and none
+  of the release documents; what the script asks before those still refuses (the version's shape, a caller's gate command, the sha256 tool, the
+  remote, the trunk's name), and so does `dist-docs-readme-clash`.
 - The slate came from a round and the pre-cut sweep **has not run**, or has run with **no named
   owner** ⇒ refuse, naming which of the two is missing.
   *Whose refusal this is:* the ritual's, not necessarily the script's. Every other condition here is
@@ -124,6 +149,9 @@ rather than deleting the row, so the decision is visible.
 **In:** the proposed version; the trunk; the gate set; the required release documents.
 **Out:** each gate's verdict, the files bumped, the commit and name identifiers, the push result,
 the publication result — and a dry mode that prints all of it and mutates nothing.
+**Exit status:** 0 cut (a failed publication after it included), or a dry run whose gates passed; 1 a refusal, a push that failed
+(the commit and the name stay in this clone, with the commands that finish), or a re-publication that failed; 2 a usage error, no
+version included.
 **Not in:** creating the page on a forge, whose releases page holds a copy, never the master; and what the version *means*. Ordering is the contract; semantics are the project's.
 
 ## 6. REFERENCE IMPLEMENTATION

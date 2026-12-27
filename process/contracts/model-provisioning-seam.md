@@ -29,7 +29,7 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   *Why:* the missing row records an intent ("this role is parked", or one the project added), not an oversight; a
   blanket rewrite would erase it.
 - **A class the project's ladder does not name is refused, not guessed.** The mechanism reads the
-  ladder to learn which classes exist; it does not invent one.
+  ladder to learn which classes exist; it does not invent one. "Every class" passes over a class with no row, and says so where its pin file exists.
   *Why:* a work class is a project decision (`model-provisioning.md` § B.2, your project's ladder); a tool that accepts
   any string silently grows the ladder by typo.
 
@@ -42,10 +42,12 @@ ladder and tooling still expect. This contract is what "changed" must mean.
   tables never both stand.
 - The model or effort value is empty, or the effort is the one the ladder's rider forbids ⇒ refuse; a blank pin is
   worse than the placeholder it replaces. The rider is the orchestrator ladder's; the script reads it, and no list of
-  efforts ships.
+  efforts ships. With no rider line the effort is not checked, and a line on standard error says so.
+- The model or effort does not start with a letter or digit, or holds anything but letters, digits and `. _ : / @ [ ] -` ⇒ refuse (`id-shape`): it could not be written as given.
 - A target file the mechanism must edit is missing or unreadable ⇒ refuse naming the path, rather
   than silently touching only the files that do exist. Every target is checked before the first
-  write, so a refusal leaves every file as it was. The one exception is a class whose pin file is an
+  write, so a refusal leaves every file as it was, but for a write that passed the check and fails all the same (`pin-write-failed`): it names the
+  file, the writes before it stand, and the same command run again leaves all agreeing. A class is passed over, not refused, when its pin file is an
   optional role's (`KIT-DISPOSITION: DELETE-IF-UNUSED`) and was removed: that class is skipped, with a
   line saying so; its ladder row is removed while blank and left once filled. A class whose row says `DECLARED NONE` is
   skipped too, row and pin untouched.
@@ -69,10 +71,10 @@ ladder and tooling still expect. This contract is what "changed" must mean.
 
 ## 5. MINIMAL INTERFACE
 
-**In:** a work class name (or "every class"), a model tier, an effort
-tier.
+**In:** a work class name (or "every class"), a model id, an effort tier, both written exactly as given.
 **Out:** the pin file(s), ladder row for that target, rewritten to agree;
 or a refusal naming the class the ladder does not have.
+**Exit status:** 0 done, a class passed over included; 2 a usage error, a value that is empty, misshapen or forbidden included; 1 any other refusal, a surplus word included.
 **Not in:** ratifying the ladder — a human still owns that decision
 (`model-provisioning.md` § B.2); this seam only keeps what is written from disagreeing with
 itself.

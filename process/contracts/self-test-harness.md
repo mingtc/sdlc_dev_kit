@@ -97,13 +97,17 @@ a disposable repository, so that the tools that guard the project are themselves
   the core cases and before the isolation case. A tree with no such directory runs the core only.
 - `scripts/test/CASE-LIST` lists a name that is not a case function's, lists one twice, or lists one that the CASES array in `run.sh`
   also names; or a case is defined and listed nowhere, or listed and defined nowhere ⇒ refuse the run, naming the file. The array holds
-  the smoke list and ends with the isolation case; `CASE-LIST` holds the other cases, which run after the array's. A project's own cases
-  go in the array.
+  the smoke list and ends with the isolation case (one that does not is refused); `CASE-LIST` holds the other cases, which run after the array's
+  others and before the isolation case. A project's own cases go in the array.
+- The tree has no `process/KIT-MANIFEST` ⇒ refuse: the cases derive the shipped population from it, and would pass over nothing.
+- A function defined at the top level of a harness file is defined again, in any file or inside a case ⇒ refuse, naming the file or files: the later
+  would replace the earlier in silence. Two cases that each define a helper of one name in their own bodies are not refused.
+- The caller's own git variables cannot be cleared ⇒ refuse: a sandbox would act on the caller's repository.
 - Any case fails ⇒ the run is red, and the failing case is named.
 - The count of cases the run discovered is zero ⇒ refuse. A suite that selected nothing must never
   report success.
 - `perl`, which rewrites sandbox fixtures, is absent at startup ⇒ refuse, naming it.
-- A selected run names a case that is not defined ⇒ refuse before anything runs.
+- A run selected by name (`--cases`) names a case that is not defined, or is joined to `--core` ⇒ refuse before anything runs. `--core` leaves out a listed case the tree has not, and names it.
 - A case that recorded no outcome, or two ⇒ refuse the run, naming it: such a case is invisible in every
   count, or makes the table ambiguous.
 
@@ -111,7 +115,7 @@ a disposable repository, so that the tools that guard the project are themselves
 
 1. The run prints **passed / failed / skipped / N/A-on-lived-tree as four numbers**, and failed is zero.
 2. The number of cases that ran equals the number the tree declares, by an independent count. A case still
-   in a pack is neither: the run says so, and green needs `./scripts/pack.sh unpack --all` first.
+   in a pack is neither: the run says so in one line (`in packs, not in this run`), its status does not (§ 5), and green needs `./scripts/pack.sh unpack --all` first.
 3. The sandbox is **gone** afterwards, and the real repository is byte-identical to before.
 
 **Day one owes `--core` only** ([`SEED.md`](../SEED.md)): (2) then counts the core's cases.
@@ -120,8 +124,10 @@ A change to a script the harness covers owes the full list.
 ## 5. MINIMAL INTERFACE
 
 **In:** the process machinery under test; a disposable working area.
-**Out:** one line per case, then the four counts. Exit 0: the full list, no failure; 3: a part of it
-(`--core`), no failure; 1: a case failed. `run.sh --list` runs none and prints the cases a run would run; the count of any
+**Out:** one line per case, then the four counts, then the lines other tools read: `case-outcome: <case> <PASS|FAIL|SKIP|LIVED|NO-OUTCOME>` (the last makes the run exit 2), `case-seconds: <case> <n>`, `run-seconds: <n>`.
+**Exit status:** 0 nothing was selected and no case failed, **also when cases still in a pack did not run**, so 0 is the full
+list's green only without the line that says so; 3 a part was selected (`--core`, `--cases`) and no case failed; 1 a case failed, a
+sandbox could not be set up, or `perl` is missing; 2 any other refusal, or a usage error. `run.sh --list` runs none and prints the cases a run would run; the count of any
 held in a pack goes to standard error.
 **Not in:** the project's own product tests. Different subject, different runner.
 

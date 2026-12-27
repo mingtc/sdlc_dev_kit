@@ -20,13 +20,19 @@ what "enabled" and "disabled" must mean.
   *Why:* a module unpacked into the project on enable is a second copy of its source that `disable` would have to
   tell from one the project ejected on purpose, and a recursive search would find the source twice.
 - **Enable writes only what the module's manifest names, and records each file by its sha256.**
-  The record, `process/MODULES`, is the one statement of what is enabled and of what enable wrote.
+  The record, `process/MODULES`, is the one statement of what is enabled and of what enable wrote or, after an upgrade, of
+  the module's copy. A file's sha256 is over its bytes; a block's is over its lines with CR taken off, so a checkout's line endings are no edit.
   *Why:* disable can tell a file the module wrote from one the project then edited only by comparing
   against what was written; nothing else is a reliable witness.
 - **Enable refuses before it writes, and takes only what it wrote itself.** A path that already exists
   (whatever it holds), a file the kit itself ships, a block whose host has no slot, no final newline or a
   stray marker, a path that is not in its one canonical form: every one is found first, all are named,
-  and nothing is changed. A write that still fails is taken back by that run.
+  and nothing is changed. The exception is a path the record already holds for this module, `pending` or `kept`: it is taken again where it
+  carries the recorded bytes or the module's copy, and one edited since refuses. A write that still fails refuses (`module-write-failed`): of a file or a
+  block, what this run placed is taken back and the `kept` section put back; of the record, what was placed stays, recorded as `pending`. The questions are
+  asked in this order, each class refusing alone and naming all of its own (the manifest, only its first fault): the
+  manifest; already enabled (says so and exits 0, asking nothing more); the sha256 tool; the requirements; the stamp; the readers; the
+  fragments; the paths.
   *Why:* a half-placed module is not enabled and not disabled, and nothing can undo it by the record; and a
   file that merely equals the module's copy may be the project's, or another module's, so recording it as
   the module's would make disable delete it.
@@ -59,12 +65,14 @@ what "enabled" and "disabled" must mean.
   by name and kept, never adopted. The next enable or disable, whichever module it names, removes the record's side file a killed run left, before any refusal of a named run; the side files beside a module's paths go only when an enable or disable reaches those paths, so a refused run, or an enable of a module already enabled, leaves them. Status names only the record's side file and changes no byte. A kill leaves no empty file the run created.
   *Why:* a kill leaves no cleanup to run, so the proof of ownership has to be on disk before the first write.
 - **Disable asks before it removes.** A shared file it must rewrite and cannot (no final newline) is found
-  first and named, and nothing has been removed when it refuses.
+  first and named, and nothing has been removed when it refuses (`module-disable-blocked`). A removal that fails in the middle is the
+  exception (`module-disable-incomplete`): it names what is left and counts what is gone, every row stays recorded, and running disable again finishes it.
   *Why:* a refusal after the first removal leaves a module half-disabled while its record says enabled.
 - **Disable removes only what is still byte-equal to what enable wrote, and reports every other
   file; it never deletes one.** What it leaves is the project's now and says so.
   *Why:* an edited file is work. The same rule the kit upgrade applies to every shipped file.
-- **Enable and disable are idempotent.** A second run changes nothing and says so.
+- **Enable and disable are idempotent.** A second run changes nothing, says so and exits 0; so does a disable of a module that was never
+  enabled, or whose files were only kept: a kept file stays until a person deletes it.
   *Why:* a retry after an interrupted run, or a second seat running the same command, must be safe.
 - **A role that history uses is not withdrawn.** The module's role layer stays, kept and named, while a
   commit on this branch or the trunk carries the role, with the way to retire it on purpose.
@@ -88,7 +96,7 @@ what "enabled" and "disabled" must mean.
   compares the record's sha256, the tree's and the new copy's: one as enable wrote it is replaced; one the
   project edited that the module changed is kept and the module's copy staged for a merge; one the project
   edited that the module did not change, or deleted that the module did not change, is left; one the module no
-  longer places is listed and stays recorded; a path the record does not name is never taken, whatever it holds;
+  longer places stays recorded, and is listed by each upgrade that changes the module's version while the file or block is there; a path the record does not name is never taken, whatever it holds;
   a block whose host cannot take it, or a path under a symbolic link, is a merge item and nothing is written
   through the link; a role layer that would drop a role history carries is kept. A file the module changed that
   the upgrade does not write is never left stale unseen: it is an item on the checklist.
@@ -118,14 +126,16 @@ what "enabled" and "disabled" must mean.
 
 - An unknown module (one the kit ships none of and the record does not name), or a name that is not a module name ⇒ refuse, pointing at the list.
 - An enable or a disable, or an upgrade that is about to write a module's files or its record, while another one's lock in this project's git directory is held by a live process ⇒ refuse (`module-busy`), writing nothing (a lock directory that cannot be made, or a pid that cannot be written into it, is `module-no-lock`): two at once shared the record's side file and undid each other. A process is live when `kill -0` or `ps -p` finds it, so another user's run counts; a run in another pid namespace (a container sharing the checkout) is not seen, and where `ps` is absent or takes no `-p` (busybox's) `kill -0` alone decides. A pid `ps -o stat=` names with a Z is gone, and so is one that began after the lock, claim or takeover directory whose start time is recorded beside it (by `ps -o etime=`; where `ps` reckons that from boot, procps's, a forward step of the wall clock of more than five seconds during a run reads a live holder as reused and lets a second run in, a stated limit); a pid with no start time recorded (an older kit's) or none readable that was handed to another process still reads as live, so the refusal's `Next:` names the pid to check before the lock is removed. Clearing a dead takeover directory can race an older kit's run clearing the same one, in a project run by two kits at once: a stated limit. The upgrade takes the same lock as an enable and a disable, before it reads the module record, and holds it to its end (a project that records no module is locked too, so a first enable cannot race an upgrade); a dry run takes none.
-- A manifest that does not read (a missing name or version, an unknown key, a source that is not a
-  file of the module, a source carrying an armed name, a path not in canonical form, two entries on one
-  path or two blocks in one slot of one file) ⇒ refuse, naming the line.
+- A manifest that does not read (a missing name, version or purpose, a name that is not its directory's, a version not `X.Y.Z`, an
+  unknown key, a source that is not a file of the module, a source carrying an armed name, a path not in canonical form, a slot named
+  `gitignore`, two entries on one path or two blocks in one slot of one file, or a target, in any case of its letters, that is
+  `process/MODULES`, `process/KIT-MANIFEST` or `process/KIT-VERSION` or lies under `modules/` or `.git/`) ⇒ refuse, naming the line.
 - A target that is not the module's to take (see § 2) ⇒ refuse, naming every such path. A path under a
-  symbolic link, a symbolic-link host, `.git/` or the record spelt in another case, a block host or a directory above a new
+  symbolic link, a symbolic-link host, a file inside a pack the kit ships, a block host or a directory above a new
   file spelt in another case than the project's, and a `role:` tag the project's role set already carries are among them.
 - A module whose files carry the blanks, in a project not yet stamped ⇒ refuse, pointing at kit-init.
-- A disable that cannot rewrite a shared file ⇒ refuse before removing anything.
+- A disable that cannot rewrite a shared file ⇒ refuse before removing anything (`module-disable-blocked`); one whose removal then
+  fails ⇒ refuse after the paths already gone (`module-disable-incomplete`).
 - An extension point whose reader is missing from the project's copy of the kit ⇒ refuse, naming each file.
 - A fragment source carrying a `KIT-MODULES` slot line or a control byte (octal 035 to 037), which every mint of its
   template would refuse ⇒ refuse, naming each source and where it would go, before anything is written.
@@ -159,8 +169,10 @@ what "enabled" and "disabled" must mean.
    with the project's values, and the initializer's self-check passes with the module live.
 8. After an upgrade, a file the project never touched is the new version's, every other changed file is the
    project's with the module's copy staged, a file the project deleted is still deleted, and `process/MODULES`
-   records the module at the new version with every row true; running the upgrade again after a kill reaches the
-   same tree and record as an uninterrupted run.
+   records the module at the new version. The row of a merge item holds the sha256 of the copy staged, not of the bytes in the tree, so
+   the next upgrade asks again only when the module changes the file again. The row keeps the old sha256 only where the tree still equals it and the
+   new copy could not replace it, or would drop a role that history carries; a path the record never named gets no row, so each upgrade asks again. Running the upgrade again after a kill
+   reaches the same tree and record as an uninterrupted run.
 9. A module that is off is listed with what it needs, and status names a requirement that has stopped holding, by id.
    Enable prints the module's setup steps, and no command of the kit runs its `setup.sh`.
 10. Not covered: a manifest key a future kit adds; a module's own correctness.
@@ -170,6 +182,10 @@ what "enabled" and "disabled" must mean.
 **In:** a module name; the module's directory (manifest and overlay); the project's tree.
 **Out:** the placed files and registrations and the record of them, or the files removed and the
 record dropped; every refusal as above. Nothing is committed: the caller is told which paths to commit.
+**Exit status:** 0 done, or nothing to do; 2 no command, an unknown one, no name or an unknown option; 1 every other refusal, a surplus
+word included. `status` is a report: it exits 1 only for a name it refuses, a record that does not read (`module-record-bad`) or a scratch copy
+it cannot make (`module-no-scratch`, `module-no-source`), marks each path `intact`, `edited`, `missing` or `unjudged`
+(no sha256 tool), runs the requirement checks of enabled modules only, and says that a manifest does not read and goes on to the next module.
 **Not in:** what a module does once enabled; whether the project should enable it.
 
 ## 6. REFERENCE IMPLEMENTATION

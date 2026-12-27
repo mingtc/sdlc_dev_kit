@@ -107,24 +107,13 @@ re-checked between issues.
 
 **The binding statement is the orchestrator role doc's § The pause law.** The rationale, which is
 what this sheet is for: a run that stops is a run that costs a human a context switch, and the
-overwhelming majority of mid-run surprises do not need one. So **the stop list is closed and short**:
-the events below, and the outcomes the role doc names beside them. Everything else is *parked and
-passed*:
-
-1. An **unresolved fork about what to build**, on an issue that **cannot be parked** (one that can
-   be is parked, and the run goes on).
-2. A **destructive or irreversible action** needing authorization not already on record (see
-   [`live-resources.md`](live-resources.md)).
-3. **Fix rounds exhausted on the LAST remaining issue**; on any other, park with evidence and continue.
-4. A **destructive-resource, credential or safety breach found in flight**: stop the *leg*, quarantine,
-   record. The run continues unless the breach poisons the shared workspace.
-
-The role doc holds each event's exact conditions; this sheet holds only why the list is short.
+overwhelming majority of mid-run surprises do not need one. So **the stop list is closed and short**,
+and the role doc holds it. Everything else is *parked and passed*.
 
 **Park-and-pass, concretely:** park the item with evidence, add the question to the report's
 batched decision list, and **dispatch the next leg**. Parking well is success.
 
-**Corollary for an unattended run: do not ask a question nothing will answer.** The events above
+**Corollary for an unattended run: do not ask a question nothing will answer.** Those events
 stop a run *for a human*. Where no human is reading — an overnight run, a scheduled one, a leg
 dispatched without a watcher — an interactive question is not a pause, it is a **hang**, and the
 batched decision list is the only channel that still works. So in an unattended run the list is not a
