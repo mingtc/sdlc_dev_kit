@@ -36,7 +36,7 @@ the agent's authority, the escalation (`./scripts/ask.sh`, or stop and hand off)
 invented route is a forged operand.
 
 **Every nonzero exit is one of four kinds, and the file shows which: a refusal by the helper's call, a usage
-error by the call that prints the usage text or by a marker, the others by a marker:**
+error by the call that prints the usage text, by the `need_val` guard or by a marker, the others by a marker:**
 
 - *refusal*: the state forbids the act, and the same well-formed command would be refused again until
   something is done. Whatever reads the project's state (a column, a file, a ref, a declared value) is this
