@@ -24,7 +24,7 @@ Also: <none | live-resource rules, the spellings an unattended profile allows>
 - Read AGENTS.md first, then your role doc and the card; of PROJECT.md the sections your role doc says.
 - Targeted reads. Read no image and no binary, and take no screenshot: verify an artifact by hash, size or listing. Run no suite or build beyond the named gates.
 - Hat: a sub-agent declares none, the seat's covers it; a separate session declares its own, in its own worktree.
-- Every commit subject carries your role's prefix; no AI co-author trailer, no secrets file. The board moves only by `./scripts/move-issue.sh`.
+- Every commit subject carries your role's prefix; no AI co-author trailer, no secrets file. The board moves only by `./scripts/move-issue.sh`; a slice (`<PREFIX>-NNN-sM`), by `./scripts/subtask.sh move`, with `--role`.
 - The project's pinned output (goldens, snapshots, fixtures) does not move unless the card consents: a diff there is a bug in your change.
 - Report: the outcome first, about 30 lines, pointers and not pasted output. Type each claim `observed`, `inferred` or `not_checked` (`process/MANUAL.md` § The leg-report contract) and say `children: none`. Then your section's fields by name; leave out one that does not apply.
 - Last, unless you landed it, free the work branch, or the next leg cannot take it: `git switch --detach` in the checkout you were started in; a worktree you added, a Dev leaves on the branch for QA to review in, any other leg removes (`git worktree remove <path>`: it deletes what git ignores there, another worktree under its `.worktrees/` included, so look first).

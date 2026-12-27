@@ -96,7 +96,7 @@ its readings go in the run report.
 
 A Dev, QA or park-review leg's brief is
 [`process/templates/leg-brief.template.md`](../../../process/templates/leg-brief.template.md) § The
-message, filled; the leg reads the rest. A slice before the last gets
+message, filled; the leg reads the rest. A plan part before the last gets
 `subagent-driven-development`'s prompt and statuses instead. A planning leg's is Step 1's list, a PM-hat leg's the role doc's
 four acts, each with the template's § Every leg. Name the model and effort of a leg whose worker type pins
 none, from its class's ladder row (a planning leg's is Dev's): left out, the leg takes yours.
@@ -117,8 +117,8 @@ Per issue:
 1. Refresh — reconcile the plan against the current trunk (catches drift from issues
    merged earlier in this batch). Material change → surface or park.
 2. Dev (role doc § Dev-phase execution) — isolate (a worktree, or a plain work branch in
-   the main checkout for a single tightly-coupled slice), confirm a green baseline, then:
-   single coupled slice → one scoped leg, locked to the touched files; multi-slice plan →
+   the main checkout for a single tightly-coupled part), confirm a green baseline, then:
+   single coupled part → one scoped leg, locked to the touched files; multi-part plan →
    `subagent-driven-development` with TDD inside each task. The leg (of several, the last) pushes the branch and moves the
    card (`dev.md` steps 12-13) and merges nothing. When it returns, verify before you dispatch QA:
    re-run at least the changed-area tests and read the diff yourself; never relay a self-report. What
