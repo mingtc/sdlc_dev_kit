@@ -826,7 +826,8 @@ for folder in ${a_cols_list[@]+"${a_cols_list[@]}"}; do
       if [ -n "$a_slice" ]; then
         a_id="${f##*/}"; a_id="${a_id%.md}"; a_id_re="^(${ISSUE_ID_PATTERN}-s[0-9]+)"
         if [[ $a_id =~ $a_id_re ]]; then a_id="${BASH_REMATCH[1]}"; fi
-        a_next=". Next: ./scripts/subtask.sh move $a_id $declared, or move the file back"
+        a_role=""; [ "$declared" != qa_complete ] || a_role=" --role QA"   # unnamed, the move is signed by the Orchestrator
+        a_next=". Next: ./scripts/subtask.sh move $a_id $declared$a_role, or move the file back"
       fi
       echo "    ⚠ $a_name: in $folder/ but last Activity declares → $declared$a_next"
       a_hits=$((a_hits+1)); drift=1
@@ -3261,8 +3262,9 @@ w_prof="$CB_TREE/.claude/settings.unattended.json"
 # A trunk of another name than main, which the shipped deny rules do not name: read where the project runs unattended, whatever its agent.
 if [ -n "$w_prof" ] || [ "${KIT_UNATTENDED:-}" = 1 ]; then
   w_rc=0; w_open="$(. "$CB_LIB_DIR/hook-json.sh" 2>/dev/null && kit_aform_trunk_open "$REPO_ROOT" "${w_prof:-$CB_TREE/.claude/settings.unattended.json.example}" 2>/dev/null)" || w_rc=$?
+  # kit-route: git remote set-branches => the operator's act, named so on this line
   # kit-route: git remote set-head => the operator's act, named so on this line
-  [ "$w_rc" -ne 3 ] || echo "      ⚠ this project's trunk is not known (neither $remote/HEAD nor scripts/config.sh names a branch it has), so whether a deny rule of the unattended profile stops a push to it was not compared. Next: the operator's act (file it through ./scripts/ask.sh and carry on): git fetch $remote +<your-trunk>:refs/remotes/$remote/<your-trunk> && git remote set-head $remote <your-trunk>"
+  [ "$w_rc" -ne 3 ] || echo "      ⚠ this project's trunk is not known (neither $remote/HEAD nor scripts/config.sh names a branch it has), so whether a deny rule of the unattended profile stops a push to it was not compared. Both settings that settle it are the operator's act. Next: the operator's act (file it through ./scripts/ask.sh and carry on): git fetch $remote +<your-trunk>:refs/remotes/$remote/<your-trunk> && git remote set-branches --add $remote <your-trunk> && git remote set-head $remote <your-trunk>"
   [ -z "$w_open" ] || echo "      ⚠ no deny rule of the unattended profile names this project's trunk, $w_open, so a run that nobody watches could push straight to it. Next: a person runs ./scripts/agent-setup.sh --unattended <agent>, which prints the command that adds the rule"
 fi
 if [ -z "$w_prof" ] && [ "${KIT_UNATTENDED:-}" != 1 ]; then

@@ -791,11 +791,12 @@ kwt_bootstrap() {
   if ! git -C "$MAIN_ROOT" worktree add --detach "$KWT" "$DEFAULT_BRANCH" --quiet 2>/dev/null; then
     # Fallback: the trunk may not exist locally yet; try <remote>/<trunk>.
     if ! git -C "$MAIN_ROOT" worktree add --detach "$KWT" "refs/remotes/$KWT_REMOTE/$DEFAULT_BRANCH" --quiet 2>/dev/null; then
+      # kit-route: git remote set-branches => the operator's act, named so in this Next:
       # kit-route: git remote set-head => the operator's act, named so in this Next:
       kit_refuse 1 kanban-wt-bootstrap-failed \
         "Error: failed to bootstrap kanban worktree at $KWT." \
         "       Neither '$DEFAULT_BRANCH' nor '$KWT_REMOTE/$DEFAULT_BRANCH' could be checked out." \
-        "Next: fetch the trunk (git fetch $KWT_REMOTE) and re-run. If git worktree list shows $KWT as locked, its folder was deleted under a lock: run  git worktree unlock $(kwt__sq "$KWT")  and re-run. If '$DEFAULT_BRANCH' is not your trunk, the trunk warning earlier in this run says how it was chosen; setting it with  git remote set-head $KWT_REMOTE <your-trunk>  is the operator's act: file it through ./scripts/ask.sh and carry on; then re-run."
+        "Next: fetch the trunk, the operator's act (git fetch $KWT_REMOTE +${DEFAULT_BRANCH}:refs/remotes/$KWT_REMOTE/${DEFAULT_BRANCH} && git remote set-branches --add $KWT_REMOTE ${DEFAULT_BRANCH}) and re-run. If git worktree list shows $KWT as locked, its folder was deleted under a lock: run  git worktree unlock $(kwt__sq "$KWT")  and re-run. If '$DEFAULT_BRANCH' is not your trunk, the trunk warning earlier in this run says how it was chosen; setting it with  git remote set-head $KWT_REMOTE <your-trunk>  is the operator's act too: file it through ./scripts/ask.sh and carry on; then re-run."
     fi
   fi
   return 0

@@ -390,9 +390,31 @@ _AP_COUNT_AWK='
 PRE_COUNT=$(awk "$_AP_COUNT_AWK" "$PRE_TMP")
 
 # A CHUNK THE INDEX DOES NOT NAME is a rotation cut off between its writes, found on every run, whatever the cut asks
-# for now. Either the log was already rewritten (its entries are gone from progress.md: only the index row is
-# missing, and the row is printed), or it was not (its first entry is still in progress.md: the chunk is a stray
-# copy and is deleted, so the entries are not archived twice).
+# for now. Where progress.md still holds every entry of it, the log was not rewritten: the chunk is a stray copy and is
+# deleted, so the entries are not archived twice. Where it does not, the log was rewritten or its copy was edited since,
+# which this run cannot tell apart: the act for each is printed.
+# _AP_HELD_AWK <progress.md> <the chunk's entries> exits 0 where the log holds each entry as one unbroken block, in the
+# chunk's order: two entries may share a heading line, and the chunk may be the only copy of one. The boundaries
+# are the rotation's own, above.
+_AP_HELD_AWK='
+  function dateof(l) { match(l, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/); return substr(l, RSTART, 10) }
+  function find(  i, j) {
+    for (i = at + 1; i + m - 1 <= n; i++) {
+      for (j = 1; j <= m && e[j] == held[i + j - 1]; j++) ;
+      if (j > m) { at = i + m - 1; return }
+    }
+    lost = 1
+  }
+  NR == FNR { held[++n] = $0 ""; next }
+  { new = 0 }
+  /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { new = 1; dh = 1 }
+  /^### / && !dh { h3 = 0 }
+  /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !dh { new = 1; h3 = 1; h3d = dateof($0) }
+  /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh && !(h3 && dateof($0) <= h3d) { new = 1; h3 = 0 }
+  !m && $0 == "" { next }
+  new && m { find(); m = 0 }
+  { e[++m] = $0 "" }
+  END { if (m) find(); exit (lost || !m) }'
 if [ -f "$INDEX" ]; then
   while IFS= read -r _uc; do
     [ -n "$_uc" ] || continue
@@ -401,13 +423,17 @@ if [ -f "$INDEX" ]; then
     # A chunk is a file with the header this script writes first; a note or a child index sharing the directory is not one.
     # The header is staged and renamed whole, so any chunk carries it; a file without it is left alone.
     [ "$(sed -n '1p' "$_uc" | tr -d '\r')" = "---" ] && sed -n '2,6p' "$_uc" | grep -E '^(archived_at|cutoff):' >/dev/null || continue
-    # The entries are what follows the chunk's frontmatter: the span and the count are read from them alone,
-    # the way the row of a real rotation is, never from the dates in the frontmatter.
-    _ubody="$(awk 'c >= 2 { print } /^---$/ { c++ }' "$_uc")"
-    _ufirst_line="$(printf '%s\n' "$_ubody" | grep -E '^## [0-9]{4}-[0-9]{2}-[0-9]{2}|^### [0-9]{4}-[0-9]{2}-[0-9]{2}|^(- )?[0-9]{4}-[0-9]{2}-[0-9]{2} ' | sed -n '1p' || true)"
-    if [ -n "$_ufirst_line" ] && grep -Fx -- "$_ufirst_line" "$PROGRESS" >/dev/null; then
+    # The entries are what follows the lines of the chunk's head: the span and the count are read from them alone,
+    # the way the row of a real rotation is, never from the dates in the head. An entry may hold a `---` of its own.
+    _uhead="$(LC_ALL=C awk '!/^(---|archived_at:|cutoff:|source:|rotated_on:)/ { exit } { printf "%s|", $0 }' "$_uc")"
+    _ubody="$(LC_ALL=C awk 'b || !/^(---|archived_at:|cutoff:|source:|rotated_on:)/ { b = 1; print }' "$_uc")"
+    # A head that is not as the rotation writes it (an older one had no rotated_on) may hold text that no
+    # comparison reads, and so may a line with a NUL byte, which awk can cut short.
+    if printf '%s\n' "$_uhead" | grep -E '^---\|archived_at: [0-9TZ:-]+\|cutoff: ([0-9-]+|none \(kept the newest [0-9]+ entries\))\|source: progress\.md\|(rotated_on: [0-9-]+\|)?---\|$' >/dev/null \
+      && LC_ALL=C tr -d '\000' < "$_uc" | cmp -s - "$_uc" \
+      && printf '%s\n' "$_ubody" | LC_ALL=C awk "$_AP_HELD_AWK" "$PROGRESS" -; then
       kit_refuse 1 rotation-chunk-orphan \
-        "Error: ${_uc#"$REPO_ROOT"/} is in the history directory, ${INDEX#"$REPO_ROOT"/} does not name it, and its first entry is still in progress.md — an earlier rotation was cut off after it wrote the chunk, before it rewrote the log." \
+        "Error: ${_uc#"$REPO_ROOT"/} is in the history directory, ${INDEX#"$REPO_ROOT"/} does not name it, and progress.md still holds every entry of it — an earlier rotation was cut off after it wrote the chunk, before it rewrote the log." \
         "Next: delete the chunk (rm '${_uc#"$REPO_ROOT"/}'), then run this command again."
     fi
     _u_first="$(printf '%s\n' "$_ubody" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | sort | sed -n '1p' || true)"
@@ -423,8 +449,10 @@ if [ -f "$INDEX" ]; then
       *) _u_cut="(unknown)" ;;
     esac
     kit_refuse 1 rotation-chunk-unindexed \
-      "Error: ${_uc#"$REPO_ROOT"/} is in the history directory and ${INDEX#"$REPO_ROOT"/} does not name it — an earlier rotation was cut off after it rewrote the log, before it indexed the chunk. The log is already rotated." \
-      "Next: add this row directly below the header's separator line in ${INDEX#"$REPO_ROOT"/}, then run this command again:" \
+      "Error: ${_uc#"$REPO_ROOT"/} is in the history directory and ${INDEX#"$REPO_ROOT"/} does not name it — an earlier rotation was cut off. Either it had rewritten the log, and this chunk is the only copy of its entries, or it had not, and the log or the chunk was edited since; this run cannot tell which." \
+      "Next: compare the chunk with progress.md, entry by entry: another entry may share a heading line." \
+      "      If progress.md still holds every entry of the chunk, some of them reworded, the log was not rewritten and its copy is the later one: move over any wording only the chunk has that you want kept, delete the chunk, then run the rotation again." \
+      "      If any entry is missing there, the chunk is its only copy: keep it, add this row directly below the header's separator line in ${INDEX#"$REPO_ROOT"/}, then run this command again:" \
       "    | [\`$_un\`]($_un) | ${_u_first:-(undated)} → ${_u_last:-(undated)} | $_u_n | ${_u_day:-$(date +%Y-%m-%d)} | $_u_cut |"
   done < <(find "$HISTORY_DIR" -maxdepth 1 -type f -name '*.md' ! -name 'INDEX.md' 2>/dev/null | sort)
 fi
