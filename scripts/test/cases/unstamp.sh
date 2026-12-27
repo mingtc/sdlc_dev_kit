@@ -117,7 +117,7 @@ _us_verdicts() {
 case_unstamp_accepts_only_what_the_old_manifest_row_proves() {
   cf_reset
   local L="the stamp migration proves a file only when reversing the stamps reproduces the project's own old manifest row: a pristine stamped tree, a filled config, a changed ISSUE_PREFIX and a role set prove; an edited role document, an edited config function and a hand-changed stamped id are refused; no manifest and no receipt prove nothing"
-  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree (the migration is deleted two releases after the stamping stopped)"; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; return; }
   local d old v
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
   _scratch_register "$d"
@@ -179,7 +179,7 @@ case_unstamp_accepts_only_what_the_old_manifest_row_proves() {
 case_unstamp_proves_the_shipped_documents_for_a_trunk_named_like_their_own_words() {
   cf_reset
   local L="the stamp migration proves every shipped role document and template after the old stamp for the trunks main, develop, dev, trunk and release, the three that are words of the documents themselves included"
-  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree (the migration is deleted two releases after the stamping stopped)"; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; return; }
   [ -d "$REAL_REPO_ROOT/.claude/roles" ] && [ -d "$REAL_REPO_ROOT/.claude/templates" ] || { skp "$L" "this tree holds no .claude/roles or .claude/templates to run through the stamp"; return; }
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifest with"; return; }
   local d old t v want
@@ -251,7 +251,7 @@ case_upgrade_replaces_a_proven_stamped_file_without_a_merge_item() {
   local L="kit-upgrade.sh puts the new kit's copy over a stamped file it can prove holds only stamps (dev.md, one kit line changed): byte-identical, no merge item, scripts/config.sh becomes the values stub with the project's prefix and receipt beside the library, and no \"stamp what arrived\" item is written"
   _ku_subject_or_fail "$L" || return
   _ku_have_sha || { skp "$L" "no sha256 tool (shasum or sha256sum) to build the fixture manifests with"; teardown; return; }
-  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree (the migration is deleted two releases after the stamping stopped)"; teardown; return; }
+  [ -f "$REAL_SCRIPTS/lib/unstamp.sh" ] || { skp "$L" "scripts/lib/unstamp.sh is not in this tree"; teardown; return; }
   _us_upgrade_pair none
   local cl="$KU_T/$KU_CHECKLIST_REL"
   _ku_run up --into "$KU_T"
@@ -362,7 +362,7 @@ case_verify_line_of_the_unstamp_action() {
   local L="the Verify: line of the unstamp Action required item exits 1 for the old config with stamped documents, the old config beside the placed library with the shipped documents, a stub with stamped documents, a stub whose library is gone and a hand merge that left one stamped id, and 0 for a stub with the shipped documents, another prefix, a prefix that is PRD and a stamped parked-role file the upgrade no longer ships, kept as it was"
   local line d rc
   line="$(_us_verify_line)"
-  [ -n "$line" ] || { skp "$L" "the notes carry no such Action required item in this tree (the migration is deleted two releases after the stamping stopped)"; return; }
+  [ -n "$line" ] || { skp "$L" "the notes carry no such Action required item in this tree"; return; }
   d="$(mktemp -d)" || _fixture_die "${FUNCNAME[0]}: mktemp failed"
   _scratch_register "$d"
   _v() {  # <name> <want rc> <prefix> <docs> <config> [<hand-edit: leftover>]

@@ -4,8 +4,8 @@
 #   of this file (lib/board-properties.sh), so keep the single-quoted `NAME='…'` shape.
 #
 # The status of a card is the folder it sits in. Renaming or adding a folder starts here and does not
-# end here: several scripts name one column themselves (process/EXTRACTION.md § 4.5 has the command
-# that lists them). The names are ordered by lifecycle and written `|`-separated, so they drop into a
+# end here: several scripts name columns themselves (process/EXTRACTION.md § 2.2: its table and the
+# list under it). The names are ordered by lifecycle and written `|`-separated, so they drop into a
 # regular expression as they are.
 KIT_STATUS_FOLDERS='todo|in_progress|dev_complete|qa_complete|blocked|done|declined'
 

@@ -52,7 +52,7 @@ such as an open-source upstream, is not supported; adapt the kit for that.
 **The silent-corruption class this guards.** The worktree machinery resolves the trunk in order:
 `<remote>/HEAD` → the local `init.defaultBranch` → a built-in fallback. If nobody set the
 remote's HEAD, the resolution lands on a **branch name nobody chose**, with only a warning, and the
-first board move pushes to it. That is why the initializer
+first board move refuses, or pushes to it where the remote has such a branch. That is why the initializer
 **guides rather than bootstraps**: creating a remote is a repository-topology decision an
 initializer has no business making for you, so it refuses and prints the recipe.
 

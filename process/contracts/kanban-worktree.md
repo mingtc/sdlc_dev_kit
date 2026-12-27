@@ -65,7 +65,7 @@ whole payload.
 - **The trunk is CONFIRMED, never inferred silently.** The identity of the trunk comes from a
   declared source; a chain of fallbacks that ends in a hard-coded name must at least announce
   what it chose.
-  *Why:* a silently defaulted trunk sends the first board change to a branch nobody meant, and it
+  *Why:* a silently defaulted trunk can send the first board change to a branch nobody meant, and it
   is discovered days later.
 - **A publication that loses a race is RETRIED against the new tip, within a stated bound — and a
   conflict STOPS.** Fetch, rebase onto the remote tip, retry; a conflicted rebase restores the

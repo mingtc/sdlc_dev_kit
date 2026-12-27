@@ -110,8 +110,8 @@ result is reported and holds nothing open. A change to another agent before the 
 | 3, 7, 11 | a new session has `AGENTS.md`, is another identity, and its start cleared the hat | a person starts it |
 
 **Exit status:** 0 every owed check passed, or `--reset` or `--leg` did its part; 1 a check failed, or it refused; 2 a usage error; 3 an act is left, and is printed.
-A failed check ends the run at its step: the checks judged with it (2, 4 and 6 at the commit; 3 and 7) have their results; a failed 10 comes before the commit and ends the run alone. The later ones read
-`not reached`, the result is written, and the next run starts from the beginning. It also starts again where the form's agent or the checks it owes changed since it began. It refuses a shell that is not a session of the form's agent where that can be told: where the kit knows the agent's session variable and `KIT_SESSION_ID` is not set.
+A failed check ends the run at its step. Those judged together have their results (2, 4 and 6 at the commit; 3 and 7 at the answer); a failed 7b, 10 or 11 ends the run alone, and so does a 3, 6 or 7
+that fails before that step (no line of `AGENTS.md` to ask about, no worktree, a second session that cannot commit). The rest read `not reached`, the result is written, and the next run starts from the beginning. It also starts again where the form's agent or the checks it owes changed since it began. It refuses a shell that is not a session of the form's agent where that can be told: where the kit knows the agent's session variable and `KIT_SESSION_ID` is not set.
 
 ## 6. REFERENCE IMPLEMENTATION
 
