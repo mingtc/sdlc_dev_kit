@@ -599,7 +599,7 @@ case_the_command_that_settles_an_unknown_trunk_works_in_every_kind_of_clone() {
 case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_branch() {
   cf_reset
   local call state row d out cmd tip
-  local calls=("move-issue.sh $SB_PREFIX-1 in_progress --role Dev" "subtask.sh move $SB_PREFIX-1-s1 qa_complete --role QA" "finish-pr.sh $SB_PREFIX-1" "archive.sh" "agent-setup.sh --unattended claude")
+  local calls=("move-issue.sh $SB_PREFIX-1 in_progress --role Dev" "subtask.sh move $SB_PREFIX-1-s1 qa_complete --role QA" "finish-pr.sh $SB_PREFIX-1" "archive.sh" "agent-setup.sh --unattended claude" "read-verdict.sh $SB_PREFIX-1")
   _uc_remote "$SB_TRUNK"
   for call in "${calls[@]}"; do
     for state in one gone; do
@@ -623,7 +623,7 @@ case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_
     git -C "$d" fetch -q origin >/dev/null 2>&1
     [ "$(git -C "$d" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$tip" ] || cf "($row) after the printed command [$cmd] a plain git fetch leaves origin/$SB_TRUNK behind the remote's trunk"
   done
-  finish "the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree and agent-setup.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that; it brings the trunk too where the remote has dropped that branch"
+  finish "the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree, agent-setup.sh and read-verdict.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that; it brings the trunk too where the remote has dropped that branch"
   teardown
 }
 
