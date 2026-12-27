@@ -148,7 +148,7 @@ neither binds both.
 
 1. **N items moved**, and N is printed — the same N in the preview and in the applied run.
 2. The board sweep: **N index entries written**, at the declared insertion point. The rotation: one row for the chunk, whose N counts
-   the chunk's dated headings, a `###` under a dated `##` included.
+   the chunk's entries, and each `### <date>` under a dated `##` as one more.
 3. Every moved item is **byte-identical** to what it was before the move. A chunk adds a header of its own above its entries, and
    undated text above the log's first entry stays in the log.
 4. The board sweep is **one published commit**, whose identifier is printed.
@@ -161,7 +161,8 @@ identifier — and in preview mode, all of that with nothing changed.
 **Exit status:** 0 done, or nothing due; 1 a refusal, or a surplus word; 2 a usage error: an unknown option, an option with no value, `--apply` with
 `--dry-run`, the sweep's `--discard-dirty` without `--apply`, the rotation with no chunk name; 3 the rotation's cut matched nothing while one is due.
 **What an entry of the log is:** a `### <date>` heading with its section; a `## <date>` heading with everything up to the next `## `, dated `### ` headings
-under it included; or a line opening with a date, bulleted or not, outside both. The log ends at the next `## ` heading with no date.
+under it included; or a line opening with a date, bulleted or not, outside both. Under a `### <date>` entry, a line
+with a later date ends that section and is an entry. The log ends at the next `## ` heading with no date.
 **Not in:** any judgement about the work itself.
 
 ## 6. REFERENCE IMPLEMENTATION

@@ -107,8 +107,9 @@
 # parens, that CODE_GLOBS documents above; and one entry left matching nothing on purpose takes
 # the same `# DECLARED NONE — <why>` comment on its line.
 
-# ── POST_MERGE_PREP — an optional command that prepares each fresh worktree the landing gate runs
-#    in, before the merge and after it. When it runs is process/contracts/landing-gate.md § 4.
+# ── POST_MERGE_PREP — an optional command that prepares each fresh tree a gate runs in: before the
+#    merge and after it (process/contracts/landing-gate.md § 4), at a move to qa_complete/
+#    without a landing (lib/qa-gate.sh), and the export the mutants run in (lib/mutants.sh).
 #
 # OPTIONAL: empty means undeclared and nothing runs — a normal answer, which check-board.sh's [g]
 # arm does not report. The declaration is the plain single-quoted form (one line, column 1), read

@@ -173,7 +173,7 @@ Each of these fails **later and in disguise** if taken out of sequence:
 
 | The rule | The failure if you break it |
 |---|---|
-| **Remote + a published default branch before the FIRST board move** (step 1 before step 7) | The trunk is resolved from a fallback chain; the board publishes to a branch nobody chose. |
+| **Remote + a published default branch before the FIRST board move** (step 1 before step 7) | The trunk is then a guess: the board refuses, or publishes to a branch nobody chose. |
 | **Prefix stamped before the FIRST issue is minted** (step 2 before step 6) | Ids are minted under the kit's placeholder prefix; renaming them afterwards breaks every citation already written. |
 | **A gate runner exists before the FIRST merge** (step 2 before step 7) | The landing gate has nothing to run; the first landing sets the precedent that landings are ungated. |
 | **Globs, prep command and the `# FILL ME.` lines before the FIRST landing** (step 2's fills before step 7) | The pre-commit guard and the ablation check stay silently off, and the gate runs in a bare worktree with nothing installed. |

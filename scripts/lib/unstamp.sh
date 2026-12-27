@@ -11,8 +11,8 @@
 #   no  -> it is not touched, and the upgrade names it as a merge item with the reason.
 # A wrong reverse can only produce a refusal, never a wrong replacement: the manifest row is the judge.
 #
-# TO BE DELETED two releases after the one that stopped the stamping (nothing is stamped any more), with this
-# file and the cases that drive it.
+# IT STAYS, though nothing is stamped any more: this is planned as the last release whose tools are shell, and a
+# project stamped before can still upgrade to it.
 #
 # CONTRACT. Everything is read as text; nothing is written except the files the caller names as outputs.
 # No git, no network. bash 3.2, sed, awk, and a sha256 tool (shasum or sha256sum).

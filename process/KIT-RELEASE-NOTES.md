@@ -273,8 +273,8 @@ again, then commit and delete the branch as above (after a conflict, `git stash 
 
 **And one thing it gives you that the read does not.** Once an upgrade has landed,
 `git diff --name-status kit` lists every shipped file your project has changed (`M`) or removed (`D`)
-and every file of your own (`A`) — your values in `scripts/config.sh` among them. It is the list
-`kit-upgrade.sh` makes from `process/KIT-MANIFEST`; here your own history makes it.
+and every file of your own (`A`) — your values in `scripts/config.sh` among them. `kit-upgrade.sh`
+names only those the new release also changes or drops.
 
 ## Known gaps
 
@@ -307,7 +307,7 @@ Corrects the kit's own instructions, which had fallen behind what its tools do, 
 
 ### Changed
 
-- **The process texts were read against the scripts, and corrected.** The contract sheets give exit statuses, refusal ids, what a refusal leaves behind, the activity and commit lines, and what happens offline. MANUAL and EXTRACTION lost sections another document says better. QA's commands for a slice carry `--role QA`; a refactor's undo runs on its work branch only and drops every move; QA reads a wrong quote before the landing with `read-verdict.sh --branch`; a failed cross-cut check goes on the row of its criterion, else on `shadow-check`. The licence page says that everything under `scripts/` is MIT. Nothing to do.
+- **The process texts were read against the scripts, and corrected.** The contract sheets give exit statuses, refusal ids, what a refusal leaves behind, the activity and commit lines, and what happens offline. MANUAL and EXTRACTION lost sections another document says better. QA's commands for a slice carry `--role QA`; a refactor's undo runs on its work branch only and drops every move; QA reads a wrong quote before the landing with `read-verdict.sh --branch`; a failed cross-cut check goes on the row of its criterion, else on `shadow-check`. The licence page says that everything under `scripts/` is MIT, the two files you fill in included, except third-party code a module places there. Nothing to do.
 - **A diff the Orchestrator sends back before QA has judged it does not spend the one fix round;** the run report names each such return. Nothing to do.
 - **The command that fetches a missing trunk now keeps it current in a clone of one branch,** and a mistyped name leaves the clone's settings alone. Seven messages print `git fetch … && git remote set-branches --add …`; it is the operator's act, and the unattended profile is not widened. Nothing to do.
 

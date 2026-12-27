@@ -150,7 +150,8 @@ except where a bullet says otherwise.
   access error (measured).
 - A gate command carries shell syntax, a glob, a `|` or a `"`, or opens with an assignment ⇒ refuse: the runner executes the words of a command and does not
   interpret them, so a command with `&&`, `;` or a redirection would pass while doing something else, and a glob
-  could pass over tests it never ran; the same refusal stands in the runner, where gates are edited by hand.
+  could pass over tests it never ran. The runner refuses the same in a gate edited by hand, but for the assignment: that gate
+  reads `UNRUNNABLE` (exit 3).
 - A gate command is supplied but the gate definition already declares its gates, or is not the
   shipped frame ⇒ refuse; a declared gate table is never overwritten or appended to. (A supplied
   command **fills** the shipped frame's empty table, or writes a minimal runner where none exists —
@@ -184,12 +185,13 @@ except where a bullet says otherwise.
   landing, not eventually.
 - The post-stamp census finds a kit file (a role document or a template) that no longer hashes to its manifest row ⇒ **fail loudly** — not *refuse*
   ([config-seam.md](config-seam.md) § 4.3). *The verb is exact and the distinction is this sheet's
-  own: every refusal but the two below means **nothing was written**, and this census runs **after** the initializing
+  own: every refusal but the three below means **nothing was written**, and this census runs **after** the initializing
   commit. The tree is initialized when it fires. It reports a bad result; it cannot un-write one.* With no manifest or no
   sha256 tool it says "not counted" and passes.
-- Two refusals come after writing, and each says what stands. A module the preflight accepted does not enable ⇒
+- Three refusals come after writing. A module the preflight accepted does not enable ⇒
   `module-enable-after-stamp`: stamped, not committed. The first push is refused ⇒ `first-push-refused`: committed in this checkout, not on the
-  trunk, not proven; its `Next:` is the push, never a re-run.
+  trunk, not proven; its `Next:` is the push, never a re-run. The hook's `ROLE_PREFIXES` line does not read back ⇒ a bare `Error:`
+  with no id and no `Next:`, the first files stamped, nothing committed.
 - Any assertion in the self-check fails ⇒ fail loudly. A self-check that reports success on a
   broken installation is worse than no self-check.
 
@@ -211,7 +213,7 @@ requirements prefix, the gate command, the command to run after a merge, the age
 remote's name (`KWT_REMOTE`) and the hat of its commits (`KIT_INIT_ROLE`); a repository that already holds the files the manifest lists.
 **Out:** a per-precondition confirmation, the confirmed trunk, the self-check's per-step verdicts,
 one completion statement — or a refusal that names every unmet precondition at once; a bad argument, a Windows shell, a
-repository that has already lived, and a shipped default the script cannot read back (asked after the preflight, before the first write) refuse alone.
+repository that has already lived, and a shipped default the script cannot read back (asked after the preflight, before the first write; the hook's role set later, § 3) refuse alone.
 **Exit status:** 0 done; 2 a required option missing, an empty gate or prep command, a bad `--project-name`, an unknown option or one with no value; 1 everything else, a
 surplus word and a failed self-check included.
 **Not in:** copying the process in (the shipped `install-kit.sh` does that, before the initializer runs, and a

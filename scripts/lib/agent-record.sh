@@ -43,8 +43,8 @@
 #     records. Never fatal.
 #
 #   kit_agent_landing_check <repo> <trunk-rev> <card-id> <branch> [<card-root> [<declared-hat> <role> [<unchecked reason>]]]
-#     Refuses (kit_refuse 1 qa-verdict-same-agent) when the name of the QA-verdict commit is one of the names of a code commit
-#     (<trunk-rev>..<branch>). The QA-verdict commit is the newest commit on <trunk-rev> that changed the card's `## QA Verdict`
+#     Refuses (kit_refuse 1 qa-verdict-same-agent) when the name of the QA-verdict commit is one of the names of a commit the
+#     branch has beyond the trunk (<trunk-rev>..<branch>). The QA-verdict commit is the newest commit on <trunk-rev> that changed the card's `## QA Verdict`
 #     section; the card is <card-root>/<column>/<card-id>-*.md, found by id in each tree (<card-root> defaults to `progress`; a
 #     slice's is `progress/subtasks/<parent>`). Names of two kinds are not compared, but for a variable's against another session's process (_kit_agent_apart): there, and where a commit has no name, it prints
 #     `AGENT_CHECK: UNRUNNABLE — <why>` and REFUSES (kit_refuse 1 agent-check-unrunnable), never a pass. The one way past that is the

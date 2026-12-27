@@ -210,7 +210,7 @@ A write that fails after the first file is written is always `upgrade-write-fail
 
 **Not a refusal:**
 - No sha256 tool (with a module enabled it is `upgrade-modules-no-sha`): every file the kit changed that differs here is a merge item, and
-  the files inside a pack are not compared, which only standard error says. `--finish` then cannot judge `upgrade-merge-unchanged` for a file that is present, nor the hashes of the
+  the files inside a pack are not compared, which only standard error says. `--finish` then judges no item for `upgrade-merge-unchanged` (with the tool gone only at `--finish`, none whose file is present), nor the hashes of the
   staged copies, and stamps; the archive says the staged notes were not compared.
 - No manifest in the tree: every shipped file that differs here or is absent is a merge item, since nothing tells what the kit changed,
   unless another rule of § 2 decides it (`install-kit.sh`, scaffolding, a pack's members, `process/MODELS.md`).
