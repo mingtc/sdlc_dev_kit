@@ -915,6 +915,39 @@ case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole
   teardown
 }
 
+# =============================================================================
+# CASE — WHERE THE LOG DOES NOT HOLD THE WHOLE CHUNK, THE REFUSAL IS TRUE IN BOTH STATES AND GIVES THE ACT FOR EACH.
+# Either the log was rewritten, so the chunk is the only copy, or it was not, and the log's own copy was edited after the kill. The run cannot tell them apart. The refusal says so by claiming neither,
+# says what to compare (the chunk and progress.md), and gives both acts: the index row to add, and `delete the chunk` (in words: the `rm` is printed only where the log holds all of it).
+# Each row then takes the act for its state and ends with every entry in one place and one index row:
+#   (rewritten) the row is added; (edited) one word of the log's copy was changed: the chunk is deleted and the rotation run again. Where no deletion is spoken of, the one printed act is taken.
+# =============================================================================
+case_archive_progress_says_what_is_true_and_what_to_do_where_the_log_lacks_part_of_a_chunk() {
+  cf_reset
+  local log='### 2026-08-01 [Dev] pickup\nthe first body\n\n### 2026-08-02 [QA] review\npass\n\n### 2026-08-03 [PM] filed\nnew\n' AP_OUT AP_ID AP_LOG_SED="" row left R out rc n
+  make_sandbox
+  for row in rewritten edited; do
+    left=rotated; [ "$row" = rewritten ] || { left=unrotated; AP_LOG_SED='s/^the first body$/the first draft/'; }
+    _ap_killed "$row" "$left" "$log" --keep-last 2; _ap_keeps "$row"; R="$SB_TMP/apw-$row"
+    case "$AP_OUT" in *"after it rewrote the log"*|*"The log is already rotated"*) cf "($row) the refusal claims that the log was rewritten, which it cannot know" ;; esac
+    { printf '%s\n' "$AP_OUT" | grep -i 'compare' >/dev/null && printf '%s\n' "$AP_OUT" | grep -F 'progress.md' >/dev/null; } || cf "($row) the refusal does not say to compare the chunk with progress.md"
+    case "$AP_OUT" in *"elete the chunk"*) : ;; *) cf "($row) the refusal does not say when to delete the chunk" ;; esac
+    if [ "$row" = edited ] && printf '%s\n' "$AP_OUT" | grep -F 'elete the chunk' >/dev/null; then
+      rm -f "$R/progress/history/q3.md"
+      rc=0; out="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone q3 --keep-last 2 --apply 2>&1 )" || rc=$?
+    else
+      ROW="$(printf '%s\n' "$AP_OUT" | sed -n 's/^ *\(| \[`q3\.md`\].*\)/\1/p' | sed -n 1p)" awk '{ print } /^\|---/ && !d { print ENVIRON["ROW"]; d = 1 }' "$R/index-before" > "$R/progress/history/INDEX.md"
+      rc=0; out="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone later --keep-last 9 2>&1 )" || rc=$?
+    fi
+    [ "$rc" -eq 0 ] || cf "($row) after the act the run exits $rc: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    n="$(cat "$R/progress.md" "$R"/progress/history/*.md | grep -c '^### ')"
+    [ "$n" -eq 3 ] || cf "($row) after the act the three entries stand in $n places"
+    n="$(grep -cF '(q3.md)' "$R/progress/history/INDEX.md")"
+    [ "$n" -eq 1 ] || cf "($row) after the act the index names the chunk $n times"
+  done
+  finish "archive-progress.sh, where the log does not hold a whole unindexed chunk, claims neither that the log was rewritten nor that it was not, says what to compare and gives the act for each state, which leaves every entry in one place and one index row"
+  teardown
+}
 
 # _tw_reap <pid> — waits at most 60 s for the op to end, then kills it; sets TW_RC to its status, or hung. A row whose op never ends
 # (the ablated form: a push held for ever) fails on its own instead of hanging the run.
