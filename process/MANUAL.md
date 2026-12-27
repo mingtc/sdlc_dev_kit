@@ -552,7 +552,7 @@ its dispatcher reads cites it; none restates it. It governs the final report of 
 
 **Promotion.** An Orchestrator promotes a verdict to an outcome or a board move only when an OBSERVED claim
 backs it. INFERRED and NOT CHECKED claims go to the run report and decide nothing. A PASS with no well-formed
-OBSERVED claim is not a PASS — step 6 defines PASS as every AC passing *with evidence* — so it is filed
+OBSERVED claim is not a PASS — `.claude/roles/qa.md` § Definition of Pass vs Fail defines PASS as every AC passing *with evidence* — so it is filed
 `NO_VERDICT`, which already means no verdict was formed; no outcome is added. It holds for
 every PASS, an issue's or a park's; a FAIL promotes nothing and is not held to it.
 
@@ -585,7 +585,7 @@ check out** and **no `finish-pr.sh`** (nothing to squash-merge) — and lands th
 Verdict` table is not filled on the trunk — commit it first (`./scripts/register-commit.sh`). Steps 2 (read context), 4 (walk
 the AC) and 5 (the binding cross-cut check, where applicable — usually N/A for a metadata
 change) still apply; the branch-only parts collapse (the pushed branch of step 1, step 3's checkout of it, the
-`finish-pr.sh` landing of step 6), but step 3's full `./scripts/verify.sh` run does not: QA runs it on the trunk, and
+`finish-pr.sh` landing), but step 3's full `./scripts/verify.sh` run does not: QA runs it on the trunk, and
 the move to `qa_complete/` runs `verify.sh --quick` on the trunk tip and refuses unless it is green (a red,
 or a gate that could not run, as with the shipped empty gate table; each refusal's `Next:` names the fix).
 Code work keeps the full branch-based boundary.
@@ -853,9 +853,8 @@ which no gate touches. Cheaper than any of them, and the first step of a spike, 
   produces lands as product.
 - **Findings go to a real PM session, which decides what is minted.** A ritual does not open work
   items itself — that would be pre-writing a backlog nobody scoped (§ Kanban rules), and it is the
-  most common way a good round's output gets ignored. **A slate minted from findings owes two steps an
-  ordinary fix does not, and both are MANDATORY:** a read-only scrutiny of every item before any is built, and
-  the pre-cut sweep ([`doctrine/fix-execution.md`](doctrine/fix-execution.md) §§ A.1 and A.4b).
+  most common way a good round's output gets ignored. What a minted slate then owes is
+  § A slate minted from findings, below.
 - **Declare the honest limits, or you have findings but not a measurement.** Blinding is
   honour-system, leaks are recorded, and **what the ritual never exercised is named as unproven,
   not passed** (`doctrine/calibration.md` § A.3).
@@ -864,6 +863,12 @@ Both doctrine sheets and the round's two templates
 (`templates/round-pack.template.md`, `templates/round-report.template.md`) ship as the `rituals`
 pack: `./scripts/pack.sh unpack rituals` before you hold a ritual. **A run delivers work; a round
 measures how the delivered thing is met** — keep the two words apart.
+
+## A slate minted from findings — two MANDATORY steps
+
+Before any item is built, a reviewer who minted none of them (QA or a dedicated leg, **never the minter**) scrutinizes
+every item, read-only; before the cut, the pre-cut sweep runs
+([`doctrine/fix-execution.md`](doctrine/fix-execution.md) §§ A.1 and A.4b).
 
 ## Seams — what this file deliberately does not know
 
@@ -905,7 +910,7 @@ that creates it; a table that lags is how a sheet becomes invisible.
 | [`distribution.md`](doctrine/distribution.md) | **Shipping a project into other repositories**; if yours ships to nobody, only § A.8 (kit feedback) binds you. | Here |
 | `dogfooding.md` (`rituals` *pack*) | **A round grades how the shipped thing is MET, not whether it works**; a self-report is never a measurement, and what delivers a provocation never judges the response. | § The measurement rituals |
 | [`instruments.md`](doctrine/instruments.md) | **An instrument is believed only when it has been watched failing**: every green owes an ablation, and each blind spot is named in the instrument's own output. | § Execution discipline, item 3 |
-| [`fix-execution.md`](doctrine/fix-execution.md) | **Landing what a round found, without minting what it warned about**: scrutinize the slate before a line moves, record a ruling before it is executed, sweep before the cut. | § The measurement rituals |
+| [`fix-execution.md`](doctrine/fix-execution.md) | **Landing what a round found, without minting what it warned about**: scrutinize the slate before a line moves, record a ruling before it is executed, sweep before the cut. | § A slate minted from findings |
 | [`consumer-output.md`](doctrine/consumer-output.md) | **What a tool's output owes a reader who cannot RE-MEASURE it**: a label claims no more than its evidence, and says what was read and what derived. | Here |
 | [`generality.md`](doctrine/generality.md) | **When one consumer's request may become everyone's rule**: if the opposite request would be equally reasonable, it is a **setting**. | Here |
 

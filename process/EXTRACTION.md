@@ -862,7 +862,7 @@ they execute shell on tool use and at session start — not what to put inside t
 
 **`.claude/settings.unattended.json.example` is COPY, and a SEPARATE file.** It is passed at launch and never copied
 into `.claude/settings.json`, because what it denies and blocks is wrong for an attended session. Its own notes say
-what it holds, that contract's **Unattended runs** how it is launched, and [`contracts/stop-ask.md`](contracts/stop-ask.md)
+what it holds, [`contracts/agent-setup.md`](contracts/agent-setup.md) **Unattended runs** how it is launched, and [`contracts/stop-ask.md`](contracts/stop-ask.md)
 what its Stop hook does; name the profile a launch uses in the adapter (§ What is ON and what is OFF here).
 
 ### 2.9 The drift-report thresholds

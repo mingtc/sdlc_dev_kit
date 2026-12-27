@@ -614,7 +614,7 @@ owner cannot know their edit breaks something, and the script's owner cannot kno
 **So the rule is about the SENTENCE, not about the mechanism:** where a document declares a format,
 a marker, a threshold or a shape, it says which program reads it — **or says that none does, and
 why**. Where a program reads a project file through a seam, the file's own document names it back.
-What healthy ones have in common is not a reader but a stated position on having one. And *naming the
+What sound declarations have in common is not a reader but a stated position on having one. And *naming the
 reader is cheap and naming its absence is cheaper* — both are one sentence, and neither obliges anyone to build a mechanism. A
 project that wants a stronger form derives the declarations and asserts each names a reader, which
 is the cheap direction and the only one that is decidable; whether a declaration TRULY describes its

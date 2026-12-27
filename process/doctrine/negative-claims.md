@@ -337,7 +337,7 @@ it applies to a reviewer.
 is working. *An ablation proves a guard CAN fire. Nothing but a green case proves it can stay SILENT.*
 
 **Why this is a trigger and not a better-worded rule.** Restating the law more forcefully has been
-tried and it does not work — § *What this rule does NOT claim* below records the measurement:
+tried and it does not work:
 parties produce instances of this class **while actively writing about it**, with the rule on screen.
 A trigger does something a restatement cannot: it **narrows the population** the rule is demanded of,
 which is the only move that makes a convention with no mechanism affordable enough to actually run.

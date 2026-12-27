@@ -61,7 +61,7 @@ The script commits and pushes the move (`--help` lists targets). `declined/` is 
 
 ## Dogfooding rounds — the PM's half
 
-The PM owns the round's question, scenario matrix, resource ceiling and every remedy decision, and the round mints nothing: this session decides what becomes an issue (`process/doctrine/dogfooding.md` § A.13 and § A.14; first `./scripts/pack.sh unpack rituals`, unattended the operator's act, before launch). The question and ceiling are decided BEFORE the round runs, in a commit (`process/templates/round-pack.template.md`).
+The PM owns the round's question, scenario matrix, resource ceiling and every remedy decision, and the round mints nothing: this session decides what becomes an issue (`process/doctrine/dogfooding.md` § A.13 and § A.14; first `./scripts/pack.sh unpack rituals`, unattended the operator's act, before launch). Before any issue it mints is built, a reviewer who minted none scrutinizes them all (`process/MANUAL.md` § A slate minted from findings). The question and ceiling are decided BEFORE the round runs, in a commit (`process/templates/round-pack.template.md`).
 
 ## Definition of Ready
 

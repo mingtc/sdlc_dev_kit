@@ -63,7 +63,7 @@ Action on PASS:
 - A landing installs nothing in the main checkout: when the diff changed the dependencies, your report names the install command to run there.
 - Append to `progress.md`, under this session's `### YYYY-MM-DD` heading: `YYYY-MM-DD [QA] review of <PREFIX>-NNN: PASS — landed.`
 
-> The verdict vocabulary is authored in [`process/MANUAL.md`](../../process/MANUAL.md) § The Dev → QA handoff, step 6; step 4 lists its five tokens, and a separate field says whether the change reached the trunk: `landed`, `deferred` or `not_applicable`. Where they disagree, that list wins.
+> The tokens are authored in [`process/MANUAL.md`](../../process/MANUAL.md) § The Dev → QA handoff, step 6; what each asks is this section. Step 4 lists the five, and a separate field says whether the change reached the trunk: `landed`, `deferred` or `not_applicable`. Where they disagree, that list wins.
 >
 > Report the two separately and never trade one for the other: a green review whose landing was deliberately deferred is `PASS` + `deferred`, a success; a docs-path issue has nothing to land and is `not_applicable`.
 >

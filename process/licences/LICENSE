@@ -23,7 +23,8 @@ SOFTWARE.
 ---
 
 **Why this file, and why MIT.** This license covers the kit's own mechanism — its scripts
-(everything under `scripts/`, the ones you fill in included), its process doctrine (`process/`), its skills and role docs (`.claude/`) — the parts
+(`setup.sh` and everything under `scripts/`, the ones you fill in included, except third-party code a module
+places there: `LICENSE-THIRD-PARTY`), its process doctrine (`process/`), its skills and role docs (`.claude/`) — the parts
 that stay recognizably the kit's rather than becoming your project's own content. Two PM skills,
 `.claude/skills/write-spec/` and `.claude/skills/product-brainstorming/`, are adapted from Apache-2.0
 upstream skills; each carries its licence text and a `NOTICE` in its own directory. The design module

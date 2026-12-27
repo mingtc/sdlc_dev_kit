@@ -27,7 +27,7 @@ release**.
 ### A.1 — A minted work item is a hypothesis; scrutinize the slate before implementing it
 
 The items were minted from findings by someone reasoning at **findings altitude**. Before any
-implementation: **one fresh-context reviewer per item, read-only**, answering four questions with
+implementation: **one fresh-context reviewer per item, read-only, never the minter**, answering four questions with
 file-level evidence.
 
 1. **Does the proposed fix close the finding it names?**
