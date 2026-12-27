@@ -843,7 +843,7 @@ case_archive_progress_finds_a_cut_off_rotation_and_prints_the_row_a_rotation_wri
   cp "$R2/progress/history/q3.md" "$R3/progress/history/q3.md"
   rc=0; out="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R3" --milestone other --keep-last 2 --apply 2>&1 )" || rc=$?
   [ "$rc" -ne 0 ] || cf "(c) a rotation ran over a chunk whose entries are still in the log"
-  printf '%s\n' "$out" | grep -F "rm 'progress/history/q3.md'" >/dev/null || cf "(c) no delete command: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+  printf '%s\n' "$out" | grep -E "rm '[^']*progress/history/q3\.md'" >/dev/null || cf "(c) no delete command: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   [ ! -e "$R3/progress/history/other.md" ] || cf "(c) a duplicate chunk was written"
   # a file the tool did not write (a note, a README, a child index) has no chunk header: it is not a chunk and is left alone
   printf '# my notes\n' > "$R3/progress/history/NOTES.md"
@@ -869,12 +869,18 @@ case_archive_progress_finds_a_cut_off_rotation_and_prints_the_row_a_rotation_wri
 #   (nul) a line of an entry holds a NUL byte and then text the log lacks, which an awk that ends a line at the NUL does not see: no `rm`;
 #   (whole) CONTROL: the kill came before the log's rename, so the log holds the whole chunk: refused rotation-chunk-orphan, with the `rm`;
 #   (apart) CONTROL: the same, where a --before cut took two entries with a kept one between them.
+# An entry whose whole text opens a newer one is not that newer one. The older is rotated, the newer kept, and the chunk is the older one's only copy: no `rm`:
+#   (opens heading) the older is a heading alone, the newer that heading with a body; (opens line) heading and first line, and the newer goes on; (opens gap) it goes on after a blank line;
+#   (opens day), (opens session) it goes on with a dated line that the rotation counts into the entry it stands in: a `### ` under a dated `## `, a flat line of the session's own date.
+#   (above log), (below log) the chunk's text stands in progress.md outside § Log alone, before the heading or in the section after: the same.
+#   CONTROLS, the kill before the log's rename, so the `rm`: (last) the chunk's last entry is the file's last; (gaps) blank lines follow each entry and end the file; (tail) another section follows the
+#   log; (crlf) the lines end in a carriage return; (flat) entries of one line; (twice) an older entry equal in full to a kept one is read as held, by decision: only a duplicate goes.
 # =============================================================================
-_ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's entries> <knife>… — a real rotation put back to the state of a kill, then the next run; sets AP_OUT, AP_ID. AP_CHUNK_SED and AP_LOG_SED, where set, edit the chunk and the log after the kill; a byte 1 in the first is written as a NUL
+_ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's entries> <knife>… — a real rotation put back to the state of a kill, then the next run; sets AP_OUT, AP_ID. AP_ABOVE, where set, stands before § Log. AP_CHUNK_SED and AP_LOG_SED, where set, edit the chunk and the log after the kill; a byte 1 in the first is written as a NUL
   local row="$1" left="$2" R="$SB_TMP/apw-$1" rc=0; local h="$R/progress/history"
   mkdir -p "$h"
   printf '# idx\n\n| Chunk | Covers | Entries | Rotated | Cut |\n|---|---|---|---|---|\n' > "$h/INDEX.md"; cp "$h/INDEX.md" "$R/index-before"
-  printf '# progress.md\n\n## Log\n\n%b' "$3" > "$R/progress.md"; cp "$R/progress.md" "$R/log-before"
+  printf '# progress.md\n\n%b## Log\n\n%b' "${AP_ABOVE:-}" "$3" > "$R/progress.md"; cp "$R/progress.md" "$R/log-before"
   shift 3
   AP_OUT="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone q3 "$@" --apply 2>&1 )" || rc=$?
   { [ "$rc" -eq 0 ] && [ -s "$h/q3.md" ]; } || _fixture_die "_ap_killed: ($row) the real rotation failed (exit $rc): $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
@@ -885,18 +891,19 @@ _ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's e
   AP_OUT="$( KIT_PROGRESS_DIR="$SB_TMP/apw-rec-$row" "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone later --keep-last 9 2>&1 )" || true
   AP_ID="$(cat "$SB_TMP/apw-rec-$row"/*.tsv 2>/dev/null | sed -n 's/.*refusal=\([a-z-]*\).*/\1/p' | sed -n 1p)"
 }
+_ap_rm() { printf '%s\n' "$AP_OUT" | sed -n -e "s/^.*[( ]\(rm .*'\).*$/\1/p" -e "s/^\(rm .*'\).*$/\1/p" | sed -n 1p; }   # the removal a refusal prints: from `rm ` to its closing quote
 _ap_keeps() {   # <row> — the chunk is the only copy: the row to add, never the removal
-  case "$AP_OUT" in *"rm 'progress/history/q3.md'"*) cf "($1) the removal is printed for a chunk the log does not hold: $(printf '%s\n' "$AP_OUT" | grep '^Next:' | cut -c1-200)" ;; esac
+  case "$(_ap_rm)" in ?*) cf "($1) the removal is printed for a chunk the log does not hold: $(printf '%s\n' "$AP_OUT" | grep '^Next:' | cut -c1-200)" ;; esac
   [ "$AP_ID" = rotation-chunk-unindexed ] || cf "($1) refused as [$AP_ID], want rotation-chunk-unindexed"
   case "$AP_OUT" in *'| [`q3.md`](q3.md) |'*) : ;; *) cf "($1) the index row to add is not printed" ;; esac
 }
 _ap_removes() {   # <row> — the log still holds every line: the chunk is a stray copy
   [ "$AP_ID" = rotation-chunk-orphan ] || cf "($1, control) refused as [$AP_ID], want rotation-chunk-orphan"
-  case "$AP_OUT" in *"rm 'progress/history/q3.md'"*) : ;; *) cf "($1, control) the removal is not printed: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
+  case "$(_ap_rm)" in *"/progress/history/q3.md'") : ;; *"progress/history/q3.md'") : ;; *) cf "($1, control) the removal is not printed: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)" ;; esac
 }
 case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole_chunk() {
   cf_reset
-  local h='### 2026-08-01 [Dev] pickup' AP_OUT AP_ID AP_CHUNK_SED="" two row
+  local h='### 2026-08-01 [Dev] pickup' AP_OUT AP_ID AP_CHUNK_SED="" AP_ABOVE="" two row
   make_sandbox
   two="$h\nthe first body\n\n$h\nthe second body\n\n### 2026-08-03 [QA] review\npass\n"
   _ap_killed same-line rotated "$two" --keep-last 2; _ap_keeps "same line"
@@ -907,7 +914,7 @@ case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole
   for row in "rule-spaced|6s/\$/ /" "rule-gone|6d"; do   # line 6 closes the chunk's own head
     AP_CHUNK_SED="${row#*|}"; row="${row%%|*}"
     _ap_killed "$row" rotated "$h\nonly the chunk holds this\n---\nshared tail\n\n### 2026-08-02 [QA] review\nshared tail\n\n### 2026-08-03 [PM] filed\nnew\n" --keep-last 2
-    case "$AP_OUT" in *"rm 'progress/history/q3.md'"*) cf "($row) the removal is printed, and nothing but the chunk holds what stands above the entry's own rule" ;; esac
+    case "$(_ap_rm)" in ?*) cf "($row) the removal is printed, and nothing but the chunk holds what stands above the entry's own rule" ;; esac
     [ -n "$AP_ID" ] || cf "($row) the run is not refused: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
   done
   AP_CHUNK_SED='s/^source: .*/source: only the chunk holds this/'; _ap_killed head-edited unrotated "$two" --keep-last 2; _ap_keeps "head edited"
@@ -915,7 +922,55 @@ case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole
   AP_CHUNK_SED=""
   _ap_killed whole unrotated "$two" --keep-last 2; _ap_removes whole
   _ap_killed apart unrotated "$h\nold\n\n### 2026-08-05 [QA] review\nkept\n\n### 2026-08-02 [PM] filed\nold too\n" --before 2026-08-03; _ap_removes apart
-  finish "archive-progress.sh, after a rotation cut off between its writes, prints a chunk's removal only where the log holds each of its entries as one unbroken block, and the index row to add where it does not"
+  _ap_killed opens-heading rotated "$h\n\n$h\nbody two\n" --keep-last 1; _ap_keeps "opens heading"
+  _ap_killed opens-line rotated "$h\n12 pass\n\n$h\n12 pass\n1 fails after the merge\n" --keep-last 1; _ap_keeps "opens line"
+  _ap_killed opens-gap rotated "$h\n12 pass\n\n$h\n12 pass\n\nand 1 fails after the merge\n" --keep-last 1; _ap_keeps "opens gap"
+  _ap_killed opens-day rotated "## 2026-08-01\nstarted\n\n## 2026-08-01\nstarted\n\n### 2026-08-01 [Dev] stopped\n" --keep-last 1; _ap_keeps "opens day"
+  _ap_killed opens-session rotated "$h\n12 pass\n\n$h\n12 pass\n- 2026-08-01 1 fails after the merge\n" --keep-last 1; _ap_keeps "opens session"
+  AP_ABOVE="$h\nthe first body\n\n"; _ap_killed above-log rotated "$h\nthe first body\n\n### 2026-08-03 [PM] filed\nnew\n" --keep-last 1; _ap_keeps "above log"; AP_ABOVE=""
+  _ap_killed below-log rotated "$h\nthe first body\n\n### 2026-08-03 [PM] filed\nnew\n\n## Notes\n\n$h\nthe first body\n" --keep-last 1; _ap_keeps "below log"
+  _ap_killed last unrotated "$two" --keep-last 0; _ap_removes last
+  _ap_killed gaps unrotated "$h\nthe first body\n\n\n\n### 2026-08-03 [QA] review\npass\n\n\n" --keep-last 0; _ap_removes gaps
+  _ap_killed tail unrotated "$h\nthe first body\n\n\n## Notes\n\nkept\n" --keep-last 0; _ap_removes tail
+  _ap_killed crlf unrotated "$h\r\nthe first body\r\n\r\n### 2026-08-03 [QA] review\r\npass\r\n" --keep-last 1; _ap_removes crlf
+  _ap_killed flat unrotated "- 2026-08-01 [Dev] pickup\n- 2026-08-02 [QA] review\n- 2026-08-03 [PM] filed\n" --keep-last 1; _ap_removes flat
+  _ap_killed twice rotated "$h\n12 pass\n\n$h\n12 pass\n" --keep-last 1; _ap_removes twice
+  finish "archive-progress.sh, after a rotation cut off between its writes, prints a chunk's removal only where § Log holds each of its entries whole, as one unbroken block that ends where the entry does, and the index row to add where it does not"
+  teardown
+}
+
+# =============================================================================
+# CASE — THE PRINTED REMOVAL OF A CHUNK, TYPED IN ANOTHER PROJECT'S FOLDER, REMOVES THAT CHUNK AND NOTHING ELSE.
+# Two projects, in folders whose names hold a space, each rotated under one milestone name; the second one's rotation was killed before the log's rename. The next run is made from the first
+# project's folder with --repo-root (relative), the `rm` it prints is typed there as it stands, and the run is repeated: every other file of both projects is as it was, that run ends 0, and the rotation runs again.
+#   (plain) a name the first project has a finished chunk of; (apostrophe) a name with an apostrophe.
+# =============================================================================
+_apt_run() { AP_OUT="$( cd "$SB_TMP/apt $1/one" && "$SB_WORK/scripts/archive-progress.sh" --repo-root "../project two" "${@:2}" 2>&1 )"; }   # <row> <argument>…, from the first project's folder
+_apt_sums() { ( cd "$SB_TMP/apt $1" && find . -type f ! -path "./project two/progress/history/$2.md" -exec cksum {} + | sort ); }   # <row> <milestone> — every file but the stray chunk
+case_archive_progress_prints_a_removal_that_works_from_another_projects_folder() {
+  cf_reset
+  local row name d h was cmd AP_OUT
+  make_sandbox
+  for row in plain apostrophe; do
+    name=q3; [ "$row" = plain ] || name="ming's"
+    for d in "$SB_TMP/apt $row/one" "$SB_TMP/apt $row/project two"; do
+      h="$d/progress/history"; mkdir -p "$h"
+      printf '# idx\n\n| Chunk | Covers | Entries | Rotated | Cut |\n|---|---|---|---|---|\n' > "$h/INDEX.md"
+      printf '# progress.md\n\n## Log\n\n### 2026-08-01 [Dev] pickup in %s\nbody\n\n### 2026-08-02 [QA] review\npass\n' "${d##*/}" > "$d/progress.md"
+      cp "$h/INDEX.md" "$SB_TMP/apt-index"; cp "$d/progress.md" "$SB_TMP/apt-log"
+      "$SB_WORK/scripts/archive-progress.sh" --repo-root "$d" --milestone "$name" --keep-last 1 --apply >/dev/null 2>&1 && [ -s "$h/$name.md" ] || _fixture_die "${FUNCNAME[0]}: ($row) the rotation of ${d##*/} failed"
+    done
+    cat "$SB_TMP/apt-index" > "$h/INDEX.md"; cat "$SB_TMP/apt-log" > "$d/progress.md"   # the kill, in the second project
+    was="$(_apt_sums "$row" "$name")"
+    _apt_run "$row" --milestone later --keep-last 9 && _fixture_die "${FUNCNAME[0]}: ($row) a stray chunk is not refused"
+    cmd="$(_ap_rm)"; [ -n "$cmd" ] || { cf "($row) no removal is printed: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"; continue; }
+    ( cd "$SB_TMP/apt $row/one" && bash -c "$cmd" ) >/dev/null 2>&1 || cf "($row) the printed removal fails: $cmd"
+    [ ! -e "$h/$name.md" ] || cf "($row) the printed removal [$cmd] leaves the stray chunk"
+    [ "$(_apt_sums "$row" "$name")" = "$was" ] || cf "($row) the printed removal [$cmd] touches another file: $(ls "$SB_TMP/apt $row/one/progress/history" | tr '\n' ' ') is left in the project it was typed in"
+    _apt_run "$row" --milestone later --keep-last 9 || cf "($row) after the printed removal the next run is refused: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
+    _apt_run "$row" --milestone "$name" --keep-last 1 --apply || cf "($row) after the printed removal the rotation cannot be made again: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
+  done
+  finish "archive-progress.sh prints a stray chunk's removal so that, typed as printed in another project's folder, it removes that chunk alone, with a space in the path and an apostrophe in the milestone's name, and the next run ends 0"
   teardown
 }
 

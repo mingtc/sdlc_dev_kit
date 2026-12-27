@@ -360,9 +360,10 @@ case_a_refusal_that_names_the_remote_names_the_projects_own() {
   git -C "$SB_WORK" for-each-ref refs/remotes | grep . >/dev/null && _fixture_die "${FUNCNAME[0]}: a remote-tracking ref is left"
   rc=0; out="$( cd "$SB_WORK" && KIT_PROGRESS_DIR="$SB_TMP/rm-rec" KWT_REMOTE=upstream ./scripts/read-verdict.sh "$id" 2>&1 )" || rc=$?
   grep -q 'refusal=trunk-unreadable' "$SB_TMP"/rm-rec/*.tsv 2>/dev/null || cf "(a premise) not refused trunk-unreadable (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
-  fe="$(printf '%s\n' "$out" | sed -n 's/^Next: .*\(git fetch [^ ]* +<your-trunk>:[^ ]* && git remote set-branches --add [^ ]* <your-trunk>\).*/\1/p')"; sh="$(printf '%s\n' "$out" | sed -n 's/^Next: .*(\(git remote set-head [^ ]* <your-trunk>\)).*/\1/p')"
-  [ "$fe" = "git fetch upstream +<your-trunk>:refs/remotes/upstream/<your-trunk> && git remote set-branches --add upstream <your-trunk>" ] && [ "$sh" = "git remote set-head upstream <your-trunk>" ] || cf "(a) the Next does not print the two commands with the project's remote: $(printf '%s' "$out" | grep '^Next:' | cut -c1-400)"
-  ( cd "$SB_WORK" && eval "${fe//<your-trunk>/$SB_TRUNK}" && eval "${sh/<your-trunk>/$SB_TRUNK}" ) >/dev/null 2>&1 || cf "(a) the printed commands fail: $fe; $sh"
+  fe="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p' | trunk_cmds)"
+  case "$fe" in "git fetch upstream +<your-trunk>:refs/remotes/upstream/<your-trunk>"*"git remote set-head upstream <your-trunk>") : ;; *) cf "(a) the Next does not print the fetch and then the setting, with the project's remote: $(printf '%s' "$out" | grep '^Next:' | cut -c1-400)" ;; esac
+  case "$fe" in *set-branches*) cf "(a) the Next adds a line to the fetch settings of a remote whose wildcard has the trunk: $fe" ;; esac
+  while IFS= read -r sh; do ( cd "$SB_WORK" && eval "${sh//<your-trunk>/$SB_TRUNK}" ) >/dev/null 2>&1 </dev/null || cf "(a) the printed command fails: $sh"; done <<< "$fe"
   out="$( cd "$SB_WORK" && KWT_REMOTE=upstream ./scripts/read-verdict.sh "$id" 2>&1 )" || cf "(a) after the printed commands the card is still not read: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
   for r in upstream origin; do
     for cell in 'ARCHIVE.md' "ARCHIVE.md 0123456789012345678901234567890123456789"; do

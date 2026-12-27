@@ -1040,6 +1040,13 @@ publish_sandbox() {
   git -C "$SB_WORK" remote set-head origin "$SB_TRUNK" >/dev/null 2>&1
 }
 
+# trunk_cmds — the commands on stdin that fetch a trunk or settle its name (git fetch <remote> <refspec>, git remote set-branches --add, git remote set-head), as printed, one line for each run of
+# them joined by &&. Such a command takes two words after its verb, so prose that goes on behind it is not read into it.
+trunk_cmds() {
+  local c='git (fetch|remote set-branches --add|remote set-head) [^ );,`]+ [^ );,`]+'
+  grep -oE "$c( && $c)*" | sed 's/\.$//'
+}
+
 # probe_pick <find-args…> — the FIRST match, WITHOUT a pipe. `find … | head -1` breaks
 # run.sh's PIPEFAIL RULE: the value is right and the status is find's SIGPIPE. Callers
 # still owe the empty test: a find that fails returns empty and nonzero.

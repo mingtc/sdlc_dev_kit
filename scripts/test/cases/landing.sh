@@ -1530,7 +1530,7 @@ case_finish_pr_refusals_name_a_route_out() {
   teardown
 
   # (d) a repository with no remote: the lander check cannot read a trunk ref; it says no remote can land and names GIT-HOSTING.md § 3,
-  # and offers no fetch from a remote that is not there
+  # and offers no fetch from a remote that is not there; move-issue.sh and subtask.sh make the same check and say the same
   make_sandbox
   id="$SB_PREFIX-984"; br="feature/$id-noremote"
   seed_issue dev_complete "$id" noremote chore "A repository with no remote" "$br"
@@ -1542,9 +1542,16 @@ case_finish_pr_refusals_name_a_route_out() {
   case "$out" in *"lander-not-trunk-copy"*) : ;; *) _control_did_not_run "(d) get the lander check refused for want of a trunk ref: $(printf '%s' "$out" | tail -6 | tr '\n' '|')" ;; esac
   case "$out" in *"has no remote 'origin', and a repository with no remote cannot land"*"process/GIT-HOSTING.md § 3"*) : ;; *) cf "(d) the refusal does not say a repository with no remote cannot land, naming GIT-HOSTING.md § 3: $(printf '%s' "$out" | tail -6 | tr '\n' '|')" ;; esac
   case "$out" in *"git fetch origin"*) cf "(d) the refusal offers a fetch from a remote the repository does not have" ;; esac
+  for rc in "move-issue.sh $id qa_complete --role QA" "subtask.sh move $id-s1 qa_complete --role QA"; do
+    out="$( cd "$SB_WORK" && eval "./scripts/$rc" 2>&1 )" && cf "(d) $rc: exits 0 in a repository with no remote"
+    case "$out" in *"lander-not-trunk-copy"*) : ;; *) _control_did_not_run "(d) get ${rc%% *} refused for want of a trunk ref: $(printf '%s' "$out" | tail -6 | tr '\n' '|')" ;; esac
+    out="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p')"
+    case "$out" in *"git fetch"*|*"set-head"*|*"set-branches"*) cf "(d) ${rc%% *} prints a git command for a remote the repository does not have: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+    case "$out" in *"no remote 'origin'"*"operator's act"*) : ;; *) cf "(d) ${rc%% *} does not say that the repository has no remote and that adding one is the operator's act: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  done
   teardown
 
-  finish "finish-pr.sh: a branch already squash-landed is refused as landed with the --squash move and the branch's two deletes, not a rebase (a); a card with no branch anywhere is not sent to a fetch that fails and is told to move back to in_progress (b); a branch on the remote still gets its fetch (c); a repository with no remote is told it cannot land, not to fetch (d)"
+  finish "finish-pr.sh: a branch already squash-landed is refused as landed with the --squash move and the branch's two deletes, not a rebase (a); a card with no branch anywhere is not sent to a fetch that fails and is told to move back to in_progress (b); a branch on the remote still gets its fetch (c); a repository with no remote is told it cannot land, not to fetch, by move-issue.sh and subtask.sh too (d)"
 }
 
 # =============================================================================

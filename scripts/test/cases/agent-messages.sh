@@ -595,31 +595,41 @@ case_the_command_that_settles_an_unknown_trunk_works_in_every_kind_of_clone() {
 # Each script below is run in a fresh clone; what its Next prints is typed as it stands (with the trunk's name put in), the remote's trunk moves, and a plain `git fetch` follows.
 # (gone) the same clones where the remote has dropped the work branch since: the printed command still succeeds and brings the trunk. A plain fetch ends in an error there whatever was printed, so nothing is asked of it.
 # (typo) the same clones, and a trunk's name that the remote has not: the command fails, the clone's fetch list is as it was, and a plain fetch still works.
-# The three movers and the board worktree print the trunk they resolved; agent-setup.sh and read-verdict.sh, which did not resolve one, print <your-trunk>.
+# The three movers and the board worktree print the trunk they resolved; agent-setup.sh, check-board.sh [w] and read-verdict.sh, which did not resolve one, print <your-trunk>.
 # The command is read from its first `git fetch` or `git remote set-branches` to the next `)`, `;`, `, `, double space or line end.
 # =============================================================================
+UC_BOARD="check-board.sh --full"   # it refuses nothing: its line is [w]'s, under an unattended run
+_uc_calls() {   # sets UC_MOVERS (the four that print the trunk they resolved) and UC_CALLS (all seven that print the trunk's fetch)
+  UC_MOVERS=("move-issue.sh $SB_PREFIX-1 in_progress --role Dev" "subtask.sh move $SB_PREFIX-1-s1 qa_complete --role QA" "finish-pr.sh $SB_PREFIX-1" "archive.sh")
+  UC_CALLS=("${UC_MOVERS[@]}" "agent-setup.sh --unattended claude" "read-verdict.sh $SB_PREFIX-1" "$UC_BOARD")
+}
+_uc_run() {   # <dir> <call> — what it prints
+  case "$2" in "$UC_BOARD") ( cd "$1" && KIT_UNATTENDED=1 ./scripts/$2 2>&1 ) | sed -n '/^\[w\]/,/^$/p' ;; *) ( cd "$1" && eval "./scripts/$2" 2>&1 ) ;; esac
+}
+_uc_next() { sed -n '/Next:/,$p'; }   # the steps of a refusal, without the warning before them
+_uc_fetches() { git -C "$1" config --get-all "remote.${2:-origin}.fetch"; }
 case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_branch() {
   cf_reset
-  local L="the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree, agent-setup.sh and read-verdict.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that; it brings the trunk too where the remote has dropped that branch, and a mistyped trunk leaves the clone's settings as they were"
+  local L="the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree, agent-setup.sh, check-board.sh [w] and read-verdict.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that; it brings the trunk too where the remote has dropped that branch, and a mistyped trunk leaves the clone's settings as they were"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local call state row d out cmd tip was
-  local calls=("move-issue.sh $SB_PREFIX-1 in_progress --role Dev" "subtask.sh move $SB_PREFIX-1-s1 qa_complete --role QA" "finish-pr.sh $SB_PREFIX-1" "archive.sh" "agent-setup.sh --unattended claude" "read-verdict.sh $SB_PREFIX-1")
+  local UC_MOVERS UC_CALLS; _uc_calls
   _uc_remote "$SB_TRUNK"
-  for call in "${calls[@]}"; do
+  for call in "${UC_CALLS[@]}"; do
     for state in one typo gone; do
       d="$SB_TMP/clone-$state-${call%% *}"; _uc_clone "$d" --single-branch -b feature/x; git -C "$d" config init.defaultBranch "$SB_TRUNK"
     done
   done
-  for call in "${calls[@]/#/one }" "${calls[@]/#/typo }" "${calls[@]/#/gone }"; do
+  for call in "${UC_CALLS[@]/#/one }" "${UC_CALLS[@]/#/typo }" "${UC_CALLS[@]/#/gone }"; do
     state="${call%% *}"; call="${call#* }"; row="${call%% *}"; d="$SB_TMP/clone-$state-$row"
     if [ "$state" = gone ] && git -C "$SB_ORIGIN" show-ref --verify -q refs/heads/feature/x; then
       git -C "$SB_WORK" push -q origin :refs/heads/feature/x >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not drop the work branch on the remote."
     fi
-    out="$( cd "$d" && eval "./scripts/$call" 2>&1 )"; row="$row, $state"
-    cmd="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p' | grep -oE 'git (fetch|remote set-branches) .*' | sed -e 's/[);].*//' -e 's/, .*//' -e 's/  .*//' -e 's/ *$//' | sed -n 1p)"
+    out="$(_uc_run "$d" "$call")"; row="$row, $state"
+    cmd="$(printf '%s\n' "$out" | _uc_next | grep -oE 'git (fetch|remote set-branches) .*' | sed -e 's/[);].*//' -e 's/, .*//' -e 's/  .*//' -e 's/ *$//' | sed -n 1p)"
     [ -n "$cmd" ] || { cf "($row) the refusal prints no fetch of the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; continue; }
     case "$state:$call:$cmd" in
-      one:agent-setup.sh*|one:read-verdict.sh*) : ;;
+      one:agent-setup.sh*|one:read-verdict.sh*|one:"$UC_BOARD"*) : ;;
       one:*"<your-trunk>"*) cf "($row) the printed command [$cmd] leaves the trunk's name to the reader, and the script resolved it" ;;
       typo:*)
         was="$(git -C "$d" config --get-all remote.origin.fetch)"; tip="${cmd//<your-trunk>/no-such-trunk}"; tip="${tip//$SB_TRUNK/no-such-trunk}"
@@ -636,6 +646,99 @@ case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_
     [ "$(git -C "$d" rev-parse "refs/remotes/origin/$SB_TRUNK")" != "$tip" ] || _fixture_die "${FUNCNAME[0]}: ($row) the remote's trunk did not move."
     git -C "$d" fetch -q origin >/dev/null 2>&1
     [ "$(git -C "$d" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$tip" ] || cf "($row) after the printed command [$cmd] a plain git fetch leaves origin/$SB_TRUNK behind the remote's trunk"
+  done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — WHERE THE TRUNK'S NAME IS A GUESS AND THE GUESS IS WRONG, WHAT IS PRINTED STILL GETS THE READER PAST IT.
+# The remote's trunk is master, the clone has no remote HEAD, and git's init.defaultBranch is (unset), so the kit guesses its last resort, main, or names (other), a branch the remote has not. The reader is told
+# "if <guess> is not your trunk", so every printed command that holds <your-trunk> is typed, in order, with master put in: each succeeds, and the same call is then past the refusal.
+#   (one) a clone of one work branch, which has never fetched master; (full) a full clone, whose fetch settings must be the same afterwards.
+#   The board worktree prints such a command twice, in its warning before the refusal and in the refusal's Next: each is typed alone, in a clone of its own (warning, next).
+#   CONTROL: agent-setup.sh and read-verdict.sh, which guess no name.
+# =============================================================================
+case_the_commands_printed_where_the_trunks_name_is_a_wrong_guess_get_past_the_refusal() {
+  cf_reset
+  local L="where the trunk is master and the guessed name is another, the commands that move-issue.sh, subtask.sh, finish-pr.sh and the board worktree print for <your-trunk> succeed in a clone of one work branch, end the refusal and leave a full clone's fetch settings alone"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local UC_MOVERS UC_CALLS; _uc_calls
+  local shape guess call part d out cmds cmd row was n=0 trunk=master
+  ! grep -F 'KWT_TRUNK_LAST_RESORT:-master}' "$REAL_REPO_ROOT/scripts/lib/kanban-worktree.sh" >/dev/null || trunk=harbour   # a project whose own last resort is master would guess right
+  _uc_remote "$trunk"
+  for shape in one full; do for guess in unset other; do for call in "${UC_MOVERS[@]}" "${UC_CALLS[4]}" "${UC_CALLS[5]}"; do for part in warning next; do
+    case "$part:$call" in warning:archive.sh|next:*) : ;; *) continue ;; esac
+    case "$shape:$guess" in one:*|full:unset) : ;; *) continue ;; esac
+    n=$((n + 1)); d="$SB_TMP/wrong-$n"; row="${call%% *}, $shape, $guess, $part"
+    if [ "$shape" = one ]; then _uc_clone "$d" --single-branch -b feature/x; else _uc_clone "$d" -b feature/x; fi
+    git -C "$d" symbolic-ref -q -d refs/remotes/origin/HEAD >/dev/null 2>&1
+    [ "$guess" = unset ] || git -C "$d" config init.defaultBranch no-such-trunk
+    was="$(_uc_fetches "$d")"; out="$(_uc_run "$d" "$call")"
+    printf '%s\n' "$out" | grep -E 'lander-not-trunk-copy|failed to bootstrap|trunk is not known|no remote-tracking trunk' >/dev/null || _fixture_die "${FUNCNAME[0]}: ($row) not refused for want of the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    if [ "$part" = next ]; then out="$(printf '%s\n' "$out" | _uc_next)"; else out="$(printf '%s\n' "$out" | sed '/Next:/,$d')"; fi
+    cmds="$(printf '%s\n' "$out" | trunk_cmds | grep -F '<your-trunk>')"
+    [ -n "$cmds" ] || { cf "($row) no command for <your-trunk> is printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; continue; }
+    while IFS= read -r cmd; do
+      ( cd "$d" && eval "${cmd//<your-trunk>/$trunk}" ) >/dev/null 2>&1 </dev/null || cf "($row) the printed command fails: $cmd"
+    done <<< "$cmds"
+    out="$(_uc_run "$d" "$call")"
+    ! printf '%s\n' "$out" | grep -E 'lander-not-trunk-copy|failed to bootstrap|trunk is not known|no remote-tracking trunk' >/dev/null || cf "($row) after the printed commands the refusal is the same: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
+    [ "$shape" = one ] || [ "$(_uc_fetches "$d")" = "$was" ] || cf "($row) the printed commands change a full clone's fetch settings to [$(_uc_fetches "$d" | tr '\n' ' ')]"
+  done; done; done; done
+  finish "$L"
+  teardown
+}
+
+# =============================================================================
+# CASE — NO PRINTED FETCH OF THE TRUNK ADDS A LINE TO A FULL CLONE'S FETCH SETTINGS.
+# A full clone fetches every branch by a wildcard. A fixed line beside it does nothing until the trunk is renamed on the remote: from then on every plain `git fetch` ends 128.
+# Each of the seven places is reached in a full clone that has no trunk's name yet (its first fetch failed, the remote out of reach), and every command it prints is typed with the remote back: each
+# succeeds, the settings are as they were, and once the trunk is renamed on the remote a plain fetch ends 0 and brings the new name.
+#   (second) the wildcard is the second line of two, and has no `+`: the same, by agent-setup.sh.
+#   CONTROLS, by agent-setup.sh, where the wildcard does not fetch the trunk and the line is wanted, so a plain fetch follows the trunk: (part) a wildcard of one folder of branches;
+#   (other) another remote of the clone has the wildcard, and the trunk's has not.
+# =============================================================================
+case_no_printed_fetch_of_the_trunk_changes_a_full_clones_fetch_settings() {
+  cf_reset
+  local L="no trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree, agent-setup.sh, check-board.sh [w] or read-verdict.sh prints adds a line to a full clone's fetch settings, so a plain git fetch still ends 0 after the trunk is renamed on the remote; where no wildcard fetches the trunk the line is still printed"
+  if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
+  local UC_MOVERS UC_CALLS; _uc_calls
+  local call d row was cmds cmd tip n=0 dirs=()
+  _uc_remote "$SB_TRUNK"
+  for call in "${UC_CALLS[@]}" "second ${UC_CALLS[4]}" "part ${UC_CALLS[4]}" "other ${UC_CALLS[4]}"; do
+    n=$((n + 1)); d="$SB_TMP/full-$n"; row="${call%% *}"
+    case "$row" in second|part|other) call="${call#* }" ;; esac
+    _uc_clone "$d" -b feature/x; git -C "$d" config init.defaultBranch "$SB_TRUNK"
+    git -C "$d" symbolic-ref -q -d refs/remotes/origin/HEAD >/dev/null 2>&1; git -C "$d" update-ref -d "refs/remotes/origin/$SB_TRUNK"
+    case "$row" in
+      second) git -C "$d" config --replace-all remote.origin.fetch '+refs/heads/feature/x:refs/remotes/origin/feature/x'; git -C "$d" config --add remote.origin.fetch 'refs/heads/*:refs/remotes/origin/*' ;;
+      part)   git -C "$d" config --replace-all remote.origin.fetch '+refs/heads/feature/*:refs/remotes/origin/feature/*' ;;
+      other)  git -C "$d" config --replace-all remote.origin.fetch '+refs/heads/feature/x:refs/remotes/origin/feature/x'; git -C "$d" remote add up "file://$SB_ORIGIN" ;;
+    esac
+    was="$(_uc_fetches "$d")"
+    mv "$SB_ORIGIN" "$SB_ORIGIN.away"; cmds="$(_uc_run "$d" "$call" | trunk_cmds)"; mv "$SB_ORIGIN.away" "$SB_ORIGIN"
+    case "$cmds" in *"git fetch "*) : ;; *) cf "($row) no fetch of the trunk is printed: [$cmds]"; continue ;; esac
+    while IFS= read -r cmd; do
+      ( cd "$d" && eval "${cmd//<your-trunk>/$SB_TRUNK}" ) >/dev/null 2>&1 </dev/null || cf "($row) the printed command fails: $cmd"
+    done <<< "$cmds"
+    git -C "$d" rev-parse --verify -q "refs/remotes/origin/$SB_TRUNK" >/dev/null || cf "($row) the printed commands do not bring origin/$SB_TRUNK"
+    case "$row" in
+      part|other) dirs+=("$row|$d") ;;
+      *) [ "$(_uc_fetches "$d")" = "$was" ] || cf "($row) the printed command adds a line to a full clone's fetch settings: [$(_uc_fetches "$d" | tr '\n' ' ')]"; dirs+=("$row|$d") ;;
+    esac
+  done
+  sbcommit -q --allow-empty -m "[PM] the trunk moves on" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: the remote's trunk did not move."
+  tip="$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")"
+  for d in ${dirs[@]+"${dirs[@]}"}; do
+    row="${d%%|*}"; d="${d#*|}"; case "$row" in part|other) : ;; *) continue ;; esac
+    git -C "$d" fetch -q origin >/dev/null 2>&1; [ "$(git -C "$d" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$tip" ] || cf "($row, control) no wildcard fetches the trunk there, and a plain git fetch leaves it behind"
+  done
+  _uc_trunk renamed-trunk
+  for d in ${dirs[@]+"${dirs[@]}"}; do
+    row="${d%%|*}"; d="${d#*|}"; case "$row" in part|other) continue ;; esac
+    git -C "$d" fetch -q origin >/dev/null 2>&1 || cf "($row) after the printed command and a rename of the trunk on the remote, a plain git fetch fails"
+    [ "$(git -C "$d" rev-parse -q --verify refs/remotes/origin/renamed-trunk)" = "$tip" ] || cf "($row) after the rename a plain git fetch does not bring the new trunk"
   done
   finish "$L"
   teardown
