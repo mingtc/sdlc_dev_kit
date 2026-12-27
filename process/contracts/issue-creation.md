@@ -156,9 +156,9 @@ state — so that every tool and every reader downstream can rely on the shape w
 **The creators' statuses.** 2: a short name, an identifier or a link of the wrong shape, an unknown
 option, an option without its value, `--changes-prd` beside `--prd` or `--stories`. 1, and nothing is
 written: too few or too many positionals; an identifier taken, here or on the trunk as last fetched, compared as a number
-(`issue-id-taken`; one found only in the archive's list warns); a PRD that does not exist (`changes-prd-missing` for a
-change ticket); a change ticket's PRD whose front matter or `pending_changes:` cannot be read (`pending-changes-no-frontmatter`,
-`pending-changes-shape`); a template or a folder that is missing.
+(`issue-id-taken`; one found only in the archive's list warns); a change ticket's PRD that does not exist (`changes-prd-missing`; an absent `--prd`
+is accepted); a change ticket's PRD whose front matter or `pending_changes:` cannot be read (`pending-changes-no-frontmatter`,
+`pending-changes-shape`); `new-bug.sh --severity` with an unknown value (`severity-unknown`); a template or a folder that is missing.
 
 **These are the CLI SHAPE, and they bind every command-line tool in the kit, not only the
 creators.**

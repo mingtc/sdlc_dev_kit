@@ -173,7 +173,7 @@ Each point reads as one of these states:
 | `ambiguous` | a question of two or more points, and the block holds text on no `P<n>:` line of the question (a bare `yes`, or a `P<n>` it does not list), for each point not answered on its own line |
 | `wrong-id` | the header's `to <id>` is not the file's own id (a block pasted from another question), for every point |
 
-A placeholder is one `<…>` whose text opens in lower case, `{{…}}`, underscores alone, `tbd` or `[fill in…]`, the last two in any case.
+A placeholder is a text that opens with `<` and a lower-case letter and ends with `>` (so `<yes> do it, not <no>` is one), `{{…}}`, underscores alone, `tbd` or `[fill in…]`, the last two in any case.
 
 *Why:* placement alone put every answer under the last question. A `yes` was read as ruling everything
 the question asked, so an answer names its question by id and rules each point. The reader judges

@@ -137,13 +137,13 @@ whole payload.
   called publishing the usual answer sent that work to the trunk.
 - The auxiliary checkout cannot be created or synchronised ⇒ refuse; do **not** fall back to the
   operator's workspace. The fallback is the one behaviour this contract exists to forbid.
-  **One case goes on:** when only the fetch fails (no network), the operation warns, works from the trunk as
-  last fetched and commits; where its push fails too, the next bullet applies.
+  **One case goes on:** when only the fetch fails (no network), the operation warns, works from the
+  auxiliary checkout as it stands (the last synchronisation, and any commit not yet published) and commits; where its push fails too, the next bullet applies.
 - The publication of a committed change fails, or the retry bound is exhausted, or a rebase
   conflicts ⇒ report loudly that the change is local-only, name the recovery and the unlanded
   commits, and exit non-zero. The commit stays, on the record above.
-- An operation ends before its commit (a refusal, a signal) ⇒ it puts the tracked files of the auxiliary
-  checkout back as the sync left them, says so, and releases the lock.
+- An operation ends before its commit (a refusal, a signal other than KILL) ⇒ it releases the lock; where it had
+  synchronised and changed tracked files of the auxiliary checkout, it puts them back as the sync left them and says so.
 - A version-control error is swallowed ⇒ that is a defect in the implementation. No quiet pull, no
   discarded exit status: a diverged pull fails *silently* unless it is fast-forward-only and
   checked.
@@ -166,7 +166,7 @@ whole payload.
   declares as code ⇒ refuse, naming `scripts/register-commit.sh` as the route
   that lands the same content on the trunk, and the code commit to amend when the branch's code is
   what makes the change true. `MSG_OK=1` is the declared bypass. The rule is off while `CODE_GLOBS` is empty, and judges neither a
-  detached HEAD nor a commit that stages nothing; an amend is judged on `HEAD`'s paths and the staged ones. Three commits pass: every path under
+  detached HEAD nor a commit that stages nothing; an amend is judged on `HEAD`'s paths and the staged ones, where `--amend` stands before any `-m`, `-F`, `-c` or `-C` (after one it is not seen, and the staged paths alone are judged). Three commits pass: every path under
   `dev/evidence/<card>/` for the card the branch's last name segment carries; and every path a card under
   `progress/<column>/` put back to the blob and mode the merge base of `HEAD` and `<remote>/<trunk>` holds at that
   path (the newer base, where the local trunk's is newer); and every path a document the branch's own commits, against that

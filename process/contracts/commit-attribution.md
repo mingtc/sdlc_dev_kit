@@ -69,10 +69,10 @@ operator's act. Both belong in the contract rather than only in the implementati
 re-implements this sheet literally rejects its own first commit, and the day-one recipe depends on the escape.*
 - The message carries a **generated co-author trailer or a *"Generated with"* line** ⇒ reject, naming the
   line ([`../doctrine/commit-hygiene.md`](../doctrine/commit-hygiene.md) § A.1). Two forms, at the start of a
-  line, in any case (a bullet or a backtick may come first): a trailer `Co-authored-by`, `Co-developed-by`, `Assisted-by`, `Generated-by`
-  or `Signed-off-by` that names a tool; and *generated with* or *by* that names a tool or carries a Markdown link, or
-  *written with* or *by* that names a tool. A trailer names a tool when its whole name is tool words and versions, it is a
-  `[bot]`, or its address is a tool vendor's no-reply one: a person whose name holds such a word passes, and so does `Reviewed-by`.
+  line, in any case: a trailer (a bullet and a backtick may come first) `Co-authored-by`, `Co-developed-by`, `Assisted-by`, `Generated-by`
+  or `Signed-off-by` that names a tool; and, after any run of characters that are no letter or digit, *generated with* or *by* that names a tool or carries a Markdown link, or
+  *written with* or *by* that names a tool. A trailer names a tool when its whole name is tool names, versions and the words that go with them
+  (`code`, `AI`), a tool's own name among them (`Meta AI` passes), it is a `[bot]`, or its address is a tool vendor's no-reply one: a person whose name holds such a word passes, and so does `Reviewed-by`.
 - An automated entry path is not covered by the same rule ⇒ that is a defect in the installation,
   discoverable by the drift report rather than at the next audit.
 

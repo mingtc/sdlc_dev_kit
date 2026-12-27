@@ -136,7 +136,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   The card is read as it stands, line by line: a line in a code fence or an HTML comment is read like any other, so a criterion quoted or commented out needs its row (retire one by striking it through, with its `[decision: D-NN]`), except one inside a comment on the line that opens it (`<!-- - [ ] AC2 … -->`): that line does not begin with its `- [ ]`, so it is neither counted nor named. A `|` line indented by up to three spaces is a row, in a fence too: indent tool output by four, below a blank line. A `## ` line inside a code fence or a comment in the acceptance criteria would end them early and is refused (`forks-ac-heading-hidden`). The board move into the reviewed state runs the same check on an
   item that did not land through this gate (direct to the trunk, or squash-merged by hand), and then the
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
-  That route loses the pre-merge gate on the tree that lands and the post-merge reading; the move's
+  That route loses the check that writer and reviewer were different agents, the pre-merge gate on the tree that lands and the post-merge reading; the move's
   gate, after the change is on the trunk, is the one measurement left.
   The verdict tokens are `PASS`, `PASS_AC_CORRECTED`, `FAIL_AC`, `FAIL_REGRESSION` and `HUMAN_NEEDED`. A pointer cell is
   unfilled when, less its backticks and outer blanks and in any case, it is empty, `n/a`, `na`, `none`, `tbd`, `see above`, `see below`,
@@ -183,7 +183,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   with no acceptance criterion ⇒ refuse.
 - The branch touches a declared test path (`TEST_GLOBS`, the trunk's and the branch's together; a rename out of
   one counts) and the item has no `## Ablation` section (`ablation-missing`), or one whose `Broken:` or `Red line:`
-  is absent, empty or a `<placeholder>` (`ablation-malformed`) ⇒ refuse, naming what the section lacks. With
+  is absent, empty or the literal `<placeholder>` (`ablation-malformed`) ⇒ refuse, naming what the section lacks. With
   no `TEST_GLOBS` on either side the landing prints `ABLATION_CHECK: did not run` and why, and goes on.
 - The project declares `MUTANT_CMD` on the trunk and the branch changes a declared code path, and a mutant QA committed on the trunk (`dev/evidence/README.md`, the one home of the
   format) is not killed by it, dies for another reason than the one it names, cannot be used, or could not be run, or a PASS row has neither a mutant nor a waiver ⇒ refuse, naming each
@@ -208,7 +208,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   is the newest entry in the landing clone's logs of it, local and last fetched, else its newest commit no younger than the verdict; where neither answers, or those logs end before other commits dated before the verdict (a clone that fetched
   late), the check is UNRUNNABLE and refuses unless the lander names a reason to land unchecked, which names this check where the same reason passes the one above. A local branch older than the one last fetched is brought to it
   before anything is read again, and no commit is lost. *What it does not see:* a line moved within a file that the trunk changed too, once the branch has taken
-  that trunk, because the places shift by themselves; a record the branch changed; a change committed before the verdict, or before any later word added to its section, which counts as read, whether it was or not; and it trusts the committers' clocks.
+  that trunk, because the places shift by themselves; a record the branch changed; a change committed before the verdict, or before any later word added to its section, which counts as read, whether it was or not; a commit dropped by a force push after the verdict, in a clone whose logs of the branch all begin after it; and it trusts the committers' clocks.
 - The item is decomposed and a child is neither reviewed nor declined ⇒ refuse before any destructive
   step, naming each such child: the advance after the landing would refuse and leave it landed.
 - The publication of the landed commit fails ⇒ report that the merge exists locally and did not
@@ -221,7 +221,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 2. The branch is **collapsed into exactly one trunk commit**, whose identifier is printed and whose subject is
    `[<role>] <ID>: <title> (squash-merge <branch>)`.
 3. The trunk commit is **published**, and the branch is retired everywhere it existed — or, where a
-   delete was refused, did not stick or was withheld from a worktree holding the branch, the survivor
+   delete was refused, did not stick or was withheld because a worktree holds the branch or it has moved, the survivor
    is **named** in the output, and in the activity log unless the caller gave the note, as residue, which does not move the status. A remote
    branch that may hold commits the landing did not merge is such a survivor, and the delete names the tip
    it judged, so that a push made meanwhile refuses it. One exception: a tip this clone pushed and has since
@@ -248,7 +248,7 @@ the trunk it landed into has a problem — that is a fact about the **trunk**, n
 operation, and reporting it in this operation's own status is the instrument describing its subject
 and itself in one vocabulary ([`../doctrine/instruments.md`](../doctrine/instruments.md) § A.9).
 Report it on its own line, in a form a machine can key on: `POST_MERGE_GATE: ` and one word, `PASS`, `FAIL`,
-`UNRUNNABLE` (nothing was measured) or `STUB` (the trunk's gate is not filled in yet), on stdout, with nothing after it. The pre-merge re-check read the tree that
+`UNRUNNABLE` (nothing was measured, an empty gate table included) or `STUB` (a test-only command ran in the gate's place), on stdout, with nothing after it. The pre-merge re-check read the tree that
 landed, so such a red is the checkout's it was read in (installed dependencies, a tree the trunk's prep did not
 prepare), or a gate that does not give the same answer twice.
 
@@ -297,10 +297,11 @@ and landed-but-not-finished**, so a human and a machine read the same result.
 |---|---|---|
 | 0 | landed and the item advanced; residue or a red gate after the merge does not change it | – |
 | 1 | refused or failed, nothing landed; also a missing identity or a surplus argument | once the cause is fixed |
-| 2 | an unknown option, one without its value, or two that contradict; nothing was read | with the arguments right |
+| 2 | an identity of the wrong shape, an unknown option, one without its value, an `--unchecked` with a blank reason, or two options that contradict; nothing was changed | with the arguments right |
 | 3 | landed, and a later step is incomplete | **no**: run the recovery it printed |
+| 129, 130, 143 | ended by a HUP, INT or TERM signal, before the landing or after it | only when the trunk does not hold the squash |
 
-The trunk-copy comparison (§ 3) comes before the options are read, so a tool that differs answers 1 to any call.
+The trunk-copy comparison (§ 3) comes before the options are read, so a tool that differs answers 1 to any call but `--help`.
 *(The sibling requirement on the gate runner is [verify-gate.md](verify-gate.md) § 5. It asks for
 non-zero on red; this one asks for more, because a landing has a state the gate runner does not: it
 can fail at a point where the damage is already done and re-running would compound it.)*

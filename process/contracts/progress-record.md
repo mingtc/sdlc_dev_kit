@@ -35,12 +35,13 @@ the agent's authority, the escalation (`./scripts/ask.sh`, or stop and hand off)
 *Why:* a gate that refuses without a route invites the agent it stopped to invent one, and an
 invented route is a forged operand.
 
-**Every nonzero exit is one of four kinds, and one that is not a refusal is marked so in the file:**
+**Every nonzero exit is one of four kinds, and the file shows which: a refusal by the helper's call, a usage
+error by the call that prints the usage text or by a marker, the others by a marker:**
 
 - *refusal*: the state forbids the act, and the same well-formed command would be refused again until
   something is done. Whatever reads the project's state (a column, a file, a ref, a declared value) is this
-  one, whatever its status;
-- *usage*: the arguments are malformed, and the answer is the script's usage text;
+  one, whatever its status. A hook's exit for when the helper cannot load is marked too;
+- *usage*: the arguments are malformed, and the answer is the script's usage text, or one line for an option without its value;
 - *internal*: a tool or I/O step failed, or the script passes on another's status, and the message says what failed;
 - *predicate*: the caller asked for the status by a flag, and without the flag the run exits 0 on the same state.
 

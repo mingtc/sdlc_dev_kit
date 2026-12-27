@@ -72,8 +72,8 @@ to change and making every change self-recording.
   loses the work is never the one who chose the default. Waiting costs a re-run; discarding costs
   someone else's session.
 - **The mover runs only as the trunk's committed copy, libraries included.** A mover, a library it
-  sources or the board report it reads a declaration from that differs from the trunk's refuses before
-  anything moves, naming the files and the trunk's copy to run
+  sources, or `check-board.sh`, whose declaration it reads, that differs from the trunk's refuses
+  (`lander-not-trunk-copy`) before anything moves, naming the files and the trunk's copy to run
   ([landing-gate.md](landing-gate.md) § 3).
   *Why:* a mover that can be rewritten from the checkout judges its own moves.
 - **The mover reads the PUBLISHED board, so an item that has not reached the trunk does not
@@ -210,8 +210,9 @@ move) **or** an explicit record-without-moving selector — never both, never ne
 cases the appended activity line, the published commit identifier, and a non-zero exit for every
 refusal above.
 **Exit status:** 0 done; 1 refused, a positional missing or surplus, or the commit made and its push
-failed; 2 an unknown option, an option without its value, or no role given
-([issue-creation.md](issue-creation.md) § 3).
+failed; 2 an id of the wrong shape (`issue-id-malformed`), an unknown option, an option without its value, or
+no role given ([issue-creation.md](issue-creation.md) § 3); 129, 130 or 143 ended by a HUP, INT or TERM signal, before the
+move is published or after it: read the trunk before running it again.
 **Written:** one line at the end of the card's file, whose last section is the activity log, and one commit.
 
 | | Activity line | Commit subject |

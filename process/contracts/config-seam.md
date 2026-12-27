@@ -84,7 +84,8 @@ process is an edit rather than an excavation.
 
 1. Every adopter-specific value used anywhere is **listed in the seam**, with its default.
 2. A single override applied at invocation time is **observably honoured** by every consumer of an overridable value,
-   save the board report, which reads `QA_COMPLETE_THRESHOLD` and `PRD_PREFIX` from the source it reports on.
+   save where a tree is judged by its own declaration, read from it as text: the board report's `QA_COMPLETE_THRESHOLD`,
+   `PRD_PREFIX` and `ISSUE_PREFIX`, and `PRD_PREFIX` in the landing's board-property check.
 3. A search of the travelling files for another project's values returns **nothing** — a count,
    run by the adopter, not a promise made by the kit. **The initializer runs that count itself and
    FAILS LOUDLY on a non-zero result**, so this line is an assertion rather than a sentence (§ 6
