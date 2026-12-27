@@ -378,7 +378,8 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
    ([b] [e] [f] [h] [k] [o] [s], and [g]'s other reads) read byte-wise (`LC_ALL=C`), which removes the one
    trigger observed, a byte the locale cannot decode, but do not check a reader's exit status: that is a known
    gap, not a property. Nor does it hold where the thing missing is a library or a declaration: [c]'s last-entry reading, [f3], [f4], [g], [m], [o]'s checklist part, [r] with no
-   readable `PRD_PREFIX`, and [s] then say that they did not run, with no `⚠`, and leave the verdict. ([f] names branches and worktrees from their names and git's own output; it opens no
+   readable `PRD_PREFIX`, and [s] then say that they did not run, with no `⚠`, and leave the verdict. Without
+   `lib/card-field.sh` the verdict is not clean all the same: [f7] and the board-property arms ([d] first) print their `⚠` and set it. ([f] names branches and worktrees from their names and git's own output; it opens no
    card.) An arm in
    `scripts/check-board.d/` keeps the caller's locale. *Why:* "found nothing" and "could not read" otherwise
    print the same words, and the verdict becomes a claim about files nobody opened.
