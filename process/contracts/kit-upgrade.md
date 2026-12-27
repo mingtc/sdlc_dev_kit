@@ -39,11 +39,13 @@ made its own**, and without the upgrade's unfinished part living only in somebod
 - **A file the kit did not change is left as the project has it**, edited, not, or deleted, and nothing is said of it; a file the project
   never touched is replaced; one the project deleted and the kit changed is a merge item, its new copy staged; a file new upstream is
   added, unless the project removed its directory (then a merge item). `install-kit.sh` is never
-  added: it only puts a kit into a folder that has none.
+  added: it only puts a kit into a folder that has none. Where another rule here decides a file (scaffolding, a pack's members, the ladder's
+  `process/MODELS.md`), that rule holds.
   *Why:* only the three-way comparison tells "the kit moved" from "the project moved"; comparing two
   sides reads every local edit as drift.
 - **The files are written in one order**: `scripts/lib/`, then the rest, then `.claude/roles/orchestrator.md`, then
-  `scripts/githooks/commit-msg`; the licence files leave the root after the last write.
+  `scripts/githooks/commit-msg`; the licence files leave the root after the last of these; then come the enabled modules' files, the
+  staging directory, the checklist, and after it the modules' records.
   *Why:* a kill anywhere leaves scripts that can read what they were given, and the hook's role line is what a rerun reads the old role set from.
 - **Nothing is written through a symbolic link.** A kit path that is a symbolic link in the project, or
   lies under a directory that is one, is a merge item: its new copy is staged and the link is left as it is.
@@ -208,9 +210,10 @@ A write that fails after the first file is written is always `upgrade-write-fail
 
 **Not a refusal:**
 - No sha256 tool (with a module enabled it is `upgrade-modules-no-sha`): every file the kit changed that differs here is a merge item, and
-  the files inside a pack are not compared, which only standard error says. `--finish` then cannot judge `upgrade-merge-unchanged` or the hashes of the
+  the files inside a pack are not compared, which only standard error says. `--finish` then cannot judge `upgrade-merge-unchanged` for a file that is present, nor the hashes of the
   staged copies, and stamps; the archive says the staged notes were not compared.
-- No manifest in the tree: every shipped file that differs here or is absent is a merge item, since nothing tells what the kit changed.
+- No manifest in the tree: every shipped file that differs here or is absent is a merge item, since nothing tells what the kit changed,
+  unless another rule of § 2 decides it (`install-kit.sh`, scaffolding, a pack's members, `process/MODELS.md`).
 - An uncommitted `process/MODULES`, which the run writes: only this kit's tools write it.
 - A card in flight: the run writes the scripts under it and says so. § 2's first rule binds the person.
 
