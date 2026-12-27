@@ -177,8 +177,8 @@ The newest five versions. [All releases](https://github.com/mingtc/sdlc_dev_kit/
 
 ## License
 
-The kit's scripts, rules and skills are [MIT](process/licences/LICENSE). The templates and starter files you fill in are
-[CC0](process/licences/LICENSE-CONTENT). The kit's license files are in `process/licences/` and cover only the kit's part.
+The kit's scripts (the two you fill in included), rules and skills are [MIT](process/licences/LICENSE). The templates
+and the starter documents you fill in are [CC0](process/licences/LICENSE-CONTENT). The kit's license files are in `process/licences/` and cover only the kit's part.
 **Your project's license is yours to choose:** put it in a `LICENSE` of your own at the root and name it in your README.
 
 The development skills are adapted from [superpowers](https://github.com/obra/superpowers) by Jesse Vincent (MIT).

@@ -114,8 +114,8 @@ transcribed a review and landed it as the reviewer. A verdict a separate QA sess
 by that session, as the landing gate says. A
 sub-agent declares no hat and inherits the seat's ([`role-gate.md`](role-gate.md) § 2), so the hat alone
 proves nothing; a verdict a leg committed is recorded to the leg and lands under the seat's hat, with
-the hat warning. No hat file, or no record, is not compared. `subtask.sh move` does not apply it: its
-lander is the Orchestrator by design, so the same verdict that `finish-pr.sh` refuses lands on a slice.
+the hat warning. No hat file, or no record, is not compared. `subtask.sh move` does not apply it,
+whatever its `--role`, so the same verdict that `finish-pr.sh` refuses lands on a slice.
 
 ## 4. WHAT GREEN MEANS
 

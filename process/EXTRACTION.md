@@ -508,7 +508,7 @@ you want to know what the initializer is doing to your repository. **A non-shell
 | `CODE_GLOBS`, `TEST_GLOBS` | The same. **Both ship empty and `kit-init.sh` never touches them**; what empty means and how to declare it on purpose are there. |
 | `MUTANT_CMD` | Optional, and not in the shipped file: the command that runs QA's mutants. Its home is `dev/evidence/README.md` § Mutants. |
 | The publication remote *(not a `config.sh` knob: `KWT_REMOTE`, in `scripts/lib/kanban-worktree.sh`)* | Every fetch / push / remote-ref operation in the auxiliary checkout goes through it. Override for a fork or mirror workflow with a one-off environment value. |
-| The **trunk** | *not a variable* — **a resolution chain** in `scripts/lib/kanban-worktree.sh`: `<remote>/HEAD`, then `init.defaultBranch`, then the literal `KWT_TRUNK_LAST_RESORT`. Every step after the first **warns** and does not refuse, so a guessed trunk still runs. The initializer therefore **confirms** it up front (§ 1.3, row 1) rather than letting the chain decide. |
+| The **trunk** | *not a variable* — **a resolution chain** in `scripts/lib/kanban-worktree.sh`: `<remote>/HEAD`, then `init.defaultBranch`, then the literal `KWT_TRUNK_LAST_RESORT`. Every step after the first **warns**; a board move then refuses, or pushes to the guessed branch where the remote has one. The initializer therefore **confirms** it up front (§ 1.3, row 1) rather than letting the chain decide. |
 
 Which knobs the environment may override, and which it may not (`POST_MERGE_PREP`, the glob arrays), is [`contracts/config-seam.md`](contracts/config-seam.md) § 2's declaration-shape rule.
 
