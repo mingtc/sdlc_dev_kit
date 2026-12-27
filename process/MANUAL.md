@@ -552,7 +552,7 @@ its dispatcher reads cites it; none restates it. It governs the final report of 
 
 **Promotion.** An Orchestrator promotes a verdict to an outcome or a board move only when an OBSERVED claim
 backs it. INFERRED and NOT CHECKED claims go to the run report and decide nothing. A PASS with no well-formed
-OBSERVED claim is not a PASS — `.claude/roles/qa.md` § Definition of Pass vs Fail defines PASS as every AC passing *with evidence* — so it is filed
+OBSERVED claim is not a PASS — PASS is every AC passing *with evidence* (`qa.md`) — so it is filed
 `NO_VERDICT`, which already means no verdict was formed; no outcome is added. It holds for
 every PASS, an issue's or a park's; a FAIL promotes nothing and is not held to it.
 
