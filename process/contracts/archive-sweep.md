@@ -104,7 +104,7 @@ neither binds both.
   tool is broken. So: **index missing and the store already holds retired material ⇒ refuse, listing
   what it holds as the proof** — that listing is what makes the refusal checkable rather than
   asserted, and a backfill recipe is owed with it. **Index missing and the store empty ⇒ the tool may
-  create it, carrying a note saying the emptiness was true when written.** The reference board
+  create it, carrying a note saying the emptiness was true when written** (the rotation does under `--apply`, even when it then rotates nothing). The reference board
   sweep (`archive.sh`) chooses to refuse here and names the file to create by hand; only the
   progress-log rotation (`archive-progress.sh`) creates the index.
   *The conclusion moved; the reason did not. Both halves are still "never write a claim the tree
@@ -114,8 +114,8 @@ neither binds both.
   under it (`rotation-index-no-insertion-point`, `rotation-index-malformed`); the tool repairs neither.
 - The retired store already holds a name about to be moved there: a card (`archive-name-taken`), its slices' tree
   (`archive-subtask-tree-exists`), or the chunk the rotation was asked to write (`chunk-exists`) ⇒ refuse before any write.
-- A chunk the index does not name ⇒ the rotation refuses, whatever it was asked: its entries are still in the log
-  (`rotation-chunk-orphan`: delete the chunk), or they are gone from it (`rotation-chunk-unindexed`: the row to add is printed).
+- A chunk the index does not name ⇒ the rotation refuses, whatever it was asked: the log still holds all of the chunk's entries, the whole
+  text compared and not a heading alone (`rotation-chunk-orphan`: delete the chunk), or it does not (`rotation-chunk-unindexed`: the row to add is printed).
 - The rotation is given no cut (`no-cut`), two cuts (`two-cuts`), a date that is not in the calendar (`before-malformed`), or a chunk name
   that is a path (`milestone-not-a-name`) ⇒ refuse. One cut a run: a date, or how many of the newest entries to keep.
 - A dependent tree due to retire with its parent holds a child that is neither in the terminal
@@ -146,7 +146,8 @@ neither binds both.
 ## 4. WHAT GREEN MEANS
 
 1. **N items moved**, and N is printed — the same N in the preview and in the applied run.
-2. The board sweep: **N index entries written**, at the declared insertion point. The rotation: one row for the chunk, which carries N.
+2. The board sweep: **N index entries written**, at the declared insertion point. The rotation: one row for the chunk, whose N counts
+   the chunk's dated headings, a `###` under a dated `##` included.
 3. Every moved item is **byte-identical** to what it was before the move. A chunk adds a header of its own above its entries, and
    undated text above the log's first entry stays in the log.
 4. The board sweep is **one published commit**, whose identifier is printed.
@@ -157,7 +158,7 @@ neither binds both.
 **Out:** the eligible set, the planned index entries, the moved count, the published commit
 identifier — and in preview mode, all of that with nothing changed.
 **Exit status:** 0 done, or nothing due; 1 a refusal, or a surplus word; 2 a usage error: an unknown option, an option with no value, `--apply` with
-`--dry-run`, the rotation with no chunk name; 3 the rotation's cut matched nothing while one is due.
+`--dry-run`, the sweep's `--discard-dirty` without `--apply`, the rotation with no chunk name; 3 the rotation's cut matched nothing while one is due.
 **What an entry of the log is:** a `### <date>` heading with its section; a `## <date>` heading with everything up to the next `## `, dated `### ` headings
 under it included; or a line opening with a date, bulleted or not, outside both. The log ends at the next `## ` heading with no date.
 **Not in:** any judgement about the work itself.
