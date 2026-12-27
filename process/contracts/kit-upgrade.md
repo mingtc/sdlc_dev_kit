@@ -28,7 +28,7 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   the project's own old manifest row; equal means the file is the old shipped copy plus the stamps, so the new copy replaces it (`scripts/config.sh` becomes the
   values stub, its values copied byte for byte beside the library; the role set moves to `process/ROLES`); anything else is left exactly as it is and
   is a merge item that says the kit cannot tell the project's own edits from the stamps, and how to merge. A wrong reverse can only refuse, never replace: the row is the judge. Not a run
-  refusal. `scripts/lib/unstamp.sh` carries it and is deleted two releases after the stamping stopped.
+  refusal. `scripts/lib/unstamp.sh` carries it.
   *Why:* every later upgrade of a stamped file was a hand merge with no base.
 - **The model ladder's rows move once, to the file the project owns.** Where the project's `.claude/roles/orchestrator.md` still holds
   ladder rows and the new kit's holds none, the rows are written, each opened `| **` and otherwise byte for byte, into the new kit's `process/MODELS.md` (added; current where
@@ -36,11 +36,17 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   manifest row; anything else is a merge item that says to delete the rows. `process/MODELS.md` is written first, so a run killed between
   the two leaves the rows in both files, never in neither; a first upgrade keeps a `process/MODELS.md` that differs from the new copy in
   its rows alone. *Why:* day one filled a kit-owned file, so every upgrade of the role doc was a hand merge.
-- **A file the kit did not change is left as the project has it**, edited or not; a file the project
-  never touched is replaced; a file new upstream is added, unless the project removed its directory. `install-kit.sh` is never
-  added: it only puts a kit into a folder that has none.
+- **A file the kit did not change is left as the project has it**, edited, not, or deleted, and nothing is said of it; a file the project
+  never touched is replaced; one the project deleted and the kit changed is a merge item, its new copy staged; a file new upstream is
+  added, unless the project removed its directory (then a merge item). `install-kit.sh` is never
+  added: it only puts a kit into a folder that has none. Where another rule here decides a file (scaffolding, a pack's members, the ladder's
+  `process/MODELS.md`), that rule holds.
   *Why:* only the three-way comparison tells "the kit moved" from "the project moved"; comparing two
   sides reads every local edit as drift.
+- **The files are written in one order**: `scripts/lib/`, then the rest, then `.claude/roles/orchestrator.md`, then
+  `scripts/githooks/commit-msg`; the licence files leave the root after the last of these; then come the enabled modules' files, the
+  staging directory, the checklist, and after it the modules' records.
+  *Why:* a kill anywhere leaves scripts that can read what they were given, and the hook's role line is what a rerun reads the old role set from.
 - **Nothing is written through a symbolic link.** A kit path that is a symbolic link in the project, or
   lies under a directory that is one, is a merge item: its new copy is staged and the link is left as it is.
   *Why:* a write through a link lands wherever the link points, which the merge base says nothing about and
@@ -95,9 +101,11 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   the command the project's own file keeps what the template dropped.
 - **Everything left to do is written down before the run ends**: one checklist item per Action
   required entry newer than the tree's version, one per merge, removal or kept scaffolding path (the files an add-on's deleted directory leaves, and the files that moved into a pack, are one item each, not one per file), one
-  per open card the new kit's checks would refuse or whose branch lacks the trunk, one per thing an
-  enabled module's new version leaves to a person, and each naming where its
-  instruction lives.
+  per open card the new kit's checks would refuse or could not read, or whose branch lacks the trunk, one per thing an
+  enabled module's new version leaves to a person (one whose enable never finished included), one per pack partly unpacked or whose old
+  side cannot be told, one for the merge items whose old shipped copy could not be rebuilt, and each naming where its
+  instruction lives. Two equal versions select no Action required entry; the notes' Unreleased section is read only when the new kit is
+  a build between releases.
   *Why:* a deferred upgrade carried in a session's working memory is lost at the next handover.
 - **A merge item marked done was merged.** The first run records each merge target's sha256 beside the staged copies
   (`.kit-upgrade/merge-shas`, `-` for a file that was absent); finishing refuses (`upgrade-merge-unchanged`) an item
@@ -142,8 +150,8 @@ made its own**, and without the upgrade's unfinished part living only in somebod
   the first run staged, not the ones the checklist still holds: a checklist that lost one is refused.
   *Why:* a mark says someone said the work is done; only a command reads the tree. Without the check,
   an item marked and not done stamps the version over the undone work.
-- **It runs from the new kit, against a tree it is not inside.** The tree being upgraded is named
-  explicitly; the code that runs is the new release's.
+- **The first run is the new kit's, against a tree it is not inside.** The tree being upgraded is named
+  explicitly; the code that runs is the new release's. `--finish` runs from either copy: the project's own scripts are the new ones by then.
   *Why:* a tree older than the upgrade tool has none of its own, and the copy inside a tree is the
   release being left.
 - **It never commits, and never runs when the paths it writes hold uncommitted work.** A change that is only a block of
@@ -162,7 +170,8 @@ made its own**, and without the upgrade's unfinished part living only in somebod
 ## 3. REFUSAL CONDITIONS
 
 Each refusal exits non-zero **and leaves one progress record naming its rule**, so a refusal can be
-counted after the terminal is gone ([`progress-record.md`](progress-record.md) § 5b).
+counted after the terminal is gone ([`progress-record.md`](progress-record.md) § 5b). The status is 2 for the two usage errors below, an
+unknown option and an option with no value (that one names no rule and leaves no record), and 1 for every other, a surplus word included.
 
 | Rule id | When |
 |---|---|
@@ -199,15 +208,24 @@ so is a module lock held by a live process (`module-busy`) or one that cannot be
 `--finish` takes that lock first of all, with a module enabled or not.
 A write that fails after the first file is written is always `upgrade-write-failed`.
 
-**Not a refusal:** no sha256 tool (with a module enabled it is `upgrade-modules-no-sha`), or no manifest in the tree. Every file the kit changed that differs
-there becomes a merge item, and the run says why. Never a guess.
+**Not a refusal:**
+- No sha256 tool (with a module enabled it is `upgrade-modules-no-sha`): every file the kit changed that differs here is a merge item, and
+  the files inside a pack are not compared, which only standard error says. `--finish` then cannot judge `upgrade-merge-unchanged` for a file that is present, nor the hashes of the
+  staged copies, and stamps; the archive says the staged notes were not compared.
+- No manifest in the tree: every shipped file that differs here or is absent is a merge item, since nothing tells what the kit changed,
+  unless another rule of § 2 decides it (`install-kit.sh`, scaffolding, a pack's members, `process/MODELS.md`).
+- An uncommitted `process/MODULES`, which the run writes: only this kit's tools write it.
+- A card in flight: the run writes the scripts under it and says so. § 2's first rule binds the person.
+
+In the first two the run says why. Never a guess.
 
 ## 4. WHAT GREEN MEANS
 
 1. After the first run: every file the project never changed is the new kit's; every other changed
    file is untouched with its new version staged; the checklist lists each item; the version is
    unchanged; nothing is committed.
-2. Re-running against the same new kit changes nothing; against another version it refuses.
+2. Re-running against the same new kit changes nothing but what a killed run left (a module's record; a staging directory with no
+   checklist and not committed, which is removed and the upgrade started over); against another version it refuses.
 3. After finishing: the version and the manifest are the new kit's, the staging is gone, and the
    marked checklist is at `process/upgrades/<from>-to-<to>.md` (`-2`, `-3`, … added when the versions are equal and the name is taken), ending in a section that lists each
    Action required item as verified or as declared and unverified. A `--finish` killed after its checks is finished
@@ -241,7 +259,7 @@ project's work.
 the files it would replace, add, stage for a merge, or list as no longer shipped, the Action required items, and the counts
 a real run prints. It writes nothing in the tree: no file, no staging directory, no checklist, no module record, and no
 progress record for a refusal (a refusal the start would make is made, with its message and exit status, and its record goes
-to a scratch directory). It does not run the landing checks over the open cards, which read the staged copy of the new kit's
+to a scratch directory). It takes no module lock. It does not run the landing checks over the open cards, which read the staged copy of the new kit's
 libraries, and says so. *Why:* an adopter must be able to ask what an upgrade will do without being left a half-staged tree.
 It does not combine with `--finish`.
 

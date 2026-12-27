@@ -6,6 +6,9 @@
 To keep the working board **readable** as the project ages, by retiring completed work into an
 indexed store — **without ever losing the record it is retiring**.
 
+Two tools carry it: the **board sweep** retires work items, the **rotation** retires the running log's older entries. A bullet that names
+neither binds both.
+
 ## 2. HARD INVARIANTS
 
 - **The sweep PRESERVES; it never summarises away.** The retired item is moved whole, with its
@@ -37,7 +40,8 @@ indexed store — **without ever losing the record it is retiring**.
   loses work.
 - **Every retired item gains an INDEX entry, and the index is append-only at a fixed insertion
   point.** One entry per item, carrying at least its identifier, its title and its retirement
-  date.
+  date. A work item's is one line, `- <ID> [<type>] <title>`, then ` (PR <n>)` and ` — references <PRD> <stories>` where the card has them,
+  then ` — retired <YYYY-MM-DD>`; the id stays the first token, because the id minter reads it there.
   *Why:* an archive without an index is a folder, and a folder is where records go to become
   unfindable.
 - **The threshold triggers, it does not decide** — **and the trigger and the knife must be
@@ -59,9 +63,13 @@ indexed store — **without ever losing the record it is retiring**.
   not declare does not refuse it).
   *Why:* the operation is bulk and irreversible-by-hand; a wrong sweep costs more than every
   preview it ever printed.
-- **The sweep is one transaction and is published as one commit.** Items, index and any dependent
+- **The board sweep is one transaction and is published as one commit.** Items, index and any dependent
   trees move together or not at all.
   *Why:* a half-swept board has items whose index entry exists and whose record does not.
+- **The rotation puts three files in place (chunk, log, index, in that order) and leaves the commit to the person:** it stages, commits and pushes nothing.
+  Each is written beside its target first, so a run cut off between the three loses no log text, and the next run, preview
+  included, refuses by name with the act that repairs it (§ 3).
+  *Why:* a rotation rewrites a file a person reads; the review comes before the commit.
 - **Dependent trees follow their parent, and only once the parent is retired.** A decomposition's
   children retire with the parent, never ahead of it.
   *Why:* children retired early become unreachable from a parent that is still open.
@@ -96,13 +104,20 @@ indexed store — **without ever losing the record it is retiring**.
   tool is broken. So: **index missing and the store already holds retired material ⇒ refuse, listing
   what it holds as the proof** — that listing is what makes the refusal checkable rather than
   asserted, and a backfill recipe is owed with it. **Index missing and the store empty ⇒ the tool may
-  create it, carrying a note saying the emptiness was true when written.** The reference board
+  create it, carrying a note saying the emptiness was true when written** (the rotation does under `--apply`, even when it then rotates nothing). The reference board
   sweep (`archive.sh`) chooses to refuse here and names the file to create by hand; only the
   progress-log rotation (`archive-progress.sh`) creates the index.
   *The conclusion moved; the reason did not. Both halves are still "never write a claim the tree
   contradicts".*
 - The index has no recognisable insertion point ⇒ refuse, saying exactly what heading is expected.
-  Appending at a guess corrupts the one document that must stay ordered.
+  Appending at a guess corrupts the one document that must stay ordered. The rotation's index needs its table header, and a separator line
+  under it (`rotation-index-no-insertion-point`, `rotation-index-malformed`); the tool repairs neither.
+- The retired store already holds a name about to be moved there: a card (`archive-name-taken`), its slices' tree
+  (`archive-subtask-tree-exists`), or the chunk the rotation was asked to write (`chunk-exists`) ⇒ refuse before any write.
+- A chunk the index does not name ⇒ the rotation refuses, whatever it was asked: the log still holds all of the chunk's entries, the whole
+  text compared and not a heading alone (`rotation-chunk-orphan`: delete the chunk), or it does not (`rotation-chunk-unindexed`: the row to add is printed).
+- The rotation is given no cut (`no-cut`), two cuts (`two-cuts`), a date that is not in the calendar (`before-malformed`), or a chunk name
+  that is a path (`milestone-not-a-name`) ⇒ refuse. One cut a run: a date, or how many of the newest entries to keep.
 - A dependent tree due to retire with its parent holds a child that is neither in the terminal
   reviewed state nor declined with its reason ⇒ refuse, naming each such child. Retiring it would file unreviewed work as
   completed, and nothing after the sweep reads the difference.
@@ -110,7 +125,8 @@ indexed store — **without ever losing the record it is retiring**.
   **But "nothing matched THE SELECTOR I WAS GIVEN" is a different fact from "nothing is due", and
   reporting the first as the second is a false all-clear.** So when nothing is eligible **while the
   trigger is still crossed**, the tool says that — naming the measurement and the threshold it is
-  against — and does **not** exit as success.
+  against — and does **not** exit as success: the rotation ends 3 (`rotation-due-nothing-matched`). Where it cannot read the threshold it says that
+  nothing-is-due is UNVERIFIED, and ends 0.
   *Why:* a clean exit saying *nothing to archive* reads as *the artefact is fine*, and the operator
   stops looking. Two instruments then disagree — the board reports a rotation due, the rotation tool
   reports nothing to do — **and the one that reports success is the one whose job was to act.** This
@@ -123,21 +139,28 @@ indexed store — **without ever losing the record it is retiring**.
   *Why:* a tag the commit hook rejects would leave the moved files uncommitted.
 - A card to be retired is refused by an add-on's move check for `done/` ⇒ refuse **before anything moves**
   ([`board-mover.md`](board-mover.md) § 3 states those checks once).
-- The publication of the sweep fails ⇒ report that the sweep is committed locally and did **not**
-  reach the trunk, and name the recovery.
+- The publication of the board sweep fails ⇒ end 1, report that the sweep is committed locally and did **not**
+  reach the trunk, and name the recovery. This one comes after the write; so does the rotation's `archive-rename-failed`, which says
+  that the files renamed before it are done.
 
 ## 4. WHAT GREEN MEANS
 
 1. **N items moved**, and N is printed — the same N in the preview and in the applied run.
-2. **N index entries written**, at the declared insertion point.
-3. Every moved item is **byte-identical** to what it was before the move.
-4. The sweep is **one published commit**, whose identifier is printed.
+2. The board sweep: **N index entries written**, at the declared insertion point. The rotation: one row for the chunk, whose N counts
+   the chunk's dated headings, a `###` under a dated `##` included.
+3. Every moved item is **byte-identical** to what it was before the move. A chunk adds a header of its own above its entries, and
+   undated text above the log's first entry stays in the log.
+4. The board sweep is **one published commit**, whose identifier is printed.
 
 ## 5. MINIMAL INTERFACE
 
 **In:** the board; the retired store; the index; an explicit apply request.
 **Out:** the eligible set, the planned index entries, the moved count, the published commit
 identifier — and in preview mode, all of that with nothing changed.
+**Exit status:** 0 done, or nothing due; 1 a refusal, or a surplus word; 2 a usage error: an unknown option, an option with no value, `--apply` with
+`--dry-run`, the sweep's `--discard-dirty` without `--apply`, the rotation with no chunk name; 3 the rotation's cut matched nothing while one is due.
+**What an entry of the log is:** a `### <date>` heading with its section; a `## <date>` heading with everything up to the next `## `, dated `### ` headings
+under it included; or a line opening with a date, bulleted or not, outside both. The log ends at the next `## ` heading with no date.
 **Not in:** any judgement about the work itself.
 
 ## 6. REFERENCE IMPLEMENTATION

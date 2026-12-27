@@ -17,8 +17,10 @@ reasons invariant 7 gives.
 reimplementation owes every one of them, in any presentation it likes. The list below is the
 count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
 
-- **1 — Location agrees with the record.** For every live item, the state declared by its last
-  activity entry is the state it is actually in.
+- **1 — Location agrees with the record.** For every item outside `done/`, slices included, the state declared by its last
+  activity entry that carries a move (`→ <folder>`) is the state it is actually in; a later entry with no move hides
+  nothing. With no such entry, a backticked folder name in the last entry counts, except for a slice; an item that
+  declares nothing is counted, not reported.
   *Why:* these two disagree only when someone moved an item by hand, and that is exactly the
   event no other check can see.
 - **2 — The reviewed-and-done column is within its depth threshold.** Over it, a sweep is due and
@@ -59,9 +61,10 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   it a reading, and this sheet would be wrong rather than general if it fixed the number.
 - **5 — Recent history is attributed.** Every commit subject in the window carries a
   declared role, and the check understands collapsed commits so a landing is judged by its own
-  subject. **The window is every commit after the one that added the commit hook** (the rule's
-  epoch), else the last few; `scripts/lib/drift-window.sh` derives it once, for this check and for
-  `scripts/drift-ack.sh`.
+  subject. **The window is every commit that descends from the one that added the commit hook** (the rule's
+  epoch), else (no such commit, or a shallow clone) the last `ROLE_SCAN_N`; `scripts/lib/drift-window.sh` derives it once, for this check and for
+  `scripts/drift-ack.sh`. A merge is judged once, by its second parent's subject, so the commits inside a branch begun before the
+  epoch are not read; a subject [`commit-attribution.md`](commit-attribution.md) § 3 exempts is counted, not judged.
   *Why:* attribution erodes one unnoticed commit at a time; a periodic count is what makes the
   erosion visible while it is still small.
   **A commit the check reports stays reported until it is ACKNOWLEDGED, and an acknowledged commit
@@ -120,8 +123,11 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   *"nothing to graduate from"* reads as a clean bill, and a reader has to be able to tell an unrun
   check from a passing one — the same distinction every other check in this sheet owes. While the
   project still carries the kit's scaffolding — a `REPLACE`-class file that has not been replaced, a
-  `FILL`-class file that still holds a blank, a project README that still holds one its template ships, a `DELETE-IF-UNUSED` option kept with no recorded
-  decision — or no PRD exists, or no card has passed QA (`qa_complete` or `done`) — the report says so and names what is missing. So does a new project's agent form whose check has not passed ([`agent-setup.md`](agent-setup.md) § 5a). **The verdict
+  blank in one of the `FILL` places the report reads by name (`PROJECT.md` and its `principal:`, the `FILL ME.` line of `.gitignore` and
+  `.env.example`, `CODE_GLOBS` and `TEST_GLOBS` in `scripts/config.sh` unless declared empty, or an entry there marked `# DECLARED NONE` that matches a file) or one of these it could not read, a project README that still holds a blank its template ships, a `DELETE-IF-UNUSED` option kept with no recorded
+  decision — or no PRD exists, or no card has passed QA (`qa_complete` or `done`) — the report says so and names what is missing.
+  Blanks left in `setup.sh` and the corpus manifest, and an absent `process/KIT-FEEDBACK.md` or `process/LOCAL-PROCEDURES.md`, are printed and
+  hold nothing open; no other `FILL` file is read here. So does a new project's agent form whose check has not passed ([`agent-setup.md`](agent-setup.md) § 5a). **The verdict
   line stays a statement about the board.**
   *Why the separation is an invariant and not a preference:* the verdict is what other tools consume.
   The release ritual's board gate ([`release-ritual.md`](release-ritual.md) § 3) matches the verdict line's text, and the
@@ -179,7 +185,8 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   whole report was correct**. A fix that only relocates the caller trades one blind
   check for another.
 - **Where the project enforces the no-generated-trailer rule mechanically, the report states what a
-  recent window of trunk history holds, over a named window, scoped to a named epoch.**
+  recent window of trunk history holds, over a named window, scoped to a named epoch, and a commit that carries one, unacknowledged,
+  sets the verdict.**
   *Why:* the hook that enforces that rule is a **write-time wall** — it stops the next commit and
   says nothing whatever about history already written, and `contracts/commit-attribution.md` § 4
   states the count of unattributed commits in a recent window as **zero**. A rule with no reader is
@@ -286,7 +293,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
 - **Where the corpus manifest marks a forward reference, the marker resolves. It DECIDES the
   verdict.** A `forward-referenced (<ISSUE-ID>)` marker names an id that exists on the board; a row
   whose named id has reached a landed column is flipped to `present`, not left marked; and a
-  day-one `SEED step <N>` marker does not survive day one closing. Each is single-ended — the
+  day-one `SEED step <N>` marker does not survive day one closing. A marker of neither form is a finding too. Each is single-ended — the
   marker or the row is wrong, with one correct fix and no second party — the same bar the declared
   reference integrity bullet above meets, and for the same reason it decides rather than advises.
   *"Day one has closed" is read from the SAME check that already answers it (invariant 7) — never
@@ -324,7 +331,9 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
 3. Each line names **the source it read** — the published ref, or the working copy it inspected on
    purpose. A line whose source is absent is a finding about the report, not a pass.
 4. The last line is a **single verdict**: clean, or findings-above. One sentence a human can act
-   on without reading the rest.
+   on without reading the rest. It is one of three lines, and other tools match them:
+   `── board-drift: clean ✓`; `── board-drift: clean (<N> advisory)`, where an advisory extension arm found something (§ 5);
+   `── board-drift: findings above ⚠ (informational; exit 0 by convention)`.
 5. **An ADVISORY arm — one that reports without deciding the verdict (invariant 7) — carries the
    literal token `reports only` in its own header line, and consumers MAY key on it.** This is a
    machine contract, not a turn of phrase: reword it and every consumer keying on it changes
@@ -361,13 +370,15 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
    or the downtime queue with an awk of their own ([a] [c] [j] [m] [n] [t] [w]: a reader that exited non-zero
    withholds the arm's `✓` and "nothing found" lines, prints `⚠ … DID NOT RUN` and sets `drift`, because an
    unknown is not a clean answer, reports-only arms included; their findings still never set it; for [c]'s § Log slice,
-   [n] and [t] so does a shared library that did not load; of [c] the
+   [n] and [t] so does a shared library that did not load; of [m] the count's reader is the one checked: a read that
+   fails under the PRD trail drops its lines, and the ready-to-close line with them, and the verdict stays; of [c] the
    § Log slice reader is the one checked, the other two read a byte count and git), arm [g]'s blank reader of
    `PROJECT.md` (its FILL line says `NOT COUNTED` and `COMPLETE` is withheld), and
    `verify.sh --quick` (it refuses when no gate is one it runs). **The remaining arms**
    ([b] [e] [f] [h] [k] [o] [s], and [g]'s other reads) read byte-wise (`LC_ALL=C`), which removes the one
    trigger observed, a byte the locale cannot decode, but do not check a reader's exit status: that is a known
-   gap, not a property. ([f] names branches and worktrees from their names and git's own output; it opens no
+   gap, not a property. Nor does it hold where the thing missing is a library or a declaration: [c]'s last-entry reading, [f3], [f4], [g], [m], [o]'s checklist part, [r] with no
+   readable `PRD_PREFIX`, and [s] then say that they did not run, with no `⚠`, and leave the verdict. ([f] names branches and worktrees from their names and git's own output; it opens no
    card.) An arm in
    `scripts/check-board.d/` keeps the caller's locale. *Why:* "found nothing" and "could not read" otherwise
    print the same words, and the verdict becomes a claim about files nobody opened.
@@ -378,7 +389,12 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
 from**; the declared thresholds — **each read from a source the report names, not from an ambient one.**
 **Out:** one line per check with its count or its skip reason **and its source** (§ 4 item 6 lets a
 presentation fold the checks that found nothing into one named line), then one overall
-verdict line.
+verdict line. **Exit status:** 0 whatever it finds, 2 for a usage error.
+**The source.** The published trunk's name is the remote's `HEAD` as last recorded, else `init.defaultBranch`, else a last-resort constant; the last two print
+as `GUESSED` on every source line. With no such ref the report reads the working tree, says `NOT A TRUNK REPORT` above its first check, and may still end clean. The role
+set and the reviewed-and-done threshold are the ones of the tree it reports on; an acknowledgement counts only as committed at the published ref, or at `HEAD` where there is none.
+**One other question:** `--branch [<ref>]` prints, in place of the report, which findings a landing of that ref would refuse (the properties the landing
+checks, § 6), and exits 0.
 **Not in:** any repair. Every finding names the operation that fixes it and stops there. **Not in
 either:** a fetch. Refreshing the published state is a network act with no bound; the report reads
 the published ref as it stands, **names the revision it read**, and says how to refresh — a stale
@@ -431,7 +447,8 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   count of them. **[f0]** is a reading of neither home: it reports the primary checkout's uncommitted
   and untracked paths, which no other arm reads, and carries a `⚠` only for a path in a place an arm
   would read. It reports only, under its own `[f]` header. So do **[f3]**, a remote branch left behind by a landed card, and
-  **[f4]**, a linked worktree left behind; both print under another. **[f5]**, the board worktree's uncommitted tracked changes (a board op killed
+  **[f4]**, a linked worktree left behind; both print under another. [f3] counts a closed `type: spike` card's branch apart, never as a leftover, and
+  [f4] names a worktree whose branch holds commits past the one its landing read on a line of its own, with no command that deletes it. **[f5]**, the board worktree's uncommitted tracked changes (a board op killed
   mid-write), and **[f6]**, a linked worktree's uncommitted work, print under a fourth and report only: [f6] carries a `⚠` only for a path in a place an arm
   would read, leaves a landed card's worktree to [f4], and names one whose folder is not where git lists it as not read. A change outside `progress/` in the board worktree while no running op holds the board lock is what a killed landing or
   `register-commit.sh` left, and every board op refuses until it is cleared: [f5] then prints under a header of its own without the token and sets the verdict. While an op runs, the change is that op's and
@@ -450,7 +467,8 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
 - **`[a]` and `[d]` read the slice cards too** (`progress/subtasks/`; `[a]` judges a slice by the movers' arrow entry only). `[a]` also
   holds a source with no declared column not clean (item 7) and names each file under `progress/` no arm reads (reports
   only). With no trunk ref, `[l]` reads what git lists, never an ignored file or the kanban worktree.
-- **An arm that implements no § 2 invariant MUST NOT change the verdict.** That is the one thing this sheet
+- **An arm that implements no § 2 invariant MUST NOT change the verdict by what it finds** (one that could not read its input still does, where § 4
+  item 7 says so). That is the one thing this sheet
   does bind about the extras, and it follows from § 2: the verdict answers *is the board drifting*,
   so a reading that is not a drift invariant may report and may never redden. A column of recorded
   refusals is the shipped example — its depth is not work left undone, so counting it has no
@@ -468,6 +486,12 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   confirms each invariant has a line, so an arm carrying no invariant is structurally invisible to
   it — the arm ships, runs and prints findings, and a report rebuilt from this sheet does not contain
   it.*
+- **What the other extras read; each reports only.** `[k]`: the depth of `declined/`. `[m]`: landed cards that name no PRD, change tickets that disagree with their PRD's
+  change trail, and each PRD ready to close ([`../MANUAL.md`](../MANUAL.md) § A PRD stays current). `[n]`: whether the newest session entry of the log holds a
+  `kit-feedback:` line, or a leg's `kit-finding:`, anywhere in it (same file, § Kit feedback; not read under `kit-feedback: manual` or `off`). `[o]`: the form of the kit version, and the upgrade checklist's unmarked items
+  ([`kit-upgrade.md`](kit-upgrade.md)). `[q]`: the shape of a register's entries and, under `--full`, a Ruling changed with no stamp; `[r]`: a live entry that
+  constrains a PRD which never cites it (`requirements/DECISIONS.md` has both rules). `[s]`: each model pin against its class's row of the ladder, or against the
+  record of the last write where the row is blank ([`model-provisioning-seam.md`](model-provisioning-seam.md)).
 - **An arm that reads the project's question channel is `[t]`:** question files that carry an
   answer ([`ask.md`](ask.md) § 5a) and that no register file cites, each with the card it parks. It reads the
   channel `PROJECT.md` declares (the reader `scripts/ask.sh` writes through) and the register
@@ -485,7 +509,7 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   against that copy, else the shipped example. A `⚠` line when `scripts/run-it.sh` exists and is not executable
   or not allowed, or when the row's command is one no allow rule covers: beside the script, a session that types
   the row is refused; without it, where the row or § The binding gate says a gate starts it, its card parks.
-  Another `⚠` where the trunk is not `main` and no deny rule of that profile stops a push to it, whatever the agent.
+  Another `⚠` where the trunk is not known, or is not `main` and no deny rule of that profile stops a push to it, whatever the agent.
   It reports only; under another agent than Claude Code it says that no allow list is read. *Why:* the binding gate
   and the profile are written apart, and nothing else reads one against the other before the night.
 - **The checks behind arms `[d]` `[i]` `[l]` `[p]` `[q]` `[r]` live in `scripts/lib/board-properties.sh`,
