@@ -146,7 +146,7 @@ kit_mutant_slice_card() {
 
 kit_mutant_gate() {
   local repo="$1" trunk="$2" id="$3" rev="$4" mode="${5:-run}" slice_parent="${6:-}"
-  _MUT_RERUN="finish-pr.sh"; [ -z "$slice_parent" ] || _MUT_RERUN="the slice's move (./scripts/subtask.sh move ${id} qa_complete)"
+  _MUT_RERUN="finish-pr.sh"; [ -z "$slice_parent" ] || _MUT_RERUN="the slice's move (./scripts/subtask.sh move ${id} qa_complete --role QA)"
   local tmp cfg cmd cg tg card_rel card_file mdir f key_in cmd_text prep n
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/finish-pr-mutants.XXXXXX" 2>/dev/null)" || {
     # a lever that is off needs no scratch directory, so its absence refuses nothing: the trunk's config is read through a pipe, and only a declared command makes this a refusal

@@ -734,7 +734,7 @@ case "$CMD" in
         kit_mutant_gate "$MAIN_ROOT" "$_st_trunk" "$ID" "$_st_new_sha" key "$PARENT"
         [ "$KIT_MUTANT_KEY" = "$_st_mut_key" ] || [ -z "$KIT_MUTANT_CMDSET" ] || kit_refuse 1 mutant-inputs-changed \
           "Error: the mutants, MUTANT_CMD, the slice's verdict table or its branch changed while the mutant check ran, so its result does not stand." \
-          "Next: re-run ./scripts/subtask.sh move ${ID} qa_complete (the check runs again on the inputs as they now are). NOTHING WAS CHANGED."
+          "Next: re-run ./scripts/subtask.sh move ${ID} qa_complete --role QA (the check runs again on the inputs as they now are). NOTHING WAS CHANGED."
         if [ -z "$_st_new_sha" ] && [ -n "$KIT_MUTANT_CMDSET" ]; then
           echo "MUTANT_CHECK: did not run — the slice has no branch of its own (no code of its own to mutate; its parent's landing runs the parent's mutants)"
         fi
