@@ -1326,6 +1326,7 @@ WSEOF
 # helper.js runs in the page. Here the real file runs in node over the few parts of a page it touches, and a click is sent to it; no browser is needed. The stand-in's innerHTML reads tags and
 # the entities as a page does, so a label that is escaped passes as well as one that is set as text.
 #   (heading) a heading that reads `List<T> & <b>co</b>` is shown so, character for character; (name) the same for an option with no heading, shown by its data-choice;
+#   (entity) a label that holds a literal `&lt;` is shown as it is typed, so escaping the `<` alone does not pass;
 #   (plain) CONTROL: a plain label is shown, and with the words after it.
 # =============================================================================
 case_brainstorm_companion_shows_a_choices_label_as_text() {
@@ -1386,8 +1387,9 @@ require('vm').runInNewContext(require('fs').readFileSync(file, 'utf8'), { window
 click({ target: option })
 console.log(indicator.textContent)
 PAGE_EOF
-  for row in heading name plain; do
-    label='List<T> & <b>co</b>'; [ "$row" != plain ] || label='Two columns'
+  for row in heading name entity plain; do
+    label='List<T> & <b>co</b>'
+    case "$row" in entity) label='Write &lt; as &amp;lt;' ;; plain) label='Two columns' ;; esac
     want="$label selected — return to terminal to continue"
     got="$("$nodebin" "$SB_TMP/page.js" "$js" "$row" "$label" 2>&1)"
     [ "$got" = "$want" ] || cf "($row) the page shows [$(printf '%s' "$got" | tr '\n' '|' | cut -c1-300)], want [$want]"
