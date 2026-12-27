@@ -71,9 +71,9 @@ to change and making every change self-recording.
   "Clean it up and proceed" is a data-loss default that succeeds silently, and the operator who
   loses the work is never the one who chose the default. Waiting costs a re-run; discarding costs
   someone else's session.
-- **The mover runs only as the trunk's committed copy, libraries included.** A mover or a library it
-  sources that differs from the trunk's refuses before anything moves, naming the files and the
-  trunk's copy to run
+- **The mover runs only as the trunk's committed copy, libraries included.** A mover, a library it
+  sources, or `check-board.sh`, whose declaration it reads, that differs from the trunk's refuses
+  (`lander-not-trunk-copy`) before anything moves, naming the files and the trunk's copy to run
   ([landing-gate.md](landing-gate.md) § 3).
   *Why:* a mover that can be rewritten from the checkout judges its own moves.
 - **The mover reads the PUBLISHED board, so an item that has not reached the trunk does not
@@ -121,8 +121,10 @@ to change and making every change self-recording.
   precisely what makes a mandated declaration unperformable by its named tool.
 - A **note that holds a newline**, on a move or a note-only append ⇒ refuse (`note-holds-newline`): a note is
   one Activity entry, and a second line of it would be a second entry under another role and date. The landing script and the slice mover refuse it at argument parsing, before anything lands.
-- A **note-only append with no note** ⇒ refuse. A move has a defensible default note, because the
-  move itself is the fact being recorded; here the note is the entire content.
+- A **note-only append with no note** ⇒ refuse. A move has a defensible default note (except as the next
+  bullet says), because the move itself is the fact being recorded; here the note is the entire content.
+- A move into `blocked/` or `declined/` with **no note** ⇒ refuse (`blocked-needs-note`,
+  `declined-needs-note`): the reason is what those columns record.
 - A **note-only append whose note would read as a status declaration** — it carries a transition
   arrow or a folder name in a structured position — ⇒ refuse, naming the offending shape. The
   formatter emits none; this closes the only remaining way one arrives.
@@ -207,6 +209,21 @@ move) **or** an explicit record-without-moving selector — never both, never ne
 **Out:** for a move, the from/to pair; for a record, the container the item stayed in. Then in both
 cases the appended activity line, the published commit identifier, and a non-zero exit for every
 refusal above.
+**Exit status:** 0 done; 1 refused, a positional missing or surplus, or the commit made and its push
+failed; 2 an id of the wrong shape (`issue-id-malformed`), an unknown option, an option without its value, or
+no role given ([issue-creation.md](issue-creation.md) § 3); 129, 130 or 143 ended by a HUP, INT or TERM signal, before the
+move is published or after it: read the trunk before running it again.
+**Written:** one line at the end of the card's file, whose last section is the activity log, and one commit.
+
+| | Activity line | Commit subject |
+|---|---|---|
+| move | `- <YYYY-MM-DD> [<role>] → <target>: <note>` | `[<role>] <ID> → <target>: <note>` |
+| record without moving | `- <YYYY-MM-DD> [<role>] NOTE: <note>` | `[<role>] <ID> NOTE: <note>` |
+
+A move given no note writes ``git mv to <target>/.``. A move that read the QA verdict adds
+` (verdict read at <sha>)` to the activity line, not to the subject. `--set-pr <value>` rewrites the
+card's first `pr:` line in the same commit (a comment after the value goes); where the value is already
+there nothing is rewritten, and a card with no `pr:` line gets a warning and the move goes on.
 **Not in:** anything about *how* the publication reaches the trunk — that is the auxiliary
 checkout contract's problem, and a reimplementation may solve it any way it likes.
 

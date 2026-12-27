@@ -6,7 +6,7 @@
 To make "the checker is not the author" something the landing can check rather than something a
 role is trusted to have done. Every commit an agent creates is recorded against the identity that
 created it — the harness session and the agent within it; the landing refuses a QA verdict
-committed by an identity that also committed the code it judges. A role name is a label anyone can
+committed by an identity that also committed to the branch it judges. A role name is a label anyone can
 type; the harness's identity is not, so the bar rises from switching hats to forging a record.
 
 ## 2. HARD INVARIANTS
@@ -89,7 +89,8 @@ type; the harness's identity is not, so the bar rises from switching hats to for
 
 `finish-pr.sh`, and `subtask.sh move <slice> qa_complete` for a slice's own card, refuse before
 anything moves, through `kit_refuse` with rule id `qa-verdict-same-agent`, when the identity recorded
-for the QA-verdict commit is one of the identities recorded for the branch's code commits. The
+for the QA-verdict commit is one of the identities recorded for the commits the branch has beyond the
+trunk, one that changes only evidence included. The
 QA-verdict commit is the newest trunk commit that changed the card's `## QA Verdict` section.
 `main` in one session on both sides is a refusal: one undispatched seat wore both hats. A match in
 the git record (`agent=git session=<lineage key>`, or the harness's own variables) refuses only as § 2 says.

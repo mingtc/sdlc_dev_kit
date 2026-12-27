@@ -36,7 +36,8 @@ state — so that every tool and every reader downstream can rely on the shape w
   items whose header said one thing and whose name said another, and whose drift report then
   flagged every card on it.
 - **Creation is inert.** It writes the new item and nothing else: no state change, no
-  publication, no notification.
+  publication, no notification. A change ticket (`--changes-prd PRD-NNN`) also adds its id to that PRD's
+  `pending_changes:`.
   *Why:* creating a description of work is not the same act as starting it, and conflating them
   makes drafting expensive.
 - **Creation is inert — and therefore creation must SAY that the item is not yet published.**
@@ -152,6 +153,13 @@ state — so that every tool and every reader downstream can rely on the shape w
   question: the two answers differ by whether the repository changes, and guessing is the one thing a
   tool must not do about that. Refuse, name both flags, and say nothing was changed.
 
+**The creators' statuses.** 2: a short name, an identifier or a link of the wrong shape, an unknown
+option, an option without its value, `--changes-prd` beside `--prd` or `--stories`. 1, and nothing is
+written: too few or too many positionals; an identifier taken, here or on the trunk as last fetched, compared as a number
+(`issue-id-taken`; one found only in the archive's list warns); a change ticket's PRD that does not exist (`changes-prd-missing`; an absent `--prd`
+is accepted); a change ticket's PRD whose front matter or `pending_changes:` cannot be read (`pending-changes-no-frontmatter`,
+`pending-changes-shape`); `new-bug.sh --severity` with an unknown value (`severity-unknown`); a template or a folder that is missing.
+
 **These are the CLI SHAPE, and they bind every command-line tool in the kit, not only the
 creators.**
 
@@ -223,7 +231,7 @@ of every fragment an enabled module's new copy would write; each refuses before 
 1. **Exactly one** new item exists, in the starting state, and its path is printed.
 2. Its header carries **every declared key**, and its identifier **matches its name** — checkable
    by reading the file, and checked in bulk by the drift report.
-3. **Nothing else changed**: no other item, no board state, no publication.
+3. **Nothing else changed**, but for the PRD of a change ticket: no other item, no board state, no publication.
 
 ## 5. MINIMAL INTERFACE
 

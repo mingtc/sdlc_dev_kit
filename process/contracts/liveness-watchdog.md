@@ -140,8 +140,8 @@ the scheduler's own mail or log carries the text to a person. A run that is movi
   unknowable from then on.
 - The chosen signal cannot be shown to move during a healthy run ⇒ refuse the signal and pick
   another; do not arm a watchdog you already know will lie.
-- The freshness of the signal cannot be read at all ⇒ report **unknown**, never alive. Unknown and
-  alive are different answers.
+- The freshness of the signal cannot be read at all, or it is dated more than 15 minutes ahead of the
+  reader's clock ⇒ report **unknown**, never alive. Unknown and alive are different answers.
 - A sample crosses the staleness bound ⇒ raise the alert, and escalate only after a second,
   independent probe agrees.
 - The worker is gone and the completion marker is absent ⇒ report failure, whatever the exit
@@ -179,6 +179,8 @@ a DURATION run, that enumeration walked, with each arm read back as retired.** W
 enumeration is a normal close and **completes without error** — a retirement step that failed on
 a run that armed nothing would make every clean close look broken, which is how a step gets
 skipped.
+**The absence reader's exit status:** 0 moving, 1 unknown, 2 a usage error (the threshold is required, in
+whole minutes), 3 stalled. A stall is a finding, not an error.
 **Not in:** killing the run. Deciding to stop work is a human's call informed by these
 observations. **Also not in: the bound on one runaway session.** An unattended launch's turn and
 spend caps (`.claude/settings.unattended.json.example`, its `_LAUNCH_LINE`) stop a session that never ends;

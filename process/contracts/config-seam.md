@@ -30,7 +30,7 @@ process is an edit rather than an excavation.
     ([`landing-gate.md`](landing-gate.md) § 4 says why it is read from the landed commit). Making these `${NAME:-…}` would let the environment weaken a
     guard, which is a worse defect than the one this bullet exists to prevent.
   - **glob array — `NAME=(` … `)`.** `CODE_GLOBS` and `TEST_GLOBS` open at column 1 and close on a
-    line of their own; `scripts/lib/glob-array.sh` reads them as text, never sourcing the file, and
+    line of their own; they are read as text, never by sourcing the file, and
     the environment cannot change them. An entry takes the shell's quoting (single, double or none); a line
     the reader cannot read (an expansion, a brace list) is named as unread, never guessed.
 
@@ -83,7 +83,9 @@ process is an edit rather than an excavation.
 ## 4. WHAT GREEN MEANS
 
 1. Every adopter-specific value used anywhere is **listed in the seam**, with its default.
-2. A single override applied at invocation time is **observably honoured** by every consumer of an overridable value.
+2. A single override applied at invocation time is **observably honoured** by every consumer of an overridable value,
+   save where a tree is judged by its own declaration, read from it as text: the board report's `QA_COMPLETE_THRESHOLD`,
+   `PRD_PREFIX` and `ISSUE_PREFIX`, and `PRD_PREFIX` in the landing's board-property check.
 3. A search of the travelling files for another project's values returns **nothing** — a count,
    run by the adopter, not a promise made by the kit. **The initializer runs that count itself and
    FAILS LOUDLY on a non-zero result**, so this line is an assertion rather than a sentence (§ 6
@@ -121,7 +123,7 @@ process is an edit rather than an excavation.
   project-name knob, the optional `POST_MERGE_PREP` command (single-quoted; [`landing-gate.md`](landing-gate.md) § 4),
   `CODE_GLOBS`, `TEST_GLOBS` and the optional `MUTANT_CMD` (not in the shipped file; undeclared leaves the mutant lever off, `dev/evidence/README.md`). It ships frozen, and an upgrade never replaces a copy in this values-only shape (one an older initializer stamped is moved to it once: [`kit-upgrade.md`](kit-upgrade.md) § 2); it sources
   `scripts/lib/config-lib.sh` (KIT-CLASS: KIT), which holds what each knob means, the environment overrides and the shared identifier validation, and
-  is where a knob added later takes its default. It is sourced by the scripts and never run directly (it ships with the exec bit like its neighbours, so `config.sh --help` prints nothing).
+  is where a knob added later takes its default; `scripts/lib/glob-array.sh` reads the glob arrays. It is sourced by the scripts and never run directly (it ships with the exec bit like its neighbours, so `config.sh --help` prints nothing).
 - `scripts/kit-init.sh` — KIT-CLASS: KIT. Fills the project's values into the seams (not the role docs or
   the harness templates, which it leaves byte-identical) and then runs § 4.3's **census**: it holds each
   role doc and template to its manifest row and fails when one differs. That is the promise turned into

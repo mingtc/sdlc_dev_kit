@@ -35,10 +35,17 @@ the agent's authority, the escalation (`./scripts/ask.sh`, or stop and hand off)
 *Why:* a gate that refuses without a route invites the agent it stopped to invent one, and an
 invented route is a forged operand.
 
-**A nonzero exit that is not a refusal is classed, in the file, as usage or internal.** A malformed
-argument is answered by the script's usage text; a failed tool or I/O step says what failed. The
-rule and its markers are `scripts/lib/refuse.sh`'s header; the self-test fails any nonzero exit that
-is none of the three.
+**Every nonzero exit is one of four kinds, and the file shows which: a refusal by the helper's call, a usage
+error by the call that prints the usage text or by a marker, the others by a marker:**
+
+- *refusal*: the state forbids the act, and the same well-formed command would be refused again until
+  something is done. Whatever reads the project's state (a column, a file, a ref, a declared value) is this
+  one, whatever its status. A hook's exit for when the helper cannot load is marked too;
+- *usage*: the arguments are malformed, and the answer is the script's usage text, or one line for an option without its value;
+- *internal*: a tool or I/O step failed, or the script passes on another's status, and the message says what failed;
+- *predicate*: the caller asked for the status by a flag, and without the flag the run exits 0 on the same state.
+
+The self-test fails any nonzero exit that is none of these.
 
 ## 2. HARD INVARIANTS
 
@@ -340,7 +347,7 @@ does not care about runs to learn it, which § 2's four-field envelope exists to
   included.
 - **And every refusal made through [`scripts/lib/refuse.sh`](../../scripts/lib/refuse.sh)'s
   `kit_refuse`** (§ 1a): the helper writes the record, so a script that calls it is a producer with
-  nothing else converted.
+  nothing else converted. Its header gives the marker of each kind of exit.
 
 Tab-separated rather than JSON deliberately: the four required columns are then split by any
 reader in any language with no quoting rules to agree on first, and `awk -F'\t'` is the floor this
