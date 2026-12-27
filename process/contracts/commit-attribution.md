@@ -68,9 +68,16 @@ trailers its author wrote, and checking either would make that import impossible
 operator's act. Both belong in the contract rather than only in the implementation: an installation that
 re-implements this sheet literally rejects its own first commit, and the day-one recipe depends on the escape.*
 - The message carries a **generated co-author trailer or a *"Generated with"* line** ⇒ reject, naming the
-  line ([`../doctrine/commit-hygiene.md`](../doctrine/commit-hygiene.md) § A.1).
+  line ([`../doctrine/commit-hygiene.md`](../doctrine/commit-hygiene.md) § A.1). Two forms, at the start of a
+  line, in any case (a bullet or a backtick may come first): a trailer `Co-authored-by`, `Co-developed-by`, `Assisted-by`, `Generated-by`
+  or `Signed-off-by` that names a tool; and *generated with* or *by* that names a tool or carries a Markdown link, or
+  *written with* or *by* that names a tool. A trailer names a tool when its whole name is tool words and versions, it is a
+  `[bot]`, or its address is a tool vendor's no-reply one: a person whose name holds such a word passes, and so does `Reviewed-by`.
 - An automated entry path is not covered by the same rule ⇒ that is a defect in the installation,
   discoverable by the drift report rather than at the next audit.
+
+Each rejection exits 1: `commit-msg-empty-subject`, `commit-msg-role-prefix`, `commit-msg-generated-attribution`, and
+`commit-msg-attribution-reader-missing` when the trailer rule cannot be read.
 
 Deliberately **not** a refusal here: message length, tense or wording. Those are the adapter's
 conventions, and stacking them into this gate makes the one enforced rule negotiable.
@@ -80,8 +87,8 @@ in this gate, in a separate hook, or by review is your call; that it is a rule i
 
 ## 4. WHAT GREEN MEANS
 
-1. A commit whose subject carries a declared role is created **without comment** — the guard is
-   invisible when satisfied.
+1. A commit whose subject carries a declared role is created **without comment** (save the hat warning of
+   [role-gate.md](role-gate.md) § 6) — the guard is invisible when satisfied.
 2. A commit whose subject does not is **rejected** at an entrance § 2 names as refused at write
    time, the commit does not exist afterwards, and the author is shown the rule and a valid
    example. Any other entrance is counted by item 3.
@@ -91,7 +98,7 @@ in this gate, in a separate hook, or by review is your call; that it is a rule i
 
 ## 5. MINIMAL INTERFACE
 
-**In:** a proposed commit subject; the declared role set.
+**In:** a proposed commit message; the declared role set.
 **Out:** accept silently, or reject with the rule, the legal set, and one valid example.
 **Not in:** who the human author is (the version control system already records that), and any
 judgement about the change's content.

@@ -86,6 +86,11 @@ interactive prompt nothing will answer.
 | `ask-split-outside` | the `--split` file is outside the repository; `Next:` name one inside it |
 | `ask-unknown-option`, `ask-unexpected-argument` | a mis-invocation |
 
+**Exit status:** 2 when the arguments are wrong (`ask-unknown-option`, `ask-unexpected-argument`, `ask-split-alone`,
+`ask-no-role`, `ask-no-question`, `ask-no-default`, `ask-default-not-per-point`, `ask-point-no-default`,
+`ask-point-multiline`, `ask-decision-with-points`, `ask-decision-malformed`, `ask-card-malformed`, `ask-card-repeated`,
+`ask-card-point-unknown`); 1 for every other id.
+
 **Not a refusal:** `--decision` naming an id with no live entry in the register, or naming an
 entry that has a standing ruling or already holds a working default from an earlier ask. Either way the call still writes the question file and says, in
 its output, where the default is (or is not) recorded — a mistyped id or an already-ruled
@@ -132,7 +137,7 @@ the principal's decision in a file nobody opens.
 
 ## 5a. THE QUESTION FILE'S FORMAT, AND HOW AN ANSWER IS READ
 
-This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_state` reads it per point.
+This section is the format's one home.
 
 - **v2** is what `ask.sh` writes into a directory channel. It carries `**Question id:** <id>` (the file's stem); the first such line is the file's id. It may list
   points under `**Points:**`, one `- **P<n>:** <text>` line each. `ask.sh` numbers them by position, and the
@@ -144,7 +149,7 @@ This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_s
   appended below it without the id is no answer and reads open; the file's own `**To answer:**` line and the gate's
   `Next:` both say so.
 - **v1** is a file with no `**Question id:**` line of its own (below): one point, `P1`, unless it lists `**Points:**`. Its answer is the block the
-  principal adds below `**To answer:**`. The report and the landing ask `kit_answer_present` whether it holds one, and there an unclosed or placeholder block counts as an answer (a `ruling` row still needs a closed one with text). Every file `ask.sh` wrote before v2 is v1 and reads as it did, and a
+  principal adds below `**To answer:**`. For whether it holds one, in the report and at the landing, an unclosed or placeholder block counts as an answer (a `ruling` row still needs a closed one with text). Every file `ask.sh` wrote before v2 is v1 and reads as it did, and a
   one-file channel stays v1 (`ask-points-need-directory`), since its questions share one file.
 - **Migration.** `ask.sh --split <file>` writes each `# Question from` block of a one-file channel, or of a file
   holding several questions, to a file of its own (v1, unless the block carries a `**Question id:**`, which it keeps) in the declared directory channel (else `<file without .md>/`).
@@ -152,7 +157,7 @@ This section is the format's one home; `scripts/lib/pm-field.sh`'s `kit_answer_s
   always the one it answers: it prints each answer verbatim with the file it follows, for the principal to attach,
   and leaves the source as it is.
 
-A file is v2 by its own `**Question id:**` line, one above its last `**To answer:**`, above its first `**Question:**` line and outside a fence opened by a ``` line at the start of a line (`kit_question_is_v2`; a `~~~` fence or an indented one is not read): a v1 file whose text quotes an id line stays v1.
+A file is v2 by its own `**Question id:**` line, one above its last `**To answer:**`, above its first `**Question:**` line and outside a fence opened by a ``` line at the start of a line (a `~~~` fence or an indented one is not read): a v1 file whose text quotes an id line stays v1.
 
 The file's own `**To answer:**` line is its last one: the id and the points are read above it, and the
 answer below it, from its last `**Answer` line. Anything a question quotes (an answer, a `**To answer:**`, an
@@ -163,10 +168,12 @@ Each point reads as one of these states:
 
 | State | When |
 |---|---|
-| `answered` | the point's line holds text that is not blank or a placeholder (`kit_pm_blank`); in a one-point question, any such text in the block |
+| `answered` | the point's line holds text that is not blank or a placeholder; in a one-point question, any such text in the block |
 | `open` | no closed `**Answer` header, an unclosed one (`**Answer (pending`), a v2 header that names no id, or the point's line blank or still the skeleton's placeholder |
 | `ambiguous` | a question of two or more points, and the block holds text on no `P<n>:` line of the question (a bare `yes`, or a `P<n>` it does not list), for each point not answered on its own line |
 | `wrong-id` | the header's `to <id>` is not the file's own id (a block pasted from another question), for every point |
+
+A placeholder is one `<…>` whose text opens in lower case, `{{…}}`, underscores alone, `tbd` or `[fill in…]`, the last two in any case.
 
 *Why:* placement alone put every answer under the last question. A `yes` was read as ruling everything
 the question asked, so an answer names its question by id and rules each point. The reader judges
@@ -182,3 +189,5 @@ structure, never meaning: a `yes` under the wrong point reads as answered.
   marker's format, including the question-file pointer, is `requirements/DECISIONS.md` § The
   FOURTH state; it never fires over an entry `requirements/DECISIONS.md` § The THIRD state does
   not name WITHDRAWN.
+- `scripts/lib/pm-field.sh` — reads § 5a: `kit_answer_state` per point, `kit_question_is_v2`, `kit_answer_present`, and
+  `kit_pm_blank` for a blank.
