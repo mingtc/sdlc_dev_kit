@@ -1477,6 +1477,7 @@ V
 # =============================================================================
 case_finish_pr_refusals_name_a_route_out() {
   cf_reset
+  if ! has_issue_template; then skp "finish-pr.sh's refusals name a route out" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local out rc br id
 
   make_sandbox
