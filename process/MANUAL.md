@@ -102,18 +102,13 @@ and the pre-commit guard refuses a commit without it.
 
 > **What goes in `.kit/session-role`.** **One line:** `<Role> <scope>` — e.g.
 > `Dev <PREFIX>-001`; or, **only** when the operator has explicitly waived the hat,
-> `none — operator override: <reason>`. The gate asks **that a hat is declared, never which**: the
-> `require-role` hook allows any mutation once the file holds a non-blank character (an empty or
-> whitespace-only file declares nothing, and the commit guard refuses it too), and the line's job is to tell
-> the next reader (and you, an hour later) which hat is on. A commit only
-> warns (`commit-msg`, when a subject's role tag differs from the file's first word); a landing refuses a verdict the
-> session's own thread committed under another hat than the landing's. Where the hooks are on
-> (the agent's hook file wires `scripts/hooks/`), the `session-start` hook **deletes the file when a new session
-> starts** (a startup, a clear, a fork, or a start it cannot identify), so each session re-confirms its hat rather than
-> inheriting the last one's; a resume or a compaction is the same session, and the file stays. The file is one per
-> checkout, so a second live session there takes the first one's hat: give it its own worktree (`role-gate.md` § 2). Where they are
-> off, nothing deletes it, so read whose it is and overwrite it with yours. The path is one value, `KIT_HAT_FILE_REL` in `scripts/lib/hat-file.sh`, that both
-> hooks, the commit guard and the initializer read, so a guard can derive it instead of re-hardcoding it.
+> `none — operator override: <reason>`. The gates ask **that a hat is declared, never which**: any
+> non-blank character passes, and the line tells the next reader which hat is on. A commit only warns
+> when a subject's role tag differs from the file's first word; a landing refuses a verdict the session's own
+> thread committed under another hat than the landing's. Where the hooks are on, a new session starts with
+> the file deleted, and a resume or a compaction keeps it; where they are off, nothing deletes it, so read whose
+> it is and overwrite it with yours. A second live session works in its own worktree. The rule and its reasons:
+> [`contracts/role-gate.md`](contracts/role-gate.md) § 2.
 
 > First-time setup on a fresh clone: run the project's **bootstrap command** — the project doc
 > names it (typically one script that creates the environment, installs the project, runs the
@@ -173,18 +168,11 @@ version control by the initializer, not left for each actor to discover
    > directory still owes the practice.
 4. **Liveness discipline, and it is TWO rituals with different scopes** — the authoring site is
    [`contracts/liveness-watchdog.md`](contracts/liveness-watchdog.md), whose § 1a is the split.
-   **(i) DURATION — *is this long run still alive?*** Any background run expected to exceed ~30 minutes
-   gets a **watchdog armed at launch**; liveness is **artifact freshness, never absence-of-news**, keyed
-   on a signal that actually moves mid-run (a transcript file's mtime, symlinks resolved first,
-   or the worker **process itself**: CPU-time deltas across samples, plus exited-without-completion-marker); an alert is a trigger to **probe, not to conclude**; and the
-   run that armed it **retires it in the act that ends the run**, by enumerating what it armed and
-   reading the scheduler back, never by walking the handles it happens to hold.
-   **(ii) ABSENCE — *has work stopped moving?* This one is N/A for nobody, and the ~30 minutes above
-   does not scope it.** Its signal is the **newest committer date across every head on the remote**
-   — never `HEAD`, never the checkout — a **by-product of work** (a check you can satisfy by editing
-   the answer is not one), judged against the run's declared cadence, and read by a reader that is not
-   the party being watched. `scripts/stall.sh` is the shipped one. It is armed once and never
-   disarmed, because the project has no end.
+   **(i) DURATION**, is this long run still alive: a run expected to exceed ~30 minutes gets a **watchdog armed at
+   launch** and retired in the act that ends the run, keyed on a signal that moves mid-run (a transcript's mtime,
+   symlinks resolved first, or CPU-time deltas of the worker process); an alert is a trigger to **probe, not to conclude**.
+   **(ii) ABSENCE**, has work stopped moving: **N/A for nobody**, read from the newest commit across every head on the
+   remote; `scripts/stall.sh` is the shipped reader.
 5. **Preserve the reason, supersede only the conclusion.** When new evidence overturns a
    recorded decision, amend it — do not erase it — per
    [`doctrine/supersession.md`](doctrine/supersession.md), which is the **single statement** of
@@ -331,7 +319,7 @@ Calibrate rigor to the change via the **rigor-tier ladder** in
 
 ### A PRD stays current — a change is a ticket, a version is a commit
 
-- **A change to a PRD is its own ticket**, minted by `new-issue.sh <slug> --id <ID> --changes-prd PRD-NNN` (the card carries
+- **A planned change to a PRD is its own ticket**, minted by `new-issue.sh <slug> --id <ID> --changes-prd PRD-NNN` (the card carries
   `changes_prd: PRD-NNN`, `prd: n/a`, no stories). The same run lists its id in the PRD's front matter `pending_changes:`, so a
   reader who opens the PRD sees that a change is filed without knowing to look; commit the PRD with the card. The ticket's
   landing is the commit that edits the PRD, removes the id from `pending_changes:` and adds one line under `## Changes`:
@@ -402,12 +390,13 @@ is the Dev's act. `finish-pr.sh` refuses code, or a document the branch changes,
      external service), the AC has two readings the tests satisfy equally, it asks for a human
      judgement (copy, look), or a surviving mutant is one QA cannot call equivalent or a real gap.
      QA first runs `./scripts/ask.sh --role QA "<the question>" --default "<the working default>" --card <ID>`,
-     commits the file it wrote, and cites it as the row's `artifact` pointer. The landing, the move to
+     lands the file it wrote with `./scripts/register-commit.sh --role QA`, and cites it as the row's `artifact` pointer. The landing, the move to
      `qa_complete` and a slice's move refuse a card whose table holds the token (`qa-verdict-human-needed`);
      the card waits in `blocked/` with a `--note` naming the question. A human's answer is the new
      evidence: QA re-walks the AC and sets the row to `PASS` (cited as a `ruling` row: the answered question file on the trunk, at its blob), `FAIL_AC`, or `PASS_AC_CORRECTED`. It is
      not a way to pass an AC nobody checked, and it is not a precondition failure: a run that cannot form
-     a verdict at all is still `NO_VERDICT`.
+     a verdict at all is still `NO_VERDICT`. The commands, and what an answer of "no" means: `.claude/roles/qa.md` § Definition
+     of Pass vs Fail.
 5. **QA runs the binding cross-cut check.** For any change touching the surface the project doc
    declares binding, run the project's **live round-trip check**, delete what it created and read that
    back. A green unit suite alone is not a PASS for that surface.
@@ -470,26 +459,9 @@ is the Dev's act. `finish-pr.sh` refuses code, or a document the branch changes,
    field and not a token, so the table above stays the whole verdict vocabulary.
 
    The tokens, in full:
-   - **PASS** — *all* of: every AC PASS with evidence; suite green (no new failures vs the
-     trunk); no `Blocker`/`Critical` bug; adjacent shipped behavior still works (a `Major`/`Minor`
-     break there is filed, not failed — next bullet but one). Action:
-     `./scripts/finish-pr.sh <ID>` (squash-merges the branch into the trunk locally, deletes the
-     branch here unless a worktree holds it, and on the remote; a copy that may hold commits it did
-     not merge stays; and advances `dev_complete → qa_complete`). **`finish-pr.sh` also refuses a branch that
-     touches a declared `TEST_GLOBS` path with no well-formed `## Ablation` section** (what was
-     broken, and the red line it produced — `.claude/roles/dev.md`, `doctrine/instruments.md` §
-     A.2); fill it before this step, not after the refusal. Its other refusals (a board-property
-     finding the branch introduces, a `## QA Verdict` committed by the same agent and session as the
-     code, code or a document changed after the verdict) are listed in
-     [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3, and `.claude/roles/qa.md` § Definition of
-     Pass vs Fail says what to do on each. Append to `progress.md`, under this session's heading: `YYYY-MM-DD [QA] review of <ID>: PASS — landed.`
-   - **FAIL on AC** — one or more AC bullets unmet. Move the issue back to `in_progress` with a
-     note listing the unmet AC; Dev resumes on the same branch.
-   - **FAIL on regression** — a previously-green **test** broke, at any severity (a red suite), or
-     shipped behavior the suite does not cover broke **at `Blocker` or `Critical` severity**. Move
-     the issue back; which fault gets a bug card: `.claude/roles/qa.md` § Bug filing format. A
-     `Major`/`Minor` break in uncovered behavior does not fail the review: file it and
-     PASS, citing it in the landing note; PM decides defer-or-fix.
+   - **PASS**, **FAIL on AC**, **FAIL on regression** and **HUMAN_NEEDED**: what each asks and what to do:
+     `.claude/roles/qa.md` § Definition of Pass vs Fail; what the landing refuses:
+     [`contracts/landing-gate.md`](contracts/landing-gate.md) § 3.
    - **PASS-with-AC-correction.** The implementation is **right** and the
      AC's own **illustration** is **wrong**: the code does the correct thing, and the example
      baked into the acceptance criterion asserts something the source does not support. Three
@@ -497,7 +469,7 @@ is the Dev's act. `finish-pr.sh` refuses code, or a document the branch changes,
      the process to argue the product into the plausible-wrong answer the specification exists to
      prevent; **(2) amend the AC** in the issue file, replacing the wrong illustration with the
      corrected one **and its source**, and cite, on the amended AC bullet itself, the register entry that records the correction
-     (`[decision: D-NN]`; record it first — yours in the same change, or the PM's already on trunk; one added
+     (`[decision: D-NN]`; record it first — yours in the same change, or the PM's already on trunk with this card's id in its Provenance; one added
      on the branch also meets item 6's rule for an entry) — an AC
      changed after the card left `todo/` is refused at landing without one (§ Execution discipline,
      item 6); **(3) leave a PM note** — the ruling is the PM's to keep or revise, and a silently-corrected
@@ -511,7 +483,6 @@ is the Dev's act. `finish-pr.sh` refuses code, or a document the branch changes,
      key: checked the fact yourself against a citable source
      copies: .claude/roles/qa.md
      RULE-COPIES:END -->
-   - **HUMAN_NEEDED.** QA could not decide whether an AC is met: a question to a human, never a PASS (step 4).
 7. **Archive.** When `qa_complete/` accumulates, `./scripts/archive.sh --apply` sweeps issues
    into `progress/done/` and indexes them in `ARCHIVE.md`. **It commits and pushes itself** — do not look for a staged diff.
    It commits as the `ARCHIVE_ROLE` seat (default `Orchestrator`); a role set without that tag needs
@@ -618,12 +589,6 @@ change) still apply; the branch-only parts collapse (the pushed branch of step 1
 the move to `qa_complete/` runs `verify.sh --quick` on the trunk tip and refuses unless it is green (a red,
 or a gate that could not run, as with the shipped empty gate table; each refusal's `Next:` names the fix).
 Code work keeps the full branch-based boundary.
-
-### Bug-severity calibration
-
-The labels are defined in [`.claude/roles/qa.md`](../.claude/roles/qa.md) § Severity scale.
-A `Blocker` or `Critical`, or any broken test, blocks the PASS; a `Major` or `Minor` in behavior the suite
-does not cover is filed as a follow-up.
 
 ---
 
@@ -772,13 +737,9 @@ Two attribution rules are the kit's:
 
 ### Landing code — `./scripts/finish-pr.sh <ID>`
 
-Forge-agnostic, pure version control; **no forge CLI**. It squash-merges the issue's work branch
-into the trunk locally, pushes, deletes the branch here unless a worktree holds it, and on the remote (a copy that may hold commits it did not merge stays), and advances the issue
-`dev_complete → qa_complete`. QA's verdict and per-AC evidence live in the **issue file's `## QA Verdict` table —
-committed on the trunk**, not on the branch (§ The Dev → QA handoff step 3) —
-there is no PR/MR object to open, approve or comment on. (A forge-PR flavor can be added later if
-a team wants MR ceremony; see the `finish-pr.sh` header and
-[`GIT-HOSTING.md`](GIT-HOSTING.md).)
+`finish-pr.sh` squash-merges the branch into the trunk, pushes, and moves the card `dev_complete → qa_complete`, with no
+forge CLI. Its own `--help` and [`contracts/landing-gate.md`](contracts/landing-gate.md) say the rest. There is no PR/MR object: the
+verdict and its evidence live in the card's `## QA Verdict` table on the trunk.
 
 ### Log-filtering recipes
 
@@ -872,12 +833,9 @@ open-ended *"whenever something goes wrong"* trigger.
 
 ## The measurement rituals (optional) — three ways to find out whether this is working
 
-Everything above tells you how work moves. **None of it measures whether the result is any good to
-the people who meet it**, and no gate can: a gate checks the thing you thought to check. The kit
-carries three rituals for that, and all three are **available, never obligations** — no gate runs
-one, no release waits on one, and a project that never holds any is in good standing. Reach for one
-when you want the answer, on a **condition rather than a schedule**; a ritual held quarterly becomes
-ceremony, and ceremony measures nothing.
+Everything above tells you how work moves; no gate measures whether the result is any good to the people
+who meet it. Three rituals do, and all are **available, never obligations**: no gate runs one, no release
+waits on one. Reach for one when you want the answer, on a condition rather than a schedule.
 
 | Ritual | The question it answers | Doctrine |
 |---|---|---|
@@ -885,18 +843,19 @@ ceremony, and ceremony measures nothing.
 | **Seed acceptance test** | Does the **process** transplant to a project it was not written for — and which steps had to be guessed? | `doctrine/calibration.md` § A.2 |
 | **Dogfooding round** | Does a competent stranger, **holding only what ships**, get where they were going? | `doctrine/dogfooding.md` |
 
-The first two grade your **artifacts**; the round grades the **encounter**, and its findings are
-mostly about *words* — documentation, error text, naming, defaults — which is the surface the other
-two cannot see and the gates never touch. Cheaper than any of them, and the first step of a spike, is a whole PRD reading
+The first two grade your artifacts; the round grades the encounter, and its findings are mostly about words,
+which no gate touches. Cheaper than any of them, and the first step of a spike, is a whole PRD reading
 (`.claude/roles/on-demand/prd-reading.md`): what does the product do that no requirement says?
 
-**Three rules bind all of them**, and they are why these are worth running rather than reading:
+**Three rules bind all of them:**
 
 - **The deliverable is findings, never code and never a verdict on a person.** Nothing a ritual
   produces lands as product.
 - **Findings go to a real PM session, which decides what is minted.** A ritual does not open work
   items itself — that would be pre-writing a backlog nobody scoped (§ Kanban rules), and it is the
-  most common way a good round's output gets ignored.
+  most common way a good round's output gets ignored. **A slate minted from findings owes two steps an
+  ordinary fix does not, and both are MANDATORY:** a read-only scrutiny of every item before any is built, and
+  the pre-cut sweep ([`doctrine/fix-execution.md`](doctrine/fix-execution.md) §§ A.1 and A.4b).
 - **Declare the honest limits, or you have findings but not a measurement.** Blinding is
   honour-system, leaks are recorded, and **what the ritual never exercised is named as unproven,
   not passed** (`doctrine/calibration.md` § A.3).
@@ -905,35 +864,6 @@ Both doctrine sheets and the round's two templates
 (`templates/round-pack.template.md`, `templates/round-report.template.md`) ship as the `rituals`
 pack: `./scripts/pack.sh unpack rituals` before you hold a ritual. **A run delivers work; a round
 measures how the delivered thing is met** — keep the two words apart.
-
-## The fix-execution phase — MANDATORY for a slate minted from findings
-
-The rituals above produce **findings**. This section is what happens between a set of findings and
-a release, and unlike them it is **not optional when the slate came from a round**: a program that
-lands a round's findings has a characteristic way of failing, and two of the steps below exist only
-because it did. (For an ordinary single-issue fix, none of this applies — the lite path is the path.
-The trigger is a *slate minted from findings*, not a fix.)
-
-findings → **scrutiny** → ruled decisions recorded → implementation → **pre-cut sweep** → cut
-
-Two of those are steps the lifecycle above does not otherwise have:
-
-- **Scrutiny (before any implementation).** Every minted item is a hypothesis written at findings
-  altitude. One fresh-context reviewer per item, **read-only**, four questions: does the fix close
-  the finding it names; what else does it move; does it re-create a defect the round already found;
-  is any part secretly a decision nobody made. **Holding or rescoping an item is a success, and the
-  reviewer is told so** — otherwise they grade for implementability. The rescopes are then written
-  **into the item files** by whoever owns minting: an implementer must meet a corrected contract,
-  not a side-channel of caveats.
-- **The pre-cut sweep (after the last landing, before the cut).** Per-item review judges the item's
-  own grep list, and nobody's grep list is the corpus. One fresh-context checker per consumer-facing
-  surface, verifying its claims against the tree as it stands. This is the half a per-change check
-  cannot reach — the surfaces no diff touched.
-
-**Who holds the pen:** the scrutiny pass is a reviewer wearing fresh eyes (QA, or a dedicated leg —
-**never the minter**); the two-bucket sort, the ruling records and the sweep are the PM's, the sweep
-by [`hygiene-checklist.md`](hygiene-checklist.md) § Before a cut. The reasoning, and the rules behind these two steps, are
-[`doctrine/fix-execution.md`](doctrine/fix-execution.md).
 
 ## Seams — what this file deliberately does not know
 
@@ -960,24 +890,24 @@ that creates it; a table that lags is how a sheet becomes invisible.
 
 | File | The pattern it states | Where this manual points at it |
 |---|---|---|
-| [`supersession.md`](doctrine/supersession.md) | Preserve the reason, supersede only the conclusion — and the `superseded_in_part` annotation that follows from it. | § Execution discipline, item 5 |
-| [`negative-claims.md`](doctrine/negative-claims.md) | **Enumerate the attempts, or say "unmeasured"** — a shipped *cannot / impossible / not supported / does not exist* lists the forms actually tried; a claim names the route that produced it, and a **second route** is owed where it is load-bearing. | The implementer role doc's *Definition of Done* and the reviewer role doc's cross-cut checks |
-| [`commit-hygiene.md`](doctrine/commit-hygiene.md) | What a commit owes beyond its content: no generated co-author trailers, a role-prefixed subject enforced at write time, hand the commit then read `git status -sb`, never end a landing on an unpushed looks-pushed state, and — where a change's operands straddle the two commit lanes — the gate's unit is the **set**, not the file. | § Branching and role attribution |
-| [`model-provisioning.md`](doctrine/model-provisioning.md) | How a dispatched worker is provisioned (model + effort per work class), the leaf rule (a worker does not spawn workers), and the rule that a ladder is only real where a harness knob exists. | The role docs that carry a *"Model & effort contract"* section |
-| `calibration.md` (`rituals` *pack*) | **The two available rituals that measure the kit's own claims** — a regeneration spike and a seed acceptance test; the **findings list is the deliverable**. Available, never an obligation. | § The measurement rituals |
-| [`retention.md`](doctrine/retention.md) | **Park beats delete, and the one narrow class that may be retired** — a SPENT, unreferenced prose document, ledgered under a contract of named fields and verified by a retirement-QA leg that runs the fetch-back. | The project doc's § Retained evidence |
-| [`staleness.md`](doctrine/staleness.md) | **Retirement is paid by the change that causes it** — each trigger owed in the same commit as its cause, never a sweep; the stamp fields a retirement carries; "derive, date, or do not state" for numbers in prose; **one home per rule** — a rule stated in prose is a list in prose, so every other surface cites or derives it. | The implementer role doc's *Definition of Done* |
-| [`lookup-tables.md`](doctrine/lookup-tables.md) | **A large consulted document is addressed, not read** — a size trigger, one index budget, a stable-address requirement (never a bare `file:line`), and generated-over-hand-kept as a preference order. | Pointed at from several sheets — derive with `grep -rl lookup-tables process/` |
-| [`rigor-tiers.md`](doctrine/rigor-tiers.md) | **Ceremony weight AND provisioning follow the issue's tier** — tiers by change shape; the binding-gate decision rule (run it iff a declared risk surface moved; when in doubt, run it); the tier is stated per issue at run-plan time so the human can veto it. | § The default path is lite — and the orchestrator role doc's run-plan duties |
-| [`live-resources.md`](doctrine/live-resources.md) | **Consent, budget and evidence for anything created outside the repository** — a check against a real external system runs against a **disposable** target, never a real one, deletes what it created and reads that back, and records what it spent. | § The default path is lite, "a green unit suite is a floor" |
-| [`orchestration.md`](doctrine/orchestration.md) | **The seat, the Orchestrator, and the pack between them** — the rationale behind the delegation patterns, the pause law and the run-plan gates. The role docs are the enforcement; where the two differ, **the role doc binds**. | Here — and `doctrine/subagent-control.md`, which item 2 names |
-| [`subagent-control.md`](doctrine/subagent-control.md) | **How to brief a worker that has none of your context, and what to believe from work you did not watch** — an adversarial brief outperforms a confirmatory one; a returned report is a claim that carries its own evidence or is re-measured; a handoff owes an enumeration of what is HELD; a file that means two things has no correct writer; and the cadence a spawner owes PROMPTED peers, written into the project's working agreement. | § Execution discipline, item 2 |
-| [`distribution.md`](doctrine/distribution.md) | **Shipping a project into other repositories** — what an artifact owes a consumer that pins it, and what an updater owes, if you write one. **If your project ships to nobody, none of it binds you except § A.8 (kit feedback).** | Here |
-| `dogfooding.md` (`rituals` *pack*) | **A round grades how the shipped thing is MET, not whether it works** — its instruments are checked against the shape a participant actually *produces*; a self-report is never a measurement; whatever *delivers* a provocation may never *judge* the response; a Blocker halts its scenario, not the round. | § The measurement rituals |
-| [`instruments.md`](doctrine/instruments.md) | **An instrument is believed only when it has been watched failing.** Measure it against the shape it will meet, not the fixture its author wrote; **every green owes an ablation**; each instrument's blind spot is named **in its own output**; a value the instrument compares against is derived or does not exist; and **readerless is fine; UNDECLARED readerless is not**. | § Execution discipline, item 3 |
-| [`fix-execution.md`](doctrine/fix-execution.md) | **Landing what a round found, without minting what it warned about** — a minted item is a hypothesis, so the slate is scrutinized before a line moves and **holding an item is a success**; a ruling is recorded **before** it is executed; truth is corpus-wide in two obligations, one per change and one before the cut; a gate budgets a **property**, never a machine; one authoring site per vocabulary. | § The fix-execution phase |
-| [`consumer-output.md`](doctrine/consumer-output.md) | **What a tool's output owes a reader who cannot RE-MEASURE it** — a label's scope may not exceed its evidence's; **read and derived are distinguished per item**; where every candidate value is wrong, synthesise none and record the absence as a decision; a non-decidable predicate hands back a **census that says so**; and **a limit recorded where the affected party does not look has not been disclosed**. | Here |
-| [`generality.md`](doctrine/generality.md) | **When one consumer's request may become everyone's rule** — the questions asked before a request changes shipped behaviour; the load-bearing one is the **flip-flop test**: *would the opposite request be equally reasonable from a different consumer?* If yes it is a **setting**, answered by a declared seam with a default. § A.6 forbids wiring any of it as a gate. | Here |
+| [`supersession.md`](doctrine/supersession.md) | Preserve the reason, supersede only the conclusion. | § Execution discipline, item 5 |
+| [`negative-claims.md`](doctrine/negative-claims.md) | **Enumerate the attempts, or say "unmeasured"**: a shipped *cannot* lists the forms tried and names its route, and a load-bearing claim owes a second one. | The implementer role doc's *Definition of Done* and the reviewer role doc's cross-cut checks |
+| [`commit-hygiene.md`](doctrine/commit-hygiene.md) | What a commit owes beyond its content: its trailers, its role-prefixed subject, the read of `git status -sb` after it, and the coupled-operand rule for a change that straddles the two commit lanes. | § Branching and role attribution |
+| [`model-provisioning.md`](doctrine/model-provisioning.md) | How a dispatched worker is provisioned (model and effort per work class), and the leaf rule: a worker does not spawn workers. | The role docs that carry a *"Model & effort contract"* section |
+| `calibration.md` (`rituals` *pack*) | **The two rituals that measure the kit's own claims**, a regeneration spike and a seed acceptance test; the findings list is the deliverable. | § The measurement rituals |
+| [`retention.md`](doctrine/retention.md) | **Park beats delete**, and the one narrow class that may be retired, under a ledger that proves the fetch-back. | The project doc's § Retained evidence |
+| [`staleness.md`](doctrine/staleness.md) | **Retirement is paid by the change that causes it**; "derive, date, or do not state" for numbers in prose; **one home per rule**. | The implementer role doc's *Definition of Done* |
+| [`lookup-tables.md`](doctrine/lookup-tables.md) | **A large consulted document is addressed, not read**: a size trigger, one index budget, stable addresses. | Pointed at from several sheets — derive with `grep -rl lookup-tables process/` |
+| [`rigor-tiers.md`](doctrine/rigor-tiers.md) | **Ceremony weight AND provisioning follow the issue's tier**, stated per issue at run-plan time so the human can veto it. | § The default path is lite — and the orchestrator role doc's run-plan duties |
+| [`live-resources.md`](doctrine/live-resources.md) | **Consent, budget and evidence for anything created outside the repository**: a disposable target, deleted, read back, and its spend recorded. | § The default path is lite, "a green unit suite is a floor" |
+| [`orchestration.md`](doctrine/orchestration.md) | **The seat, the Orchestrator, and the pack between them**: the reasons behind the role docs' delegation, pause law and gates; where the two differ, **the role doc binds**. | Here — and `doctrine/subagent-control.md`, which item 2 names |
+| [`subagent-control.md`](doctrine/subagent-control.md) | **How to brief a worker that has none of your context, and what to believe from work you did not watch**. | § Execution discipline, item 2 |
+| [`distribution.md`](doctrine/distribution.md) | **Shipping a project into other repositories**; if yours ships to nobody, only § A.8 (kit feedback) binds you. | Here |
+| `dogfooding.md` (`rituals` *pack*) | **A round grades how the shipped thing is MET, not whether it works**; a self-report is never a measurement, and what delivers a provocation never judges the response. | § The measurement rituals |
+| [`instruments.md`](doctrine/instruments.md) | **An instrument is believed only when it has been watched failing**: every green owes an ablation, and each blind spot is named in the instrument's own output. | § Execution discipline, item 3 |
+| [`fix-execution.md`](doctrine/fix-execution.md) | **Landing what a round found, without minting what it warned about**: scrutinize the slate before a line moves, record a ruling before it is executed, sweep before the cut. | § The measurement rituals |
+| [`consumer-output.md`](doctrine/consumer-output.md) | **What a tool's output owes a reader who cannot RE-MEASURE it**: a label claims no more than its evidence, and says what was read and what derived. | Here |
+| [`generality.md`](doctrine/generality.md) | **When one consumer's request may become everyone's rule**: if the opposite request would be equally reasonable, it is a **setting**. | Here |
 
 Neighbours of the doctrine directory, deliberately outside it:
 [`hygiene-checklist.md`](hygiene-checklist.md) (the hygiene pass, in which four
