@@ -124,7 +124,7 @@ A change to a script the harness covers owes the full list.
 ## 5. MINIMAL INTERFACE
 
 **In:** the process machinery under test; a disposable working area.
-**Out:** one line per case, then the four counts, then the lines other tools read: `case-outcome: <case> <PASS|FAIL|SKIP|LIVED|NO-OUTCOME>` (the last ends the run 2), `case-seconds: <case> <n>`, `run-seconds: <n>`.
+**Out:** one line per case, then the four counts, then the lines other tools read: `case-outcome: <case> <PASS|FAIL|SKIP|LIVED|NO-OUTCOME>` (the last makes the run exit 2), `case-seconds: <case> <n>`, `run-seconds: <n>`.
 **Exit status:** 0 nothing was selected and no case failed, **also when cases still in a pack did not run**, so 0 is the full
 list's green only without the line that says so; 3 a part was selected (`--core`, `--cases`) and no case failed; 1 a case failed, a
 sandbox could not be set up, or `perl` is missing; 2 any other refusal, or a usage error. `run.sh --list` runs none and prints the cases a run would run; the count of any
