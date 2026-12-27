@@ -865,10 +865,12 @@ case_archive_progress_finds_a_cut_off_rotation_and_prints_the_row_a_rotation_wri
 #   (scattered) the chunk's heading and its body both stand in the log, in order, under different entries: the same;
 #   (second lost) a chunk of two entries, of which the log holds the first alone; (swapped) it holds both, in the other order: the same;
 #   (rule spaced), (rule gone) the chunk's closing `---` was edited or lost, and an entry holds a `---` of its own: the log holds what follows that one, and nothing holds what stands above it: no `rm`;
+#   (head edited) the log holds every entry, and the chunk's `source:` line was altered, which no comparison with the log reads: no `rm`;
+#   (nul) a line of an entry holds a NUL byte and then text the log lacks, which an awk that ends a line at the NUL does not see: no `rm`;
 #   (whole) CONTROL: the kill came before the log's rename, so the log holds the whole chunk: refused rotation-chunk-orphan, with the `rm`;
 #   (apart) CONTROL: the same, where a --before cut took two entries with a kept one between them.
 # =============================================================================
-_ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's entries> <knife>… — a real rotation put back to the state of a kill, then the next run; sets AP_OUT, AP_ID. AP_CHUNK_SED and AP_LOG_SED, where set, edit the chunk and the log after the kill
+_ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's entries> <knife>… — a real rotation put back to the state of a kill, then the next run; sets AP_OUT, AP_ID. AP_CHUNK_SED and AP_LOG_SED, where set, edit the chunk and the log after the kill; a byte 1 in the first is written as a NUL
   local row="$1" left="$2" R="$SB_TMP/apw-$1" rc=0; local h="$R/progress/history"
   mkdir -p "$h"
   printf '# idx\n\n| Chunk | Covers | Entries | Rotated | Cut |\n|---|---|---|---|---|\n' > "$h/INDEX.md"; cp "$h/INDEX.md" "$R/index-before"
@@ -878,7 +880,7 @@ _ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's e
   { [ "$rc" -eq 0 ] && [ -s "$h/q3.md" ]; } || _fixture_die "_ap_killed: ($row) the real rotation failed (exit $rc): $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
   cp "$R/index-before" "$h/INDEX.md"
   [ "$left" = rotated ] || cp "$R/log-before" "$R/progress.md"
-  [ -z "${AP_CHUNK_SED:-}" ] || { sed "$AP_CHUNK_SED" "$h/q3.md" > "$R/edited" && ! cmp -s "$R/edited" "$h/q3.md" && cat "$R/edited" > "$h/q3.md"; } || _fixture_die "_ap_killed: ($row) the edit of the chunk changed nothing"
+  [ -z "${AP_CHUNK_SED:-}" ] || { sed "$AP_CHUNK_SED" "$h/q3.md" | tr '\001' '\000' > "$R/edited" && ! cmp -s "$R/edited" "$h/q3.md" && cat "$R/edited" > "$h/q3.md"; } || _fixture_die "_ap_killed: ($row) the edit of the chunk changed nothing"
   [ -z "${AP_LOG_SED:-}" ] || { sed "$AP_LOG_SED" "$R/progress.md" > "$R/edited" && ! cmp -s "$R/edited" "$R/progress.md" && cat "$R/edited" > "$R/progress.md"; } || _fixture_die "_ap_killed: ($row) the edit of the log changed nothing"
   AP_OUT="$( KIT_PROGRESS_DIR="$SB_TMP/apw-rec-$row" "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone later --keep-last 9 2>&1 )" || true
   AP_ID="$(cat "$SB_TMP/apw-rec-$row"/*.tsv 2>/dev/null | sed -n 's/.*refusal=\([a-z-]*\).*/\1/p' | sed -n 1p)"
@@ -908,6 +910,8 @@ case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole
     case "$AP_OUT" in *"rm 'progress/history/q3.md'"*) cf "($row) the removal is printed, and nothing but the chunk holds what stands above the entry's own rule" ;; esac
     [ -n "$AP_ID" ] || cf "($row) the run is not refused: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
   done
+  AP_CHUNK_SED='s/^source: .*/source: only the chunk holds this/'; _ap_killed head-edited unrotated "$two" --keep-last 2; _ap_keeps "head edited"
+  AP_CHUNK_SED=$'s/^the first body$/&\001only the chunk holds this/'; _ap_killed nul unrotated "$two" --keep-last 2; _ap_keeps nul
   AP_CHUNK_SED=""
   _ap_killed whole unrotated "$two" --keep-last 2; _ap_removes whole
   _ap_killed apart unrotated "$h\nold\n\n### 2026-08-05 [QA] review\nkept\n\n### 2026-08-02 [PM] filed\nold too\n" --before 2026-08-03; _ap_removes apart
