@@ -124,7 +124,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
   check from a passing one — the same distinction every other check in this sheet owes. While the
   project still carries the kit's scaffolding — a `REPLACE`-class file that has not been replaced, a
   blank in one of the `FILL` places the report reads by name (`PROJECT.md` and its `principal:`, the `FILL ME.` line of `.gitignore` and
-  `.env.example`, `CODE_GLOBS` and `TEST_GLOBS` in `scripts/config.sh` unless declared empty) or one of these it could not read, a project README that still holds a blank its template ships, a `DELETE-IF-UNUSED` option kept with no recorded
+  `.env.example`, `CODE_GLOBS` and `TEST_GLOBS` in `scripts/config.sh` unless declared empty, or an entry there marked `# DECLARED NONE` that matches a file) or one of these it could not read, a project README that still holds a blank its template ships, a `DELETE-IF-UNUSED` option kept with no recorded
   decision — or no PRD exists, or no card has passed QA (`qa_complete` or `done`) — the report says so and names what is missing.
   Blanks left in `setup.sh` and the corpus manifest, and an absent `process/KIT-FEEDBACK.md` or `process/LOCAL-PROCEDURES.md`, are printed and
   hold nothing open; no other `FILL` file is read here. So does a new project's agent form whose check has not passed ([`agent-setup.md`](agent-setup.md) § 5a). **The verdict
@@ -377,7 +377,7 @@ count** ([`../doctrine/staleness.md`](../doctrine/staleness.md) § C).
    `verify.sh --quick` (it refuses when no gate is one it runs). **The remaining arms**
    ([b] [e] [f] [h] [k] [o] [s], and [g]'s other reads) read byte-wise (`LC_ALL=C`), which removes the one
    trigger observed, a byte the locale cannot decode, but do not check a reader's exit status: that is a known
-   gap, not a property. Nor does it hold where the thing missing is a library or a declaration: [c]'s last-entry reading, [g], [o]'s checklist part, [r] with no
+   gap, not a property. Nor does it hold where the thing missing is a library or a declaration: [c]'s last-entry reading, [f3], [f4], [g], [m], [o]'s checklist part, [r] with no
    readable `PRD_PREFIX`, and [s] then say that they did not run, with no `⚠`, and leave the verdict. ([f] names branches and worktrees from their names and git's own output; it opens no
    card.) An arm in
    `scripts/check-board.d/` keeps the caller's locale. *Why:* "found nothing" and "could not read" otherwise
@@ -392,7 +392,7 @@ presentation fold the checks that found nothing into one named line), then one o
 verdict line. **Exit status:** 0 whatever it finds, 2 for a usage error.
 **The source.** The published trunk's name is the remote's `HEAD` as last recorded, else `init.defaultBranch`, else a last-resort constant; the last two print
 as `GUESSED` on every source line. With no such ref the report reads the working tree, says `NOT A TRUNK REPORT` above its first check, and may still end clean. The role
-set and the reviewed-and-done threshold are the ones of the tree it reports on; an acknowledgement counts only from the published ref.
+set and the reviewed-and-done threshold are the ones of the tree it reports on; an acknowledgement counts only as committed at the published ref, or at `HEAD` where there is none.
 **One other question:** `--branch [<ref>]` prints, in place of the report, which findings a landing of that ref would refuse (the properties the landing
 checks, § 6), and exits 0.
 **Not in:** any repair. Every finding names the operation that fixes it and stops there. **Not in
@@ -487,8 +487,8 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   it — the arm ships, runs and prints findings, and a report rebuilt from this sheet does not contain
   it.*
 - **What the other extras read; each reports only.** `[k]`: the depth of `declined/`. `[m]`: landed cards that name no PRD, change tickets that disagree with their PRD's
-  change trail, and each PRD ready to close ([`../MANUAL.md`](../MANUAL.md) § A PRD stays current). `[n]`: whether the newest session entry of the log ends with its
-  `kit-feedback:` line, or a leg's `kit-finding:` (same file, § Kit feedback). `[o]`: the form of the kit version, and the upgrade checklist's unmarked items
+  change trail, and each PRD ready to close ([`../MANUAL.md`](../MANUAL.md) § A PRD stays current). `[n]`: whether the newest session entry of the log holds a
+  `kit-feedback:` line, or a leg's `kit-finding:`, anywhere in it (same file, § Kit feedback; not read under `kit-feedback: manual` or `off`). `[o]`: the form of the kit version, and the upgrade checklist's unmarked items
   ([`kit-upgrade.md`](kit-upgrade.md)). `[q]`: the shape of a register's entries and, under `--full`, a Ruling changed with no stamp; `[r]`: a live entry that
   constrains a PRD which never cites it (`requirements/DECISIONS.md` has both rules). `[s]`: each model pin against its class's row of the ladder, or against the
   record of the last write where the row is blank ([`model-provisioning-seam.md`](model-provisioning-seam.md)).
@@ -509,7 +509,7 @@ it reports on. An absent or empty directory runs nothing. A `<name>` is letters,
   against that copy, else the shipped example. A `⚠` line when `scripts/run-it.sh` exists and is not executable
   or not allowed, or when the row's command is one no allow rule covers: beside the script, a session that types
   the row is refused; without it, where the row or § The binding gate says a gate starts it, its card parks.
-  Another `⚠` where the trunk is not `main` and no deny rule of that profile stops a push to it, whatever the agent.
+  Another `⚠` where the trunk is not known, or is not `main` and no deny rule of that profile stops a push to it, whatever the agent.
   It reports only; under another agent than Claude Code it says that no allow list is read. *Why:* the binding gate
   and the profile are written apart, and nothing else reads one against the other before the night.
 - **The checks behind arms `[d]` `[i]` `[l]` `[p]` `[q]` `[r]` live in `scripts/lib/board-properties.sh`,
