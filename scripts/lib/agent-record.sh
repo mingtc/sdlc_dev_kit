@@ -365,7 +365,7 @@ _kit_agent_unrunnable() {
   fi
   if [ -n "$unchecked" ]; then KIT_AGENT_CHECK_UNCHECKED_USED=1; KIT_AGENT_CHECK_UNCHECKED_REASON="$unchecked"; echo "AGENT_CHECK: UNCHECKED — $unchecked"; return 0; fi
   if [ -z "$next" ]; then
-    next="Next: where an agent or session that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --unchecked \"<reason>\"); the squash body and the card's Activity line keep it. Where none did, have one re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk first."
+    next="Next: where an agent or session that wrote none of this code made the review now on the card, land it with that as the reason: ./scripts/finish-pr.sh $id --unchecked \"<reason>\" (a slice: ./scripts/subtask.sh move $id qa_complete --role QA --unchecked \"<reason>\"); the squash body and the card's Activity line keep it. Where none did, have one re-walk the AC on the branch and commit a changed ## QA Verdict table on the trunk first."
     [ -z "$verdict" ] || [ "${v%% *}" = hook ] || ! kit_aform_wired "$repo" agent-record.sh 2>/dev/null || next="Next: if the verdict was committed in this same command, run the landing again by itself: its record is written when the command ends. Otherwise, ${next#Next: }"
   fi
   kit_refuse 1 agent-check-unrunnable \

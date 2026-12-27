@@ -3261,8 +3261,9 @@ w_prof="$CB_TREE/.claude/settings.unattended.json"
 # A trunk of another name than main, which the shipped deny rules do not name: read where the project runs unattended, whatever its agent.
 if [ -n "$w_prof" ] || [ "${KIT_UNATTENDED:-}" = 1 ]; then
   w_rc=0; w_open="$(. "$CB_LIB_DIR/hook-json.sh" 2>/dev/null && kit_aform_trunk_open "$REPO_ROOT" "${w_prof:-$CB_TREE/.claude/settings.unattended.json.example}" 2>/dev/null)" || w_rc=$?
+  # kit-route: git remote set-branches => the operator's act, named so on this line
   # kit-route: git remote set-head => the operator's act, named so on this line
-  [ "$w_rc" -ne 3 ] || echo "      ⚠ this project's trunk is not known (neither $remote/HEAD nor scripts/config.sh names a branch it has), so whether a deny rule of the unattended profile stops a push to it was not compared. Next: the operator's act (file it through ./scripts/ask.sh and carry on): git fetch $remote +<your-trunk>:refs/remotes/$remote/<your-trunk> && git remote set-head $remote <your-trunk>"
+  [ "$w_rc" -ne 3 ] || echo "      ⚠ this project's trunk is not known (neither $remote/HEAD nor scripts/config.sh names a branch it has), so whether a deny rule of the unattended profile stops a push to it was not compared. Both settings that settle it are the operator's act. Next: the operator's act (file it through ./scripts/ask.sh and carry on): git remote set-branches --add $remote <your-trunk> && git fetch $remote +<your-trunk>:refs/remotes/$remote/<your-trunk> && git remote set-head $remote <your-trunk>"
   [ -z "$w_open" ] || echo "      ⚠ no deny rule of the unattended profile names this project's trunk, $w_open, so a run that nobody watches could push straight to it. Next: a person runs ./scripts/agent-setup.sh --unattended <agent>, which prints the command that adds the rule"
 fi
 if [ -z "$w_prof" ] && [ "${KIT_UNATTENDED:-}" != 1 ]; then
