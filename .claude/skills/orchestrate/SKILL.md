@@ -122,7 +122,8 @@ Per issue:
    `subagent-driven-development` with TDD inside each task. The leg (of several, the last) pushes the branch and moves the
    card (`dev.md` steps 12-13) and merges nothing. When it returns, verify before you dispatch QA:
    re-run at least the changed-area tests and read the diff yourself; never relay a self-report. What
-   you will not send on goes back to a Dev leg. Honor the worktree/trunk split (role doc § Worktree /
+   you will not send on goes back to a Dev leg; that does not spend the fix round, and the run report
+   names each such return. Honor the worktree/trunk split (role doc § Worktree /
    trunk discipline).
    A docs/process/metadata issue skips the branch entirely and commits direct to
    `<trunk>`: `process/MANUAL.md` § The direct-to-trunk lite variant.
