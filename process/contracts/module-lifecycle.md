@@ -27,9 +27,10 @@ what "enabled" and "disabled" must mean.
 - **Enable refuses before it writes, and takes only what it wrote itself.** A path that already exists
   (whatever it holds), a file the kit itself ships, a block whose host has no slot, no final newline or a
   stray marker, a path that is not in its one canonical form: every one is found first, all are named,
-  and nothing is changed. The one exception is a path the record holds under `kept`: it is taken again where it carries the recorded
-  bytes or the module's copy, and one still edited refuses. A write that still fails (`module-write-failed`) is taken back by that run, and
-  the `kept` section is put back. The questions are asked in this order, each class refusing alone and naming all of its own: the
+  and nothing is changed. The exception is a path the record already holds for this module, `pending` or `kept`: it is taken again where it
+  carries the recorded bytes or the module's copy, and one edited since refuses. A write that still fails refuses (`module-write-failed`): of a file or a
+  block, what this run placed is taken back and the `kept` section put back; of the record, what was placed stays, recorded as `pending`. The questions are
+  asked in this order, each class refusing alone and naming all of its own (the manifest, only its first fault): the
   manifest; already enabled (says so and exits 0, asking nothing more); the sha256 tool; the requirements; the stamp; the readers; the
   fragments; the paths.
   *Why:* a half-placed module is not enabled and not disabled, and nothing can undo it by the record; and a
@@ -65,7 +66,7 @@ what "enabled" and "disabled" must mean.
   *Why:* a kill leaves no cleanup to run, so the proof of ownership has to be on disk before the first write.
 - **Disable asks before it removes.** A shared file it must rewrite and cannot (no final newline) is found
   first and named, and nothing has been removed when it refuses (`module-disable-blocked`). A removal that fails in the middle is the
-  exception (`module-disable-incomplete`): it names what is left and what is gone, every row stays recorded, and running disable again finishes it.
+  exception (`module-disable-incomplete`): it names what is left and counts what is gone, every row stays recorded, and running disable again finishes it.
   *Why:* a refusal after the first removal leaves a module half-disabled while its record says enabled.
 - **Disable removes only what is still byte-equal to what enable wrote, and reports every other
   file; it never deletes one.** What it leaves is the project's now and says so.
@@ -95,7 +96,7 @@ what "enabled" and "disabled" must mean.
   compares the record's sha256, the tree's and the new copy's: one as enable wrote it is replaced; one the
   project edited that the module changed is kept and the module's copy staged for a merge; one the project
   edited that the module did not change, or deleted that the module did not change, is left; one the module no
-  longer places stays recorded, and is listed once, by the upgrade that changes the module's version; a path the record does not name is never taken, whatever it holds;
+  longer places stays recorded, and is listed by each upgrade that changes the module's version while the file or block is there; a path the record does not name is never taken, whatever it holds;
   a block whose host cannot take it, or a path under a symbolic link, is a merge item and nothing is written
   through the link; a role layer that would drop a role history carries is kept. A file the module changed that
   the upgrade does not write is never left stale unseen: it is an item on the checklist.
@@ -169,8 +170,8 @@ what "enabled" and "disabled" must mean.
 8. After an upgrade, a file the project never touched is the new version's, every other changed file is the
    project's with the module's copy staged, a file the project deleted is still deleted, and `process/MODULES`
    records the module at the new version. The row of a merge item holds the sha256 of the copy staged, not of the bytes in the tree, so
-   the next upgrade asks again only when the module changes the file again; where the copy could not be placed at all, or a role layer
-   was kept for its history, a recorded row keeps the old sha256 and a new path gets no row. Running the upgrade again after a kill
+   the next upgrade asks again only when the module changes the file again. The row keeps the old sha256 only where the tree still equals it and the
+   new copy could not replace it, or would drop a role that history carries; a path the record never named gets no row, so each upgrade asks again. Running the upgrade again after a kill
    reaches the same tree and record as an uninterrupted run.
 9. A module that is off is listed with what it needs, and status names a requirement that has stopped holding, by id.
    Enable prints the module's setup steps, and no command of the kit runs its `setup.sh`.
@@ -182,7 +183,8 @@ what "enabled" and "disabled" must mean.
 **Out:** the placed files and registrations and the record of them, or the files removed and the
 record dropped; every refusal as above. Nothing is committed: the caller is told which paths to commit.
 **Exit status:** 0 done, or nothing to do; 2 no command, an unknown one, no name or an unknown option; 1 every other refusal, a surplus
-word included. `status` is a report: it exits 0 but for a name it refuses, marks each path `intact`, `edited`, `missing` or `unjudged`
+word included. `status` is a report: it exits 1 only for a name it refuses, a record that does not read (`module-record-bad`) or a scratch copy
+it cannot make (`module-no-scratch`, `module-no-source`), marks each path `intact`, `edited`, `missing` or `unjudged`
 (no sha256 tool), runs the requirement checks of enabled modules only, and says that a manifest does not read and goes on to the next module.
 **Not in:** what a module does once enabled; whether the project should enable it.
 
