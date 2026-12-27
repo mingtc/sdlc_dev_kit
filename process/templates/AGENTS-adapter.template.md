@@ -22,7 +22,7 @@ project's own law.
 
 **Optional modules ship off.** [`process/MODULES.md`](process/MODULES.md) § The catalogue lists them and what each needs
 (`./scripts/module.sh list` prints it): read the section a step cites. When the person asks for something a disabled module provides, say which one, what
-it needs, and offer to enable it; enable one only on their yes. Other optional files (a release script among them) ship as packs: `./scripts/pack.sh list`.
+it needs, and offer to enable it; enable one only on their yes. Other optional files (a release script, say) ship as packs: `./scripts/pack.sh list`.
 
 ## Session start
 
