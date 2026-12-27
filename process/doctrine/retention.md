@@ -125,8 +125,8 @@ satisfying one is not a ledger line.
 **Discoverable** — the ledger is an **append-only file with a single `## Retired` heading**,
 mirroring the archive index's shape (one index, bodies elsewhere — here the "elsewhere" is version
 history rather than another file). It sits **inside** the retained-evidence area and is itself
-linked from that area's own index, so the guard that already forces every document there to be
-indexed is the guard that also holds the ledger. **The stock path is `dev/RETIRED.md` — a path your
+linked from that area's own index, so a guard of yours that walks that index (§ B) also holds
+the ledger; the kit ships none. **The stock path is `dev/RETIRED.md` — a path your
 project CREATES at its first retirement, not a file the kit ships.** *Said plainly because it reads
 as shipped: nothing in the tree carries that name, and a reader who goes looking for it concludes
 the doctrine is describing a feature that was removed. § B is where you record the path you actually

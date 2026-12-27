@@ -83,7 +83,7 @@
 # file is a finding. The same words answer a ladder row (process/SEED.md § day one's checklist).
 
 # ── TEST_GLOBS — the one project-supplied definition the ablation rule needs
-#    (process/MANUAL.md § The Dev → QA handoff, step 6, the PASS verdict): "which paths are tests."
+#    (process/contracts/landing-gate.md § 3): "which paths are tests."
 #    Read by scripts/finish-pr.sh, which refuses a landing whose branch diff touches a declared
 #    test path with no well-formed `## Ablation` section in the issue file.
 #

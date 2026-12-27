@@ -136,7 +136,7 @@ git pull --ff-only
 git tag "refactor-baseline-$(date -u +%Y%m%dT%H%M%SZ)"
 ```
 
-This makes reverting an off-the-rails refactor one command: `git reset --hard refactor-baseline-<UTC instant>`. **A tag set before the tests land deletes them with the bad moves.**
+This makes dropping an off-the-rails refactor one command, run on the work branch and never on `<trunk>`. First run `git branch --show-current` and `git status`; commit what you want to keep and mark it with `git branch keep-<name>`, since the reset drops commits too. Then `git reset --hard refactor-baseline-<UTC instant>` drops every commit since the tag and every uncommitted change to a tracked or staged file (an untracked file stays). One bad move is undone with `git revert <its commit>`. An unattended session may not run the reset. **A tag set before the tests land deletes them with the bad moves.**
 
 **The timestamp is not decoration.** A date-only tag collides the second time anyone runs this on
 the same day — `git tag` refuses, and the run continues without a revert point, so **the case with

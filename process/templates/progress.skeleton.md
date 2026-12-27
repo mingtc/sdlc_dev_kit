@@ -3,7 +3,10 @@
   HOW TO USE THIS FILE
   The kit ships its own progress.md at the repository root, and `kit-init.sh` writes this shape
   only where that file is absent (process/contracts/initializer.md). This copy is for a project
-  that reimplements the initializer in its own toolchain: it must produce this shape.
+  that reimplements the initializer in its own toolchain: it must produce this shape. The shipped
+  progress.md says two things more, which kit-init.sh does not write: § What goes here (who
+  appends what; a ruling goes into requirements/DECISIONS.md) and that the log is forward-only, its
+  history never rewritten. Take both from it.
   TWO SHAPES BELOW ARE REQUIRED, NOT STYLISTIC — a script reads each one; see "How to write an
   entry". Fill the <angle-bracket> blanks; keep everything else byte-for-byte.
   DROP THE KIT-CLASS MARKER above from your copy.

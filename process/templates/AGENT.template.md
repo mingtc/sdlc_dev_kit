@@ -17,5 +17,5 @@ Facts about one agent, for a person and for the kit's scripts. No rule and no ga
 - session variable: <the variable its commands see that names the session, or KIT_SESSION_ID, which whoever starts the session sets>
 - fresh reviewer: <the command or act that starts a session which wrote none of the code>
 - sub-agents: <told apart, or: one session per role>
-- hooks claimed: <edit gate, hat cleared, commit record: those that run; or: commit only>
+- hooks claimed: <edit gate, hat cleared, commit record: those that run; or: commit only, or: none>
 - permissions: <what a person must allow before it can commit, land and push>

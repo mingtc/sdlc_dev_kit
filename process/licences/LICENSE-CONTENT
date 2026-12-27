@@ -7,8 +7,11 @@ Full legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 **What this covers.** The scaffold content this kit ships to become part of *your* project: the
 templates (`process/templates/`, `.claude/templates/`), `PROJECT.md`, the bootstrap files you are expected to
 replace or delete (`AGENTS.md`, `README.md`), and anything else in this tree marked
-`REPLACE`, `FILL`, `STAMP` or `SEED` in `process/EXTRACTION.md`'s disposition table — in short, anything this
-kit expects you to copy, edit, rename, or delete as your project grows into its own thing.
+`REPLACE`, `FILL` or `SEED` in `process/EXTRACTION.md`'s disposition table, except `setup.sh` and what
+is under `scripts/` — in short, anything this kit expects you to copy, edit, rename, or delete as your project
+grows into its own thing. `setup.sh` and everything under `scripts/` are MIT (`LICENSE`),
+`scripts/config.sh` and `scripts/verify.sh`, which you fill in, included, except third-party code a module
+places there (`LICENSE-THIRD-PARTY`).
 
 **Why CC0 and not MIT, for this content specifically.** MIT requires its notice be preserved "in
 all copies or substantial portions" of the software. That is a reasonable ask for a script someone
