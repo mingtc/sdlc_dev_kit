@@ -109,7 +109,7 @@
 
 # ── POST_MERGE_PREP — an optional command that prepares each fresh tree a gate runs in: before the
 #    merge and after it (process/contracts/landing-gate.md § 4), at a move to qa_complete/
-#    no landing makes (lib/qa-gate.sh), and the export the mutants run in (lib/mutants.sh).
+#    without a landing (lib/qa-gate.sh), and the export the mutants run in (lib/mutants.sh).
 #
 # OPTIONAL: empty means undeclared and nothing runs — a normal answer, which check-board.sh's [g]
 # arm does not report. The declaration is the plain single-quoted form (one line, column 1), read
