@@ -700,13 +700,14 @@ KI_MINT_EOF
 # CASE — archive-progress.sh: --apply CHECKS WHAT IT WILL WRITE BEFORE IT WRITES, AND AGREES WITH ITSELF
 # ABOUT THE INDEX HEADER. A read-only progress.md, an indented index header, and a --milestone with a
 # path separator each refuse with a Next and write nothing, including outside the history directory.
+# The first one's Next, typed in another folder, makes the file writable, with a space and an apostrophe in the path.
 # =============================================================================
 case_archive_progress_refuses_before_the_first_write() {
   cf_reset
   local L="archive-progress.sh --apply refuses a read-only progress.md, an indented index header and a milestone with a path separator, each with a Next and no chunk, no rewrite and nothing outside progress/history"
   if _pw_is_root; then skp "$L" "running as root: chmod cannot make a file read-only"; return; fi
   make_sandbox
-  local R="$SB_TMP/apw" out rc
+  local R="$SB_TMP/ming's apw" out rc cmd
   mkdir -p "$R/progress/history"
   _ap_seed_small_log "$R"
   printf '# rotation index\n\n| Chunk | Covers | Entries | Rotated | Cut |\n|---|---|---|---|---|\n' > "$R/progress/history/INDEX.md"
@@ -714,6 +715,8 @@ case_archive_progress_refuses_before_the_first_write() {
   # (a) progress.md read-only
   chmod 444 "$R/progress.md"
   rc=0; out="$( "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone ro --keep-last 1 --apply 2>&1 )" || rc=$?
+  cmd="$(printf '%s\n' "$out" | sed -n 's/^Next: .*(\(chmod .*\)), then.*/\1/p')"
+  ( cd "$SB_TMP" && bash -c "${cmd:-false}" ) >/dev/null 2>&1 && [ -w "$R/progress.md" ] || cf "(a) the printed chmod, typed in another folder, does not make progress.md writable: [$cmd]"
   chmod 644 "$R/progress.md"
   [ "$rc" -ne 0 ] || cf "(a) exited 0 although progress.md could not be rewritten"
   printf '%s\n' "$out" | grep -F 'Next:' >/dev/null || cf "(a) no Next: line: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
@@ -943,16 +946,17 @@ case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole
 # CASE — THE PRINTED REMOVAL OF A CHUNK, TYPED IN ANOTHER PROJECT'S FOLDER, REMOVES THAT CHUNK AND NOTHING ELSE.
 # Two projects, in folders whose names hold a space, each rotated under one milestone name; the second one's rotation was killed before the log's rename. The next run is made from the first
 # project's folder with --repo-root (relative), the `rm` it prints is typed there as it stands, and the run is repeated: every other file of both projects is as it was, that run ends 0, and the rotation runs again.
-#   (plain) a name the first project has a finished chunk of; (apostrophe) a name with an apostrophe.
+#   (plain) a name the first project has a finished chunk of; (apostrophe) a name with an apostrophe; (elsewhere) the `rm` is typed in a folder the relative --repo-root does not hold for.
 # =============================================================================
 _apt_run() { AP_OUT="$( cd "$SB_TMP/apt $1/one" && "$SB_WORK/scripts/archive-progress.sh" --repo-root "../project two" "${@:2}" 2>&1 )"; }   # <row> <argument>…, from the first project's folder
 _apt_sums() { ( cd "$SB_TMP/apt $1" && find . -type f ! -path "./project two/progress/history/$2.md" -exec cksum {} + | sort ); }   # <row> <milestone> — every file but the stray chunk
 case_archive_progress_prints_a_removal_that_works_from_another_projects_folder() {
   cf_reset
-  local row name d h was cmd AP_OUT
+  local row name d h was cmd at AP_OUT
   make_sandbox
-  for row in plain apostrophe; do
-    name=q3; [ "$row" = plain ] || name="ming's"
+  for row in plain apostrophe elsewhere; do
+    name=q3; [ "$row" != apostrophe ] || name="ming's"
+    at="$SB_TMP/apt $row/one"; [ "$row" != elsewhere ] || at="$SB_TMP"
     for d in "$SB_TMP/apt $row/one" "$SB_TMP/apt $row/project two"; do
       h="$d/progress/history"; mkdir -p "$h"
       printf '# idx\n\n| Chunk | Covers | Entries | Rotated | Cut |\n|---|---|---|---|---|\n' > "$h/INDEX.md"
@@ -964,7 +968,7 @@ case_archive_progress_prints_a_removal_that_works_from_another_projects_folder()
     was="$(_apt_sums "$row" "$name")"
     _apt_run "$row" --milestone later --keep-last 9 && _fixture_die "${FUNCNAME[0]}: ($row) a stray chunk is not refused"
     cmd="$(_ap_rm)"; [ -n "$cmd" ] || { cf "($row) no removal is printed: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"; continue; }
-    ( cd "$SB_TMP/apt $row/one" && bash -c "$cmd" ) >/dev/null 2>&1 || cf "($row) the printed removal fails: $cmd"
+    ( cd "$at" && bash -c "$cmd" ) >/dev/null 2>&1 || cf "($row) the printed removal fails: $cmd"
     [ ! -e "$h/$name.md" ] || cf "($row) the printed removal [$cmd] leaves the stray chunk"
     [ "$(_apt_sums "$row" "$name")" = "$was" ] || cf "($row) the printed removal [$cmd] touches another file: $(ls "$SB_TMP/apt $row/one/progress/history" | tr '\n' ' ') is left in the project it was typed in"
     _apt_run "$row" --milestone later --keep-last 9 || cf "($row) after the printed removal the next run is refused: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"

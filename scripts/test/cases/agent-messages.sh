@@ -657,14 +657,15 @@ case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_
 # "if <guess> is not your trunk", so every printed command that holds <your-trunk> is typed, in order, with master put in: each succeeds, and the same call is then past the refusal.
 #   (one) a clone of one work branch, which has never fetched master; (full) a full clone, whose fetch settings must be the same afterwards.
 #   The board worktree prints such a command twice, in its warning before the refusal and in the refusal's Next: each is typed alone, in a clone of its own (warning, next).
+#   (gutted) lib/refuse.sh, whose helper prints the fetch, is spoiled so that `exit` does nothing: move-issue.sh, subtask.sh and finish-pr.sh still refuse, and print the plain fetch.
 #   CONTROL: agent-setup.sh and read-verdict.sh, which guess no name.
 # =============================================================================
 case_the_commands_printed_where_the_trunks_name_is_a_wrong_guess_get_past_the_refusal() {
   cf_reset
-  local L="where the trunk is master and the guessed name is another, the commands that move-issue.sh, subtask.sh, finish-pr.sh and the board worktree print for <your-trunk> succeed in a clone of one work branch, end the refusal and leave a full clone's fetch settings alone"
+  local L="where the trunk is master and the guessed name is another, the commands that move-issue.sh, subtask.sh, finish-pr.sh and the board worktree print for <your-trunk> succeed in a clone of one work branch, end the refusal and leave a full clone's fetch settings alone; with lib/refuse.sh spoiled the three landing tools still refuse and print a fetch"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
   local UC_MOVERS UC_CALLS; _uc_calls
-  local shape guess call part d out cmds cmd row was n=0 trunk=master
+  local shape guess call part d out cmds cmd row was n=0 rc trunk=master
   ! grep -F 'KWT_TRUNK_LAST_RESORT:-master}' "$REAL_REPO_ROOT/scripts/lib/kanban-worktree.sh" >/dev/null || trunk=harbour   # a project whose own last resort is master would guess right
   _uc_remote "$trunk"
   for shape in one full; do for guess in unset other; do for call in "${UC_MOVERS[@]}" "${UC_CALLS[4]}" "${UC_CALLS[5]}"; do for part in warning next; do
@@ -686,6 +687,13 @@ case_the_commands_printed_where_the_trunks_name_is_a_wrong_guess_get_past_the_re
     ! printf '%s\n' "$out" | grep -E 'lander-not-trunk-copy|failed to bootstrap|trunk is not known|no remote-tracking trunk' >/dev/null || cf "($row) after the printed commands the refusal is the same: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-200)"
     [ "$shape" = one ] || [ "$(_uc_fetches "$d")" = "$was" ] || cf "($row) the printed commands change a full clone's fetch settings to [$(_uc_fetches "$d" | tr '\n' ' ')]"
   done; done; done; done
+  for call in "${UC_MOVERS[@]:0:3}"; do
+    d="$SB_TMP/gutted-${call%% *}"; _uc_clone "$d" --single-branch -b feature/x
+    printf '%s\n' 'exit() { return 0; }' 'printf() { return 0; }' 'git() { return 0; }' > "$d/scripts/lib/refuse.sh"
+    rc=0; out="$(_uc_run "$d" "$call")" || rc=$?
+    { [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F lander-not-trunk-copy >/dev/null; } || cf "(${call%% *}, gutted) a spoiled lib/refuse.sh spoils the refusal (exit $rc): $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"
+    case "$out" in *"git fetch origin +<your-trunk>:refs/remotes/origin/<your-trunk> && git remote set-head origin <your-trunk>"*) : ;; *) cf "(${call%% *}, gutted) no fetch of <your-trunk> is printed: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)" ;; esac
+  done
   finish "$L"
   teardown
 }
