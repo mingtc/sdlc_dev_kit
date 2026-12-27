@@ -126,7 +126,7 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   a pointer with no quote of its own, a quote shorter than eight characters (unless it is the cited range's
   whole text) or not on the line its own pointer cites (backticks ignored on both sides; a pointer's
   quotes are the first after it and each that follows the previous with only whitespace or `;`
-  between; `\"` inside a quote reads as a double quote), no observed row (no `test` or `file:line` row, and no row of another kind whose cell has a `path:line` that resolves and, after it, a quote that clears the length floor above and is found on the cited range: every row one of the kinds `kit_qa_evidence_kinds` in `scripts/lib/qa-gate.sh` reads, other than `test` and `file:line`, with none such; a cell check that passed a row of another kind does not stand in for one. A quote in a row of another kind is read for this count only: one that fails counts for nothing and is not itself refused, and the refusal lists it), an `artifact` row (a file committed on the trunk, cited as `<path> <full blob sha>`) whose path is not that blob on the trunk — it is read there, never on the branch — a `ruling` row whose question file is not that blob on the trunk, holds no answer, or parks another card, no
+  between; `\"` inside a quote reads as a double quote), no observed row (no `test` or `file:line` row, and no row of another kind whose cell has a `path:line` that resolves and, after it, a quote that clears the length floor above and is found on the cited range; a cell check that passed a row of another kind does not stand in for one. A quote in a row of another kind is read for this count only: one that fails counts for nothing and is not itself refused, and the refusal lists it), an `artifact` row (a file committed on the trunk, cited as `<path> <full blob sha>`) whose path is not that blob on the trunk — it is read there, never on the branch — a `ruling` row whose question file is not that blob on the trunk, holds no answer, or parks another card, no
   filled `shadow-check` row, two rows for one AC id, a row with no AC id (empty, `-` or `—`), or AC ids
   that do not match the AC checklist one for one ⇒ refuse before any destructive step, naming each
   row and, for a quote, its pointer. Every one of these the table breaks is named in **one** refusal, so the
@@ -138,8 +138,11 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   trunk's `scripts/verify.sh --quick` on the trunk tip, refusing on a red or a gate that did not run.
   That route loses the pre-merge gate on the tree that lands and the post-merge reading; the move's
   gate, after the change is on the trunk, is the one measurement left.
-  The kinds are the built-in ones plus one per line of each file under `process/evidence-kinds.d/`
-  **on the trunk**, so a branch cannot add one for its own landing; an added kind is read like
+  The verdict tokens are `PASS`, `PASS_AC_CORRECTED`, `FAIL_AC`, `FAIL_REGRESSION` and `HUMAN_NEEDED`. A pointer cell is
+  unfilled when, less its backticks and outer blanks and in any case, it is empty, `n/a`, `na`, `none`, `tbd`, `see above`, `see below`,
+  `-`, `—`, `x`, `...`, `?` or one `<…>`.
+  The kinds are the built-in ones (`test`, `file:line`, `gate-diff`, `fixture-diff`, `artifact`, `ruling`) plus the first word of each line of each file under `process/evidence-kinds.d/`
+  **on the trunk** (lowercase letters, digits, `:`, `_` and `-`, opening with a letter; any other line, a `#` one included, is skipped), so a branch cannot add one for its own landing; an added kind is read like
   `gate-diff`: no quote, and each `word:number` in its pointer must resolve. `ruling` is built in: its pointer is an `artifact` row's `<path> <full blob sha>` for a question file, and the file, read on the trunk, must be a question `scripts/ask.sh` wrote in the channel `PROJECT.md` declares (a directory: a channel that is one file holds no ruling, because every answer is added at the end of the file whichever question it is for), hold one question, whose `**Parks card:**` line is the card (a file of several questions is refused: an answer added at the end of a file is read as the last question's), and carry below that question's own `**To answer:**` line a closed `**Answer (<date>, <who>):**` block with text in it that is not a placeholder. A question with an id ([`ask.md`](ask.md) § 5a) is read for the points the card parks: each must read answered, and an open point, an ambiguous answer, a block naming another question's id, a point the question does not list and a block appended without the id are each refused with a `Next:` of its own.
 - **The board's move checks run here too.** Before the squash the landing runs the trunk's
   `scripts/move-check.d/qa_complete/` checks for the move it ends with, with the item's current state as
@@ -170,15 +173,18 @@ proof was produced by the gate itself rather than by whoever wanted the change l
   on the item does not cover it), or an AC it had then is no longer on it (removed or renamed) and no `[decision: D-NN]`
   on an Activity line written since it left `todo/` and naming it, or on the bullet kept struck through completely
   (`- [ ] ~~AC3 — …~~`), covers the removal ⇒ refuse, naming the AC id. An AC first written after it left
-  `todo/` is held to no frozen text: an item is judged by what was frozen then. The item's acceptance criteria are read first,
+  `todo/` is held to no frozen text: an item is judged by what was frozen then. The freeze is the first
+  departure: a card moved back to `todo/` and out again is still held to it. The item's acceptance criteria are read first,
   whatever its history (the heading is matched as a lower-case prefix, so a slice's `Acceptance Criteria (…)` counts, and so does a
   refactor item's `## Behaviors Preserved`, which is its acceptance criteria): a checklist
-  line of that section that is not `- [ ] <id> — <text>` (another marker, an indent, an id with a dot, no id; a
-  numbered or quoted line is graded if it carries an id), an id directly followed by `-` and a letter or digit, or an id
+  line of that section that is not `- [ ] <id> — <text>` (another marker, an indent, an id with a dot, no id; the
+  box may be ticked, the separator may be `-` or `:`, and a numbered or quoted line is graded if it carries an id), an id directly followed by `-` and a letter or digit, or an id
   two lines share ⇒ refuse, naming each; the struck bullet above is the one exception; an item
   with no acceptance criterion ⇒ refuse.
-- The branch touches a declared test path and the item has no well-formed `## Ablation` section ⇒
-  refuse, naming what the section lacks.
+- The branch touches a declared test path (`TEST_GLOBS`, the trunk's and the branch's together; a rename out of
+  one counts) and the item has no `## Ablation` section (`ablation-missing`), or one whose `Broken:` or `Red line:`
+  is absent, empty or a `<placeholder>` (`ablation-malformed`) ⇒ refuse, naming what the section lacks. With
+  no `TEST_GLOBS` on either side the landing prints `ABLATION_CHECK: did not run` and why, and goes on.
 - The project declares `MUTANT_CMD` on the trunk and the branch changes a declared code path, and a mutant QA committed on the trunk (`dev/evidence/README.md`, the one home of the
   format) is not killed by it, dies for another reason than the one it names, cannot be used, or could not be run, or a PASS row has neither a mutant nor a waiver ⇒ refuse, naming each
   file and what to do (`mutant-survived`, `mutant-wrong-red`, `mutant-unusable`, `mutant-check-could-not-run`). The runs come before the lock and their inputs are compared under it
@@ -212,10 +218,11 @@ proof was produced by the gate itself rather than by whoever wanted the change l
 
 1. The **pre-merge re-check ran and passed**, and its verdict is shown — not summarised as "ok";
    the **full review gate** has its own evidence, in the item's `## QA Verdict` table, from the review.
-2. The branch is **collapsed into exactly one trunk commit**, whose identifier is printed.
+2. The branch is **collapsed into exactly one trunk commit**, whose identifier is printed and whose subject is
+   `[<role>] <ID>: <title> (squash-merge <branch>)`.
 3. The trunk commit is **published**, and the branch is retired everywhere it existed — or, where a
    delete was refused, did not stick or was withheld from a worktree holding the branch, the survivor
-   is **named** in the output and the activity log as residue, which does not move the status. A remote
+   is **named** in the output, and in the activity log unless the caller gave the note, as residue, which does not move the status. A remote
    branch that may hold commits the landing did not merge is such a survivor, and the delete names the tip
    it judged, so that a push made meanwhile refuses it. One exception: a tip this clone pushed and has since
    rewritten locally (a rebase, an amend, a dropped commit) counts as superseded and is deleted.
@@ -240,7 +247,8 @@ never meet, and nothing reports the divergence.
 the trunk it landed into has a problem — that is a fact about the **trunk**, not about this
 operation, and reporting it in this operation's own status is the instrument describing its subject
 and itself in one vocabulary ([`../doctrine/instruments.md`](../doctrine/instruments.md) § A.9).
-Report it on its own line, in a form a machine can key on. The pre-merge re-check read the tree that
+Report it on its own line, in a form a machine can key on: `POST_MERGE_GATE: ` and one word, `PASS`, `FAIL`,
+`UNRUNNABLE` (nothing was measured) or `STUB` (the trunk's gate is not filled in yet), on stdout, with nothing after it. The pre-merge re-check read the tree that
 landed, so such a red is the checkout's it was read in (installed dependencies, a tree the trunk's prep did not
 prepare), or a gate that does not give the same answer twice.
 
@@ -284,6 +292,15 @@ state, and a plan-then-apply mode that prints the plan and changes nothing, stop
 so that it predicts neither the gate nor the landing — **plus a
 process exit status that distinguishes at least three outcomes: green, failed-with-nothing-landed,
 and landed-but-not-finished**, so a human and a machine read the same result.
+
+| Status | Means | Run it again? |
+|---|---|---|
+| 0 | landed and the item advanced; residue or a red gate after the merge does not change it | – |
+| 1 | refused or failed, nothing landed; also a missing identity or a surplus argument | once the cause is fixed |
+| 2 | an unknown option, one without its value, or two that contradict; nothing was read | with the arguments right |
+| 3 | landed, and a later step is incomplete | **no**: run the recovery it printed |
+
+The trunk-copy comparison (§ 3) comes before the options are read, so a tool that differs answers 1 to any call.
 *(The sibling requirement on the gate runner is [verify-gate.md](verify-gate.md) § 5. It asks for
 non-zero on red; this one asks for more, because a landing has a state the gate runner does not: it
 can fail at a point where the damage is already done and re-running would compound it.)*
@@ -300,7 +317,7 @@ code-review object — the item's `## QA Verdict` table **is** the review record
 - The caller-supplied-gate-command invariant in § 2 is written as a refusal near the top of that
   file, before any mutation (the trunk-copy comparison, the role-set read and the board worktree's resolution come first and change nothing).
 - `scripts/lib/qa-gate.sh` — the QA-verdict, `forks:`, ablation and board-property checks of § 3, each a
-  `kit_refuse` call with its own rule id; the stacking, moved-branch, squash and no-net-change
+  `kit_refuse` call with its own rule id (`kit_qa_evidence_kinds` reads the kinds); the stacking, moved-branch, squash and no-net-change
   refusals are `scripts/finish-pr.sh`'s own.
 - `scripts/read-verdict.sh` — read-only: a card's column on the trunk, its QA-verdict rows through the same
   reader, and the § 3 check's own accept-or-refuse on that table at the trunk tip, or, with `--branch`, the landing's own and its code check's; it writes nothing.
