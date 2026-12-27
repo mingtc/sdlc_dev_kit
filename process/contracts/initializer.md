@@ -27,16 +27,19 @@ precondition the process depends on and then demonstrating each one working.
   *Why:* a defect a reader can find by reading, running finds too, and running also finds what
   reading cannot.
 - **The proof cleans up after itself.** The throwaway artifacts of the self-check do not survive
-  it.
+  it on the board. Its commits do, pushed: the item's creation, two moves, one empty commit for the guard, and the removal.
   *Why:* a first day that ends with a fake item on the board teaches that the board holds noise.
 - **A SECOND run refuses, and writes nothing.** It names what is already configured and stops;
   there is no resume path.
   *Why:* a half-configured repository is the worst state available, and resuming into one requires
   knowing which half is real — which nothing can know.
-  The refusal prints the undo of a run cut off after its commits, or, off the trunk or over uncommitted
+  A stamp that stands in the working tree and in no commit is a run cut off before its commit: that refusal
+  (`repository-half-initialized`) prints a stash, not an undo. The other (`repository-already-lived`) prints the undo of a run cut off after its commits, or, off the trunk or over uncommitted
   edits the undo would write, what to do first. A self-check item written or staged
   and not committed is unstaged and deleted first; one whose removal was staged and not committed is
   put back first. *Why:* the undo's commit takes what is staged, and a revert conflicts over the other.
+  The undo names the newest run's commits, found by their whole subjects, so those subjects are part of the interface. On the
+  trunk it asks the remote for its tip first, without a prompt; a tip this clone does not hold gets a fetch and a re-run in place of the list.
 - **A repository that has already lived is protected by the same refusal.** Existing work items, an
   existing history, an existing index: each is evidence that this repository is not new.
   *Why:* the destructive case is running the initializer in a working repository, and it must be
@@ -46,7 +49,7 @@ precondition the process depends on and then demonstrating each one working.
   *Why:* silently defaulting the trunk is how the first board change goes to a branch nobody
   meant.
 - **A module named for day one is enabled inside the initialization commit, or the run refuses before it
-  writes.** The preflight asks every question [`module-lifecycle.md`](module-lifecycle.md) § 2 has enable ask; the
+  writes** (one exception: `module-enable-after-stamp`, § 3). The preflight asks every question [`module-lifecycle.md`](module-lifecycle.md) § 2 has enable ask; the
   enable follows the stamp, so the module's files carry the project's values, and the files and the record are
   committed with the rest.
   *Why:* a refusal after the stamp is a half-initialized repository, and there is no resume path.
@@ -55,8 +58,8 @@ precondition the process depends on and then demonstrating each one working.
   performed.
   *Why:* where a project's code lives is not an initializer's call.
 - **Session state is EXCLUDED FROM VERSION CONTROL by the initializer, not by each actor.** The
-  hat declaration's own path, and the auxiliary checkout's, are written into the ignore list as
-  part of installation, each on its own line, and the self-check proves each with version control's own matcher.
+  hat declaration's own path, the auxiliary checkout's and its two locks', the progress records' folder, and `.env` and
+  `.env.*` but not `.env.example` are written into the ignore list as part of installation, each only where it is missing and on its own line, and the self-check proves each with version control's own matcher.
   *Why:* measured — versioned session state forks per branch, blocks a branch switch, and reaches
   a landing gate as a merge conflict over a fact nobody was collaborating on. An entry written onto an existing last line
   that had no newline matched nothing, and no check asked the matcher.
@@ -88,7 +91,7 @@ precondition the process depends on and then demonstrating each one working.
 
 **The hooks path has TWO owners and one lifecycle, and every site that names it cites this row.**
 `core.hooksPath` is **per-clone git config** — it is not committed and does not travel. So
-`kit-init.sh` wires it **once at adoption**, and because it runs before the initialization commit it
+`kit-init.sh` wires it **once at adoption**, over a value the project had set, which it prints, and because it runs before the initialization commit it
 is also the only one of the two that can commit the hooks' **executable bit** so a repaired mode
 reaches every future clone. It puts the bit back in the same commit on the kit's other programs (the files
 `process/KIT-MANIFEST` names that open with `#!`, outside `scripts/lib/`), because a tool that drops one bit
@@ -96,6 +99,9 @@ drops them all; `scripts/verify.sh` is the project's, so a lost bit there is ref
 the only thing that can, because a clone starts with neither.
 
 ## 3. REFUSAL CONDITIONS
+
+Every condition below refuses in one preflight, before anything is written, as one refusal (`preflight-unmet`) that lists them all,
+except where a bullet says otherwise.
 
 - It was started in a Windows shell (Git Bash, MSYS2 or Cygwin) ⇒ refuse before anything is written, naming WSL 2 as the way.
 - Any file in the preflight's **hand-listed minimum** — the files without which nothing else can
@@ -133,15 +139,16 @@ the only thing that can, because a clone starts with neither.
   round: the initializer commits these paths on purpose, and a staging step that skipped an ignored
   directory would silently drop what it later creates there.
 - No publication remote, or the remote publishes no default branch ⇒ refuse **with the recipe**,
-  including the offline path. The default branch is read from the remote itself, not from the local
-  copy a `set-head` writes; a remote that cannot be asked refuses too.
+  including the offline path. Two answers are read and each must be the supplied trunk: the remote's own, asked of the
+  remote, and the local `<remote>/HEAD` that `set-head` writes, because the board scripts read the trunk from that one. Either one
+  missing or different refuses; a remote that cannot be asked refuses too.
 - The kit's root is not the repository's root ⇒ refuse before anything is written or pushed: the
   initializer commits, pushes and sets the hooks path for the whole repository.
 - The remote is a filesystem path that is not absolute ⇒ refuse, with the one-line fix. *Why:* the
   auxiliary checkout runs version-control operations from a different working directory, where a
   relative path resolves to nothing — and the failure otherwise surfaces mid-proof, disguised as an
   access error (measured).
-- A gate command carries shell syntax or a glob ⇒ refuse: the runner executes the words of a command and does not
+- A gate command carries shell syntax, a glob, a `|` or a `"`, or opens with an assignment ⇒ refuse: the runner executes the words of a command and does not
   interpret them, so a command with `&&`, `;` or a redirection would pass while doing something else, and a glob
   could pass over tests it never ran; the same refusal stands in the runner, where gates are edited by hand.
 - A gate command is supplied but the gate definition already declares its gates, or is not the
@@ -153,8 +160,14 @@ the only thing that can, because a clone starts with neither.
   *Why:* the board lives on the trunk, and the initializer commits the tree it initializes, so a
   run from another branch or over a dirty tree would commit what is not its own. No committer
   identity configured ⇒ refuse for the same reason: the run commits.
-- A supplied value fails its declared shape (a prefix, a role list, a project name, an empty
-  gate command) ⇒ refuse, naming the value and the shape ([config-seam.md](config-seam.md) § 3).
+- A supplied value fails its declared shape (a prefix, a role list, a project name, an agent's name, an empty
+  gate or prep command, a prep command with a single quote or a newline) ⇒ refuse, naming the value and the shape ([config-seam.md](config-seam.md) § 3).
+  So does a prefix equal to the placeholder the kit ships, and a prep command where `scripts/config.sh` no longer holds the shipped empty line.
+- The role set in force lacks the hat the initializer's own commits carry ⇒ refuse.
+- `progress.md` exists with no `## Log` heading, or `ARCHIVE.md` with no `## Archived` ⇒ refuse: the board tools write beneath them.
+- An ignore rule covers the cards of a status folder, though the folder itself can be committed ⇒ refuse, naming the folders.
+- A work file that a killed card command left lies under a path the initializer commits ⇒ refuse, naming it and the command that deletes it.
+- A library the initializer reads is missing, or does not define what it is read for ⇒ refuse, naming it and how to restore it.
 - The adopter's own untracked, non-ignored files lie under a path the initializer commits ⇒
   refuse, naming them, before anything is written. *Why:* the commit step stages those paths
   whole, so the files would be committed and pushed with the init commit, and the contract says
@@ -162,15 +175,19 @@ the only thing that can, because a clone starts with neither.
   neither are the files the initializer itself edits or writes: `.gitignore`, and an agent's file
   that is byte-equal to what it would write (a differing one is the project's own, and is named).
 - The repository shows signs of already being configured, or of already having lived ⇒ refuse,
-  naming the evidence.
+  naming the evidence. This one refuses alone, and names none of the others.
 - A required gate runner is absent (no `scripts/verify.sh`) and no gate command was supplied ⇒
   refuse. A frame whose gate table is still empty is not refused here: the runner refuses to run
   until a gate is declared. The landing gate depends on a declared gate existing before the first
   landing, not eventually.
 - The post-stamp census finds a kit file (a role document or a template) that no longer hashes to its manifest row ⇒ **fail loudly** — not *refuse*
   ([config-seam.md](config-seam.md) § 4.3). *The verb is exact and the distinction is this sheet's
-  own: a refusal means **nothing was written**, and this census runs **after** the initializing
-  commit. The tree is initialized when it fires. It reports a bad result; it cannot un-write one.*
+  own: every refusal but the two below means **nothing was written**, and this census runs **after** the initializing
+  commit. The tree is initialized when it fires. It reports a bad result; it cannot un-write one.* With no manifest or no
+  sha256 tool it says "not counted" and passes.
+- Two refusals come after writing, and each says what stands. A module the preflight accepted does not enable ⇒
+  `module-enable-after-stamp`: stamped, not committed. The first push is refused ⇒ `first-push-refused`: committed in this checkout, not on the
+  trunk, not proven; its `Next:` is the push, never a re-run.
 - Any assertion in the self-check fails ⇒ fail loudly. A self-check that reports success on a
   broken installation is worse than no self-check.
 
@@ -179,16 +196,22 @@ the only thing that can, because a clone starts with neither.
 1. Every precondition is **performed and then asserted**, each printing its own confirmation.
 2. The trunk is **printed as confirmed**, alongside the source it was confirmed against.
 3. The self-check's every step passed — including the **rejected** invalid commit, which is the
-   only proof that the attribution guard is actually wired.
+   only proof that the attribution guard is actually wired. The drift report counts as passed when its verdict is clean, when its only
+   findings are commits made before this run (untagged subjects, tool trailers), or when it names no finding outside its
+   reporting-only sections; a report with no verdict line fails.
 4. A **single completion statement** and a zero exit status; anything less is a failure, not a
-   partial install.
+   partial install. With `--skip-self-check` the run ends 0 after the push, prints that nothing has been proven, and prints no completion statement.
 
 ## 5. MINIMAL INTERFACE
 
-**In:** the identifier prefix, the trunk, the role set, and the project's gate command; a
-repository that already holds the files the manifest lists.
+**In:** the identifier prefix and the trunk, both required; if wanted, the role set, the project's name (its directory's when not given), the
+requirements prefix, the gate command, the command to run after a merge, the agent and whether to wire its hooks, and the modules to enable; from the environment, the
+remote's name (`KWT_REMOTE`) and the hat of its commits (`KIT_INIT_ROLE`); a repository that already holds the files the manifest lists.
 **Out:** a per-precondition confirmation, the confirmed trunk, the self-check's per-step verdicts,
-one completion statement — or a refusal that names every blocking fact at once.
+one completion statement — or a refusal that names every unmet precondition at once; a bad argument, a Windows shell and a
+repository that has already lived refuse alone.
+**Exit status:** 0 done; 2 a required option missing, an empty gate or prep command, a bad project name, an unknown option or one with no value; 1 everything else, a
+surplus word and a failed self-check included.
 **Not in:** copying the process in (the shipped `install-kit.sh` does that, before the initializer runs, and a
 reimplementation may leave it to `unzip`), creating a remote, or choosing the project's gates.
 
