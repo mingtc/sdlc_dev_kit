@@ -167,11 +167,11 @@ which needs perl. After `./scripts/pack.sh unpack --all` the same command runs e
 
 | Version | Date | What it brought |
 |---|---|---|
+| [0.17.2](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.17.2) | 28 Dec 2026 | Corrects the kit's own instructions, which had fallen behind what its tools do, and mends four small faults. |
 | [0.17.1](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.17.1) | 27 Dec 2026 | Shortens the self-test of a new project from hours to minutes, and mends faults that a first-time user and an outside review found in 0.17.0. |
 | [0.17.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.17.0) | 26 Dec 2026 | Can be set up for other AI agents besides Claude Code, tests whether its safety checks really hold your agent, and compares finished work with what you asked for. |
 | [0.16.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.16.0) | 24 Dec 2026 | Refuses code when it cannot tell who checked it, adds an installer, and lets you answer an agent's question point by point. |
 | [0.15.0](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.15.0) | 14 Dec 2026 | Changes to requirements become work items of their own, and checks that need a secret key can run from a list you approve. |
-| [0.14.6](https://github.com/mingtc/sdlc_dev_kit/releases/tag/v0.14.6) | 11 Dec 2026 | An agent working unsupervised can start your program to test it, through one script that you write and it may not edit. |
 
 The newest five versions. [All releases](https://github.com/mingtc/sdlc_dev_kit/releases).
 
