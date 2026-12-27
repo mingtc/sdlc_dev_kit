@@ -39,7 +39,8 @@ whole payload.
   *Why:* if the publication area were tracked, every board change would show up as a change to
   the project.
 - **The auxiliary checkout is SYNCHRONISED TO THE PUBLISHED TRUNK before every operation.** It
-  starts each operation from the published state, never from whatever it held last time.
+  starts each operation from the published state, never from whatever it held last time (with no
+  network: § 3).
   *Why:* a stale publication area silently re-publishes an old tree and reverts other people's
   board changes.
 - **That synchronisation RESETS the auxiliary checkout to the published trunk, and REFUSES first
@@ -99,8 +100,8 @@ whole payload.
   is where the trunk is confirmed (§ 6), so an initialized repository stays on the first step.
   *Why this is written down:* a reader who expects a refusal otherwise finds out by running a move
   against a guessed trunk.
-- The lock cannot be acquired within its bound, and the holder is alive ⇒ refuse with the holder
-  named, and, once the lock is older than an op runs, the check of the holder and the command that
+- The lock cannot be acquired within its bound (30 seconds), and the holder is alive ⇒ refuse
+  (`kanban-lock-held`) with the holder named, and, once the lock is older than an op runs, the check of the holder and the command that
   removes the lock. Waiting forever and stealing the lock are both worse.
 - The auxiliary checkout holds uncommitted tracked changes ⇒ refuse, naming them, unless the caller
   explicitly asked for them to be discarded. The `Next:` asks first: an op leaves such changes only
@@ -122,7 +123,7 @@ whole payload.
   not land (an author is no test: a hand commit carries the same one), says local trunk work is not the tool's to publish (the person
   who made it publishes it from the main checkout when it is ready, never through this worktree, and
   anyone else asks), and otherwise asks. **One exception, for commits the tool itself made:** every operation that commits writes one line to a record in the
-  worktree's own git directory (the commit, the commit it was made on, the pid, the script, the remote and trunk it was made against, the subject), and when EVERY commit past the trunk is one a line names for this remote and trunk, the
+  worktree's own git directory (tab-separated: the commit, the commit it was made on, the pid, the script, the remote, the trunk, the subject; a landing's adds the word `landing`, the item, the branch and the commit the landing read), and when EVERY commit past the trunk is one a line names for this remote and trunk, the
   sync publishes them as they were made (a fetch, a rebase when a race was lost, a push through the retry wrapper), reads the ref back, says so, and goes on. A
   sha is a content address, so a commit made by hand under a move's own subject is none of them, and one hand commit among them keeps the refusal for all. A push the
   remote refuses, a rebase that conflicts, or a ref that does not hold the commit afterwards also keeps the refusal, with HEAD put back where it was found (a retry that
@@ -136,9 +137,13 @@ whole payload.
   called publishing the usual answer sent that work to the trunk.
 - The auxiliary checkout cannot be created or synchronised ⇒ refuse; do **not** fall back to the
   operator's workspace. The fallback is the one behaviour this contract exists to forbid.
+  **One case goes on:** when only the fetch fails (no network), the operation warns, works from the trunk as
+  last fetched and commits; where its push fails too, the next bullet applies.
 - The publication of a committed change fails, or the retry bound is exhausted, or a rebase
   conflicts ⇒ report loudly that the change is local-only, name the recovery and the unlanded
-  commits, and exit non-zero.
+  commits, and exit non-zero. The commit stays, on the record above.
+- An operation ends before its commit (a refusal, a signal) ⇒ it puts the tracked files of the auxiliary
+  checkout back as the sync left them, says so, and releases the lock.
 - A version-control error is swallowed ⇒ that is a defect in the implementation. No quiet pull, no
   discarded exit status: a diverged pull fails *silently* unless it is fast-forward-only and
   checked.
@@ -160,7 +165,8 @@ whole payload.
   `pre-commit-metadata-off-trunk`: a commit made off the trunk that stages no path the project
   declares as code ⇒ refuse, naming `scripts/register-commit.sh` as the route
   that lands the same content on the trunk, and the code commit to amend when the branch's code is
-  what makes the change true. `MSG_OK=1` is the declared bypass. Three commits pass: every path under
+  what makes the change true. `MSG_OK=1` is the declared bypass. The rule is off while `CODE_GLOBS` is empty, and judges neither a
+  detached HEAD nor a commit that stages nothing; an amend is judged on `HEAD`'s paths and the staged ones. Three commits pass: every path under
   `dev/evidence/<card>/` for the card the branch's last name segment carries; and every path a card under
   `progress/<column>/` put back to the blob and mode the merge base of `HEAD` and `<remote>/<trunk>` holds at that
   path (the newer base, where the local trunk's is newer); and every path a document the branch's own commits, against that
@@ -168,7 +174,7 @@ whole payload.
   or a register `REGISTERS` declares (after a verdict it owes a re-read, [`landing-gate.md`](landing-gate.md) § 3).
   Any edit of such a document passes, also one that has nothing to do with the card; a new name for it does not, and goes with the branch's next code.
   *Why:* such a document is in the reviewer's diff already, and the same edit on the trunk conflicts with the branch. A staged `dev/evidence/` path
-  the trunk holds, with other content or mode or removed, is refused in any commit, code or not, as
+  the trunk holds, with other content or mode or removed, is refused in any commit on a branch other than the trunk, code or not, where `CODE_GLOBS` is declared, as
   `pre-commit-evidence-trunk-file` (`dev/evidence/README.md`); the trunk's own copy, as a merge stages it, is not.
 - **A hand-made move into `qa_complete/`**, raised by the same hook as `pre-commit-qa-verdict`: a commit
   that stages a card newly in `progress/qa_complete/` runs the QA Verdict table check (`move-issue.sh` runs the
@@ -209,8 +215,8 @@ whole payload.
 
 **In:** the repository; the publication remote; the trunk's identity; the change to publish.
 **Out:** the published commit identifier, the trunk it landed on, whether the operator's
-workspace was brought forward, the ahead/behind state on exit (when the trunk is checked out in the main checkout), and a non-zero exit for every
-refusal above.
+workspace was brought forward, the ahead/behind state on exit (when the trunk is checked out in the main checkout), and exit 1 for every
+refusal above (2 is a usage error).
 **Not in:** what the change is. The worktree library does not know a board from a document; the
 `register-commit.sh` and pre-commit refusals in § 3 are those scripts' own, listed here because no
 other sheet carries them.
@@ -221,7 +227,7 @@ other sheet carries them.
 
 - `scripts/lib/kanban-worktree.sh` — KIT-CLASS: KIT. A standing detached worktree at the
   repository root, excluded from tracked content, lock-serialized, reset to the remote trunk on
-  each operation.
+  each operation. A lock with no holder on record, or another host's, is reclaimed after 120 seconds.
 - Its consumers are the scripts that source it (derive them: `grep -l kanban-worktree.sh
   scripts/*.sh`). The four that move or land a card are contracted in
   [board-mover.md](board-mover.md), [landing-gate.md](landing-gate.md),
@@ -232,7 +238,7 @@ other sheet carries them.
   the trunk, then commits and pushes here. The route `scripts/githooks/pre-commit` names when it
   refuses a metadata-only commit made off the trunk.
 - `scripts/lib/push-retry.sh` — KIT-CLASS: KIT. The § 2 retry invariant: fetch plus a bounded
-  rebase-onto-remote-tip retry instead of a single bare push. Sourced by the worktree library, and
+  rebase-onto-remote-tip retry (five attempts) instead of a single bare push. Sourced by the worktree library, and
   usable standalone by any other script that publishes a trunk commit outside the auxiliary
   checkout (a hand-made direct-to-trunk commit), under the same contract.
 - `scripts/lib/hold-output.sh` — KIT-CLASS: KIT. `kwt_hold_output`: keeps a script's stdout and stderr
