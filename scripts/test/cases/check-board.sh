@@ -7335,13 +7335,13 @@ case_check_board_reads_a_backticked_cross_cutting_mark_and_shows_the_line_to_wri
 
 # =============================================================================
 # CASE — arms [a] and [d] read the slice tree (progress/subtasks/ and progress/done/subtasks/): a
-# slice moved by hand, a slice whose id disagrees with its file, and two slices with one id are
+# slice moved by hand (its line prints the move, signed by QA where QA makes it), a slice whose id disagrees with its file, and two slices with one id are
 # findings; a correct slice and one whose older entries carry no arrow are not.
 # =============================================================================
 case_check_board_reads_slice_cards_for_location_and_id() {
   cf_reset
   make_sandbox
-  local a d out ok moved old dis dup
+  local a d out ok moved passed old dis dup
   _seed_parent KIT-001 >/dev/null
   ok="$(_seed_subtask KIT-001 s1 dev_complete ok "A slice in place")"
   printf -- '- 2026-01-02 [Dev] → dev_complete: ready\n' >> "$ok"
@@ -7352,6 +7352,8 @@ case_check_board_reads_slice_cards_for_location_and_id() {
   printf '%s\n' "$out" | grep -F '── board-drift: clean' >/dev/null || cf "(control) correct slices do not read clean: $(printf '%s\n' "$out" | grep '⚠' | cut -c1-300)"
   moved="$(_seed_subtask KIT-001 s2 dev_complete moved "A slice moved by hand")"
   printf -- '- 2026-01-02 [Dev] → in_progress: pickup\n' >> "$moved"
+  passed="$(_seed_subtask KIT-001 s4 dev_complete passed "A slice QA passed, moved back by hand")"
+  printf -- '- 2026-01-02 [QA] → qa_complete: reviewed\n' >> "$passed"
   dis="$(_seed_subtask KIT-001 s3 todo disagrees "A slice with a wrong id")"
   sed -i.bak 's/^id: .*/id: KIT-001-s9/' "$dis"; rm -f "$dis.bak"
   mkdir -p "$SB_WORK/progress/done/subtasks/KIT-001/qa_complete"
@@ -7365,6 +7367,8 @@ case_check_board_reads_slice_cards_for_location_and_id() {
   local mover='subtask'   # built, so the minting census does not read this assertion as a call of that script
   printf '%s\n' "$a" | grep '⚠' | grep -F 'KIT-001-s2-moved.md' | grep -F "Next: ./scripts/${mover}.sh move KIT-001-s2 in_progress, or move the file back" >/dev/null \
     || cf "[a]'s line for the hand-moved slice names no way out: $a"
+  printf '%s\n' "$a" | grep '⚠' | grep -F 'KIT-001-s4-passed.md' | grep -F "Next: ./scripts/${mover}.sh move KIT-001-s4 qa_complete --role QA, or move the file back" >/dev/null \
+    || cf "[a]'s line for a slice that QA passed prints a move that QA does not sign: $(printf '%s\n' "$a" | grep -F 's4-passed')"
   printf '%s\n' "$a" | grep '⚠' | grep -E 's1-|s5-' >/dev/null && cf "[a] names a slice that is in place: $a"
   printf '%s\n' "$d" | grep '⚠' | grep -F 'KIT-001-s3-disagrees.md' | grep -F 'DISAGREES' >/dev/null || cf "[d] does not name the slice whose id disagrees: $d"
   printf '%s\n' "$d" | grep '⚠' | grep -F 'DUPLICATE' | grep -F 'KIT-001-s1' >/dev/null || cf "[d] does not name the duplicate slice id: $d"
