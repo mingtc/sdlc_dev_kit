@@ -594,21 +594,23 @@ case_the_command_that_settles_an_unknown_trunk_works_in_every_kind_of_clone() {
 # Such a clone fetches its one branch only. `git fetch <remote> <trunk>` brings no remote-tracking name there, and a fetch with its refspec brings one that the next plain fetch leaves behind.
 # Each script below is run in a fresh clone; what its Next prints is typed as it stands (with the trunk's name put in), the remote's trunk moves, and a plain `git fetch` follows.
 # (gone) the same clones where the remote has dropped the work branch since: the printed command still succeeds and brings the trunk. A plain fetch ends in an error there whatever was printed, so nothing is asked of it.
+# (typo) the same clones, and a trunk's name that the remote has not: the command fails, the clone's fetch list is as it was, and a plain fetch still works.
+# The three movers and the board worktree print the trunk they resolved; agent-setup.sh and read-verdict.sh, which did not resolve one, print <your-trunk>.
 # The command is read from its first `git fetch` or `git remote set-branches` to the next `)`, `;`, `, `, double space or line end.
 # =============================================================================
 case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_branch() {
   cf_reset
-  local L="the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree, agent-setup.sh and read-verdict.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that; it brings the trunk too where the remote has dropped that branch"
+  local L="the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree, agent-setup.sh and read-verdict.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that; it brings the trunk too where the remote has dropped that branch, and a mistyped trunk leaves the clone's settings as they were"
   if ! has_issue_template; then skp "$L" "$ISSUE_TEMPLATE_ABSENT"; return; fi
-  local call state row d out cmd tip
+  local call state row d out cmd tip was
   local calls=("move-issue.sh $SB_PREFIX-1 in_progress --role Dev" "subtask.sh move $SB_PREFIX-1-s1 qa_complete --role QA" "finish-pr.sh $SB_PREFIX-1" "archive.sh" "agent-setup.sh --unattended claude" "read-verdict.sh $SB_PREFIX-1")
   _uc_remote "$SB_TRUNK"
   for call in "${calls[@]}"; do
-    for state in one gone; do
+    for state in one typo gone; do
       d="$SB_TMP/clone-$state-${call%% *}"; _uc_clone "$d" --single-branch -b feature/x; git -C "$d" config init.defaultBranch "$SB_TRUNK"
     done
   done
-  for call in "${calls[@]/#/one }" "${calls[@]/#/gone }"; do
+  for call in "${calls[@]/#/one }" "${calls[@]/#/typo }" "${calls[@]/#/gone }"; do
     state="${call%% *}"; call="${call#* }"; row="${call%% *}"; d="$SB_TMP/clone-$state-$row"
     if [ "$state" = gone ] && git -C "$SB_ORIGIN" show-ref --verify -q refs/heads/feature/x; then
       git -C "$SB_WORK" push -q origin :refs/heads/feature/x >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not drop the work branch on the remote."
@@ -616,6 +618,16 @@ case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_
     out="$( cd "$d" && eval "./scripts/$call" 2>&1 )"; row="$row, $state"
     cmd="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p' | grep -oE 'git (fetch|remote set-branches) .*' | sed -e 's/[);].*//' -e 's/, .*//' -e 's/  .*//' -e 's/ *$//' | sed -n 1p)"
     [ -n "$cmd" ] || { cf "($row) the refusal prints no fetch of the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; continue; }
+    case "$state:$call:$cmd" in
+      one:agent-setup.sh*|one:read-verdict.sh*) : ;;
+      one:*"<your-trunk>"*) cf "($row) the printed command [$cmd] leaves the trunk's name to the reader, and the script resolved it" ;;
+      typo:*)
+        was="$(git -C "$d" config --get-all remote.origin.fetch)"; tip="${cmd//<your-trunk>/no-such-trunk}"; tip="${tip//$SB_TRUNK/no-such-trunk}"
+        ( cd "$d" && eval "$tip" ) >/dev/null 2>&1 && cf "($row) the printed command succeeds with a trunk the remote has not: $tip"
+        [ "$(git -C "$d" config --get-all remote.origin.fetch)" = "$was" ] || cf "($row) a mistyped trunk stays in the clone's fetch list after [$cmd]"
+        git -C "$d" fetch -q origin >/dev/null 2>&1 || cf "($row) after a mistyped trunk a plain git fetch fails"
+        continue ;;
+    esac
     ( cd "$d" && eval "${cmd//<your-trunk>/$SB_TRUNK}" ) >/dev/null 2>&1 || cf "($row) the printed command fails: $cmd"
     git -C "$d" rev-parse --verify -q "refs/remotes/origin/$SB_TRUNK" >/dev/null || { cf "($row) the printed command [$cmd] does not bring origin/$SB_TRUNK"; continue; }
     [ "$state" = one ] || continue
