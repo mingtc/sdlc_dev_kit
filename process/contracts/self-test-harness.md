@@ -100,7 +100,8 @@ a disposable repository, so that the tools that guard the project are themselves
   the smoke list and ends with the isolation case (one that does not is refused); `CASE-LIST` holds the other cases, which run after the array's
   others and before the isolation case. A project's own cases go in the array.
 - The tree has no `process/KIT-MANIFEST` ⇒ refuse: the cases derive the shipped population from it, and would pass over nothing.
-- Two of the harness's functions have one name ⇒ refuse, naming both files: the later would replace the earlier in silence.
+- A function defined at the top level of a harness file is defined again, in any file or inside a case ⇒ refuse, naming the file or files: the later
+  would replace the earlier in silence. Two cases that each define a helper of one name in their own bodies are not refused.
 - The caller's own git variables cannot be cleared ⇒ refuse: a sandbox would act on the caller's repository.
 - Any case fails ⇒ the run is red, and the failing case is named.
 - The count of cases the run discovered is zero ⇒ refuse. A suite that selected nothing must never
@@ -123,7 +124,7 @@ A change to a script the harness covers owes the full list.
 ## 5. MINIMAL INTERFACE
 
 **In:** the process machinery under test; a disposable working area.
-**Out:** one line per case, then the four counts, then the lines other tools read: `case-outcome: <case> <PASS|FAIL|SKIP|LIVED>`, `case-seconds: <case> <n>`, `run-seconds: <n>`.
+**Out:** one line per case, then the four counts, then the lines other tools read: `case-outcome: <case> <PASS|FAIL|SKIP|LIVED|NO-OUTCOME>` (the last ends the run 2), `case-seconds: <case> <n>`, `run-seconds: <n>`.
 **Exit status:** 0 nothing was selected and no case failed, **also when cases still in a pack did not run**, so 0 is the full
 list's green only without the line that says so; 3 a part was selected (`--core`, `--cases`) and no case failed; 1 a case failed, a
 sandbox could not be set up, or `perl` is missing; 2 any other refusal, or a usage error. `run.sh --list` runs none and prints the cases a run would run; the count of any
