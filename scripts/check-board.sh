@@ -826,7 +826,8 @@ for folder in ${a_cols_list[@]+"${a_cols_list[@]}"}; do
       if [ -n "$a_slice" ]; then
         a_id="${f##*/}"; a_id="${a_id%.md}"; a_id_re="^(${ISSUE_ID_PATTERN}-s[0-9]+)"
         if [[ $a_id =~ $a_id_re ]]; then a_id="${BASH_REMATCH[1]}"; fi
-        a_next=". Next: ./scripts/subtask.sh move $a_id $declared, or move the file back"
+        a_role=""; [ "$declared" != qa_complete ] || a_role=" --role QA"   # unnamed, the move is signed by the Orchestrator
+        a_next=". Next: ./scripts/subtask.sh move $a_id $declared$a_role, or move the file back"
       fi
       echo "    ⚠ $a_name: in $folder/ but last Activity declares → $declared$a_next"
       a_hits=$((a_hits+1)); drift=1
