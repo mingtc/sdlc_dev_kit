@@ -862,6 +862,7 @@ case_archive_progress_finds_a_cut_off_rotation_and_prints_the_row_a_rotation_wri
 # under the same line had it print `rm` for that copy.
 #   (same line) two entries under one heading line, the older one rotated: refused rotation-chunk-unindexed, with the index row and no `rm`;
 #   (other order) every line of the chunk stands in the log, its body only above the heading: the same;
+#   (scattered) the chunk's heading and its body both stand in the log, in order, under different entries: the same;
 #   (whole) CONTROL: the kill came before the log's rename, so the log holds the whole chunk: refused rotation-chunk-orphan, with the `rm`;
 #   (apart) CONTROL: the same, where a --before cut took two entries with a kept one between them.
 # =============================================================================
@@ -894,9 +895,10 @@ case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole
   two="$h\nthe first body\n\n$h\nthe second body\n\n### 2026-08-03 [QA] review\npass\n"
   _ap_killed same-line rotated "$two" --keep-last 2; _ap_keeps "same line"
   _ap_killed other-order rotated "$h\nshared body\n\n### 2026-08-02 [QA] review\nshared body\n\n$h\nanother body\n" --keep-last 2; _ap_keeps "other order"
+  _ap_killed scattered rotated "$h\nthe first body\n\n$h\nanother body\n\n### 2026-08-03 [QA] review\nthe first body\n" --keep-last 2; _ap_keeps scattered
   _ap_killed whole unrotated "$two" --keep-last 2; _ap_removes whole
   _ap_killed apart unrotated "$h\nold\n\n### 2026-08-05 [QA] review\nkept\n\n### 2026-08-02 [PM] filed\nold too\n" --before 2026-08-03; _ap_removes apart
-  finish "archive-progress.sh, after a rotation cut off between its writes, prints a chunk's removal only where the log holds every line of it in order, and the index row to add where it does not"
+  finish "archive-progress.sh, after a rotation cut off between its writes, prints a chunk's removal only where the log holds each of its entries as one unbroken block, and the index row to add where it does not"
   teardown
 }
 
