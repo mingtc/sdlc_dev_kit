@@ -593,27 +593,37 @@ case_the_command_that_settles_an_unknown_trunk_works_in_every_kind_of_clone() {
 # CASE — THE FETCH A REFUSAL PRINTS BRINGS THE TRUNK TO A CLONE OF ONE WORK BRANCH, AND A PLAIN FETCH KEEPS IT CURRENT FROM THEN ON.
 # Such a clone fetches its one branch only. `git fetch <remote> <trunk>` brings no remote-tracking name there, and a fetch with its refspec brings one that the next plain fetch leaves behind.
 # Each script below is run in a fresh clone; what its Next prints is typed as it stands (with the trunk's name put in), the remote's trunk moves, and a plain `git fetch` follows.
+# (gone) the same clones where the remote has dropped the work branch since: the printed command still succeeds and brings the trunk. A plain fetch ends in an error there whatever was printed, so nothing is asked of it.
 # The command is read from its first `git fetch` or `git remote set-branches` to the next `)`, `;`, `, `, double space or line end.
 # =============================================================================
 case_the_trunk_fetch_a_refusal_prints_keeps_the_trunk_current_in_a_clone_of_one_branch() {
   cf_reset
-  local row d out cmd tip
+  local call state row d out cmd tip
+  local calls=("move-issue.sh $SB_PREFIX-1 in_progress --role Dev" "subtask.sh move $SB_PREFIX-1-s1 qa_complete --role QA" "finish-pr.sh $SB_PREFIX-1" "archive.sh" "agent-setup.sh --unattended claude")
   _uc_remote "$SB_TRUNK"
-  for row in "move-issue.sh $SB_PREFIX-1 in_progress --role Dev" "subtask.sh move $SB_PREFIX-1-s1 qa_complete --role QA" "finish-pr.sh $SB_PREFIX-1" "archive.sh" "agent-setup.sh --unattended claude"; do
-    d="$SB_TMP/clone-${row%% *}"
-    _uc_clone "$d" --single-branch -b feature/x; git -C "$d" config init.defaultBranch "$SB_TRUNK"
-    out="$( cd "$d" && eval "./scripts/$row" 2>&1 )"; row="${row%% *}"
+  for call in "${calls[@]}"; do
+    for state in one gone; do
+      d="$SB_TMP/clone-$state-${call%% *}"; _uc_clone "$d" --single-branch -b feature/x; git -C "$d" config init.defaultBranch "$SB_TRUNK"
+    done
+  done
+  for call in "${calls[@]/#/one }" "${calls[@]/#/gone }"; do
+    state="${call%% *}"; call="${call#* }"; row="${call%% *}"; d="$SB_TMP/clone-$state-$row"
+    if [ "$state" = gone ] && git -C "$SB_ORIGIN" show-ref --verify -q refs/heads/feature/x; then
+      git -C "$SB_WORK" push -q origin :refs/heads/feature/x >/dev/null 2>&1 || _fixture_die "${FUNCNAME[0]}: could not drop the work branch on the remote."
+    fi
+    out="$( cd "$d" && eval "./scripts/$call" 2>&1 )"; row="$row, $state"
     cmd="$(printf '%s\n' "$out" | sed -n '/^Next:/,$p' | grep -oE 'git (fetch|remote set-branches) .*' | sed -e 's/[);].*//' -e 's/, .*//' -e 's/  .*//' -e 's/ *$//' | sed -n 1p)"
     [ -n "$cmd" ] || { cf "($row) the refusal prints no fetch of the trunk: $(printf '%s' "$out" | tr '\n' '|' | cut -c1-300)"; continue; }
     ( cd "$d" && eval "${cmd//<your-trunk>/$SB_TRUNK}" ) >/dev/null 2>&1 || cf "($row) the printed command fails: $cmd"
     git -C "$d" rev-parse --verify -q "refs/remotes/origin/$SB_TRUNK" >/dev/null || { cf "($row) the printed command [$cmd] does not bring origin/$SB_TRUNK"; continue; }
+    [ "$state" = one ] || continue
     sbcommit -q --allow-empty -m "[PM] the trunk moves on" >/dev/null 2>&1; git -C "$SB_WORK" push -q origin "$SB_TRUNK" >/dev/null 2>&1
     tip="$(git -C "$SB_ORIGIN" rev-parse "refs/heads/$SB_TRUNK")"
     [ "$(git -C "$d" rev-parse "refs/remotes/origin/$SB_TRUNK")" != "$tip" ] || _fixture_die "${FUNCNAME[0]}: ($row) the remote's trunk did not move."
     git -C "$d" fetch -q origin >/dev/null 2>&1
     [ "$(git -C "$d" rev-parse "refs/remotes/origin/$SB_TRUNK")" = "$tip" ] || cf "($row) after the printed command [$cmd] a plain git fetch leaves origin/$SB_TRUNK behind the remote's trunk"
   done
-  finish "the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree and agent-setup.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that"
+  finish "the trunk's fetch that move-issue.sh, subtask.sh, finish-pr.sh, the board worktree and agent-setup.sh print brings the trunk to a clone of one work branch, and a plain git fetch keeps it current after that; it brings the trunk too where the remote has dropped that branch"
   teardown
 }
 
