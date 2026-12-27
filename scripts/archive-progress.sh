@@ -391,8 +391,30 @@ PRE_COUNT=$(awk "$_AP_COUNT_AWK" "$PRE_TMP")
 
 # A CHUNK THE INDEX DOES NOT NAME is a rotation cut off between its writes, found on every run, whatever the cut asks
 # for now. Either the log was already rewritten (its entries are gone from progress.md: only the index row is
-# missing, and the row is printed), or it was not (its first entry is still in progress.md: the chunk is a stray
+# missing, and the row is printed), or it was not (progress.md still holds every entry of it: the chunk is a stray
 # copy and is deleted, so the entries are not archived twice).
+# _AP_HELD_AWK <progress.md> <the chunk's entries> exits 0 where the log holds each entry as one unbroken block, in the
+# chunk's order: two entries may share a heading line, and the chunk may be the only copy of one. The boundaries
+# are the rotation's own, above.
+_AP_HELD_AWK='
+  function dateof(l) { match(l, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/); return substr(l, RSTART, 10) }
+  function find(  i, j) {
+    for (i = at + 1; i + m - 1 <= n; i++) {
+      for (j = 1; j <= m && e[j] == held[i + j - 1]; j++) ;
+      if (j > m) { at = i + m - 1; return }
+    }
+    lost = 1
+  }
+  NR == FNR { held[++n] = $0 ""; next }
+  { new = 0 }
+  /^## [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { new = 1; dh = 1 }
+  /^### / && !dh { h3 = 0 }
+  /^### [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ && !dh { new = 1; h3 = 1; h3d = dateof($0) }
+  /^(- )?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / && !dh && !(h3 && dateof($0) <= h3d) { new = 1; h3 = 0 }
+  !m && $0 == "" { next }
+  new && m { find(); m = 0 }
+  { e[++m] = $0 "" }
+  END { if (m) find(); exit (lost || !m) }'
 if [ -f "$INDEX" ]; then
   while IFS= read -r _uc; do
     [ -n "$_uc" ] || continue
@@ -404,10 +426,9 @@ if [ -f "$INDEX" ]; then
     # The entries are what follows the chunk's frontmatter: the span and the count are read from them alone,
     # the way the row of a real rotation is, never from the dates in the frontmatter.
     _ubody="$(awk 'c >= 2 { print } /^---$/ { c++ }' "$_uc")"
-    _ufirst_line="$(printf '%s\n' "$_ubody" | grep -E '^## [0-9]{4}-[0-9]{2}-[0-9]{2}|^### [0-9]{4}-[0-9]{2}-[0-9]{2}|^(- )?[0-9]{4}-[0-9]{2}-[0-9]{2} ' | sed -n '1p' || true)"
-    if [ -n "$_ufirst_line" ] && grep -Fx -- "$_ufirst_line" "$PROGRESS" >/dev/null; then
+    if printf '%s\n' "$_ubody" | LC_ALL=C awk "$_AP_HELD_AWK" "$PROGRESS" -; then
       kit_refuse 1 rotation-chunk-orphan \
-        "Error: ${_uc#"$REPO_ROOT"/} is in the history directory, ${INDEX#"$REPO_ROOT"/} does not name it, and its first entry is still in progress.md — an earlier rotation was cut off after it wrote the chunk, before it rewrote the log." \
+        "Error: ${_uc#"$REPO_ROOT"/} is in the history directory, ${INDEX#"$REPO_ROOT"/} does not name it, and progress.md still holds every entry of it — an earlier rotation was cut off after it wrote the chunk, before it rewrote the log." \
         "Next: delete the chunk (rm '${_uc#"$REPO_ROOT"/}'), then run this command again."
     fi
     _u_first="$(printf '%s\n' "$_ubody" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | sort | sed -n '1p' || true)"
