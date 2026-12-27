@@ -293,6 +293,18 @@ second time.
 
 ## [Unreleased]
 
+**In plain words**
+
+Corrects the kit's own instructions, which had fallen behind what its tools do, and mends four small faults.
+
+- The documents that describe each tool were read against the tool, twice, and corrected. Repeated and outdated parts are gone, so an agent has less to read.
+- If tidying up an old log was interrupted, the kit no longer tells you to delete the only copy of an entry.
+- A command the kit prints for you now signs the step with the right role, and another keeps your main branch up to date where you had copied only one branch.
+- The page that shows you design choices shows each label as it was written.
+- This is planned as the last version whose tools are shell scripts. The next one, 0.18.0, is to move them to Python. You can stay on this one for as long as you like.
+
+**What you need to do:** Nothing.
+
 ### Changed
 
 - **The process texts were read against the scripts, and corrected.** The contract sheets give exit statuses, refusal ids, what a refusal leaves behind, the activity and commit lines, and what happens offline. MANUAL and EXTRACTION lost sections another document says better. QA's commands for a slice carry `--role QA`; a refactor's undo runs on its work branch only and drops every move; QA reads a wrong quote before the landing with `read-verdict.sh --branch`; a failed cross-cut check goes on the row of its criterion, else on `shadow-check`. The licence page says that everything under `scripts/` is MIT. Nothing to do.
