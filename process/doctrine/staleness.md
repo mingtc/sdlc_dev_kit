@@ -210,9 +210,7 @@ in a document claiming to be current** — is a defect.
   *Where it bites hardest, and this is the half worth remembering:* **in a record that becomes law.**
   A figure in a run report is read once and discarded. A figure in a doctrine sheet, a contract or a
   charter is **quoted onward** — so a mis-resolved population is not one wrong sentence, it is the
-  seed of several, each of them now carrying a number nobody can re-derive. *Measured in the project this
-  pattern came from: one unqualified count in one sheet reached three downstream documents before anyone asked
-  which population it named.*
+  seed of several, each of them now carrying a number nobody can re-derive.
 - **A re-measurement PREPENDS; it does not overwrite.** The old figure keeps its date
   ([`supersession.md`](supersession.md) § A.1), because two dated figures are how a reader sees the
   direction of travel.
@@ -227,11 +225,7 @@ in a document claiming to be current** — is a defect.
   [`lookup-tables.md`](lookup-tables.md) § A.5 — **a list is a second copy and a second copy rots** —
   which binds prose exactly as it binds a stored index.)*
   **And where a list keeps outrunning itself, the fix is a rule against the SHAPE, not another
-  list.** *Measured: four consecutive repairs to one comment block, each closing the enumeration the
-  last repair had left open and each outrun by the next member somebody measured — and **two
-  different authors wrote them**, the second holding the first's findings. A form that defeats a
-  fresh reader who has been told about it is not an author's carelessness; replacing the list is
-  re-arming the trap.*
+  list**, which is outrun the same way.
   **THE BOUNDARY: this reaches lists that CLAIM, not lists that BUILD.** A guard's list and a
   sentence's list are assertions about the set — *these are the members* — and they are wrong the
   moment the set grows. **A builder's list is not a claim about anything; it is the thing being
@@ -245,8 +239,7 @@ in a document claiming to be current** — is a defect.
   **And the tell that you are looking at a builder: it deliberately includes a non-member of the
   derived set.** A list of the status columns *plus* the rotation directory is not a stale copy of
   the columns — it is a different set, correctly written out, and **"deriving" it would delete the
-  member that made it a builder.** *Measured: a sweep applying this rule mechanically was one edit
-  away from turning exactly such a list into a defect.*
+  member that made it a builder.**
 - **Finding the statement you just outran is a ONE-HOP search, and T4 owes it in the same change.**
   The trigger is easy to accept and easy to skip, because the stale sentence is rarely in the file
   you were editing. One hop reaches almost all of them, and the change already has the operands in

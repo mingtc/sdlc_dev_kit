@@ -94,14 +94,9 @@ predicate. § A.4 governs what else that same output line owes — the blind spo
 the span — and the control field is an obligation of the same kind, for the same reason: it is only
 worth anything where the reader already is.
 
-*Measured, and it is what makes this a separate rule rather than a restatement.* A group of instruments
-shared one defect shape — a plausible value where an error belonged — and **several had positive and
-negative controls on the record before arming, for the very predicate that failed**. Recording did not
-carry: those controls had been taken against a *simulated* subject, and the instruments failed at first
-contact with a real one. **A second group fixes the UNIT this rule binds:** their defects were in
-predicates added *after* the instrument's arming row was signed, and an arming record kept per FILE credits
-a later-written predicate with a control taken for a different one. **So the unit is the predicate, not
-the file**, and re-arming is owed whenever an instrument meets a new subject, new paths, or a new feature.
+**The unit is the predicate, not the file:** a control taken for one predicate, or against a simulated
+subject, says nothing of another. Re-arming is owed whenever an instrument meets a new subject, new
+paths, or a new feature.
 
 **This is doctrine, and deliberately not a gate.** The reason is
 [`../contracts/self-test-harness.md`](../contracts/self-test-harness.md) § 6's, preserved here rather
@@ -194,24 +189,13 @@ answer, run the same query against something that **must** match. *That is asser
 before believing its effect, which this sheet already requires; nobody had pointed it at the
 selector.*
 
-**Measured, in one session, four times** — a pattern unsatisfiable under one of two reachable `grep`
-implementations, read as *the guard is absent*; a glob that did not descend into a subdirectory, read
-as *the library would be stamped*; a process query returning nothing, announced as *the run died*
-while the run was alive; and an intersection over text that could not see a **transitive** call, read
-as *the change is safe*. **Each took the first reading. Each was wrong.**
-
 **The empty answer is the one that never prompts a second look — and so is a plausible one.** Nothing
 about a result's shape tells you to check it: an empty set looks like a finished search, and a
 populated set large enough to feel like a survey looks like finished work. **The trigger cannot be
 how the answer looks.** It is that you are about to *believe* it.
 
-**AND THE RULE EARNS ITS KEEP WHEN NOTHING IS WRONG, which is the case worth showing.** One dangling
-link was found in a corpus. Was that a class or an instance? The query was re-run as its own positive
-control — **one dangling against a hundred and eighty links it could see, and none in the opposite
-direction** — and the answer was *one instance, no guard needed.* **Without the control, "one" is
-indistinguishable from "one that my query happened to find", and the cheap correct decision cannot be
-made confidently.** A control is not only how a null is disbelieved; it is how a small number is
-trusted.
+**The same control makes a small number believable:** "one" is a count only when the query is shown
+to see the others.
 
 **Why no check ships for this**, said plainly because this sheet asks for mechanisms first: the
 population is **every query anybody writes**, including in a message, a card and a shell
@@ -280,13 +264,6 @@ everything above and may still have walked a set that is not the shipped scripts
 came from a glob, a directory listing, a pattern, or a list somebody typed, and each of those is a
 **proxy for the population, not the population**.
 
-Measured, repeatedly, and always with the label reading true: a floor check reporting *"none of the
-25 shipped scripts"* on one tree and *"none of the 26"* on another, having counted a file the
-adopter had been instructed to add and labelled it *shipped*. A guard whose population was every
-file **containing** a flag's characters, so a configuration seam that merely mentioned the flag in a
-stamped comment was asked for a command-line interface it does not have. A coverage report that said
-*every* and meant most.
-
 **So the rule has two halves and the second is the one that bites:**
 
 - **Derive the operand set from the subject**, not from a proxy for it. The subject is whatever the
@@ -301,12 +278,7 @@ stamped comment was asked for a command-line interface it does not have. A cover
   written in one idiom **inherit that idiom's assumptions**, so their agreement is evidence about the
   operand and **no evidence at all about the idiom.** The place this bites hardest is the one where
   operand sets are usually written: **a pattern language cannot be used to test its own semantics.**
-  *Measured: a set of path globs was declared with `*` meaning "does not cross `/`". One
-  implementation read them that way and a second, in a shell `case`, read `*` as crossing — a
-  difference of eleven files in one row, and in the direction that certified the surface whose
-  checker actually reads the missed files. Both implementations were competent, both were tested,
-  and each was internally consistent. **The disagreement was only visible across the two
-  languages**; a third reading in either one would have agreed with its sibling and been wrong. So
+  *Two readers of one glob can differ on whether `*` crosses `/`, and each be consistent. So
   where the operand is expressed as globs, patterns, or any matcher, **one of the two readings must
   come from outside that matcher** — a literal enumeration, a hand-checked list, a different
   runtime — and where that is impossible, say so, because two readings in one idiom are closer to
@@ -588,10 +560,6 @@ performed by the guard's author:**
 > is the one thing it cannot use to audit itself: it will re-derive the same set and report agreement.
 > Widen the scope, widen the pattern, widen the file set — then compare counts.
 
-*Seen in practice:* a sweep scoped to `scripts/` could not see `.claude/`, and
-a regex that could not cross a nested brace missed a fifth divergence. **Both guards were correct
-about everything they could see, and that was the defect.**
-
 ### A.12 — A check you can satisfy by EDITING THE ANSWER is not a check
 
 Some instruments compare a measurement against a value that a person maintains. When the measurement
@@ -607,11 +575,7 @@ The shape is easy to recognise once named:
 - an expected-failure **list** that grows by one each time something fails;
 - a tolerance — *this many reds is normal* — recorded anywhere at all.
 
-**The last one has a measured cost.** A project that adopted this kit met two failures caused by the
-kit itself, wrote *"a run that reports two failures is unchanged, not broken"* into its own project
-law, and demoted the check to run on demand rather than as a gate. **One gate slot was lost on day
-one, and nothing anywhere was red about it.** The tolerance was written by a careful person acting
-reasonably on the evidence they had; that is what makes the shape dangerous rather than careless.
+**The last one is the costliest:** once a red is normal, nothing is red about the gate you lost.
 
 **The rule:** a value the instrument compares against is either **derived at run time from something
 that is not the answer**, or it does not exist. Concretely:
@@ -650,13 +614,8 @@ owner cannot know their edit breaks something, and the script's owner cannot kno
 **So the rule is about the SENTENCE, not about the mechanism:** where a document declares a format,
 a marker, a threshold or a shape, it says which program reads it — **or says that none does, and
 why**. Where a program reads a project file through a seam, the file's own document names it back.
-*This was derived rather than reasoned: a population of format-law declarations was walked and the
-readerless ones split cleanly — all but one declared their readerlessness, each for a different and
-sufficient reason (an adopter-owned guard yet to be written, an explicit never-a-gate carve-out, a
-pattern copy whose instance is the read one), and the single exception was the one real defect.*
-**The healthy majority is the evidence for the rule, not the exception**; what they had in common
-was not a reader but a stated position on having one. And *naming the reader is cheap and naming its
-absence is cheaper* — both are one sentence, and neither obliges anyone to build a mechanism. A
+What healthy ones have in common is not a reader but a stated position on having one. And *naming the
+reader is cheap and naming its absence is cheaper* — both are one sentence, and neither obliges anyone to build a mechanism. A
 project that wants a stronger form derives the declarations and asserts each names a reader, which
 is the cheap direction and the only one that is decidable; whether a declaration TRULY describes its
 reader is a review question, not an instrument's.
@@ -716,19 +675,8 @@ other than what you asked.
   `git cat-file -e "${ref}:<path>"` — because the digest cannot tell you it had nothing to chew on.
 - **AND BRACE THE REF, OR ON zsh THE PATH IS MANGLED AND THE CURE ABOVE CANCELS THE HAZARD IT
   CURES.** Unbraced, what follows `$VAR:` is taken as a zsh **history modifier** whenever the next
-  character is a modifier letter (`s l u h t r e q g a A p c x f F w W`). Three outcomes, and
-  **which one you get depends on the characters of YOUR path, not on the shape of the mistake** —
-  which is why this cannot be learned from one example:
-  - **the path silently vanishes, exit 0** — `:s` is `s<delim>old<delim>new<delim>`, so it consumes
-    the path as a substitution whenever the delimiter recurs often enough in it. Measured:
-    `"$REF:spath/thing.py"` → `abc`, rc 0.
-  - **a letter is eaten, exit 0** — `"$V:literal/p"` → `abciteral/p` (`:l` lowercasing, and the `l`
-    is gone). Measured. Several modifiers do this; `:h` also rewrites the whole expansion to `.`.
-  - **`bad substitution`, exit 1** — when the modifier is unterminated. Measured:
-    `"$REF:src/thing.py"` → `bad substitution`, rc 1, because `:s`'s delimiter is then `r` and the
-    path holds too few of them.
-  **How common zsh is among adopters is UNMEASURED here, and the hazard does not need the figure**:
-  one adopter lost a landing check to it, and bracing costs two characters.
+  character is a modifier letter (`s l u h t r e q g a A p c x f F w W`). The path vanishes with exit 0,
+  a letter of it is eaten with exit 0, or zsh says `bad substitution`: which one depends on your path.
   **The two failures compose in the worst direction.** `git cat-file -e "$REF:spath/thing.py"` exits
   0 — the path vanished, so it silently asked *"does this commit exist?"*, and it does — so the
   existence assertion above passes for a path in no ref at all. And `git show "$REF:spath/thing.py" |

@@ -230,11 +230,7 @@ review catches it — each side is looking at a file that is correct **for its o
 
 **The failure shape, and it is worth stating because it does not look like a bug.** Two rulings that
 are each correct meet inside one overloaded file and produce a report where **both halves are false
-and neither rule is wrong.** Measured: a notes file whose newest write was used to derive a
-*stopped work* timestamp, so an ordinary late entry dragged the derived stop **past** the last work
-— the disagreement branch never fired, and the page printed *"finished for the day, and nothing
-since"* directly above *"work moved 1 minute ago."* Nothing failed. Nothing was unguarded. The file
-was asked what it meant and gave the two different answers it had been built to give.
+and neither rule is wrong.**
 
 **Why the cleverer query is the tempting wrong answer, and this is the part to hold onto.** At the
 moment the defect surfaces, a smarter read of the overloaded file is always available and always

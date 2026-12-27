@@ -74,10 +74,8 @@ to send work back, which destroys the reading. **The number is the project's**: 
 measured three-round instance, and a threshold the kit fixed for every project would be an alarm on a
 borrowed number.
 
-*Measured, and the reason the mid-flight half exists: one adopted item failed review three
-consecutive times and **each failure was caused by the fix for the one before it.** The pre-flight
-estimate had been made and was reasonable. The adopter reached the right question unprompted — asking
-its reviewer "whether this job is simply too big to be one job" — after paying for it three times.*
+*The mid-flight half exists because each failure can be caused by the fix for the one before it, on an
+item whose first estimate was reasonable.*
 
 **Why tiers instead of judgment-per-issue:** heavy fan-outs accelerate token (and quota) burn
 — they hit limits faster, they don't dodge them. A written ladder is how a fleet's ceremony

@@ -76,10 +76,8 @@ statement of it — the adapter's table, the enforcing hook, the board mover's w
 report's scan, and whatever else your tooling has since grown — is **derived or checked**, never
 retyped. **Keep the enumeration of those carriers in one place, and count it there rather than in a
 sentence**: a number written into prose beside the list is the first thing to go false, and it goes
-false silently, because adding a carrier is not an edit anybody thinks of as touching this rule. A
-project that retyped the set discovered the drift the hard way: the enforcing hook accepted a role
-the board mover did not, so the seat could commit but **could not move a card**, and had to borrow
-another hat to do it.
+false silently, because adding a carrier is not an edit anybody thinks of as touching this rule. Two
+lists that differ let a seat commit and not move its card.
 
 ### A.3 — **Hand the commit, then READ `git status -sb` before declaring done**
 

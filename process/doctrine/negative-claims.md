@@ -152,11 +152,8 @@ claim about a whole corpus, made in one line, usually unmeasured.
 
 **Its characteristic failure is worse than being wrong: it is being PRESENT.** A recipe that catches
 most of a class reads as coverage, and **the ruling's having offered one is what stops anyone looking
-harder.** Measured instance: a ruling forbade a class of test, named its paid instances, and offered a
-grep for the literal string they shared. Two further instances of the same class were then written
-*after* the ruling and survived it, because they asserted an **absence** and therefore contained no
-such string. Run against the tree that still held them, the ruling's own recipe returned several
-hits — **and not one of them was either survivor.**
+harder.** A recipe that greps for the string the known instances share misses the instance that asserts
+an absence.
 
 So a recipe owes the same two halves this sheet asks of any *cannot*:
 
@@ -282,13 +279,8 @@ beside it, in a rule already in force. **The defect is entirely about POSITION.*
 a paragraph the reader does not open while acting is not a scope; it is a fact the reader will be
 told they should have known.
 
-The sharpest measured case is the one where the rule was not merely documented but **already
-binding**: a standing ruling required every instrument to state what it did not establish, and
-instruments kept shipping claims they could not back anyway. **The rule existed, elsewhere, and the
-elsewhere is the whole defect.** The author's own diagnosis is the reason this clause exists:
-
-> *"I keep writing the acceptance criterion for the claim and relying on remembering the other rule
-> for the limit. Remembering is not a mechanism."*
+A rule that stands elsewhere, even a binding one, does not reach the claim. **Remembering is not a
+mechanism.**
 
 #### The corollaries — the same rule addressed to each party
 
@@ -341,11 +333,8 @@ it applies to a reviewer.
 | **a diagnosis** | reproduce it once more **with the suspected cause removed** |
 | **a negative** | try a **different entry point**, not the same one more carefully |
 
-**The guard row is the one with independent evidence, and it is the expensive one.** Two release
-guards were once verified in their red state and never in their green; one of them blocked every
-release for a week before anyone noticed, because a guard that refuses everything looks exactly like
-a guard that is working. *An ablation proves a guard CAN fire. Nothing but a green case proves it can
-stay SILENT.*
+**The guard row is the expensive one.** A guard that refuses everything looks exactly like a guard that
+is working. *An ablation proves a guard CAN fire. Nothing but a green case proves it can stay SILENT.*
 
 **Why this is a trigger and not a better-worded rule.** Restating the law more forcefully has been
 tried and it does not work — § *What this rule does NOT claim* below records the measurement:
@@ -385,12 +374,8 @@ survived a review.
   corpus-scoped reassurance — *"unreachable from the corpus"* and its kin — and that one is worth a
   check on its own terms. The rest is convention, and a convention that costs three words at
   authoring time may be the whole available remedy.
-- **Knowing the pattern is demonstrably not sufficient to avoid it.** The strongest evidence for
-  that is a party holding a collection of instances of this shape, writing about them, and
-  producing a fresh one **inside the correction to one of them** — no count is written here,
-  because a count of a corpus the reader cannot open is form 3 above with nothing behind it, and
-  the argument needs only that it happened during the correction. Treat it as a checklist line at
-  authoring and review time, not as an idea to hold in mind.
+- **Knowing the pattern is not sufficient to avoid it.** Treat it as a checklist line at authoring and
+  review time.
 
 ---
 

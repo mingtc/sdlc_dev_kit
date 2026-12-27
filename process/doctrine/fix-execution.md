@@ -92,10 +92,6 @@ same-commit rule.
   to happen anyway — and those look exactly like compliance. The mark comes off the first time a
   real case obeys the rule and the ruling survives the meeting.
 
-*The failure this prevents is not hypothetical: a ruling recorded on one writable surface while the
-coordinator's main surface went unpushed left the successor unable to find the authority its own
-launch prompt cited.*
-
 ### A.3 — Carry the round's own traps as acceptance criteria in every mint
 
 A round's most valuable output is often the **shape** of its worst finding. **The fix program's

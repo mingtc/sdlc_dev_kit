@@ -178,12 +178,8 @@ a boolean), and § A.6 for teardown (the delete's own answer **plus a read-back 
 
 **What a round adds, and it is the reason that sheet's § A.6 says *enumerate*:** in a round the
 resources are created by **participants**, not by the harness that will clean up. A participant
-forgets, improvises, names things its own way, and abandons work halfway. So **reclaim by
-enumerating the container, never by replaying a registry of what was created** — an enumeration
-cannot miss what a participant forgot to register; a registry always can. Two consequences follow
-immediately: **anything created outside the enumerated container is invisible to the sweep and must
-be handled by name**, and **anything you cannot delete is named, not quietly left** — including the
-residue a previous round left you.
+forgets, improvises, names things its own way, and abandons work halfway. So that rule,
+enumerate the container and never replay a registry, binds a round doubly.
 
 **One exception you must decide deliberately:** A.2 wants the previous round's leftovers as test
 material for your instruments. Keeping them and sweeping them are in tension. Rule per class, in the
