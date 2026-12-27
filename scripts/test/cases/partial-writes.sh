@@ -863,10 +863,12 @@ case_archive_progress_finds_a_cut_off_rotation_and_prints_the_row_a_rotation_wri
 #   (same line) two entries under one heading line, the older one rotated: refused rotation-chunk-unindexed, with the index row and no `rm`;
 #   (other order) every line of the chunk stands in the log, its body only above the heading: the same;
 #   (scattered) the chunk's heading and its body both stand in the log, in order, under different entries: the same;
+#   (second lost) a chunk of two entries, of which the log holds the first alone; (swapped) it holds both, in the other order: the same;
+#   (rule spaced), (rule gone) the chunk's closing `---` was edited or lost, and an entry holds a `---` of its own: the log holds what follows that one, and nothing holds what stands above it: no `rm`;
 #   (whole) CONTROL: the kill came before the log's rename, so the log holds the whole chunk: refused rotation-chunk-orphan, with the `rm`;
 #   (apart) CONTROL: the same, where a --before cut took two entries with a kept one between them.
 # =============================================================================
-_ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's entries> <knife>… — a real rotation put back to the state of a kill, then the next run; sets AP_OUT, AP_ID
+_ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's entries> <knife>… — a real rotation put back to the state of a kill, then the next run; sets AP_OUT, AP_ID. AP_CHUNK_SED and AP_LOG_SED, where set, edit the chunk and the log after the kill
   local row="$1" left="$2" R="$SB_TMP/apw-$1" rc=0; local h="$R/progress/history"
   mkdir -p "$h"
   printf '# idx\n\n| Chunk | Covers | Entries | Rotated | Cut |\n|---|---|---|---|---|\n' > "$h/INDEX.md"; cp "$h/INDEX.md" "$R/index-before"
@@ -876,6 +878,8 @@ _ap_killed() {   # <row> <rotated|unrotated: the log the kill left> <the log's e
   { [ "$rc" -eq 0 ] && [ -s "$h/q3.md" ]; } || _fixture_die "_ap_killed: ($row) the real rotation failed (exit $rc): $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
   cp "$R/index-before" "$h/INDEX.md"
   [ "$left" = rotated ] || cp "$R/log-before" "$R/progress.md"
+  [ -z "${AP_CHUNK_SED:-}" ] || { sed "$AP_CHUNK_SED" "$h/q3.md" > "$R/edited" && ! cmp -s "$R/edited" "$h/q3.md" && cat "$R/edited" > "$h/q3.md"; } || _fixture_die "_ap_killed: ($row) the edit of the chunk changed nothing"
+  [ -z "${AP_LOG_SED:-}" ] || { sed "$AP_LOG_SED" "$R/progress.md" > "$R/edited" && ! cmp -s "$R/edited" "$R/progress.md" && cat "$R/edited" > "$R/progress.md"; } || _fixture_die "_ap_killed: ($row) the edit of the log changed nothing"
   AP_OUT="$( KIT_PROGRESS_DIR="$SB_TMP/apw-rec-$row" "$SB_WORK/scripts/archive-progress.sh" --repo-root "$R" --milestone later --keep-last 9 2>&1 )" || true
   AP_ID="$(cat "$SB_TMP/apw-rec-$row"/*.tsv 2>/dev/null | sed -n 's/.*refusal=\([a-z-]*\).*/\1/p' | sed -n 1p)"
 }
@@ -890,17 +894,27 @@ _ap_removes() {   # <row> — the log still holds every line: the chunk is a str
 }
 case_archive_progress_prints_a_chunks_removal_only_where_the_log_holds_the_whole_chunk() {
   cf_reset
-  local h='### 2026-08-01 [Dev] pickup' AP_OUT AP_ID two
+  local h='### 2026-08-01 [Dev] pickup' AP_OUT AP_ID AP_CHUNK_SED="" two row
   make_sandbox
   two="$h\nthe first body\n\n$h\nthe second body\n\n### 2026-08-03 [QA] review\npass\n"
   _ap_killed same-line rotated "$two" --keep-last 2; _ap_keeps "same line"
   _ap_killed other-order rotated "$h\nshared body\n\n### 2026-08-02 [QA] review\nshared body\n\n$h\nanother body\n" --keep-last 2; _ap_keeps "other order"
   _ap_killed scattered rotated "$h\nthe first body\n\n$h\nanother body\n\n### 2026-08-03 [QA] review\nthe first body\n" --keep-last 2; _ap_keeps scattered
+  _ap_killed second-lost rotated "$h\nthe first body\n\n### 2026-08-02 [QA] review\npass\n\n$h\nthe first body\n\n### 2026-08-03 [PM] filed\nnew\n" --keep-last 2; _ap_keeps "second lost"
+  _ap_killed swapped rotated "$h\nthe first body\n\n### 2026-08-02 [QA] review\npass\n\n### 2026-08-02 [QA] review\npass\n\n$h\nthe first body\n\n### 2026-08-03 [PM] filed\nnew\n" --keep-last 3; _ap_keeps swapped
+  for row in "rule-spaced|6s/\$/ /" "rule-gone|6d"; do   # line 6 closes the chunk's own head
+    AP_CHUNK_SED="${row#*|}"; row="${row%%|*}"
+    _ap_killed "$row" rotated "$h\nonly the chunk holds this\n---\nshared tail\n\n### 2026-08-02 [QA] review\nshared tail\n\n### 2026-08-03 [PM] filed\nnew\n" --keep-last 2
+    case "$AP_OUT" in *"rm 'progress/history/q3.md'"*) cf "($row) the removal is printed, and nothing but the chunk holds what stands above the entry's own rule" ;; esac
+    [ -n "$AP_ID" ] || cf "($row) the run is not refused: $(printf '%s' "$AP_OUT" | tr '\n' '|' | cut -c1-300)"
+  done
+  AP_CHUNK_SED=""
   _ap_killed whole unrotated "$two" --keep-last 2; _ap_removes whole
   _ap_killed apart unrotated "$h\nold\n\n### 2026-08-05 [QA] review\nkept\n\n### 2026-08-02 [PM] filed\nold too\n" --before 2026-08-03; _ap_removes apart
   finish "archive-progress.sh, after a rotation cut off between its writes, prints a chunk's removal only where the log holds each of its entries as one unbroken block, and the index row to add where it does not"
   teardown
 }
+
 
 # _tw_reap <pid> — waits at most 60 s for the op to end, then kills it; sets TW_RC to its status, or hung. A row whose op never ends
 # (the ablated form: a push held for ever) fails on its own instead of hanging the run.
